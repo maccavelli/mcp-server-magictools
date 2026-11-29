@@ -129,7 +129,7 @@ func TestS1_MissingRequiredRejected_AlignInline(t *testing.T) {
 
 	req := &mcp.CallToolRequest{
 		Params: &mcp.CallToolParamsRaw{
-			Name: "align_tools",
+			Name:      "align_tools",
 			Arguments: json.RawMessage(`{"query": "test-server:search_web", "server_name": "test-server", "arguments": {"max_results": 5}}`),
 		},
 	}
