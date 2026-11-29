@@ -51,6 +51,10 @@ This tree holds three kinds of document:
 | 0016 | PLAN | [0016-PLAN-stop-the-pid-file-cleanup-signalling-a-live-store-holder.md](decisions/0016-PLAN-stop-the-pid-file-cleanup-signalling-a-live-store-holder.md) | implemented |
 | 0017 | MADR | [0017-MADR-stop-zero-value-injection-forging-missing-required-arguments.md](decisions/0017-MADR-stop-zero-value-injection-forging-missing-required-arguments.md) | accepted |
 | 0017 | PLAN | [0017-PLAN-stop-zero-value-injection-forging-missing-required-arguments.md](decisions/0017-PLAN-stop-zero-value-injection-forging-missing-required-arguments.md) | implemented |
+| 0018 | MADR | [0018-MADR-replace-mcplib-with-the-focused-fleet-libraries.md](decisions/0018-MADR-replace-mcplib-with-the-focused-fleet-libraries.md) | superseded by 0019 |
+| 0018 | PLAN | [0018-PLAN-replace-mcplib-with-the-focused-fleet-libraries.md](decisions/0018-PLAN-replace-mcplib-with-the-focused-fleet-libraries.md) | superseded by 0019 |
+| 0019 | MADR | [0019-MADR-adopt-go-llmprovider-sdk-for-the-provider-surface.md](decisions/0019-MADR-adopt-go-llmprovider-sdk-for-the-provider-surface.md) | accepted |
+| 0019 | PLAN | [0019-PLAN-adopt-go-llmprovider-sdk-for-the-provider-surface.md](decisions/0019-PLAN-adopt-go-llmprovider-sdk-for-the-provider-surface.md) | implemented |
 
 ## I want to…
 
