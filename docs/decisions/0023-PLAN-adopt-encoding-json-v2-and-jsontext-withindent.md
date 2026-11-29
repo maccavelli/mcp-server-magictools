@@ -1,0 +1,165 @@
+---
+status: proposed
+date: 2026-11-29
+associated-madr: "0023-MADR-adopt-encoding-json-v2-and-jsontext-withindent.md"
+---
+# Implement the encoding/json/v2 adoption and jsontext.WithIndent conversion
+
+Associated MADR: [0023-MADR-adopt-encoding-json-v2-and-jsontext-withindent.md](0023-MADR-adopt-encoding-json-v2-and-jsontext-withindent.md)
+
+## Grounding Reference
+
+* MADR fact tables: toolchain probe (jsonv2 stable in go1.27.txt,
+  baseline-on), one-file goccy usage, 12 MarshalIndent call sites in
+  9 files, probed behavior differences incl. the HTML-escaping gap in
+  the hand-picked option set and DefaultOptionsV1 byte-equality.
+  Read at HEAD `f82ea37`, 2026-11-29.
+* `go doc encoding/json/v2`, `go doc encoding/json/jsontext`,
+  `$GOROOT/src/encoding/json/v2_options.go:200-233` (the 23-option
+  v1 set) on go1.27.4.
+
+## Prerequisites
+
+* Owner ruled "wire moves to v2" (2026-11-29): strict defaults, no
+  tolerance options. MADR accepted.
+* Owner directed "optimize for jsonv2, stay v1 backwards compatible"
+  (2026-11-29): the indent helper uses `json.DefaultOptionsV1()` +
+  `jsontext.WithIndent`, probed byte-identical to v1 incl. HTML
+  escaping.
+* No built binary of this module is run on this machine.
+
+## Goal
+
+goccy/go-json gone; proxy.go on jsonv2/jsontext with **strict v2
+defaults** (owner ruling 2026-11-29); all 12 indented-output sites on
+a shared helper using `json.DefaultOptionsV1()` +
+`jsontext.WithIndent` (v1 byte shape, v2 engine); everything else on
+v1.
+
+## Scope
+
+`cmd/mcp-server-magictools/proxy.go`; the 9 files holding the 12
+MarshalIndent call sites; one shared indent helper in `internal/util`;
+`go.mod`/`go.sum`; tests. No changes to the 60 v1 files' other call
+sites, no jsonschema change, no sibling-repository change.
+
+## Implementation Steps
+
+### Phase J0 — Capture v1 golden output (writes: tests only)
+
+1. Add `internal/util/jsonindent_test.go` capturing v1
+   `json.MarshalIndent` output for: sorted map, nested map/slice,
+   empty map/slice, nil map, nil slice, struct with
+   `omitempty,omitzero` tags, **a string containing `<`, `>`, `&`
+   (HTML escaping), and a type with a custom `MarshalJSON` method**.
+   These are the byte-comparison fixtures.
+2. Baseline: `go test -count=1 ./cmd/mcp-server-magictools ./internal/handler ./internal/vector ./internal/util`.
+
+Exit gate: fixtures captured, baseline green.
+
+### Phase J1 — Shared indent helper + 14-site conversion
+
+Files:
+
+* add `internal/util/jsonindent.go`:
+  `MarshalIndent(v any) ([]byte, error)` wrapping
+  `jsonv2.Marshal(v, json.DefaultOptionsV1(), jsontext.WithIndent("  "))`
+  (imports: v1 `encoding/json` for the option set, `encoding/json/v2`,
+  `encoding/json/jsontext`);
+* convert the 12 call sites (MADR lists each file:line) to the
+  helper, keeping each site's error handling exactly as it is;
+* add `TestMarshalIndentV2_ByteIdentical` comparing the helper against
+  the J0 fixtures.
+
+Verification:
+
+```bash
+go test -count=1 ./internal/util ./internal/handler ./internal/vector ./cmd/mcp-server-magictools
+go vet ./internal/util ./internal/handler ./internal/vector ./cmd/mcp-server-magictools
+make lint
+git diff --check
+```
+
+Exit gate: byte-identical test green (incl. HTML and marshaler
+fixtures); every converted site's package tests green.
+
+### Phase J2 — proxy.go to jsonv2/jsontext
+
+Files:
+
+* modify `cmd/mcp-server-magictools/proxy.go`:
+  * import `encoding/json/v2` and `encoding/json/jsontext`, drop
+    goccy;
+  * InboundMapping fallback / OutboundFilter:
+    `jsonv2.Unmarshal(...)` and `jsonv2.Marshal(payload)` with **no
+    tolerance options** — duplicate names and invalid UTF-8 error
+    through the existing failure path (telemetry, truncated-raw log,
+    cancel/restart). Map output order is irrelevant on the wire; the
+    fast path is untouched;
+  * stdin reader: `jsontext.NewDecoder(os.Stdin)` reading
+    `jsontext.Value`; EOF and error handling unchanged;
+* add `TestProxyJSONv2_DuplicateNamesRejected`,
+  `TestProxyJSONv2_InvalidUTF8Rejected`,
+  `TestProxyJSONv2_DuplicateIDNoSilentRewrite`,
+  `TestProxyJSONv2_IDRoundTrip`;
+* `go mod tidy` — goccy leaves go.mod/go.sum.
+
+Verification:
+
+```bash
+go test -count=1 ./cmd/mcp-server-magictools
+go test -race -count=1 ./cmd/mcp-server-magictools
+go vet ./cmd/mcp-server-magictools
+make lint
+git diff --check
+```
+
+Exit gate: proxy tests green incl. the new strict-rejection tests;
+grep proves zero goccy references; tidy clean.
+
+### Phase J3 — Full verification and close-out
+
+```bash
+go test -count=1 ./...
+go vet ./...
+make lint
+make check-records
+make markdownlint
+git diff --check
+```
+
+Cross-platform: full suite on the Windows and Linux dev hosts via
+run-on-host (the proxy's CRLF path is Windows-sensitive).
+
+Exit gate: all green on three platforms; execution record complete;
+plan status → implemented.
+
+## Rollback
+
+Revert the phase commits in reverse order; goccy returns to go.mod.
+No data or config is touched. Indented files written by the new code
+are byte-identical to the old, so rollback has no artifact drift.
+
+## Completion Criteria
+
+* Every decided MADR state row has its named test passing.
+* Zero goccy references; 12 sites on the helper; proxy on strict v2
+  defaults with rejection tests.
+* Full suite and checks green on three platforms.
+
+## Execution record
+
+### J0 — Capture v1 golden output (2026-11-29)
+
+* Added `internal/util/jsonindent_test.go`: 8 fixtures (sorted map,
+  nested, empty collections, nil map, nil slice, struct omitzero,
+  HTML-sensitive string, custom marshaler), each pinned by
+  `TestV1IndentGoldens` against the v1 encoder itself.
+* Deviation from plan: the custom-marshaler fixture uses
+  `strconv.Itoa` rather than a hand-rolled integer formatter — same
+  bytes, less code.
+* Verification: `go test -count=1 ./internal/util
+  ./cmd/mcp-server-magictools ./internal/handler ./internal/vector`
+  all ok; `go vet ./internal/util` clean; gofmt clean; record checks
+  green.
+* Exit gate met: fixtures captured, baseline green.

@@ -61,6 +61,8 @@ This tree holds three kinds of document:
 | 0021 | PLAN | [0021-PLAN-bump-x-net-and-x-text-to-clear-the-scan.md](decisions/0021-PLAN-bump-x-net-and-x-text-to-clear-the-scan.md) | implemented |
 | 0022 | MADR | [0022-MADR-bubble-the-delegated-lifecycle-conformance-test.md](decisions/0022-MADR-bubble-the-delegated-lifecycle-conformance-test.md) | accepted |
 | 0022 | PLAN | [0022-PLAN-bubble-the-delegated-lifecycle-conformance-test.md](decisions/0022-PLAN-bubble-the-delegated-lifecycle-conformance-test.md) | implemented |
+| 0023 | MADR | [0023-MADR-adopt-encoding-json-v2-and-jsontext-withindent.md](decisions/0023-MADR-adopt-encoding-json-v2-and-jsontext-withindent.md) | accepted |
+| 0023 | PLAN | [0023-PLAN-adopt-encoding-json-v2-and-jsontext-withindent.md](decisions/0023-PLAN-adopt-encoding-json-v2-and-jsontext-withindent.md) | proposed |
 
 ## I want to…
 
