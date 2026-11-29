@@ -12,6 +12,7 @@ import (
 	"github.com/coder/hnsw"
 
 	"github.com/maccavelli/mcp-server-magictools/internal/config"
+	"github.com/maccavelli/mcp-server-magictools/internal/util"
 )
 
 func vectorInitDisabledEngine() {
@@ -70,7 +71,7 @@ func vectorCheckSentinel(cfg *config.Config, metaPath, dbPath string) (needsRebu
 		Dims: cfg.Intelligence.EmbeddingDimensionality, APIURL: cfg.Intelligence.EmbeddingAPIURL,
 		Hash: currentHash, Tombstones: tombstones,
 	}
-	if data, mErr := json.MarshalIndent(sentinel, "", "  "); mErr == nil {
+	if data, mErr := util.MarshalIndent(sentinel); mErr == nil {
 		mkdirAllOrWarn(filepath.Dir(metaPath), 0o750)                         //nolint:gosec // G301: user-local vector metadata directory
 		if writeErr := os.WriteFile(metaPath, data, 0o600); writeErr != nil { //nolint:gosec // G306: user-local vector metadata
 			return needsRebuild, tombstones, fmt.Errorf("vector engine boot: failed to write sentinel file: %w", writeErr)

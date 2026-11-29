@@ -19,6 +19,7 @@ import (
 
 	"github.com/maccavelli/mcp-server-magictools/internal/config"
 	"github.com/maccavelli/mcp-server-magictools/internal/telemetry"
+	"github.com/maccavelli/mcp-server-magictools/internal/util"
 )
 
 // FailureAnchorPrefix is the namespace prefix for contrastive failure-anchor
@@ -349,7 +350,7 @@ func (e *Engine) saveMeta(tombstones []string) {
 		}
 	}
 	stored.Tombstones = tombstones
-	if data, err := json.MarshalIndent(stored, "", "  "); err == nil {
+	if data, err := util.MarshalIndent(stored); err == nil {
 		writeFileOrWarn(e.metaPath, data, 0o600) //nolint:gosec // G306: user-local vector metadata
 	}
 }

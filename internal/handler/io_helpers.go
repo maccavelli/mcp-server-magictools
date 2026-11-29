@@ -26,7 +26,7 @@ func marshalJSONOrEmpty(v any) []byte {
 }
 
 func marshalIndentOrEmpty(v any) []byte {
-	b, err := json.MarshalIndent(v, "", "  ")
+	b, err := util.MarshalIndent(v)
 	if err != nil {
 		slog.Warn("handler: json.MarshalIndent failed", "error", err)
 		return []byte("{}")

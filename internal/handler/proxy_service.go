@@ -522,7 +522,7 @@ func (ps *ProxyService) MinifyResponse(ctx context.Context, res *mcp.CallToolRes
 	if preLen < int64(config.Proxy.SmallResponseThreshold) {
 		slog.Log(ctx, util.LevelTrace, "gateway: fast-path (small response)", "server", server, "tool", tool, "size", preLen)
 
-		minifiedData, miniErr := json.MarshalIndent(res.StructuredContent, "", "  ")
+		minifiedData, miniErr := util.MarshalIndent(res.StructuredContent)
 		if miniErr != nil {
 			slog.Warn("gateway: failed to marshal for hybrid minification", keyError, miniErr)
 		}
@@ -552,7 +552,7 @@ func (ps *ProxyService) MinifyResponse(ctx context.Context, res *mcp.CallToolRes
 	}
 
 	// D. Transform to Hybrid Markdown
-	minifiedData, miniErr := json.MarshalIndent(res.StructuredContent, "", "  ")
+	minifiedData, miniErr := util.MarshalIndent(res.StructuredContent)
 	if miniErr != nil {
 		slog.Warn("gateway: failed to marshal structured content to markdown", keyError, miniErr)
 	}

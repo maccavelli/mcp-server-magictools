@@ -10,6 +10,7 @@ import (
 	"github.com/maccavelli/mcp-server-magictools/internal/config"
 	"github.com/maccavelli/mcp-server-magictools/internal/logging"
 	"github.com/maccavelli/mcp-server-magictools/internal/telemetry"
+	"github.com/maccavelli/mcp-server-magictools/internal/util"
 	"github.com/maccavelli/mcp-server-magictools/internal/util/logutil"
 	"github.com/maccavelli/mcp-server-magictools/internal/vector"
 	"github.com/maccavelli/mcplib"
@@ -32,7 +33,7 @@ func (h *OrchestratorHandler) registerDiagnosticTools(s *mcp.Server) {
 // GetSessionStats is undocumented but satisfies standard structural requirements.
 func (h *OrchestratorHandler) GetSessionStats(ctx context.Context, req *mcp.CallToolRequest) (*mcp.CallToolResult, error) {
 	stats := h.Telemetry.GetSessionStats()
-	data, err := json.MarshalIndent(stats, "", "  ")
+	data, err := util.MarshalIndent(stats)
 	if err != nil {
 		return nil, fmt.Errorf("failed to marshal telemetry: %w", err)
 	}
@@ -156,7 +157,7 @@ func (h *OrchestratorHandler) GetHealthReport(ctx context.Context, req *mcp.Call
 		}
 	}
 
-	data, err := json.MarshalIndent(report, "", "  ")
+	data, err := util.MarshalIndent(report)
 	if err != nil {
 		slog.Error("diagnostic: failed to marshal status report", keyError, err)
 		return nil, fmt.Errorf("failed to generate health report")
@@ -393,7 +394,7 @@ func (h *OrchestratorHandler) SelfCheck(ctx context.Context, req *mcp.CallToolRe
 
 	payload["argument_repairs"] = selfCheckArgumentRepairsPayload()
 
-	jsonData, err := json.MarshalIndent(payload, "", "  ")
+	jsonData, err := util.MarshalIndent(payload)
 	if err != nil {
 		return nil, fmt.Errorf("failed to format self_check payload: %w", err)
 	}

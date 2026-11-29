@@ -983,7 +983,7 @@ func (app *OrchestratorApp) writeServiceState(addr string) {
 	}
 
 	statePath := filepath.Join(stateDir, "service.state")
-	data, err := json.MarshalIndent(state, "", "  ")
+	data, err := util.MarshalIndent(state)
 	if err != nil {
 		slog.Warn("failed to marshal service state", "error", err)
 		return

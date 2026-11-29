@@ -101,3 +101,19 @@ func TestV1IndentGoldens(t *testing.T) {
 		})
 	}
 }
+
+// TestMarshalIndentV2_ByteIdentical compares the jsonv2 helper against
+// the v1 goldens captured in J0 (record 0023 J1 exit gate).
+func TestMarshalIndentV2_ByteIdentical(t *testing.T) {
+	for _, f := range v1IndentGoldens(t) {
+		t.Run(f.name, func(t *testing.T) {
+			got, err := MarshalIndent(f.v)
+			if err != nil {
+				t.Fatalf("MarshalIndent: %v", err)
+			}
+			if string(got) != f.want {
+				t.Fatalf("helper output differs from v1 golden\n got: %s\nwant: %s", got, f.want)
+			}
+		})
+	}
+}

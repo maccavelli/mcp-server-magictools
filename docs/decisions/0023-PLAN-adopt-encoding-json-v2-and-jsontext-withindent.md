@@ -163,3 +163,19 @@ are byte-identical to the old, so rollback has no artifact drift.
   all ok; `go vet ./internal/util` clean; gofmt clean; record checks
   green.
 * Exit gate met: fixtures captured, baseline green.
+
+### J1 — Shared indent helper + 12-site conversion (2026-11-29)
+
+* Added `internal/util/jsonindent.go`: `MarshalIndent(v any)` wrapping
+  `jsonv2.Marshal(v, json.DefaultOptionsV1(), jsontext.WithIndent("  "))`.
+* Converted all 12 call sites in 9 files; each site's error handling
+  unchanged. `cmd/.../io_helpers.go` dropped its now-unused
+  `encoding/json` import; `diagnostic_handlers.go`,
+  `vector/init_helpers.go`, `vector/store.go` gained the util import.
+* `TestMarshalIndentV2_ByteIdentical` green against all 8 J0 goldens
+  (incl. HTML escaping and custom marshaler).
+* Verification: `go build ./...` clean; `go test -count=1` green for
+  util/handler/vector/cmd; `go vet` clean; `make lint` 0 issues;
+  `git diff --check` clean. grep proves zero remaining
+  `json.MarshalIndent(` call sites outside the helper's doc comment.
+* Exit gate met.

@@ -437,7 +437,7 @@ func transformToHybrid(rawJSON []byte, tokenLimit int) string {
 			maxTokens = tokenLimit
 		}
 		charLimit := maxTokens * 4
-		dataJSON, dataErr := json.MarshalIndent(m, "", "  ")
+		dataJSON, dataErr := util.MarshalIndent(m)
 		if dataErr != nil {
 			slog.Warn("gateway: transformToHybrid failed to marshal subset", keyError, dataErr)
 			dataJSON = fmt.Appendf(nil, `{"error": "failed to encode: %v"}`, dataErr)

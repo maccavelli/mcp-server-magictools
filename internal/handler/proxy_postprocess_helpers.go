@@ -101,7 +101,7 @@ func (ps *ProxyService) applyMinificationStage(
 		rawSize := measureResponseSize(res, structBytes)
 		ps.Handler.Telemetry.AddBytes(server, sentSize, rawSize, rawSize)
 		if res.StructuredContent != nil {
-			if rawJSON, marshalErr := json.MarshalIndent(res.StructuredContent, "", "  "); marshalErr == nil {
+			if rawJSON, marshalErr := util.MarshalIndent(res.StructuredContent); marshalErr == nil {
 				md := fmt.Sprintf("```json\n%s\n```", string(rawJSON))
 				res.Content = append([]mcp.Content{&mcp.TextContent{Text: md}}, res.Content...)
 			}

@@ -2,7 +2,6 @@ package main
 
 import (
 	"bytes"
-	"encoding/json"
 	"io"
 	"log/slog"
 	"net"
@@ -12,6 +11,8 @@ import (
 
 	"github.com/fsnotify/fsnotify"
 	"github.com/spf13/cobra"
+
+	"github.com/maccavelli/mcp-server-magictools/internal/util"
 )
 
 func readConfigFile(path string) ([]byte, error) {
@@ -148,7 +149,7 @@ func flagStringOrEmpty(cmd *cobra.Command, name string) string {
 }
 
 func marshalIndentOrEmpty(v any) []byte {
-	b, err := json.MarshalIndent(v, "", "  ")
+	b, err := util.MarshalIndent(v)
 	if err != nil {
 		slog.Warn("cmd: json.MarshalIndent failed", "error", err)
 		return []byte("{}")
