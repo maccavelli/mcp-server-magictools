@@ -19,7 +19,7 @@ check-records:
 markdownlint:
 	npx --yes markdownlint-cli2@0.23.2
 
-MOD_VERSION := 1.26.11
+MOD_VERSION := 1.27.4
 BINARY_NAME=mcp-server-magictools
 DIST_DIR=dist
 GIT_VERSION=$(shell git describe --tags --always --dirty 2>/dev/null)

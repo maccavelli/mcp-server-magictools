@@ -14,10 +14,9 @@ import (
 
 	"github.com/maccavelli/mcp-server-magictools/internal/config"
 	"github.com/maccavelli/mcp-server-magictools/internal/db"
+	"github.com/maccavelli/mcp-server-magictools/internal/redact"
 	"github.com/maccavelli/mcp-server-magictools/internal/telemetry"
 	"github.com/maccavelli/mcp-server-magictools/internal/util"
-
-	mcplogging "github.com/maccavelli/mcplib/logging"
 
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 )
@@ -434,7 +433,7 @@ func renderData(r slog.Record) string {
 		fmt.Fprintf(&sb, " %s=%v", a.Key, a.Value.Any())
 		return true
 	})
-	return mcplogging.RedactString(sb.String())
+	return redact.RedactString(sb.String())
 }
 
 func (m *McpLogHandler) WithAttrs(attrs []slog.Attr) slog.Handler {
