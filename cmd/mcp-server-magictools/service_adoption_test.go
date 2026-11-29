@@ -6,6 +6,7 @@ import (
 	"path/filepath"
 	"runtime"
 	"testing"
+	"testing/synctest"
 	"time"
 
 	"github.com/maccavelli/go-selfupdate-lib/selfupdate"
@@ -172,15 +173,22 @@ func (d *detachingJob) Detach(context.Context, service.HandOff) (service.Detache
 }
 
 func TestDelegatedLifecycleConforms(t *testing.T) {
-	fake := servicetest.NewFakeService(servicetest.FakeOptions{StopBound: 200 * time.Millisecond, StartBound: 200 * time.Millisecond, StopLatency: 20 * time.Millisecond, Interval: 5 * time.Millisecond})
-	life := &updateLifecycle{job: fake, installedFn: func(context.Context, string) (bool, error) {
-		return fake.Installed(context.Background(), cmdName)
-	}}
-	err := servicetest.VerifyLifecycle(context.Background(), life, servicetest.LifecycleCase{
-		Product: cmdName, Lab: fake, StopBound: fake.StopBound(), StartBound: fake.StartBound(), Slack: 2 * time.Second,
-		RestoresAfterFailedStop: true,
+	// In a synctest bubble the fake's 20ms stop window is observed
+	// deterministically: on the real clock, Windows' ~15.6ms timer
+	// granularity could straddle the window between two 10ms polls and
+	// fail "the lab never saw the stop under way" (MADR 0022; the
+	// library's own conformance tests run in bubbles the same way).
+	synctest.Test(t, func(t *testing.T) {
+		fake := servicetest.NewFakeService(servicetest.FakeOptions{StopBound: 200 * time.Millisecond, StartBound: 200 * time.Millisecond, StopLatency: 20 * time.Millisecond, Interval: 5 * time.Millisecond})
+		life := &updateLifecycle{job: fake, installedFn: func(context.Context, string) (bool, error) {
+			return fake.Installed(context.Background(), cmdName)
+		}}
+		err := servicetest.VerifyLifecycle(context.Background(), life, servicetest.LifecycleCase{
+			Product: cmdName, Lab: fake, StopBound: fake.StopBound(), StartBound: fake.StartBound(), Slack: 2 * time.Second,
+			RestoresAfterFailedStop: true,
+		})
+		if err != nil {
+			t.Fatal(err)
+		}
 	})
-	if err != nil {
-		t.Fatal(err)
-	}
 }
