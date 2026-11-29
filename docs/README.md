@@ -55,6 +55,10 @@ This tree holds three kinds of document:
 | 0018 | PLAN | [0018-PLAN-replace-mcplib-with-the-focused-fleet-libraries.md](decisions/0018-PLAN-replace-mcplib-with-the-focused-fleet-libraries.md) | superseded by 0019 |
 | 0019 | MADR | [0019-MADR-adopt-go-llmprovider-sdk-for-the-provider-surface.md](decisions/0019-MADR-adopt-go-llmprovider-sdk-for-the-provider-surface.md) | accepted |
 | 0019 | PLAN | [0019-PLAN-adopt-go-llmprovider-sdk-for-the-provider-surface.md](decisions/0019-PLAN-adopt-go-llmprovider-sdk-for-the-provider-surface.md) | implemented |
+| 0020 | MADR | [0020-MADR-bump-otel-to-1-47-0-for-go-2026-6974.md](decisions/0020-MADR-bump-otel-to-1-47-0-for-go-2026-6974.md) | accepted |
+| 0020 | PLAN | [0020-PLAN-bump-otel-to-1-47-0-for-go-2026-6974.md](decisions/0020-PLAN-bump-otel-to-1-47-0-for-go-2026-6974.md) | implemented |
+| 0021 | MADR | [0021-MADR-bump-x-net-and-x-text-to-clear-the-scan.md](decisions/0021-MADR-bump-x-net-and-x-text-to-clear-the-scan.md) | accepted |
+| 0021 | PLAN | [0021-PLAN-bump-x-net-and-x-text-to-clear-the-scan.md](decisions/0021-PLAN-bump-x-net-and-x-text-to-clear-the-scan.md) | implemented |
 
 ## I want to…
 
