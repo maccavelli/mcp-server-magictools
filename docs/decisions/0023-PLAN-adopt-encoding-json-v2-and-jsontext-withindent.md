@@ -1,5 +1,5 @@
 ---
-status: proposed
+status: implemented
 date: 2026-11-29
 associated-madr: "0023-MADR-adopt-encoding-json-v2-and-jsontext-withindent.md"
 ---
@@ -201,3 +201,16 @@ are byte-identical to the old, so rollback has no artifact drift.
 * Verification: `go test -count=1` and `-race` green for cmd;
   `go vet` clean; `make lint` 0 issues; `git diff --check` clean.
 * Exit gate met.
+
+### J3 — Full verification and close-out (2026-11-29)
+
+* Local full suite via run-heavy: all packages ok (35s).
+* `go vet ./...` clean; `make lint` 0 issues; `make check-records`
+  and `make markdownlint` green; `git diff --check` clean.
+* Windows (mac420-laptop, native): full suite status 0 (33s).
+* Linux (mac420-laptop WSL Ubuntu-24.04): full suite status 0 (31s).
+* All decided MADR state rows have their named tests passing:
+  rejection tests, duplicate-id no-silent-rewrite, ID round-trip,
+  CRLF tolerance, byte-identical indent (8 goldens incl. HTML and
+  custom marshaler).
+* Exit gate met: three platforms green; plan status → implemented.
