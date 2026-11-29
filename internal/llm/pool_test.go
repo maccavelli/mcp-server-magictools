@@ -12,28 +12,35 @@ import (
 	"testing"
 	"time"
 
+	"github.com/maccavelli/go-llmprovider-sdk/llmprovider"
+
 	"github.com/maccavelli/mcp-server-magictools/internal/config"
 
 	"golang.org/x/time/rate"
 )
 
-// poolTestProvider implements Provider for pool tests without real API calls.
+// poolTestProvider implements the SDK Provider contract for pool tests
+// without real API calls.
 type poolTestProvider struct {
 	name      string
 	latencyMs int
 	response  string
 	failErr   error
+	usage     llmprovider.Usage
 }
 
-func (m *poolTestProvider) Name() string { return m.name }
-func (m *poolTestProvider) Generate(_ context.Context, prompt string) (string, error) {
+func (m *poolTestProvider) ID() llmprovider.ProviderID             { return llmprovider.ProviderID(m.name) }
+func (m *poolTestProvider) Capabilities() llmprovider.Capabilities { return llmprovider.Capabilities{} }
+func (m *poolTestProvider) Generate(_ context.Context, _ *llmprovider.Request) (*llmprovider.Response, error) {
 	if m.latencyMs > 0 {
 		time.Sleep(time.Duration(m.latencyMs) * time.Millisecond)
 	}
 	if m.failErr != nil {
-		return "", m.failErr
+		return nil, m.failErr
 	}
-	return m.response, nil
+	resp := textResponse(m.response)
+	resp.Usage = m.usage
+	return resp, nil
 }
 
 // newTestPool creates a Pool with mock providers for testing.
@@ -331,11 +338,11 @@ func TestNewRateLimitedProvider(t *testing.T) {
 	if provider == nil {
 		t.Fatal("expected provider")
 	}
-	if provider.Name() != "test" {
-		t.Errorf("unexpected name: %s", provider.Name())
+	if string(provider.ID()) != "test" {
+		t.Errorf("unexpected id: %s", provider.ID())
 	}
 
-	_, err := provider.Generate(context.Background(), "test prompt")
+	_, err := GenerateText(context.Background(), provider, "test prompt")
 	if err != nil {
 		t.Errorf("unexpected error: %v", err)
 	}

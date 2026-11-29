@@ -169,6 +169,10 @@ github.com/lucasb-eyer/go-colorful v1.3.0 h1:2/yBRLdWBZKrf7gB40FoiKfAWYQ0lqNcbuQ
 github.com/lucasb-eyer/go-colorful v1.3.0/go.mod h1:R4dSotOR9KMtayYi1e77YzuveK+i7ruzyGqttikkLy0=
 github.com/lufia/plan9stats v0.0.0-20211012122336-39d0f177ccd0 h1:6E+4a0GO5zZEnZ81pIr0yLvtUWk2if982qA3F3QD6H4=
 github.com/lufia/plan9stats v0.0.0-20211012122336-39d0f177ccd0/go.mod h1:zJYVVT2jmtg6P3p1VtQj7WsuWi/y4VnjVBn7F8KPB3I=
+github.com/maccavelli/go-llmprovider-sdk v1.35.0 h1:bidThl2Z6roElcS77b0n/pMeRM5j2UF/wbNFQ4ZTW8Q=
+github.com/maccavelli/go-llmprovider-sdk v1.35.0/go.mod h1:QZNX382M/DdyJVtlGyNdW1XkjaqcyoqCBumVwYRV6U8=
+github.com/maccavelli/go-llmprovider-sdk/authcontract v0.1.0 h1:CTT0MX7awBzOMfuAo32vdF4Lj1m4rvyvW98A83ogABo=
+github.com/maccavelli/go-llmprovider-sdk/authcontract v0.1.0/go.mod h1:xwd9YePix/SG+RErPL4hU85uI8R04uXt6duJ0ZbY5b0=
 github.com/maccavelli/go-selfupdate-lib v1.26.3 h1:sfEYQa6jG28Q673gH4f0HYgW7V+4UEg4Ng1dlK5zQjA=
 github.com/maccavelli/go-selfupdate-lib v1.26.3/go.mod h1:Qf2InWG+0zntqBGvZurHLUn+zjf/BYK6duk1ux6OcJI=
 github.com/maccavelli/mcplib v1.4.1 h1:fiqxs+mLClmezJNNFGIOTccL+C9QBUNvCMAnLBhe2eg=

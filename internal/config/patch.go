@@ -36,15 +36,21 @@ type FastTierPatch struct {
 	RetryCount     Field[int]
 	RetryDelay     Field[int]
 	TimeoutSeconds Field[int]
+	AuthKind       Field[string]
+	VendorAuthPath Field[string]
+	Organization   Field[string]
+	Workspace      Field[string]
 }
 
 // ThinkingTierPatch defines owned patch fields for the Thinking Tier LLM block.
 type ThinkingTierPatch struct {
-	ThinkingProvider  Field[string]
-	ThinkingModel     Field[string]
-	ThinkingAPIKey    Field[string]
-	ThinkingAPIKeyEnv Field[string]
-	ThinkingAPIURL    Field[string]
+	ThinkingProvider       Field[string]
+	ThinkingModel          Field[string]
+	ThinkingAPIKey         Field[string]
+	ThinkingAPIKeyEnv      Field[string]
+	ThinkingAPIURL         Field[string]
+	ThinkingAuthKind       Field[string]
+	ThinkingVendorAuthPath Field[string]
 }
 
 // EmbeddingPatch defines owned patch fields for the Embedding Engine block.
@@ -113,14 +119,21 @@ func isFastEmpty(p FastTierPatch) bool {
 		p.FallbackModels.State == PatchUnchanged &&
 		p.RetryCount.State == PatchUnchanged &&
 		p.RetryDelay.State == PatchUnchanged &&
-		p.TimeoutSeconds.State == PatchUnchanged
+		p.TimeoutSeconds.State == PatchUnchanged &&
+		p.AuthKind.State == PatchUnchanged &&
+		p.VendorAuthPath.State == PatchUnchanged &&
+		p.Organization.State == PatchUnchanged &&
+		p.Workspace.State == PatchUnchanged
 }
 
 func isThinkingEmpty(p ThinkingTierPatch) bool {
 	return p.ThinkingProvider.State == PatchUnchanged &&
 		p.ThinkingModel.State == PatchUnchanged &&
 		p.ThinkingAPIKey.State == PatchUnchanged &&
-		p.ThinkingAPIKeyEnv.State == PatchUnchanged
+		p.ThinkingAPIKeyEnv.State == PatchUnchanged &&
+		p.ThinkingAPIURL.State == PatchUnchanged &&
+		p.ThinkingAuthKind.State == PatchUnchanged &&
+		p.ThinkingVendorAuthPath.State == PatchUnchanged
 }
 
 func isEmbeddingEmpty(p EmbeddingPatch) bool {

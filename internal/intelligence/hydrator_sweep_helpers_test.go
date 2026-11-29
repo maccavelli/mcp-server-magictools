@@ -6,6 +6,8 @@ import (
 	"testing"
 	"time"
 
+	"github.com/maccavelli/go-llmprovider-sdk/llmprovider"
+
 	"github.com/maccavelli/mcp-server-magictools/internal/config"
 	"github.com/maccavelli/mcp-server-magictools/internal/db"
 	"github.com/maccavelli/mcp-server-magictools/internal/llm"
@@ -223,9 +225,15 @@ func TestHydratorSweepHelpers_ExecuteSweep(t *testing.T) {
 
 type mockProvider struct{}
 
-func (m *mockProvider) Name() string { return "mock" }
-func (m *mockProvider) Generate(ctx context.Context, prompt string) (string, error) {
-	return `{"synthetic_intents":["i1"], "lexical_tokens":["t1"], "negative_triggers":["n1"]}`, nil
+func (m *mockProvider) ID() llmprovider.ProviderID             { return "mock" }
+func (m *mockProvider) Capabilities() llmprovider.Capabilities { return llmprovider.Capabilities{} }
+func (m *mockProvider) Generate(_ context.Context, _ *llmprovider.Request) (*llmprovider.Response, error) {
+	return &llmprovider.Response{
+		Output: []llmprovider.Item{llmprovider.MessageItem{
+			Role: llmprovider.RoleAssistant,
+			Text: `{"synthetic_intents":["i1"], "lexical_tokens":["t1"], "negative_triggers":["n1"]}`,
+		}},
+	}, nil
 }
 
 func TestHydratorSweepHelpers_HydrateSemanticTool(t *testing.T) {

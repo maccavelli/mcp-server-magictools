@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"log/slog"
 	"net/http"
+	"strconv"
 	"strings"
 	"sync"
 	"sync/atomic"
@@ -14,13 +15,14 @@ import (
 
 	"golang.org/x/time/rate"
 
-	"github.com/maccavelli/mcplib/llmprovider"
+	"github.com/maccavelli/go-llmprovider-sdk/llmprovider"
+	"github.com/maccavelli/go-llmprovider-sdk/llmprovider/providers"
 
 	"github.com/maccavelli/mcp-server-magictools/internal/config"
 )
 
 // Typed errors for programmatic classification (go.dev/doc/effective-go).
-// Core provider errors are re-exported from the shared library.
+// Core provider errors are re-exported from the SDK.
 var (
 	ErrRateLimited         = llmprovider.ErrRateLimited
 	ErrProviderUnavailable = llmprovider.ErrProviderUnavailable
@@ -102,16 +104,30 @@ func NewPool(cfg *config.Config) (*Pool, error) {
 		Timeout:   2 * time.Minute, // Tightest timeout bound — bounds external provider API call
 	}
 
-	// Fast tier (required)
-	fast, err := createProvider(ie.Provider, ie.APIKey, ie.Model, tierOpts(httpClient, ie.APIURL)...)
+	// Fast tier (required). Construction resolves the persisted credential
+	// kind: static key, OAuth session from the token store, or vendor CLI.
+	fastCred := Credential{Kind: ie.AuthKind, APIKey: ie.APIKey, VendorAuthPath: ie.VendorAuthPath}
+	fastOpts := TierOptions{
+		ProviderID: ie.Provider, Model: ie.Model, BaseURL: ie.APIURL,
+		Organization: ie.Organization, Workspace: ie.Workspace,
+		ConfigDir: cfg.Paths.Dir, HTTPClient: httpClient,
+	}
+	fast, err := NewTierProvider(context.Background(), fastCred, fastOpts)
 	if err != nil {
 		return nil, fmt.Errorf("llm pool: fast tier init failed: %w", err)
 	}
 
-	// Thinking tier (optional — nil if unconfigured)
+	// Thinking tier (optional — nil if unconfigured). A keyless provider
+	// (Ollama) needs provider and model only; keyed providers need a
+	// credential of their configured kind.
 	var thinking Provider
-	if ie.ThinkingProvider != "" && ie.ThinkingAPIKey != "" && ie.ThinkingModel != "" {
-		thinking, err = createProvider(ie.ThinkingProvider, ie.ThinkingAPIKey, ie.ThinkingModel, tierOpts(httpClient, ie.ThinkingAPIURL)...)
+	if thinkingConfigured(ie.ThinkingProvider, ie.ThinkingAPIKey, ie.ThinkingModel, ie.ThinkingAuthKind) {
+		thinkCred := Credential{Kind: ie.ThinkingAuthKind, APIKey: ie.ThinkingAPIKey, VendorAuthPath: ie.ThinkingVendorAuthPath}
+		thinkOpts := TierOptions{
+			ProviderID: ie.ThinkingProvider, Model: ie.ThinkingModel, BaseURL: ie.ThinkingAPIURL,
+			ConfigDir: cfg.Paths.Dir, HTTPClient: httpClient,
+		}
+		thinking, err = NewTierProvider(context.Background(), thinkCred, thinkOpts)
 		if err != nil {
 			slog.Warn("llm pool: thinking tier init failed, disabled", "error", err)
 		}
@@ -144,10 +160,13 @@ func NewPool(cfg *config.Config) (*Pool, error) {
 		poolTimeout = 150 * time.Second // Default 2.5m — intermediate in timeout hierarchy
 	}
 
-	// Pre-create fallback providers from config (same provider, different models)
+	// Pre-create fallback providers from config (same provider and credential,
+	// different models)
 	var fallbacks []Provider
 	for _, fbModel := range ie.FallbackModels {
-		fb, fbErr := createProvider(ie.Provider, ie.APIKey, fbModel, llmprovider.WithHTTPClient(httpClient))
+		fbOpts := fastOpts
+		fbOpts.Model = fbModel
+		fb, fbErr := NewTierProvider(context.Background(), fastCred, fbOpts)
 		if fbErr != nil {
 			slog.Warn("llm pool: fallback model init failed, skipping",
 				"model", fbModel, "error", fbErr)
@@ -222,10 +241,10 @@ func (p *Pool) Generate(ctx context.Context, tier string, req *Request) (*Respon
 			return nil, ErrThinkingDisabled
 		}
 		provider = p.thinking
-		model = provider.Name() + " (thinking)"
+		model = string(provider.ID()) + " (thinking)"
 	default:
 		provider = p.fast
-		model = provider.Name() + " (fast)"
+		model = string(provider.ID()) + " (fast)"
 	}
 	p.mu.RUnlock()
 
@@ -233,7 +252,7 @@ func (p *Pool) Generate(ctx context.Context, tier string, req *Request) (*Respon
 	slog.Info("llm pool: dispatching request",
 		"server", req.ServerName, "tier", tier, "model", model)
 	start := time.Now()
-	text, err := generateForTier(ctx, provider, tier, req.Prompt)
+	text, tokens, err := generateForTier(ctx, provider, tier, req.Prompt)
 	latency := time.Since(start).Milliseconds()
 
 	// 5a. Fallback on non-rate-limit errors (5xx, timeout, connectivity)
@@ -245,15 +264,15 @@ func (p *Pool) Generate(ctx context.Context, tier string, req *Request) (*Respon
 
 		for i, fb := range fbs {
 			slog.Warn("llm pool: primary failed, trying fallback",
-				"fallback_index", i, "fallback_model", fb.Name(),
+				"fallback_index", i, "fallback_model", fb.ID(),
 				"primary_error", err)
 			start = time.Now()
-			text, err = fb.Generate(ctx, req.Prompt)
+			text, tokens, err = generateWithUsage(ctx, fb, PromptRequest(req.Prompt))
 			latency = time.Since(start).Milliseconds()
 			if err == nil {
-				model = fb.Name() + " (fallback)"
+				model = string(fb.ID()) + " (fallback)"
 				slog.Info("llm pool: fallback succeeded",
-					"fallback_model", fb.Name(), "latency_ms", latency)
+					"fallback_model", fb.ID(), "latency_ms", latency)
 				break
 			}
 		}
@@ -266,7 +285,7 @@ func (p *Pool) Generate(ctx context.Context, tier string, req *Request) (*Respon
 		Tier:       tier,
 		Model:      model, // captured under RLock before the call
 		LatencyMs:  latency,
-		TokensUsed: estimateTokens(text),
+		TokensUsed: tokens,
 	}
 	if err != nil {
 		entry.Error = err.Error()
@@ -281,20 +300,14 @@ func (p *Pool) Generate(ctx context.Context, tier string, req *Request) (*Respon
 	}
 
 	// 7. Increment per-server + global token counters (atomic)
-	tokens := entry.TokensUsed
-	serverTokens.Add(int64(tokens))
-	p.total.Add(int64(tokens))
+	serverTokens.Add(int64(entry.TokensUsed))
+	p.total.Add(int64(entry.TokensUsed))
 
 	slog.Info("llm pool: request completed",
 		"server", req.ServerName, "tier", tier, "model", model,
-		"latency_ms", latency, "tokens", tokens)
+		"latency_ms", latency, "tokens", entry.TokensUsed)
 
-	return &Response{
-		Text:       text,
-		TokensUsed: tokens,
-		Model:      model,
-		LatencyMs:  latency,
-	}, nil
+	return &Response{Text: text, TokensUsed: entry.TokensUsed, Model: model, LatencyMs: latency}, nil
 }
 
 // NewRateLimitedProvider returns a Provider clone for the hydrator daemon.
@@ -355,7 +368,13 @@ func (p *Pool) Metrics() PoolMetrics {
 func (p *Pool) Reload(cfg *config.Config) {
 	ie := cfg.Intelligence
 
-	newFast, err := createProvider(ie.Provider, ie.APIKey, ie.Model, llmprovider.WithHTTPClient(p.client))
+	fastCred := Credential{Kind: ie.AuthKind, APIKey: ie.APIKey, VendorAuthPath: ie.VendorAuthPath}
+	fastOpts := TierOptions{
+		ProviderID: ie.Provider, Model: ie.Model, BaseURL: ie.APIURL,
+		Organization: ie.Organization, Workspace: ie.Workspace,
+		ConfigDir: cfg.Paths.Dir, HTTPClient: p.client,
+	}
+	newFast, err := NewTierProvider(context.Background(), fastCred, fastOpts)
 	if err != nil {
 		slog.Error("llm pool: hot-reload fast tier failed, keeping old provider", "error", err)
 		return
@@ -364,8 +383,13 @@ func (p *Pool) Reload(cfg *config.Config) {
 	// Thinking tier: distinguish error (preserve old) from intentional disable (set nil)
 	var newThinking Provider
 	var thinkingErr error
-	if ie.ThinkingProvider != "" && ie.ThinkingAPIKey != "" && ie.ThinkingModel != "" {
-		newThinking, thinkingErr = createProvider(ie.ThinkingProvider, ie.ThinkingAPIKey, ie.ThinkingModel, tierOpts(p.client, ie.ThinkingAPIURL)...)
+	if thinkingConfigured(ie.ThinkingProvider, ie.ThinkingAPIKey, ie.ThinkingModel, ie.ThinkingAuthKind) {
+		thinkCred := Credential{Kind: ie.ThinkingAuthKind, APIKey: ie.ThinkingAPIKey, VendorAuthPath: ie.ThinkingVendorAuthPath}
+		thinkOpts := TierOptions{
+			ProviderID: ie.ThinkingProvider, Model: ie.ThinkingModel, BaseURL: ie.ThinkingAPIURL,
+			ConfigDir: cfg.Paths.Dir, HTTPClient: p.client,
+		}
+		newThinking, thinkingErr = NewTierProvider(context.Background(), thinkCred, thinkOpts)
 		if thinkingErr != nil {
 			slog.Warn("llm pool: hot-reload thinking tier failed, keeping old provider", "error", thinkingErr)
 		}
@@ -423,8 +447,13 @@ func (p *Pool) handleLLMRequest(w http.ResponseWriter, r *http.Request, tier str
 	if err != nil {
 		switch {
 		case errors.Is(err, ErrRateLimited):
-			w.Header().Set("Retry-After", "2")
-			writeJSONErrorTyped(w, http.StatusTooManyRequests, err.Error(), "rate_limited", 2)
+			retryAfter := 2
+			var apiErr *llmprovider.APIError
+			if errors.As(err, &apiErr) && apiErr.RetryAfter > 0 {
+				retryAfter = max(1, int(apiErr.RetryAfter.Seconds()))
+			}
+			w.Header().Set("Retry-After", strconv.Itoa(retryAfter))
+			writeJSONErrorTyped(w, http.StatusTooManyRequests, err.Error(), "rate_limited", retryAfter)
 		case errors.Is(err, ErrTokenThreshold):
 			writeJSONErrorTyped(w, http.StatusTooManyRequests, err.Error(), "rate_limited", 0)
 		case errors.Is(err, ErrAuthFailure):
@@ -461,42 +490,91 @@ type rateLimitedProvider struct {
 	limiter *rate.Limiter
 }
 
-func (r *rateLimitedProvider) Name() string { return r.inner.Name() }
-func (r *rateLimitedProvider) Generate(ctx context.Context, prompt string) (string, error) {
+func (r *rateLimitedProvider) ID() llmprovider.ProviderID             { return r.inner.ID() }
+func (r *rateLimitedProvider) Capabilities() llmprovider.Capabilities { return r.inner.Capabilities() }
+func (r *rateLimitedProvider) Generate(ctx context.Context, req *llmprovider.Request) (*llmprovider.Response, error) {
 	if err := r.limiter.Wait(ctx); err != nil {
-		return "", fmt.Errorf("rate limiter wait: %w", err)
+		return nil, fmt.Errorf("rate limiter wait: %w", err)
 	}
-	return r.inner.Generate(ctx, prompt)
+	return r.inner.Generate(ctx, req)
 }
 
-// createProvider constructs a Provider from config strings.
-func createProvider(providerName, apiKey, model string, opts ...llmprovider.ProviderOption) (Provider, error) {
-	return llmprovider.NewProvider(providerName, apiKey, model, opts...)
+// FastTierConfigured reports whether the fast tier has what its provider
+// needs to run: a provider id, and a credential of its configured kind
+// (key for api_key, session/CLI material for oauth/vendor_cli, nothing for
+// a keyless descriptor). Availability predicates use this instead of
+// demanding a literal key (MADR 0019).
+func FastTierConfigured(providerID, apiKey, authKind string) bool {
+	if providerID == "" {
+		return false
+	}
+	switch authKind {
+	case AuthKindOAuth, AuthKindVendorCLI:
+		return true
+	}
+	if d, ok := providers.Default().Descriptor(llmprovider.ProviderID(providerID)); ok && !d.RequiresAPIKey {
+		return true
+	}
+	return apiKey != ""
+}
+
+// thinkingConfigured reports whether the thinking tier has what its provider
+// needs: provider and model always, and a credential of its configured kind
+// (a key for api_key, nothing extra for oauth/vendor_cli whose material lives
+// in the store or the CLI file, nothing at all for a keyless descriptor).
+func thinkingConfigured(providerID, apiKey, model, authKind string) bool {
+	if providerID == "" || model == "" {
+		return false
+	}
+	switch authKind {
+	case AuthKindOAuth, AuthKindVendorCLI:
+		return true
+	}
+	if d, ok := providers.Default().Descriptor(llmprovider.ProviderID(providerID)); ok && !d.RequiresAPIKey {
+		return true
+	}
+	return apiKey != ""
 }
 
 // tierOpts builds the provider options for one tier. The endpoint is honoured
 // when configured: Ollama and the four gateway providers are reached at an
 // address the user chooses, and the wizard has always collected it. It was
 // never passed through until MADR 0004 deviation D6.
-func tierOpts(client *http.Client, baseURL string) []llmprovider.ProviderOption {
-	opts := []llmprovider.ProviderOption{llmprovider.WithHTTPClient(client)}
+func tierOpts(client *http.Client, baseURL string) []llmprovider.Option {
+	opts := []llmprovider.Option{llmprovider.WithHTTPClient(client)}
 	if u := strings.TrimSpace(baseURL); u != "" {
 		opts = append(opts, llmprovider.WithBaseURL(u))
 	}
 	return opts
 }
 
-// generateForTier dispatches to the provider's extended-thinking path for the thinking
-// tier when the provider supports it (ThinkingProvider), so the thinking model genuinely
-// reasons with thinking enabled rather than running a plain completion. The fast tier and
-// any provider lacking thinking support use the standard Generate path.
-func generateForTier(ctx context.Context, provider Provider, tier, prompt string) (string, error) {
-	if tier == tierThinking {
-		if tp, ok := provider.(llmprovider.ThinkingProvider); ok {
-			return tp.GenerateThinking(ctx, prompt)
-		}
+// generateForTier dispatches the thinking tier with a Reasoning request when
+// the provider's capabilities admit one, so the thinking model genuinely
+// reasons rather than running a plain completion. The fast tier and any
+// provider without reasoning support send the plain request. It returns the
+// text and the token count (reported usage, else the estimate).
+func generateForTier(ctx context.Context, provider Provider, tier, prompt string) (string, int, error) {
+	req := PromptRequest(prompt)
+	if tier == tierThinking && provider.Capabilities().Reasoning != llmprovider.Unsupported {
+		req.Reasoning = &llmprovider.Reasoning{Effort: llmprovider.EffortHigh}
 	}
-	return provider.Generate(ctx, prompt)
+	return generateWithUsage(ctx, provider, req)
+}
+
+// generateWithUsage runs one request and reports the provider's token usage
+// when it gives any, falling back to the four-chars-per-token estimate when
+// it does not (MADR 0019 state row: usage reported / not reported).
+func generateWithUsage(ctx context.Context, provider Provider, req *llmprovider.Request) (string, int, error) {
+	resp, err := provider.Generate(ctx, req)
+	if err != nil {
+		return "", 0, err
+	}
+	text := resp.OutputText()
+	tokens := resp.Usage.InputTokens + resp.Usage.OutputTokens
+	if tokens == 0 {
+		tokens = estimateTokens(text)
+	}
+	return text, tokens, nil
 }
 
 // estimateTokens provides a rough token count (~4 chars per token).

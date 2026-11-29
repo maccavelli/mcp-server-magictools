@@ -60,10 +60,10 @@ The generated template is the authoritative field catalog, but read the
 
 ### LLM and embedding providers
 
-The wizard derives generative-provider choices from `mcplib` and currently
-supports Gemini, Claude, OpenAI, Grok, OpenCode Zen, OpenCode Go, Hugging Face,
-Kilo, and Ollama for fast/thinking tiers. Embeddings support Gemini, OpenAI,
-Ollama, and Voyage.
+The wizard derives generative-provider choices from the
+`go-llmprovider-sdk` registry and currently supports Gemini, Claude, OpenAI,
+Grok, OpenCode Zen, OpenCode Go, Hugging Face, Kilo, Together, and Ollama for
+fast/thinking tiers. Embeddings support Gemini, OpenAI, Ollama, and Voyage.
 
 Run:
 
@@ -75,6 +75,15 @@ The wizard can fetch live model lists, falling back to a built-in catalog when
 discovery fails. It stages changes in memory and atomically writes only when
 **Save and Exit** is selected. API keys written by the wizard are plaintext in
 the owner-readable YAML file.
+
+A tier's credential kind is persisted as `auth_kind` (and
+`thinking_auth_kind`): empty or `api_key` keeps the literal key in YAML;
+`oauth` keeps the session in the owner-only `tokens/` directory beside
+`config.yaml` and writes no token to YAML; `vendor_cli` records
+`vendor_auth_path` and reads the vendor CLI's auth file on every request.
+A Kilo organization or Claude workspace chosen during sign-in is persisted
+as `organization` / `workspace`. See
+[0019-MADR-adopt-go-llmprovider-sdk-for-the-provider-surface.md](../decisions/0019-MADR-adopt-go-llmprovider-sdk-for-the-provider-surface.md).
 
 ## `servers.yaml`
 

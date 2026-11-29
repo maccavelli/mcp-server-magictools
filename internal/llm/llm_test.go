@@ -7,35 +7,50 @@ import (
 	"testing"
 	"time"
 
-	"github.com/maccavelli/mcplib/llmprovider"
+	"github.com/maccavelli/go-llmprovider-sdk/llmprovider"
 )
 
-// testRetryDelay is the minimal backoff for retry tests. delay=0 maps to 30s in
-// GenerateWithRetry, which would exceed test timeouts.
+// testRetryDelay is the minimal backoff for retry tests.
 const testRetryDelay = time.Nanosecond
+
+// textResponse builds a one-message response for mocks.
+func textResponse(text string) *llmprovider.Response {
+	return &llmprovider.Response{
+		Output: []llmprovider.Item{llmprovider.MessageItem{Role: llmprovider.RoleAssistant, Text: text}},
+	}
+}
+
+// requestText extracts the first user message's text from a request.
+func requestText(req *llmprovider.Request) string {
+	for _, item := range req.Input {
+		if m, ok := item.(llmprovider.MessageItem); ok {
+			return m.Text
+		}
+	}
+	return ""
+}
 
 type mockProvider struct{}
 
-func (m *mockProvider) Name() string { return "mock" }
-func (m *mockProvider) Generate(ctx context.Context, prompt string) (string, error) {
-	if strings.Contains(prompt, "empty") {
-		return "", nil
+func (m *mockProvider) ID() llmprovider.ProviderID             { return "mock" }
+func (m *mockProvider) Capabilities() llmprovider.Capabilities { return llmprovider.Capabilities{} }
+func (m *mockProvider) Generate(_ context.Context, req *llmprovider.Request) (*llmprovider.Response, error) {
+	if strings.Contains(requestText(req), "empty") {
+		return &llmprovider.Response{}, nil
 	}
-	return "mocked result", nil
+	return textResponse("mocked result"), nil
 }
 
-func TestMockProvider_Name(t *testing.T) {
+func TestMockProvider_ID(t *testing.T) {
 	m := &mockProvider{}
-	if m.Name() != "mock" {
-		t.Errorf("expected name mock, got %s", m.Name())
+	if m.ID() != "mock" {
+		t.Errorf("expected id mock, got %s", m.ID())
 	}
 }
 
 func TestMockProvider_Generate(t *testing.T) {
 	m := &mockProvider{}
-	ctx := context.Background()
-
-	got, err := m.Generate(ctx, "hello")
+	got, err := GenerateText(context.Background(), m, "hello")
 	if err != nil {
 		t.Errorf("unexpected error: %v", err)
 	}
@@ -44,12 +59,14 @@ func TestMockProvider_Generate(t *testing.T) {
 	}
 }
 
-func TestGenerateWithRetry(t *testing.T) {
+// TestWithRetry pins the SDK retry semantics the hydrator adopts:
+// MaxAttempts counts the first try, so retries+1 attempts in total.
+func TestWithRetry(t *testing.T) {
 	ctx := context.Background()
-	m := &mockProvider{}
 
 	t.Run("success first try", func(t *testing.T) {
-		got, err := GenerateWithRetry(ctx, m, "hello", 3, 0)
+		p := llmprovider.WithRetry(&mockProvider{}, llmprovider.RetryPolicy{MaxAttempts: 4, BaseDelay: testRetryDelay})
+		got, err := GenerateText(ctx, p, "hello")
 		if err != nil {
 			t.Errorf("expected success, got %v", err)
 		}
@@ -58,13 +75,15 @@ func TestGenerateWithRetry(t *testing.T) {
 		}
 	})
 
-	t.Run("retry on error until success", func(t *testing.T) {
+	t.Run("retry on retryable error until success", func(t *testing.T) {
 		failCount := 0
 		failThenSuccess := &mockFailProvider{
 			failUntil: 2,
+			failErr:   fmt.Errorf("upstream gone: %w", llmprovider.ErrProviderUnavailable),
 			OnFail:    func() { failCount++ },
 		}
-		got, err := GenerateWithRetry(ctx, failThenSuccess, "hello", 3, testRetryDelay)
+		p := llmprovider.WithRetry(failThenSuccess, llmprovider.RetryPolicy{MaxAttempts: 4, BaseDelay: testRetryDelay})
+		got, err := GenerateText(ctx, p, "hello")
 		if err != nil {
 			t.Errorf("expected eventually successful, got %v", err)
 		}
@@ -76,11 +95,27 @@ func TestGenerateWithRetry(t *testing.T) {
 		}
 	})
 
-	t.Run("exhaust retries", func(t *testing.T) {
-		mFail := &mockFailProvider{failUntil: 5}
-		_, err := GenerateWithRetry(ctx, mFail, "hello", 2, testRetryDelay)
+	t.Run("exhaust attempts", func(t *testing.T) {
+		mFail := &mockFailProvider{failUntil: 5, failErr: fmt.Errorf("upstream gone: %w", llmprovider.ErrProviderUnavailable)}
+		p := llmprovider.WithRetry(mFail, llmprovider.RetryPolicy{MaxAttempts: 3, BaseDelay: testRetryDelay})
+		_, err := GenerateText(ctx, p, "hello")
 		if err == nil {
-			t.Error("expected error after retries exhausted, got nil")
+			t.Error("expected error after attempts exhausted, got nil")
+		}
+		if mFail.attempts != 3 {
+			t.Errorf("MaxAttempts=3 must mean exactly 3 tries, got %d", mFail.attempts)
+		}
+	})
+
+	t.Run("non-retryable error is not retried", func(t *testing.T) {
+		mFail := &mockFailProvider{failUntil: 5, failErr: fmt.Errorf("bad key: %w", llmprovider.ErrAuthFailure)}
+		p := llmprovider.WithRetry(mFail, llmprovider.RetryPolicy{MaxAttempts: 3, BaseDelay: testRetryDelay})
+		_, err := GenerateText(ctx, p, "hello")
+		if err == nil {
+			t.Error("expected auth error, got nil")
+		}
+		if mFail.attempts != 1 {
+			t.Errorf("auth failure must not be retried, got %d tries", mFail.attempts)
 		}
 	})
 }
@@ -88,37 +123,39 @@ func TestGenerateWithRetry(t *testing.T) {
 type mockFailProvider struct {
 	failUntil int
 	attempts  int
+	failErr   error
 	OnFail    func()
 }
 
-func (m *mockFailProvider) Name() string { return "fail" }
-func (m *mockFailProvider) Generate(ctx context.Context, prompt string) (string, error) {
+func (m *mockFailProvider) ID() llmprovider.ProviderID             { return "fail" }
+func (m *mockFailProvider) Capabilities() llmprovider.Capabilities { return llmprovider.Capabilities{} }
+func (m *mockFailProvider) Generate(_ context.Context, _ *llmprovider.Request) (*llmprovider.Response, error) {
 	m.attempts++
 	if m.attempts <= m.failUntil {
 		if m.OnFail != nil {
 			m.OnFail()
 		}
-		return "", fmt.Errorf("temporary failure")
+		return nil, m.failErr
 	}
-	return "eventual success", nil
+	return textResponse("eventual success"), nil
 }
 
-// The interface implementation is verified via the mock provider.
-
-func TestOpenAIDiscover(t *testing.T) {
-	p, _ := llmprovider.NewOpenAI("test-key", "gpt-4o")
-	if _, ok := any(p).(ModelDiscoverer); ok {
-		// Valid implementation
-	} else {
-		t.Error("OpenAI must implement ModelDiscoverer")
+func TestOpenAIListModels(t *testing.T) {
+	p, err := NewProvider("openai", "test-key", "gpt-4o")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, ok := p.(llmprovider.ModelLister); !ok {
+		t.Error("OpenAI must implement ModelLister")
 	}
 }
 
-func TestClaudeDiscover(t *testing.T) {
-	p, _ := llmprovider.NewClaude("test-key", "claude-test")
-	if _, ok := any(p).(ModelDiscoverer); ok {
-		// Valid implementation
-	} else {
-		t.Error("Claude must implement ModelDiscoverer")
+func TestClaudeListModels(t *testing.T) {
+	p, err := NewProvider("claude", "test-key", "claude-test")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, ok := p.(llmprovider.ModelLister); !ok {
+		t.Error("Claude must implement ModelLister")
 	}
 }

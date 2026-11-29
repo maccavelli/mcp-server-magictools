@@ -247,11 +247,21 @@ type IntelligenceEngine struct {
 	RetryDelay     int      `json:"retry_delay_seconds,omitempty,omitzero" mapstructure:"retry_delay_seconds" yaml:"retry_delay_seconds,omitempty"`
 	TimeoutSeconds int      `json:"timeout_seconds,omitempty,omitzero" mapstructure:"timeout_seconds" yaml:"timeout_seconds,omitempty"`
 
+	// Credential kind (MADR 0019): empty means api_key for back-compat.
+	// oauth keeps its session in the token store under the config dir, never
+	// here; vendor_cli reads VendorAuthPath on every request.
+	AuthKind       string `json:"auth_kind,omitempty,omitzero" mapstructure:"auth_kind" yaml:"auth_kind,omitempty"`
+	VendorAuthPath string `json:"vendor_auth_path,omitempty,omitzero" mapstructure:"vendor_auth_path" yaml:"vendor_auth_path,omitempty"`
+	Organization   string `json:"organization,omitempty,omitzero" mapstructure:"organization" yaml:"organization,omitempty"`
+	Workspace      string `json:"workspace,omitempty,omitzero" mapstructure:"workspace" yaml:"workspace,omitempty"`
+
 	// Thinking tier — INDEPENDENT provider, NO defaulting from fast tier
-	ThinkingProvider string `json:"thinking_provider,omitempty,omitzero" mapstructure:"thinking_provider" yaml:"thinking_provider,omitempty"`
-	ThinkingModel    string `json:"thinking_model,omitempty,omitzero" mapstructure:"thinking_model" yaml:"thinking_model,omitempty"`
-	ThinkingAPIKey   string `json:"thinking_api_key,omitempty,omitzero" mapstructure:"thinking_api_key" yaml:"thinking_api_key,omitempty"`
-	ThinkingAPIURL   string `json:"thinking_api_url,omitempty,omitzero" mapstructure:"thinking_api_url" yaml:"thinking_api_url,omitempty"`
+	ThinkingProvider       string `json:"thinking_provider,omitempty,omitzero" mapstructure:"thinking_provider" yaml:"thinking_provider,omitempty"`
+	ThinkingModel          string `json:"thinking_model,omitempty,omitzero" mapstructure:"thinking_model" yaml:"thinking_model,omitempty"`
+	ThinkingAPIKey         string `json:"thinking_api_key,omitempty,omitzero" mapstructure:"thinking_api_key" yaml:"thinking_api_key,omitempty"`
+	ThinkingAPIURL         string `json:"thinking_api_url,omitempty,omitzero" mapstructure:"thinking_api_url" yaml:"thinking_api_url,omitempty"`
+	ThinkingAuthKind       string `json:"thinking_auth_kind,omitempty,omitzero" mapstructure:"thinking_auth_kind" yaml:"thinking_auth_kind,omitempty"`
+	ThinkingVendorAuthPath string `json:"thinking_vendor_auth_path,omitempty,omitzero" mapstructure:"thinking_vendor_auth_path" yaml:"thinking_vendor_auth_path,omitempty"`
 
 	// Shared LLM Backplane controls
 	SharedLLMEnabled  bool `json:"shared_llm_enabled,omitempty,omitzero" mapstructure:"shared_llm_enabled" yaml:"shared_llm_enabled,omitempty"`

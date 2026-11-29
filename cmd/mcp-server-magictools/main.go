@@ -1578,10 +1578,10 @@ func (app *OrchestratorApp) executeBootSequence() {
 			slog.Info("               ORCHESTRATOR BOOT SUMMARY              ")
 			slog.Info("======================================================")
 
-			if app.cfg.Intelligence.Provider != "" && app.cfg.Intelligence.APIKey != "" {
+			if llm.FastTierConfigured(app.cfg.Intelligence.Provider, app.cfg.Intelligence.APIKey, app.cfg.Intelligence.AuthKind) {
 				slog.Info("Hydrator: ENABLED")
 			} else {
-				slog.Warn("Hydrator: DISABLED (missing provider or API key)")
+				slog.Warn("Hydrator: DISABLED (missing provider or credential)")
 			}
 
 			if vector.GetEngine() != nil && vector.GetEngine().VectorEnabled() {

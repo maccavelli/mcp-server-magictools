@@ -7,14 +7,15 @@ import (
 
 	"github.com/pterm/pterm"
 
-	"github.com/maccavelli/mcplib/wizard"
+	"github.com/maccavelli/go-llmprovider-sdk/wizard"
 )
 
 // ptermPrompter renders wizard.Prompter over pterm, so the canonical LLM
-// configuration flow in mcplib keeps this binary's existing look and feel.
+// configuration flow in go-llmprovider-sdk keeps this binary's existing look
+// and feel.
 //
-// mcplib deliberately does not depend on pterm: nine of its twelve consumers
-// are headless MCP servers that will never draw a menu. The rendering therefore
+// The SDK deliberately does not depend on pterm: most of its consumers are
+// headless MCP servers that will never draw a menu. The rendering therefore
 // lives here, beside the wizard that already uses it.
 type ptermPrompter struct{}
 
@@ -114,9 +115,9 @@ func (ptermPrompter) Input(prompt, def string) (string, error) {
 	return pterm.DefaultInteractiveTextInput.WithDefaultValue(def).Show(prompt)
 }
 
-// Secret delegates to mcplib's text prompter rather than using pterm's
+// Secret delegates to the SDK's text prompter rather than using pterm's
 // WithMask. pterm masks every rune uniformly, so a user pasting a key sees no
-// evidence it arrived and cannot tell which key it is; the mcplib
+// evidence it arrived and cannot tell which key it is; the SDK
 // implementation reveals a masked tail for exactly that reason.
 func (ptermPrompter) Secret(prompt string) (string, error) {
 	return wizard.NewTextPrompter().Secret(prompt)

@@ -3,18 +3,16 @@ package provider
 import (
 	"strings"
 	"testing"
-
-	"github.com/maccavelli/mcplib/llmprovider"
 )
 
 // TestCatalog_CoversEveryDescriptor is the drift guard. This catalog kept its
 // own copy of provider identity, which is how it came to omit Grok entirely and
 // to recommend gemini-2.0-flash after it was shut down. Every generative
-// provider mcplib registers must be offerable for both generative tiers.
+// provider the SDK registers must be offerable for both generative tiers.
 func TestCatalog_CoversEveryDescriptor(t *testing.T) {
-	descriptors := llmprovider.Descriptors()
+	descriptors := Registry().Descriptors()
 	if len(descriptors) == 0 {
-		t.Fatal("llmprovider.Descriptors() is empty")
+		t.Fatal("SDK registry has no descriptors")
 	}
 
 	for _, tier := range []Tier{TierFast, TierThinking} {
@@ -23,7 +21,7 @@ func TestCatalog_CoversEveryDescriptor(t *testing.T) {
 			offered[s.ID] = true
 		}
 		for _, d := range descriptors {
-			if !offered[d.ID] {
+			if !offered[string(d.ID)] {
 				t.Errorf("%s tier does not offer descriptor %q", tier, d.ID)
 			}
 		}
@@ -31,10 +29,10 @@ func TestCatalog_CoversEveryDescriptor(t *testing.T) {
 }
 
 // TestCatalog_DerivesIdentityFromDescriptors asserts the identity fields are
-// taken from mcplib rather than restated here, so they cannot drift.
+// taken from the SDK rather than restated here, so they cannot drift.
 func TestCatalog_DerivesIdentityFromDescriptors(t *testing.T) {
-	for _, d := range llmprovider.Descriptors() {
-		spec, ok := Get(d.ID)
+	for _, d := range Registry().Descriptors() {
+		spec, ok := Get(string(d.ID))
 		if !ok {
 			t.Errorf("no spec for descriptor %q", d.ID)
 			continue
@@ -84,7 +82,7 @@ func TestCatalog_NoShutDownModels(t *testing.T) {
 }
 
 // TestCatalog_VoyageStaysLocal guards the scope boundary: Voyage is an
-// embedding-only provider llmprovider does not model, so it must be offered for
+// embedding-only provider the SDK does not model, so it must be offered for
 // embeddings and never for a tier that runs a generation.
 func TestCatalog_VoyageStaysLocal(t *testing.T) {
 	spec, ok := Get(ProviderVoyage)
@@ -92,7 +90,7 @@ func TestCatalog_VoyageStaysLocal(t *testing.T) {
 		t.Fatal("Voyage missing from the catalog")
 	}
 	if spec.Fast || spec.Thinking {
-		t.Error("Voyage must not serve a generative tier: it has no llmprovider.Provider")
+		t.Error("Voyage must not serve a generative tier: it has no SDK Provider")
 	}
 	if !spec.Embedding {
 		t.Error("Voyage must serve the embedding tier")
@@ -100,7 +98,7 @@ func TestCatalog_VoyageStaysLocal(t *testing.T) {
 	if spec.Label == "" || spec.EnvVar == "" {
 		t.Error("Voyage has no descriptor, so its identity must be stated locally")
 	}
-	if _, ok := llmprovider.DescriptorFor(ProviderVoyage); ok {
+	if _, ok := DescriptorFor(ProviderVoyage); ok {
 		t.Error("Voyage now has a descriptor; move it off the local identity path")
 	}
 }

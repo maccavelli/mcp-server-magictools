@@ -4,8 +4,8 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/maccavelli/mcplib/llmprovider"
-	"github.com/maccavelli/mcplib/wizard"
+	"github.com/maccavelli/go-llmprovider-sdk/llmprovider/catalog"
+	"github.com/maccavelli/go-llmprovider-sdk/wizard"
 
 	"github.com/maccavelli/mcp-server-magictools/internal/provider"
 )
@@ -40,19 +40,19 @@ func TestOptionIndex_RejectsUnrecognised(t *testing.T) {
 }
 
 // TestConfigure_OffersEveryDescriptorPerTier is the drift guard. Each
-// generative tier's menu must be exactly the descriptors mcplib registers: this
-// wizard kept its own provider list, which is why Grok was never offered and
-// gemini-2.0-flash was recommended after it was shut down.
+// generative tier's menu must be exactly the descriptors the SDK registers:
+// this wizard kept its own provider list, which is why Grok was never offered
+// and gemini-2.0-flash was recommended after it was shut down.
 func TestConfigure_OffersEveryDescriptorPerTier(t *testing.T) {
-	descriptors := llmprovider.Descriptors()
+	descriptors := provider.Registry().Descriptors()
 	if len(descriptors) == 0 {
-		t.Fatal("llmprovider.Descriptors() is empty")
+		t.Fatal("SDK registry has no descriptors")
 	}
 
 	for _, tier := range []provider.Tier{provider.TierFast, provider.TierThinking} {
 		var ids []string
 		for _, spec := range provider.ForTier(tier) {
-			if _, ok := llmprovider.DescriptorFor(spec.ID); ok {
+			if _, ok := provider.DescriptorFor(spec.ID); ok {
 				ids = append(ids, spec.ID)
 			}
 		}
@@ -64,7 +64,7 @@ func TestConfigure_OffersEveryDescriptorPerTier(t *testing.T) {
 			offered[id] = true
 		}
 		for _, d := range descriptors {
-			if !offered[d.ID] {
+			if !offered[string(d.ID)] {
 				t.Errorf("%s tier menu omits %q", tier, d.ID)
 			}
 		}
@@ -72,7 +72,7 @@ func TestConfigure_OffersEveryDescriptorPerTier(t *testing.T) {
 }
 
 // TestConfigure_EmbeddingTierStaysLocal guards the scope boundary from PLAN
-// 0004 deviation D7: the embedding menu is MagicTools' own, because llmprovider
+// 0004 deviation D7: the embedding menu is MagicTools' own, because the SDK
 // has no embedding abstraction and Voyage therefore has no descriptor.
 func TestConfigure_EmbeddingTierStaysLocal(t *testing.T) {
 	var sawVoyage bool
@@ -86,12 +86,12 @@ func TestConfigure_EmbeddingTierStaysLocal(t *testing.T) {
 	}
 }
 
-// TestStaticModelsForProvider_ComesFromMcplib asserts the fallback catalog is
+// TestStaticModelsForProvider_ComesFromSDK asserts the fallback catalog is
 // no longer a local copy.
-func TestStaticModelsForProvider_ComesFromMcplib(t *testing.T) {
-	for _, d := range llmprovider.Descriptors() {
-		got := staticModelsForProvider(d.ID)
-		want := llmprovider.StaticModels(d.ID)
+func TestStaticModelsForProvider_ComesFromSDK(t *testing.T) {
+	for _, d := range provider.Registry().Descriptors() {
+		got := staticModelsForProvider(string(d.ID))
+		want := catalog.Static(d.ID)
 		if len(got) != len(want) {
 			t.Errorf("%s: got %d models, want %d", d.ID, len(got), len(want))
 			continue

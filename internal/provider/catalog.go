@@ -1,14 +1,30 @@
 // Package provider holds MagicTools' provider tier model: which providers may
-// serve which tier, and the embedding-specific data mcplib does not model.
+// serve which tier, and the embedding-specific data the SDK does not model.
 //
 // Provider identity — id, label, environment variable, locality, endpoint
-// support and the generative model catalog — is DERIVED from
-// llmprovider.Descriptors(). It used to be duplicated here, which is how this
-// catalog came to recommend gemini-2.0-flash after it was shut down and to omit
-// Grok entirely. See MADR 0004.
+// support and the generative model catalog — is DERIVED from the
+// go-llmprovider-sdk registry (providers.Default). It used to be duplicated
+// here, which is how this catalog came to recommend gemini-2.0-flash after it
+// was shut down and to omit Grok entirely. See MADR 0004 and MADR 0019.
 package provider
 
-import "github.com/maccavelli/mcplib/llmprovider"
+import (
+	"github.com/maccavelli/go-llmprovider-sdk/llmprovider"
+	"github.com/maccavelli/go-llmprovider-sdk/llmprovider/providers"
+)
+
+// registry is the process's provider registry, built once. Descriptors are
+// copies (Registry.Descriptor clones), so callers cannot corrupt it.
+var registry = providers.Default()
+
+// Registry exposes the process registry for consumers that construct
+// providers or run the wizard against the same provider set.
+func Registry() *llmprovider.Registry { return registry }
+
+// DescriptorFor returns the SDK descriptor for a provider id.
+func DescriptorFor(id string) (llmprovider.Descriptor, bool) {
+	return registry.Descriptor(llmprovider.ProviderID(id))
+}
 
 // Tier is a MagicTools concept: the same provider may serve different roles
 // with different models. llmprovider knows nothing about tiers.
@@ -21,22 +37,24 @@ const (
 	TierEmbedding Tier = "embedding"
 )
 
-// Canonical provider ids. The generative ones alias llmprovider's constants so
-// there is one spelling per provider across both modules.
+// Canonical provider ids. The generative ones alias the SDK's constants so
+// there is one spelling per provider across both modules. They stay untyped
+// string constants because config fields and YAML carry plain strings.
 const (
-	ProviderGemini      = llmprovider.ProviderGemini
-	ProviderClaude      = llmprovider.ProviderClaude
-	ProviderOpenAI      = llmprovider.ProviderOpenAI
-	ProviderGrok        = llmprovider.ProviderGrok
-	ProviderOpencodeZen = llmprovider.ProviderOpencodeZen
-	ProviderOpencodeGo  = llmprovider.ProviderOpencodeGo
-	ProviderHuggingFace = llmprovider.ProviderHuggingFace
-	ProviderKilo        = llmprovider.ProviderKilo
-	ProviderOllama      = llmprovider.ProviderOllama
+	ProviderGemini      = string(llmprovider.ProviderGemini)
+	ProviderClaude      = string(llmprovider.ProviderClaude)
+	ProviderOpenAI      = string(llmprovider.ProviderOpenAI)
+	ProviderGrok        = string(llmprovider.ProviderGrok)
+	ProviderOpencodeZen = string(llmprovider.ProviderOpencodeZen)
+	ProviderOpencodeGo  = string(llmprovider.ProviderOpencodeGo)
+	ProviderHuggingFace = string(llmprovider.ProviderHuggingFace)
+	ProviderKilo        = string(llmprovider.ProviderKilo)
+	ProviderTogether    = string(llmprovider.ProviderTogether)
+	ProviderOllama      = string(llmprovider.ProviderOllama)
 
-	// ProviderVoyage is embedding-only and has no llmprovider descriptor:
-	// llmprovider has no embedding abstraction, and adding one is its own
-	// decision record. It is therefore defined and described entirely here.
+	// ProviderVoyage is embedding-only and has no SDK descriptor: the SDK
+	// has no embedding abstraction, and adding one is its own decision
+	// record. It is therefore defined and described entirely here.
 	ProviderVoyage = "voyage"
 )
 
@@ -107,9 +125,10 @@ var tierSpecs = []struct {
 	{id: ProviderOpencodeGo, fast: true, thinking: true},
 	{id: ProviderHuggingFace, fast: true, thinking: true},
 	{id: ProviderKilo, fast: true, thinking: true},
+	{id: ProviderTogether, fast: true, thinking: true},
 	{
-		// Ollama serves every tier since mcplib v1.2.0 promoted it from a
-		// listing-only entry to a real Provider (MADR 0004 Phase 3).
+		// Ollama serves every tier: the SDK models it as a real keyless
+		// Provider (MADR 0004 Phase 3; MADR 0019 keyless gate).
 		id: ProviderOllama, fast: true, thinking: true, embedding: true,
 		embeddingModels: []string{
 			"granite-embedding:30m", "snowflake-arctic-embed:33m",
@@ -150,7 +169,7 @@ func specs() []ProviderSpec {
 			IsLocal:         t.isLocal,
 			SupportsBaseURL: t.supportsBaseURL,
 		}
-		if d, ok := llmprovider.DescriptorFor(t.id); ok {
+		if d, ok := DescriptorFor(t.id); ok {
 			s.Label = d.Label
 			s.EnvVar = d.EnvVar
 			s.IsLocal = d.IsLocal
@@ -205,9 +224,9 @@ func ForTier(tier Tier) []ProviderSpec {
 }
 
 // GenerativeModels returns the models to offer for a generative tier. They come
-// from mcplib's curated catalog, so a model retired there disappears here.
+// from the SDK's curated catalog, so a model retired there disappears here.
 func GenerativeModels(id string) []string {
-	d, ok := llmprovider.DescriptorFor(id)
+	d, ok := DescriptorFor(id)
 	if !ok {
 		return nil
 	}

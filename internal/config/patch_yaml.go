@@ -52,6 +52,10 @@ func applyPatchToAST(doc *yaml.Node, patch ConfigurationPatch) ([]string, error)
 		applyIntField(intelNode, "retry_count", f.RetryCount, &changedPaths)
 		applyIntField(intelNode, "retry_delay_seconds", f.RetryDelay, &changedPaths)
 		applyIntField(intelNode, "timeout_seconds", f.TimeoutSeconds, &changedPaths)
+		applyStringField(intelNode, "auth_kind", f.AuthKind, &changedPaths)
+		applyStringField(intelNode, "vendor_auth_path", f.VendorAuthPath, &changedPaths)
+		applyStringField(intelNode, "organization", f.Organization, &changedPaths)
+		applyStringField(intelNode, "workspace", f.Workspace, &changedPaths)
 
 		// Thinking Tier
 		t := patch.Thinking
@@ -60,6 +64,8 @@ func applyPatchToAST(doc *yaml.Node, patch ConfigurationPatch) ([]string, error)
 		applyStringField(intelNode, "thinking_api_key", t.ThinkingAPIKey, &changedPaths)
 		applyStringField(intelNode, "thinking_api_key_env", t.ThinkingAPIKeyEnv, &changedPaths)
 		applyStringField(intelNode, "thinking_api_url", t.ThinkingAPIURL, &changedPaths)
+		applyStringField(intelNode, "thinking_auth_kind", t.ThinkingAuthKind, &changedPaths)
+		applyStringField(intelNode, "thinking_vendor_auth_path", t.ThinkingVendorAuthPath, &changedPaths)
 
 		// Embedding Engine
 		e := patch.Embedding

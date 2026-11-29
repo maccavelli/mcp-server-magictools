@@ -13,11 +13,15 @@ import (
 	"github.com/spf13/cobra"
 	"golang.org/x/term"
 
+	"github.com/maccavelli/go-llmprovider-sdk/llmprovider"
+	"github.com/maccavelli/go-llmprovider-sdk/llmprovider/auth"
+	"github.com/maccavelli/go-llmprovider-sdk/llmprovider/catalog"
+	"github.com/maccavelli/go-llmprovider-sdk/wizard"
+
 	"github.com/maccavelli/mcp-server-magictools/internal/config"
+	"github.com/maccavelli/mcp-server-magictools/internal/llm"
 	"github.com/maccavelli/mcp-server-magictools/internal/provider"
-	"github.com/maccavelli/mcplib/llmprovider"
-	"github.com/maccavelli/mcplib/logging"
-	"github.com/maccavelli/mcplib/wizard"
+	"github.com/maccavelli/mcp-server-magictools/internal/redact"
 )
 
 // discoveryTimeout bounds a live model listing so an unreachable provider
@@ -88,9 +92,9 @@ func runConfigure(cmd *cobra.Command, args []string) error {
 		if len(choice) > 0 {
 			switch choice[:1] {
 			case "1":
-				configureFastTier(cfg, &stagedPatch.Fast)
+				configureFastTier(cmd.Context(), cfg, &stagedPatch.Fast)
 			case "2":
-				configureThinkingTier(cfg, &stagedPatch.Thinking)
+				configureThinkingTier(cmd.Context(), cfg, &stagedPatch.Thinking)
 			case "3":
 				configureEmbeddingEngine(cfg, &stagedPatch.Embedding)
 			case "4":
@@ -124,15 +128,16 @@ func runConfigure(cmd *cobra.Command, args []string) error {
 
 // --- Option 1 — Fast Tier LLM ---
 
-func configureFastTier(cfg *config.Config, patch *config.FastTierPatch) {
+func configureFastTier(ctx context.Context, cfg *config.Config, patch *config.FastTierPatch) {
 	pterm.DefaultSection.Println("Fast Tier LLM Configuration")
 
-	res, err := configureTier(provider.TierFast, wizard.Result{
-		Provider: cfg.Intelligence.Provider,
+	res, err := configureTier(ctx, provider.TierFast, wizard.Result{
+		Provider: llmprovider.ProviderID(cfg.Intelligence.Provider),
+		Kind:     wizardKind(cfg.Intelligence.AuthKind),
 		APIKey:   cfg.Intelligence.APIKey,
 		Model:    cfg.Intelligence.Model,
 		BaseURL:  cfg.Intelligence.APIURL,
-	}, true)
+	}, true, cfg.Paths.Dir)
 	if err != nil {
 		pterm.Warning.Printf("Fast Tier not configured: %v\n", err)
 		return
@@ -142,7 +147,7 @@ func configureFastTier(cfg *config.Config, patch *config.FastTierPatch) {
 	retryDelay := valOrDefault(cfg.Intelligence.RetryDelay, 5)
 	timeoutSecs := valOrDefault(cfg.Intelligence.TimeoutSeconds, 120)
 
-	cfg.Intelligence.Provider = res.Provider
+	cfg.Intelligence.Provider = string(res.Provider)
 	cfg.Intelligence.Model = res.Model
 	cfg.Intelligence.APIKey = res.APIKey
 	cfg.Intelligence.APIURL = res.BaseURL
@@ -150,8 +155,9 @@ func configureFastTier(cfg *config.Config, patch *config.FastTierPatch) {
 	cfg.Intelligence.RetryCount = retryCount
 	cfg.Intelligence.RetryDelay = retryDelay
 	cfg.Intelligence.TimeoutSeconds = timeoutSecs
+	applyFastCredential(cfg, res)
 
-	patch.Provider = config.Set(res.Provider)
+	patch.Provider = config.Set(string(res.Provider))
 	patch.Model = config.Set(res.Model)
 	patch.APIKey = config.Set(res.APIKey)
 	// Written unconditionally: an empty endpoint must clear one left by a
@@ -161,14 +167,75 @@ func configureFastTier(cfg *config.Config, patch *config.FastTierPatch) {
 	patch.RetryCount = config.Set(retryCount)
 	patch.RetryDelay = config.Set(retryDelay)
 	patch.TimeoutSeconds = config.Set(timeoutSecs)
+	patchFastCredential(patch, res)
 
 	pterm.Success.Println("Fast Tier staged!")
 	printTierSummary(res)
 }
 
+// wizardKind maps the persisted auth kind to the wizard's credential kind.
+func wizardKind(authKind string) wizard.CredentialKind {
+	switch authKind {
+	case llm.AuthKindOAuth:
+		return wizard.CredOAuth
+	case llm.AuthKindVendorCLI:
+		return wizard.CredVendorCLI
+	default:
+		return wizard.CredAPIKey
+	}
+}
+
+// applyFastCredential persists the wizard result's credential kind in
+// memory. An OAuth result holds no tokens (the session is in the store); a
+// vendor-CLI result names the CLI's auth file; a key result clears both.
+func applyFastCredential(cfg *config.Config, res wizard.Result) {
+	switch res.Kind {
+	case wizard.CredOAuth:
+		cfg.Intelligence.AuthKind = llm.AuthKindOAuth
+		cfg.Intelligence.APIKey = ""
+		cfg.Intelligence.VendorAuthPath = ""
+	case wizard.CredVendorCLI:
+		cfg.Intelligence.AuthKind = llm.AuthKindVendorCLI
+		cfg.Intelligence.APIKey = ""
+		cfg.Intelligence.VendorAuthPath = res.VendorAuthPath
+	default:
+		cfg.Intelligence.AuthKind = ""
+		cfg.Intelligence.VendorAuthPath = ""
+	}
+	cfg.Intelligence.Organization = res.Organization
+	cfg.Intelligence.Workspace = res.Workspace
+}
+
+// patchFastCredential stages the same credential-kind fields for the store.
+func patchFastCredential(patch *config.FastTierPatch, res wizard.Result) {
+	switch res.Kind {
+	case wizard.CredOAuth:
+		patch.AuthKind = config.Set(llm.AuthKindOAuth)
+		patch.APIKey = config.Remove[string]()
+		patch.VendorAuthPath = config.Remove[string]()
+	case wizard.CredVendorCLI:
+		patch.AuthKind = config.Set(llm.AuthKindVendorCLI)
+		patch.APIKey = config.Remove[string]()
+		patch.VendorAuthPath = config.Set(res.VendorAuthPath)
+	default:
+		patch.AuthKind = config.Remove[string]()
+		patch.VendorAuthPath = config.Remove[string]()
+	}
+	if res.Organization != "" {
+		patch.Organization = config.Set(res.Organization)
+	} else {
+		patch.Organization = config.Remove[string]()
+	}
+	if res.Workspace != "" {
+		patch.Workspace = config.Set(res.Workspace)
+	} else {
+		patch.Workspace = config.Remove[string]()
+	}
+}
+
 // --- Option 2 — Thinking Tier LLM ---
 
-func configureThinkingTier(cfg *config.Config, patch *config.ThinkingTierPatch) {
+func configureThinkingTier(ctx context.Context, cfg *config.Config, patch *config.ThinkingTierPatch) {
 	pterm.DefaultSection.Println("Thinking Tier LLM Configuration")
 	pterm.Info.Println("The Thinking Tier provides a dedicated model for deep reasoning tasks\n(Socratic analysis, complex code review). If not configured, the Fast\nTier model handles all requests.")
 
@@ -184,36 +251,63 @@ func configureThinkingTier(cfg *config.Config, patch *config.ThinkingTierPatch) 
 		cfg.Intelligence.ThinkingModel = ""
 		cfg.Intelligence.ThinkingAPIKey = ""
 		cfg.Intelligence.ThinkingAPIURL = ""
+		cfg.Intelligence.ThinkingAuthKind = ""
+		cfg.Intelligence.ThinkingVendorAuthPath = ""
 
 		patch.ThinkingProvider = config.Remove[string]()
 		patch.ThinkingModel = config.Remove[string]()
 		patch.ThinkingAPIKey = config.Remove[string]()
 		patch.ThinkingAPIURL = config.Remove[string]()
+		patch.ThinkingAuthKind = config.Remove[string]()
+		patch.ThinkingVendorAuthPath = config.Remove[string]()
 
 		pterm.Success.Println("Thinking Tier staged for removal.")
 		return
 	}
 
-	res, err := configureTier(provider.TierThinking, wizard.Result{
-		Provider: cfg.Intelligence.ThinkingProvider,
+	res, err := configureTier(ctx, provider.TierThinking, wizard.Result{
+		Provider: llmprovider.ProviderID(cfg.Intelligence.ThinkingProvider),
+		Kind:     wizardKind(cfg.Intelligence.ThinkingAuthKind),
 		APIKey:   cfg.Intelligence.ThinkingAPIKey,
 		Model:    cfg.Intelligence.ThinkingModel,
 		BaseURL:  cfg.Intelligence.ThinkingAPIURL,
-	}, false)
+	}, false, cfg.Paths.Dir)
 	if err != nil {
 		pterm.Warning.Printf("Thinking Tier not configured: %v\n", err)
 		return
 	}
 
-	cfg.Intelligence.ThinkingProvider = res.Provider
+	cfg.Intelligence.ThinkingProvider = string(res.Provider)
 	cfg.Intelligence.ThinkingModel = res.Model
 	cfg.Intelligence.ThinkingAPIKey = res.APIKey
 	cfg.Intelligence.ThinkingAPIURL = res.BaseURL
 
-	patch.ThinkingProvider = config.Set(res.Provider)
+	patch.ThinkingProvider = config.Set(string(res.Provider))
 	patch.ThinkingModel = config.Set(res.Model)
 	patch.ThinkingAPIKey = config.Set(res.APIKey)
 	patch.ThinkingAPIURL = config.Set(res.BaseURL)
+
+	switch res.Kind {
+	case wizard.CredOAuth:
+		cfg.Intelligence.ThinkingAuthKind = llm.AuthKindOAuth
+		cfg.Intelligence.ThinkingAPIKey = ""
+		cfg.Intelligence.ThinkingVendorAuthPath = ""
+		patch.ThinkingAuthKind = config.Set(llm.AuthKindOAuth)
+		patch.ThinkingAPIKey = config.Remove[string]()
+		patch.ThinkingVendorAuthPath = config.Remove[string]()
+	case wizard.CredVendorCLI:
+		cfg.Intelligence.ThinkingAuthKind = llm.AuthKindVendorCLI
+		cfg.Intelligence.ThinkingAPIKey = ""
+		cfg.Intelligence.ThinkingVendorAuthPath = res.VendorAuthPath
+		patch.ThinkingAuthKind = config.Set(llm.AuthKindVendorCLI)
+		patch.ThinkingAPIKey = config.Remove[string]()
+		patch.ThinkingVendorAuthPath = config.Set(res.VendorAuthPath)
+	default:
+		cfg.Intelligence.ThinkingAuthKind = ""
+		cfg.Intelligence.ThinkingVendorAuthPath = ""
+		patch.ThinkingAuthKind = config.Remove[string]()
+		patch.ThinkingVendorAuthPath = config.Remove[string]()
+	}
 
 	pterm.Success.Println("Thinking Tier staged!")
 	printTierSummary(res)
@@ -435,7 +529,7 @@ func showCurrentConfig(cfg *config.Config) {
 	if cfg.Intelligence.Provider != "" {
 		fmt.Printf("  Provider:  %s\n", cfg.Intelligence.Provider)
 		fmt.Printf("  Model:     %s\n", cfg.Intelligence.Model)
-		fmt.Printf("  API Key:   %s\n", logging.MaskSecret(cfg.Intelligence.APIKey))
+		fmt.Printf("  API Key:   %s\n", redact.MaskSecret(cfg.Intelligence.APIKey))
 		if cfg.Intelligence.APIURL != "" {
 			fmt.Printf("  Endpoint:  %s\n", cfg.Intelligence.APIURL)
 		}
@@ -450,7 +544,7 @@ func showCurrentConfig(cfg *config.Config) {
 	if cfg.Intelligence.ThinkingProvider != "" {
 		fmt.Printf("  Provider:  %s\n", cfg.Intelligence.ThinkingProvider)
 		fmt.Printf("  Model:     %s\n", cfg.Intelligence.ThinkingModel)
-		fmt.Printf("  API Key:   %s\n", logging.MaskSecret(cfg.Intelligence.ThinkingAPIKey))
+		fmt.Printf("  API Key:   %s\n", redact.MaskSecret(cfg.Intelligence.ThinkingAPIKey))
 		if cfg.Intelligence.ThinkingAPIURL != "" {
 			fmt.Printf("  Endpoint:  %s\n", cfg.Intelligence.ThinkingAPIURL)
 		}
@@ -464,7 +558,7 @@ func showCurrentConfig(cfg *config.Config) {
 		fmt.Printf("  Model:          %s\n", cfg.Intelligence.EmbeddingModel)
 		fmt.Printf("  Dimensions:     %d\n", cfg.Intelligence.EmbeddingDimensionality)
 		fmt.Printf("  Vector Enabled: %v\n", cfg.Intelligence.VectorEnabled)
-		fmt.Printf("  API Key:        %s\n", logging.MaskSecret(cfg.Intelligence.EmbeddingAPIKey))
+		fmt.Printf("  API Key:        %s\n", redact.MaskSecret(cfg.Intelligence.EmbeddingAPIKey))
 	} else {
 		fmt.Println("  (not configured)")
 	}
@@ -481,26 +575,41 @@ func showCurrentConfig(cfg *config.Config) {
 
 // ===== Shared Helpers =====
 
-// configureTier runs the canonical wizard restricted to the providers that may
-// serve one tier. The restriction is a plain id list computed here, so mcplib
-// never learns what a tier is.
+// configureTier runs the canonical SDK wizard restricted to the providers
+// that may serve one tier. The restriction is a plain id list computed here,
+// so the SDK never learns what a tier is.
 //
-// Only providers with an llmprovider descriptor are offered: a tier that runs a
+// Only providers with an SDK descriptor are offered: a tier that runs a
 // generation needs a Provider, and Voyage — embedding-only — has none.
-func configureTier(tier provider.Tier, existing wizard.Result, needFallbacks bool) (wizard.Result, error) {
-	var ids []string
+func configureTier(ctx context.Context, tier provider.Tier, existing wizard.Result, needFallbacks bool, configDir string) (wizard.Result, error) {
+	var ids []llmprovider.ProviderID
 	for _, spec := range provider.ForTier(tier) {
-		if _, ok := llmprovider.DescriptorFor(spec.ID); ok {
-			ids = append(ids, spec.ID)
+		if _, ok := provider.DescriptorFor(spec.ID); ok {
+			ids = append(ids, llmprovider.ProviderID(spec.ID))
 		}
 	}
-	return wizard.ConfigureLLM(context.Background(), ptermPrompter{}, wizard.Options{
+	store, err := llm.NewTokenStore(configDir)
+	if err != nil {
+		return wizard.Result{}, fmt.Errorf("open token store: %w", err)
+	}
+	profile := catalog.ProfileUtility
+	if tier == provider.TierThinking {
+		profile = catalog.ProfileCapable
+	}
+	return wizard.ConfigureLLM(ctx, ptermPrompter{}, wizard.Options{
+		Registry:      provider.Registry(),
 		Providers:     ids,
 		Existing:      existing,
 		AllowEnv:      true,
+		LookupEnv:     os.Getenv,
 		Discover:      true,
 		DiscoverLimit: discoveryTimeout,
 		NeedFallbacks: needFallbacks,
+		ModelLimit:    catalog.MaxListed,
+		Profile:       profile,
+		TokenStore:    store,
+		AgentName:     "magictools",
+		Identity:      auth.Identity{Name: "magictools", Version: Version},
 	})
 }
 
@@ -523,7 +632,7 @@ func promptTierAPIKey(spec provider.ProviderSpec, existingKey string) string {
 	if spec.EnvVar != "" {
 		if envVal := os.Getenv(spec.EnvVar); envVal != "" {
 			use, err := p.Confirm(
-				fmt.Sprintf("Use %s from the environment (%s)?", spec.EnvVar, logging.MaskSecret(envVal)), true)
+				fmt.Sprintf("Use %s from the environment (%s)?", spec.EnvVar, redact.MaskSecret(envVal)), true)
 			if err == nil && use {
 				return envVal
 			}
@@ -531,7 +640,7 @@ func promptTierAPIKey(spec provider.ProviderSpec, existingKey string) string {
 	}
 	if existingKey != "" {
 		keep, err := p.Confirm(
-			fmt.Sprintf("Keep the existing key (%s)?", logging.MaskSecret(existingKey)), true)
+			fmt.Sprintf("Keep the existing key (%s)?", redact.MaskSecret(existingKey)), true)
 		if err == nil && keep {
 			return existingKey
 		}
@@ -546,7 +655,7 @@ func promptTierAPIKey(spec provider.ProviderSpec, existingKey string) string {
 // reuseTierKey offers a credential already configured for another tier.
 func reuseTierKey(spec provider.ProviderSpec, tierName, key string) string {
 	reuse, err := ptermPrompter{}.Confirm(
-		fmt.Sprintf("Reuse the %s %s key (%s)?", tierName, spec.Label, logging.MaskSecret(key)), true)
+		fmt.Sprintf("Reuse the %s %s key (%s)?", tierName, spec.Label, redact.MaskSecret(key)), true)
 	if err != nil {
 		return ""
 	}
@@ -562,7 +671,7 @@ func reuseTierKey(spec provider.ProviderSpec, tierName, key string) string {
 func promptEndpoint(spec provider.ProviderSpec, existing string) string {
 	def := existing
 	if def == "" {
-		if d, ok := llmprovider.DescriptorFor(spec.ID); ok {
+		if d, ok := provider.DescriptorFor(spec.ID); ok {
 			def = d.DefaultBaseURL
 		}
 	}
@@ -576,7 +685,7 @@ func promptEndpoint(spec provider.ProviderSpec, existing string) string {
 	}
 
 	pterm.Info.Printf("Validating connectivity to %s...\n", apiURL)
-	if err := llmprovider.ValidateOllamaURL(context.Background(), apiURL); err != nil {
+	if err := catalog.ValidateOllamaURLWith(context.Background(), apiURL); err != nil {
 		pterm.Warning.Printf("Could not reach %s: %v\n", apiURL, err)
 		pterm.Info.Println("Continuing anyway — you can update the endpoint later.")
 	} else {
@@ -585,23 +694,8 @@ func promptEndpoint(spec provider.ProviderSpec, existing string) string {
 	return apiURL
 }
 
-func choiceToProvider(choice string) string {
-	switch choice {
-	case "1":
-		return "gemini"
-	case "2":
-		return "claude"
-	case "3":
-		return "openai"
-	case "4":
-		return "ollama"
-	default:
-		return ""
-	}
-}
-
 // staticModelsForProvider returns the curated generative catalog for a provider.
-// It comes from mcplib now, so a model retired there — gemini-2.0-flash was
+// It comes from the SDK now, so a model retired there — gemini-2.0-flash was
 // recommended here for months after it was shut down — cannot survive locally.
 func staticModelsForProvider(providerID string) []string {
 	return provider.GenerativeModels(providerID)

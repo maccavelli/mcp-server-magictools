@@ -11,7 +11,7 @@ import (
 
 	"github.com/dgraph-io/badger/v4"
 
-	"github.com/maccavelli/mcplib/llmprovider"
+	"github.com/maccavelli/go-llmprovider-sdk/llmprovider"
 
 	"github.com/maccavelli/mcp-server-magictools/internal/config"
 	"github.com/maccavelli/mcp-server-magictools/internal/db"
@@ -35,7 +35,7 @@ func RunSweep(ctx context.Context, store *db.Store, cfg *config.Config, provider
 		return false
 	}
 
-	llmAvailable := cfg.Intelligence.Provider != "" && cfg.Intelligence.APIKey != ""
+	llmAvailable := llm.FastTierConfigured(cfg.Intelligence.Provider, cfg.Intelligence.APIKey, cfg.Intelligence.AuthKind)
 	if !llmAvailable {
 		return runVectorBackfillSweep(ctx, store, cfg)
 	}
@@ -359,13 +359,24 @@ func probeLLMAvailability(ctx context.Context, cfg *config.Config) error {
 	probeCtx, cancel := context.WithTimeout(ctx, 15*time.Second)
 	defer cancel()
 
-	p, err := llmprovider.NewProvider(cfg.Intelligence.Provider, cfg.Intelligence.APIKey, cfg.Intelligence.Model)
+	p, err := llm.NewTierProvider(probeCtx, llm.Credential{
+		Kind:           cfg.Intelligence.AuthKind,
+		APIKey:         cfg.Intelligence.APIKey,
+		VendorAuthPath: cfg.Intelligence.VendorAuthPath,
+	}, llm.TierOptions{
+		ProviderID:   cfg.Intelligence.Provider,
+		Model:        cfg.Intelligence.Model,
+		BaseURL:      cfg.Intelligence.APIURL,
+		Organization: cfg.Intelligence.Organization,
+		Workspace:    cfg.Intelligence.Workspace,
+		ConfigDir:    cfg.Paths.Dir,
+	})
 	if err != nil {
 		return fmt.Errorf("provider initialization failed: %w", err)
 	}
 
 	// Lightweight probe: request a single-token response
-	_, err = p.Generate(probeCtx, "Respond with exactly: OK")
+	_, err = llm.GenerateText(probeCtx, p, "Respond with exactly: OK")
 	if err != nil {
 		return fmt.Errorf("LLM probe failed: %w", err)
 	}
@@ -375,7 +386,7 @@ func probeLLMAvailability(ctx context.Context, cfg *config.Config) error {
 // initProviders pre-initializes LLM providers for the model cascade.
 // Providers are created once per sweep and reused across all tools.
 // When pool is non-nil, uses the pool's rate-limited provider for isolation.
-func initProviders(_ context.Context, cfg *config.Config, pool *llm.Pool) map[string]llm.Provider {
+func initProviders(ctx context.Context, cfg *config.Config, pool *llm.Pool) map[string]llm.Provider {
 	if pool != nil {
 		return map[string]llm.Provider{
 			cfg.Intelligence.Model: pool.NewRateLimitedProvider(),
@@ -385,13 +396,35 @@ func initProviders(_ context.Context, cfg *config.Config, pool *llm.Pool) map[st
 	models := append([]string{cfg.Intelligence.Model}, cfg.Intelligence.FallbackModels...)
 	providers := make(map[string]llm.Provider, len(models))
 
+	retryCount := max(cfg.Intelligence.RetryCount, 1)
+	retryDelay := time.Duration(cfg.Intelligence.RetryDelay) * time.Second
+	if retryDelay <= 0 {
+		retryDelay = 5 * time.Second
+	}
+
 	for _, model := range models {
-		p, err := llmprovider.NewProvider(cfg.Intelligence.Provider, cfg.Intelligence.APIKey, model)
+		p, err := llm.NewTierProvider(ctx, llm.Credential{
+			Kind:           cfg.Intelligence.AuthKind,
+			APIKey:         cfg.Intelligence.APIKey,
+			VendorAuthPath: cfg.Intelligence.VendorAuthPath,
+		}, llm.TierOptions{
+			ProviderID:   cfg.Intelligence.Provider,
+			Model:        model,
+			BaseURL:      cfg.Intelligence.APIURL,
+			Organization: cfg.Intelligence.Organization,
+			Workspace:    cfg.Intelligence.Workspace,
+			ConfigDir:    cfg.Paths.Dir,
+		})
 		if err != nil {
 			slog.Warn("model init failed", "component", hydratorComponent, "model", model, "error", err)
 			continue
 		}
-		providers[model] = p
+		// Retry is the SDK's wrapper: MaxAttempts counts the first try, so
+		// the configured retry count becomes retryCount+1 attempts.
+		providers[model] = llmprovider.WithRetry(p, llmprovider.RetryPolicy{
+			MaxAttempts: retryCount + 1,
+			BaseDelay:   retryDelay,
+		})
 	}
 	return providers
 }
@@ -439,17 +472,10 @@ Do not use markdown blocks, just return the raw JSON object string.`
 	}
 	fullPrompt := prompt + "\n\nSCHEMA:\n" + string(schemaBytes)
 
-	// 🔄 MODEL CASCADE: Try primary model first, then fallbacks
+	// 🔄 MODEL CASCADE: Try primary model first, then fallbacks. Retry is
+	// already wrapped around each provider (initProviders or the pool's
+	// construction), so the call here is a plain generate.
 	modelsToTry := append([]string{cfg.Intelligence.Model}, cfg.Intelligence.FallbackModels...)
-
-	retryCount := cfg.Intelligence.RetryCount
-	if retryCount <= 0 {
-		retryCount = 2
-	}
-	retryDelay := time.Duration(cfg.Intelligence.RetryDelay) * time.Second
-	if retryDelay <= 0 {
-		retryDelay = 5 * time.Second
-	}
 
 	var lastErr error
 	for _, model := range modelsToTry {
@@ -459,7 +485,7 @@ Do not use markdown blocks, just return the raw JSON object string.`
 			continue
 		}
 
-		rawText, err := llm.GenerateWithRetry(ctx, p, fullPrompt, retryCount, retryDelay)
+		rawText, err := llm.GenerateText(ctx, p, fullPrompt)
 		if err != nil {
 			slog.Warn("model generation failed, trying next", "component", hydratorComponent, "model", model, "error", err)
 			lastErr = err

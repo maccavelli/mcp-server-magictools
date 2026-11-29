@@ -8,24 +8,28 @@ import (
 	"testing"
 	"time"
 
-	"github.com/maccavelli/mcplib/llmprovider"
+	"github.com/maccavelli/go-llmprovider-sdk/llmprovider"
 )
 
-func TestGenerateWithRetry_Cancel(t *testing.T) {
+func TestWithRetry_Cancel(t *testing.T) {
 	ctx, cancel := context.WithCancel(context.Background())
 
-	// mock server returning error to force loop
-	ts := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		w.WriteHeader(500)
+	// mock server returning a retryable error to force the retry loop
+	ts := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		w.WriteHeader(http.StatusServiceUnavailable)
 	}))
 	defer ts.Close()
 
-	p, _ := llmprovider.NewClaude("key", "model", llmprovider.WithBaseURL(ts.URL))
+	p, err := NewProvider("claude", "key", "model", llmprovider.WithBaseURL(ts.URL))
+	if err != nil {
+		t.Fatal(err)
+	}
+	wrapped := llmprovider.WithRetry(p, llmprovider.RetryPolicy{MaxAttempts: 3, BaseDelay: 10 * time.Millisecond})
 
-	// cancel immediately to hit the ctx timeout in the select block
+	// cancel immediately so the retry wait hits ctx.Done()
 	cancel()
 
-	_, err := GenerateWithRetry(ctx, p, "say hello", 1, 10*time.Millisecond)
+	_, err = GenerateText(ctx, wrapped, "say hello")
 	if err == nil || !errors.Is(err, context.Canceled) {
 		t.Errorf("expected context canceled, got %v", err)
 	}

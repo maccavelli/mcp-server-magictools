@@ -13,6 +13,7 @@ import (
 
 	"github.com/maccavelli/mcp-server-magictools/internal/config"
 	"github.com/maccavelli/mcp-server-magictools/internal/db"
+	"github.com/maccavelli/mcp-server-magictools/internal/llm"
 	"github.com/maccavelli/mcp-server-magictools/internal/logging"
 	"github.com/maccavelli/mcp-server-magictools/internal/util"
 	"github.com/maccavelli/mcplib"
@@ -322,7 +323,7 @@ func (m *WarmRegistry) scheduleStaleToolPurge(ctx context.Context, server string
 }
 
 func (m *WarmRegistry) scheduleSemanticHydration(ctx context.Context, server string, records []*db.ToolRecord, schemas map[string]map[string]any) {
-	llmConfigured := m.Config.Intelligence.Provider != "" && m.Config.Intelligence.APIKey != ""
+	llmConfigured := llm.FastTierConfigured(m.Config.Intelligence.Provider, m.Config.Intelligence.APIKey, m.Config.Intelligence.AuthKind)
 	go func(c context.Context, recs []*db.ToolRecord, schemaMap map[string]map[string]any) {
 		defer func() {
 			if r := recover(); r != nil {
