@@ -179,3 +179,25 @@ are byte-identical to the old, so rollback has no artifact drift.
   `git diff --check` clean. grep proves zero remaining
   `json.MarshalIndent(` call sites outside the helper's doc comment.
 * Exit gate met.
+
+### J2 — proxy.go to jsonv2/jsontext (2026-11-29)
+
+* `proxy.go`: goccy import replaced by `encoding/json/v2` +
+  `encoding/json/jsontext`; fallback Unmarshal/Marshal and
+  OutboundFilter on strict jsonv2 (no tolerance options); stdin
+  reader is `jsontext.NewDecoder(os.Stdin)` + `ReadValue`, with the
+  returned bytes copied before relay (ReadValue's buffer is only
+  valid until the next read). Fast path untouched. The comment
+  block's literal `\u2014` escape became a real em dash.
+* `go mod tidy`: goccy gone from go.mod and go.sum (grep zero).
+* Added `proxy_jsonv2_test.go`: DuplicateNamesRejected,
+  InvalidUTF8Rejected, DuplicateIDNoSilentRewrite, IDRoundTrip
+  (numeric/string/large-int), CRLFTolerated.
+* Deviation D1: the large-int round-trip test initially expected the
+  decimal string; probed reality is `%v` formats the float64 as
+  `9.007199254740992e+15` under **both** v1 and v2 (verified with a
+  v1 probe). The test pins the actual, unchanged behavior and says
+  so; the MADR fact table's precision-loss row stands.
+* Verification: `go test -count=1` and `-race` green for cmd;
+  `go vet` clean; `make lint` 0 issues; `git diff --check` clean.
+* Exit gate met.

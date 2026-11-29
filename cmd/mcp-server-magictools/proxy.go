@@ -4,6 +4,8 @@ package main
 import (
 	"bytes"
 	"context"
+	"encoding/json/jsontext"
+	jsonv2 "encoding/json/v2"
 	"errors"
 	"fmt"
 	"io"
@@ -19,7 +21,6 @@ import (
 	"syscall"
 	"time"
 
-	"github.com/goccy/go-json"
 	"github.com/spf13/cobra"
 
 	"github.com/maccavelli/mcp-server-magictools/internal/ipc"
@@ -218,14 +219,18 @@ func InboundMapping(clientID string, reqBytes []byte) ([]byte, error) {
 
 	// Fallback: full parse for edge cases (nested objects, unusual formatting,
 	// or when "jsonrpc" keyword is absent/after "id" in the byte stream).
+	// Record 0023: strict jsonv2 — duplicate names and invalid UTF-8 are
+	// errors here, never silently resolved. On a duplicate-id frame the
+	// fast path above rewrote the first occurrence; this fallback refuses
+	// the frame instead of disagreeing about which id to rewrite.
 	var payload map[string]any
-	if err := json.Unmarshal(reqBytes, &payload); err != nil {
+	if err := jsonv2.Unmarshal(reqBytes, &payload); err != nil {
 		return nil, err
 	}
 	if idVal, ok := payload["id"]; ok {
 		payload["id"] = fmt.Sprintf("%s::%v", clientID, idVal)
 	}
-	return json.Marshal(payload)
+	return jsonv2.Marshal(payload)
 }
 
 // OutboundFilter is the central reader loop filter for outbound JSON-RPC messages.
@@ -235,7 +240,10 @@ func OutboundFilter(resBytes []byte, ledger *ProxyLedger) error {
 	telemetry.StdioMux.OutboundMessages.Add(1)
 
 	var payload map[string]any
-	if err := json.Unmarshal(resBytes, &payload); err != nil {
+	// Record 0023: strict jsonv2 defaults — duplicate names and invalid
+	// UTF-8 error through this path (telemetry, truncated-raw log,
+	// caller cancel/restart) instead of v1's silent mutation.
+	if err := jsonv2.Unmarshal(resBytes, &payload); err != nil {
 		telemetry.StdioMux.UnmarshalErrors.Add(1)
 		// HARD-39: Log truncated SSE data for diagnosis instead of silent drop.
 		prefix := string(resBytes)
@@ -266,8 +274,8 @@ func OutboundFilter(resBytes []byte, ledger *ProxyLedger) error {
 				payload["id"] = originalID
 			}
 
-			// BUG-5: Check json.Marshal error instead of silently discarding.
-			restoredBytes, marshalErr := json.Marshal(payload)
+			// BUG-5: Check the marshal error instead of silently discarding.
+			restoredBytes, marshalErr := jsonv2.Marshal(payload)
 			if marshalErr != nil {
 				telemetry.StdioMux.JSONMarshalErrors.Add(1)
 				slog.Error("proxy: outbound filter marshal failed",
@@ -401,13 +409,14 @@ type stdioProxy struct {
 }
 
 func (p *stdioProxy) run(ctx context.Context) error {
-	// Parse inbound JSON-RPC messages from stdin using json.Decoder (bufio.Reader backed).
+	// Parse inbound JSON-RPC messages from stdin using jsontext.Decoder.
 	// Transport context: the go-sdk Streamable HTTP transport sends newline-delimited JSON
-	// over stdin (one JSON object per line). json.Decoder reads raw bytes via bufio.Reader,
-	// which does NOT strip \r characters \u2014 however RFC 8259 defines \r (CR) as valid JSON
-	// whitespace, so json.Decoder is inherently CRLF-tolerant even if Windows ConPTY injects
+	// over stdin (one JSON object per line). jsontext.Decoder reads raw bytes via bufio.Reader,
+	// which does NOT strip \r characters — however RFC 8259 defines \r (CR) as valid JSON
+	// whitespace, so the decoder is inherently CRLF-tolerant even if Windows ConPTY injects
 	// extra CR bytes between JSON objects. No explicit CR-stripping pass is required here.
-	dec := json.NewDecoder(os.Stdin)
+	// Record 0023: strict defaults — malformed frames error, never mutate.
+	dec := jsontext.NewDecoder(os.Stdin)
 
 	// Start the central reader loop for this proxy instance
 	clientID := "local-ide"
@@ -432,8 +441,10 @@ func (p *stdioProxy) run(ctx context.Context) error {
 	}()
 
 	for {
-		var msg json.RawMessage
-		if err := dec.Decode(&msg); err != nil {
+		// ReadValue's bytes are only valid until the next read; copy before
+		// the frame is relayed or retained (record 0023).
+		val, err := dec.ReadValue()
+		if err != nil {
 			if errors.Is(err, io.EOF) {
 				// Phase C: Ledger Purging on EOF
 				p.ledger.PurgeClient(clientID)
@@ -441,6 +452,7 @@ func (p *stdioProxy) run(ctx context.Context) error {
 			}
 			return fmt.Errorf("stdin decode error: %w", err)
 		}
+		msg := append([]byte(nil), val...)
 		// TEL-1: Count inbound messages from IDE stdin.
 		telemetry.StdioMux.InboundMessages.Add(1)
 
