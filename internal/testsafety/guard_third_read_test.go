@@ -1,5 +1,7 @@
 package testsafety
 
+import "maps"
+
 import "testing"
 
 // Fixtures for the reviewer's third read: rule E2a (the gate's shut branch and Signal's refusal) and rule E2b (the
@@ -28,9 +30,7 @@ const (
 
 func scopeTree(extra map[string]string) map[string]string {
 	files := map[string]string{tblPkg + "table.go": scopeTable, tblPkg + "signal_unix.go": scopeSignal, tblPkg + "start_linux.go": scopeStart}
-	for k, v := range extra {
-		files[k] = v
-	}
+	maps.Copy(files, extra)
 	return files
 }
 

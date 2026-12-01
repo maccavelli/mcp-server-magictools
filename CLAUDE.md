@@ -26,7 +26,20 @@ No test of this module can enumerate or signal a real process other than a child
 - **Never run a built binary of this module there**: not `make run`, not `serve`, not `go run`, not a bare run. Its
   default database path is the live service's, and start-up's pid-file cleanup sends SIGTERM, then SIGKILL, to the pid
   recorded there without checking what it is, until that cleanup's own record adds the check.
-- Never start, stop, signal or call the running service, or any process you did not start.
+- Never start, stop or signal the running service, or any process you did not start.
+
+**Permitted: calling the running service through its MCP tools.** An agent may call the `align_tools` and
+`call_proxy` tools of the live magictools MCP server to reach the downstream servers behind its backplane (for
+example a web search). Calling a tool over MCP does not start, stop or signal anything. Rules for these calls:
+
+- Call `align_tools` with `full_schema=true` first, and build `call_proxy` arguments from the schema it returns for
+  that URN. Do not guess argument names or types.
+- Pass the URN exactly as `align_tools` reports it (for example `ddg-search:search_web`).
+- Other magictools tools (`reload_servers`, `wake_servers`, `sync_servers`, `update_config`, `execute_pipeline`) change
+  the service's state or configuration, so they are not covered by this permission; use them only when the owner
+  asks for that call by name.
+- The downstream servers' tools may reach the network or write state of their own; read the schema and description
+  before calling.
 
 Detail: [docs/guides/testing-and-process-safety.md](docs/guides/testing-and-process-safety.md).
 

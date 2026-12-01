@@ -12,7 +12,7 @@ import (
 // This file compiles against the code of P4a step 4 too, where it fails: that is the seen-failing of the product rule.
 
 func newFakeProcessTableForHazard(t *testing.T) *fakeProcessTable {
-	self := SelfInfo{ProcInfo: ProcInfo{PID: 100, PPID: 99, Start: 1}}
+	self := SelfInfo{PID: 100, PPID: 99, Start: 1}
 	return newFakeProcessTable(t, self,
 		fakeProc{info: ProcInfo{PID: 500, PPID: 1, Start: 5000}, env: []string{"PATH=/bin"}, dies: SigTerm},
 		fakeProc{info: ProcInfo{PID: 501, PPID: 500, Start: 5010},

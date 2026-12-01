@@ -218,7 +218,7 @@ func (c *fakeClock) sleptFor() time.Duration {
 // TestSeamFakeTableRefusesUnknownAndStale pins the fake's own contract: a signal to a pid it does not hold, or with a
 // start token that no longer matches, is refused and recorded, and nothing is "sent".
 func TestSeamFakeTableRefusesUnknownAndStale(t *testing.T) {
-	self := SelfInfo{ProcInfo: ProcInfo{PID: 100, PPID: 99, Start: 1}}
+	self := SelfInfo{PID: 100, PPID: 99, Start: 1}
 	fake := newFakeProcessTable(t, self, fakeProc{info: ProcInfo{PID: 200, PPID: 1, Start: 7}, dies: SigTerm})
 	if err := fake.Signal(ProcInfo{PID: 201, Start: 7}, SigTerm); err == nil {
 		t.Fatal("a signal to an unknown pid was not refused")

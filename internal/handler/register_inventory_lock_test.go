@@ -26,9 +26,7 @@ func TestRegisterWhileConfigReloads(t *testing.T) {
 
 	stop := make(chan struct{})
 	var writer sync.WaitGroup
-	writer.Add(1)
-	go func() {
-		defer writer.Done()
+	writer.Go(func() {
 		for {
 			select {
 			case <-stop:
@@ -37,7 +35,7 @@ func TestRegisterWhileConfigReloads(t *testing.T) {
 			}
 			h.OnConfigReloaded(h.Config)
 		}
-	}()
+	})
 	for range 20 {
 		s := mcp.NewServer(&mcp.Implementation{Name: "t", Version: "0"}, nil)
 		h.Register(s)

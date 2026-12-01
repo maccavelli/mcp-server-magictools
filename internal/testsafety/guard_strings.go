@@ -3,6 +3,7 @@ package testsafety
 import (
 	"go/ast"
 	"go/token"
+	"slices"
 	"strings"
 	"unicode"
 )
@@ -185,11 +186,9 @@ func scanShell(s string, at token.Pos, add func(string, token.Pos)) {
 		if !isPs(tok) {
 			continue
 		}
-		for _, arg := range toks[i+1:] {
-			if psEnvFlag(arg) {
-				add(primPsEnviron, at)
-				return
-			}
+		if slices.ContainsFunc(toks[i+1:], psEnvFlag) {
+			add(primPsEnviron, at)
+			return
 		}
 	}
 }

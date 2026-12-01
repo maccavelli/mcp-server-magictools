@@ -86,7 +86,7 @@ func TestSeamRowC_RestartReapsPredecessorOrphans(t *testing.T) {
 // orphan is re-parented. The old walk spared every such process (F2); the new rule reaps this lineage's orphan and
 // still leaves another lineage's alone.
 func TestSeamRowD_AdoptedByPidOneUnderAServiceManager(t *testing.T) {
-	self := SelfInfo{ProcInfo: ProcInfo{PID: 100, PPID: 1, Start: 1}}
+	self := SelfInfo{PID: 100, PPID: 1, Start: 1}
 	m, fake, _ := newFakeProcessTableRegistry(t, self, func(mine Owner) []fakeProc {
 		return []fakeProc{
 			stamped(960, 1, Owner{Lineage: mine.Lineage, PID: 969, Start: 9690}),
@@ -199,7 +199,7 @@ func TestSeamRowJ_OwnChildNotProvablyDetachedIsKept(t *testing.T) {
 // process, are never reaped. (Found by the plant "S1: descendants not excluded", which survived the fake tables whose
 // self row had an unknown parent.)
 func TestSeamOwnLiveChildrenUnderAServiceManagerKept(t *testing.T) {
-	self := SelfInfo{ProcInfo: ProcInfo{PID: 100, PPID: 1, Start: 1}}
+	self := SelfInfo{PID: 100, PPID: 1, Start: 1}
 	m, fake, _ := newFakeProcessTableRegistry(t, self, func(mine Owner) []fakeProc {
 		return []fakeProc{
 			{info: self.ProcInfo, env: []string{"PATH=/bin"}},
@@ -217,7 +217,7 @@ func TestSeamOwnLiveChildrenUnderAServiceManagerKept(t *testing.T) {
 // check (Recommended)". Old-stamped processes, adopted by pid 1 under a service manager, with the server's name: S1
 // and S2 leave every one alone.
 func TestSeamRulingOldStampedNeverTouched(t *testing.T) {
-	self := SelfInfo{ProcInfo: ProcInfo{PID: 100, PPID: 1, Start: 1}}
+	self := SelfInfo{PID: 100, PPID: 1, Start: 1}
 	m, fake, _ := newFakeProcessTableRegistry(t, self, func(Owner) []fakeProc {
 		return []fakeProc{oldStamped(1100, 1, nameStamp("recall")), oldStamped(1101, 1100, nameStamp("recall")),
 			oldStamped(1102, 1)}
@@ -302,7 +302,7 @@ func TestSeamPidFileNamingPidOneNeverHarvested(t *testing.T) {
 // pid 1 and stamped with a dead owner of this lineage (a stale value inherited across a restart). It is managed, so it
 // is not reaped.
 func TestSeamManagedChildWithDeadOwnerStampKept(t *testing.T) {
-	self := SelfInfo{ProcInfo: ProcInfo{PID: 100, PPID: 1, Start: 1}}
+	self := SelfInfo{PID: 100, PPID: 1, Start: 1}
 	m, fake, _ := newFakeProcessTableRegistry(t, self, func(mine Owner) []fakeProc {
 		return []fakeProc{stamped(1370, 1, Owner{Lineage: mine.Lineage, PID: 1379, Start: 13790}, nameStamp("recall"))}
 	})
@@ -316,7 +316,7 @@ func TestSeamManagedChildWithDeadOwnerStampKept(t *testing.T) {
 // token differs), it is dead, so the orphan is reaped; matching the owner by pid alone would keep it as "this
 // process's child, not provably detached".
 func TestSeamPredecessorWithThisPidOrphanUnknownLinkReaped(t *testing.T) {
-	self := SelfInfo{ProcInfo: ProcInfo{PID: 100, PPID: 1, Start: 1}}
+	self := SelfInfo{PID: 100, PPID: 1, Start: 1}
 	m, fake, _ := newFakeProcessTableRegistry(t, self, func(mine Owner) []fakeProc {
 		return []fakeProc{
 			{info: self.ProcInfo, env: []string{"PATH=/bin"}},
@@ -331,7 +331,7 @@ func TestSeamPredecessorWithThisPidOrphanUnknownLinkReaped(t *testing.T) {
 // TestSeamOwnerPidOneIsNotAnOwner (the review's A14, N1): a stamp naming pid 1 as its owner is not attributable, so
 // it is never reaped or harvested, even though pid 1 is alive with another start token.
 func TestSeamOwnerPidOneIsNotAnOwner(t *testing.T) {
-	self := SelfInfo{ProcInfo: ProcInfo{PID: 100, PPID: 1, Start: 1}}
+	self := SelfInfo{PID: 100, PPID: 1, Start: 1}
 	m, fake, _ := newFakeProcessTableRegistry(t, self, func(mine Owner) []fakeProc {
 		return []fakeProc{
 			{info: ProcInfo{PID: 1, PPID: 0, Start: 7}, env: []string{"PATH=/bin"}},

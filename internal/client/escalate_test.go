@@ -11,7 +11,7 @@ import (
 func escalateFixture(t *testing.T, dies Sig) (*fakeProcessTable, *fakeClock, ProcInfo) {
 	t.Helper()
 	target := ProcInfo{PID: 300, PPID: 1, Start: 42}
-	self := SelfInfo{ProcInfo: ProcInfo{PID: 100, PPID: 99, Start: 1}}
+	self := SelfInfo{PID: 100, PPID: 99, Start: 1}
 	return newFakeProcessTable(t, self, fakeProc{info: target, dies: dies}), newFakeClock(), target
 }
 

@@ -102,8 +102,8 @@ func TestProxyIsRingBufferTarget(t *testing.T) {
 
 func TestProxyExtractDiagnosticSizes(t *testing.T) {
 	res := &mcp.CallToolResult{
-		Meta: map[string]interface{}{
-			"_diagnostics": map[string]interface{}{
+		Meta: map[string]any{
+			"_diagnostics": map[string]any{
 				"raw_bytes":  int64(100),
 				"post_bytes": int64(50),
 			},

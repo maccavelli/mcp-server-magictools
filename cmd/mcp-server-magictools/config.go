@@ -417,7 +417,7 @@ func configureEmbeddingEngine(cfg *config.Config, patch *config.EmbeddingPatch) 
 	}
 
 	dims := dimsMap[selectedDisplay]
-	actualModel := strings.Split(selectedDisplay, " ")[0]
+	actualModel, _, _ := strings.Cut(selectedDisplay, " ")
 
 	if dims == 0 {
 		dimOptions := []string{"384", "512", "768", "1024", "1536"}

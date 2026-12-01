@@ -63,6 +63,9 @@ This tree holds three kinds of document:
 | 0022 | PLAN | [0022-PLAN-bubble-the-delegated-lifecycle-conformance-test.md](decisions/0022-PLAN-bubble-the-delegated-lifecycle-conformance-test.md) | implemented |
 | 0023 | MADR | [0023-MADR-adopt-encoding-json-v2-and-jsontext-withindent.md](decisions/0023-MADR-adopt-encoding-json-v2-and-jsontext-withindent.md) | accepted |
 | 0023 | PLAN | [0023-PLAN-adopt-encoding-json-v2-and-jsontext-withindent.md](decisions/0023-PLAN-adopt-encoding-json-v2-and-jsontext-withindent.md) | implemented |
+| 0024 | MADR | [0024-MADR-add-llm-setup-and-rename-thinking-keys-to-reasoning.md](decisions/0024-MADR-add-llm-setup-and-rename-thinking-keys-to-reasoning.md) | proposed |
+| 0024 | PLAN | [0024-PLAN-add-llm-setup-and-rename-thinking-keys-to-reasoning.md](decisions/0024-PLAN-add-llm-setup-and-rename-thinking-keys-to-reasoning.md) | proposed |
+| 0025 | MADR | [0025-MADR-make-observability-truthful-and-wire-or-retire-dead-metrics.md](decisions/0025-MADR-make-observability-truthful-and-wire-or-retire-dead-metrics.md) | proposed |
 
 ## I want to…
 

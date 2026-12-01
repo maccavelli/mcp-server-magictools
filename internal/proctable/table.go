@@ -81,7 +81,7 @@ func (t *osProcessTable) Self() (client.SelfInfo, error) {
 		return client.SelfInfo{}, fmt.Errorf("proctable: own start token: %w", err)
 	}
 	return client.SelfInfo{
-		ProcInfo:  client.ProcInfo{PID: pid, PPID: safePID(os.Getppid()), Start: tok},
+		PID: pid, PPID: safePID(os.Getppid()), Start: tok,
 		Namespace: pidNamespace(),
 	}, nil
 }

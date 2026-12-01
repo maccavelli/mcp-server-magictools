@@ -25,7 +25,7 @@ func TestExtraManagerMethods(t *testing.T) {
 
 	cfg := &config.Config{}
 	wr := NewWarmRegistry(tempDir, store, cfg)
-	self := SelfInfo{ProcInfo: ProcInfo{PID: 100, PPID: 99, Start: 1}}
+	self := SelfInfo{PID: 100, PPID: 99, Start: 1}
 	fake := newFakeProcessTable(t, self)
 	if err := wr.AttachProcessTable(fake, tempDir); err != nil {
 		t.Fatal(err)

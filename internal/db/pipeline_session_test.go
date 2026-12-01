@@ -95,14 +95,14 @@ func TestPipelineSessionStore_ClaimRace(t *testing.T) {
 
 	const rounds = 200
 	const racers = 32
-	for round := 0; round < rounds; round++ {
+	for round := range rounds {
 		id := fmt.Sprintf("ep-race-%d", round)
 		if err := ps.CreatePlanned(ctx, plannedSession(id)); err != nil {
 			t.Fatal(err)
 		}
 		var winners atomic.Int32
 		var wg sync.WaitGroup
-		for i := 0; i < racers; i++ {
+		for i := range racers {
 			wg.Add(1)
 			go func(n int) {
 				defer wg.Done()
@@ -123,7 +123,7 @@ func TestPipelineSessionStore_ContinueRejectRace(t *testing.T) {
 	ctx := context.Background()
 
 	const rounds = 200
-	for round := 0; round < rounds; round++ {
+	for round := range rounds {
 		id := fmt.Sprintf("ep-cr-%d", round)
 		if err := ps.CreatePlanned(ctx, plannedSession(id)); err != nil {
 			t.Fatal(err)
@@ -242,7 +242,7 @@ func TestPipelineSessionStore_CapEvictsOldest(t *testing.T) {
 	_, ps, _ := newSessionStore(t)
 	ctx := context.Background()
 
-	for i := 0; i < PipelineSessionCap; i++ {
+	for i := range PipelineSessionCap {
 		rec := plannedSession(fmt.Sprintf("ep-cap-%02d", i))
 		rec.CreatedAt = time.Now().Add(time.Duration(i) * time.Second).Unix()
 		if err := ps.CreatePlanned(ctx, rec); err != nil {

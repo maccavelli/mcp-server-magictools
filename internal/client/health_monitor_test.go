@@ -43,7 +43,7 @@ func throwawayHome(t *testing.T) {
 // constant is left alone; the monitor stops when its context is cancelled; no panic.
 func TestHealthMonitor_Lifecycle(t *testing.T) {
 	throwawayHome(t)
-	self := SelfInfo{ProcInfo: ProcInfo{PID: 100, PPID: 99, Start: 1}}
+	self := SelfInfo{PID: 100, PPID: 99, Start: 1}
 	fake := newFakeProcessTable(t, self, fakeProc{info: ProcInfo{PID: 200, PPID: 1, Start: 2000},
 		env: []string{"PATH=/bin", EnvManaged + "=" + EnvManagedValue}, dies: SigTerm})
 	m := &WarmRegistry{

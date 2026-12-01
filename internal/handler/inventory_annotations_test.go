@@ -15,30 +15,31 @@ type d1AnnotationRow struct {
 	openWorld   bool
 }
 
-func boolPtr(b bool) *bool { return &b }
+//go:fix inline
+func boolPtr(b bool) *bool { return new(b) }
 
 // d1Annotations mirrors the MADR's D1 table exactly. The MADR is the source;
 // a handler behaviour change that falsifies a row updates both in one commit.
 func d1Annotations() map[string]d1AnnotationRow {
 	return map[string]d1AnnotationRow{
-		"sync_servers":              {false, boolPtr(false), boolPtr(true), false},
-		"wake_servers":              {false, boolPtr(false), boolPtr(true), false},
-		"reload_servers":            {false, boolPtr(true), boolPtr(true), false},
+		"sync_servers":              {false, new(false), new(true), false},
+		"wake_servers":              {false, new(false), new(true), false},
+		"reload_servers":            {false, new(true), new(true), false},
 		"get_internal_logs":         {true, nil, nil, false},
 		"get_session_stats":         {true, nil, nil, false},
-		"get_health_report":         {false, boolPtr(false), boolPtr(true), false},
+		"get_health_report":         {false, new(false), new(true), false},
 		"analyze_system_logs":       {true, nil, nil, false},
-		"align_tools":               {false, boolPtr(true), boolPtr(false), true},
-		"call_proxy":                {false, boolPtr(true), boolPtr(false), true},
-		"update_config":             {false, boolPtr(false), boolPtr(true), false},
+		"align_tools":               {false, new(true), new(false), true},
+		"call_proxy":                {false, new(true), new(false), true},
+		"update_config":             {false, new(false), new(true), false},
 		"self_check":                {true, nil, nil, false},
 		"list_tools":                {true, nil, nil, false},
-		"semantic_similarity":       {false, boolPtr(false), boolPtr(true), false},
+		"semantic_similarity":       {false, new(false), new(true), false},
 		"query_compliance":          {true, nil, nil, false},
-		"execute_pipeline":          {false, boolPtr(true), boolPtr(false), true},
+		"execute_pipeline":          {false, new(true), new(false), true},
 		"validate_pipeline_step":    {true, nil, nil, false},
 		"cross_server_quality_gate": {true, nil, nil, false},
-		"generate_audit_report":     {false, boolPtr(false), boolPtr(true), false},
+		"generate_audit_report":     {false, new(false), new(true), false},
 	}
 }
 

@@ -461,7 +461,7 @@ func lsRowL17(t *testing.T, e *lsEnv) {
 	// Exactly one recovery record, and it is an error record: a recovered panic must not be demoted to a warning,
 	// and must not be logged twice.
 	var recovery []string
-	for _, line := range strings.Split(out, "\n") {
+	for line := range strings.SplitSeq(out, "\n") {
 		if strings.Contains(line, "PANIC RECOVERY during tools/list") {
 			recovery = append(recovery, line)
 		}
@@ -638,24 +638,20 @@ func TestListToolsFallbackWhileConfigReloads(t *testing.T) {
 		return nil, nil // nothing usable from the base layer: take the fallback
 	})
 	var wg sync.WaitGroup
-	wg.Add(1)
-	go func() {
-		defer wg.Done()
+	wg.Go(func() {
 		for range 50 {
 			e.h.OnConfigReloaded(e.h.Config)
 		}
-	}()
+	})
 	for range 4 {
-		wg.Add(1)
-		go func() {
-			defer wg.Done()
+		wg.Go(func() {
 			for range 50 {
 				if _, err := mw(context.Background(), "tools/list", nil); err != nil {
 					t.Errorf("tools/list failed: %v", err)
 					return
 				}
 			}
-		}()
+		})
 	}
 	wg.Wait()
 }

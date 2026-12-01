@@ -7,7 +7,7 @@ import "testing"
 // that server runs in this instance, and reaped once it is gone. "Running": the registry holds the server's name and
 // the pid it recorded for it is, in the same snapshot, a direct child of this process.
 
-func launchdSelfWithRow() SelfInfo { return SelfInfo{ProcInfo: ProcInfo{PID: 100, PPID: 1, Start: 1}} }
+func launchdSelfWithRow() SelfInfo { return SelfInfo{PID: 100, PPID: 1, Start: 1} }
 
 // helperTable builds this process's row, the server "recall" (pid 1320, its direct child, unless serverAlive is
 // false), a subreaper (pid 1330), and two helpers stamped by this process with the name nameOfHelper: one adopted by

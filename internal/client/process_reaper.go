@@ -45,7 +45,7 @@ func parentsOf(procs []ProcInfo) map[int32]int32 {
 func isLegitimateDescendant(pid int32, parents map[int32]int32, activePIDs map[int32]bool, myPid int32, myPpid int32) bool {
 	visited := make(map[int32]bool, 8)
 	currPid := pid
-	for depth := 0; depth < maxParentWalkDepth; depth++ {
+	for range maxParentWalkDepth {
 		if currPid == myPid || currPid == myPpid || activePIDs[currPid] {
 			return true
 		}
@@ -128,13 +128,11 @@ func (m *WarmRegistry) PruneOrphans() {
 // reapAsync escalates one orphan in the background, as killPIDGroup's
 // escalation goroutine did; reapWG lets tests wait for it.
 func (m *WarmRegistry) reapAsync(t ProcessTable, p ProcInfo) {
-	m.reapWG.Add(1)
-	go func() {
-		defer m.reapWG.Done()
+	m.reapWG.Go(func() {
 		if _, err := Escalate(t, m.clk(), p, escalateGrace, escalatePoll); err != nil {
 			slog.Debug("lifecycle: orphan kill failed", "pid", p.PID, "error", err)
 		}
-	}()
+	})
 }
 
 // enforceSingleInstance ensures only one process of this instance runs for a given server name, by harvesting any

@@ -8,7 +8,7 @@ import (
 // AttachProcessTable over the fake table: no process is read or signalled.
 
 func TestSeamAttachProcessTableBindsOwnerAndLineage(t *testing.T) {
-	self := SelfInfo{ProcInfo: ProcInfo{PID: 4321, PPID: 1, Start: 777}, Namespace: "pid:[1]"}
+	self := SelfInfo{PID: 4321, PPID: 1, Start: 777, Namespace: "pid:[1]"}
 	fake := newFakeProcessTable(t, self)
 	dir := t.TempDir()
 	m := &WarmRegistry{}
@@ -39,7 +39,7 @@ func TestSeamAttachProcessTableBindsOwnerAndLineage(t *testing.T) {
 }
 
 func TestSeamAttachProcessTableRefusesBadInputs(t *testing.T) {
-	self := SelfInfo{ProcInfo: ProcInfo{PID: 4321, PPID: 1, Start: 777}}
+	self := SelfInfo{PID: 4321, PPID: 1, Start: 777}
 	m := &WarmRegistry{}
 	if err := m.AttachProcessTable(nil, t.TempDir()); err == nil {
 		t.Fatal("a nil table was accepted")
@@ -52,7 +52,7 @@ func TestSeamAttachProcessTableRefusesBadInputs(t *testing.T) {
 	if err := m.AttachProcessTable(broken, t.TempDir()); err == nil {
 		t.Fatal("a table that cannot describe this process was accepted")
 	}
-	noToken := newFakeProcessTable(t, SelfInfo{ProcInfo: ProcInfo{PID: 4321, PPID: 1}})
+	noToken := newFakeProcessTable(t, SelfInfo{PID: 4321, PPID: 1})
 	if err := m.AttachProcessTable(noToken, t.TempDir()); err == nil {
 		t.Fatal("a table with no start token for this process was accepted")
 	}

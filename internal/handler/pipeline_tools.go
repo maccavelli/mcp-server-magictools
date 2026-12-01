@@ -4,6 +4,7 @@ import (
 	"context"
 	"fmt"
 	"log/slog"
+	"slices"
 	"sort"
 	"strings"
 
@@ -174,16 +175,16 @@ func topologicalSort(stages []PipelineStep, pipelineTools []*db.ToolRecord) ([]P
 		}
 	}
 
-	for i := len(orderedNames) - 1; i >= 0; i-- {
-		urn := orderedNames[i]
+	for _, urn := range slices.Backward(orderedNames) {
+
 		if inDegree[urn] == 0 && state[urn] == 0 {
 			dfs(urn)
 		}
 	}
 
 	// Sweep disjoint components actively.
-	for i := len(orderedNames) - 1; i >= 0; i-- {
-		urn := orderedNames[i]
+	for _, urn := range slices.Backward(orderedNames) {
+
 		if state[urn] == 0 {
 			dfs(urn)
 		}
@@ -592,8 +593,8 @@ func smartCap(stages []PipelineStep, maxTools int) []PipelineStep {
 
 		// Remove the LAST unprotected member of the most over-represented role
 		// (last = lowest priority since stages are sorted by score descending).
-		for i := len(stages) - 1; i >= 0; i-- {
-			if stages[i].Role != trimRole || protected[i] {
+		for i, stage := range slices.Backward(stages) {
+			if stage.Role != trimRole || protected[i] {
 				continue
 			}
 			stages = append(stages[:i], stages[i+1:]...)

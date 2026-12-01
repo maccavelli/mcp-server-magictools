@@ -9,6 +9,8 @@
 package provider
 
 import (
+	"maps"
+
 	"github.com/maccavelli/go-llmprovider-sdk/llmprovider"
 	"github.com/maccavelli/go-llmprovider-sdk/llmprovider/providers"
 )
@@ -182,9 +184,7 @@ func specs() []ProviderSpec {
 		}
 		if len(t.dimensions) > 0 {
 			s.Dimensions = make(map[string]int, len(t.dimensions))
-			for k, v := range t.dimensions {
-				s.Dimensions[k] = v
-			}
+			maps.Copy(s.Dimensions, t.dimensions)
 		}
 		out = append(out, s)
 	}

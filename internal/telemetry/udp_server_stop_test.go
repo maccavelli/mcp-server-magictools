@@ -67,14 +67,12 @@ func TestUDPServerStopIsIdempotent(t *testing.T) {
 		closedOnReturn := make([]bool, callers)
 		var wg sync.WaitGroup
 		for i := range callers {
-			wg.Add(1)
-			go func() {
-				defer wg.Done()
+			wg.Go(func() {
 				<-start
 				panics[i] = stopCatching(s)
 				// A caller that returns must be able to rely on Stop having finished, whoever ran it.
 				closedOnReturn[i] = isClosed(s.cancelChan)
-			}()
+			})
 		}
 		close(start)
 		wg.Wait()

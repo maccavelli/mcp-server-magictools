@@ -64,7 +64,7 @@ func TestSeamSpawnEnvironmentCarriesTheOwner(t *testing.T) {
 	t.Setenv(EnvManaged, "true")
 	t.Setenv(EnvServerName, "parent-server")
 
-	self := SelfInfo{ProcInfo: ProcInfo{PID: 4321, PPID: 1, Start: 99}}
+	self := SelfInfo{PID: 4321, PPID: 1, Start: 99}
 	fake := newFakeProcessTable(t, self)
 	m := &WarmRegistry{Config: &config.Config{}}
 	if err := m.AttachProcessTable(fake, t.TempDir()); err != nil {

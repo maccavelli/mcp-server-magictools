@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"log/slog"
 	"path/filepath"
+	"slices"
 	"strings"
 )
 
@@ -109,7 +110,7 @@ func cleanPlannerOutput(raw string, sessionID, target string) string {
 		}
 
 		// Extract heading (first line of the section).
-		heading := strings.SplitN(part, "\n", 2)[0]
+		heading, _, _ := strings.Cut(part, "\n")
 		body := ""
 		if _, after, ok := strings.Cut(part, "\n"); ok {
 			body = after
@@ -155,9 +156,9 @@ func extractSocraticVerdict(results []stepResult, stages []PipelineStep) *socrat
 
 	// Scan for the aporia output (last SYNTHESIZER step with output).
 	var apoOutput string
-	for i := len(results) - 1; i >= 0; i-- {
-		if synthURNs[results[i].URN] && results[i].Output != "" {
-			apoOutput = results[i].Output
+	for _, result := range slices.Backward(results) {
+		if synthURNs[result.URN] && result.Output != "" {
+			apoOutput = result.Output
 			break
 		}
 	}

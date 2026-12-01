@@ -18,7 +18,7 @@ import (
 func TestStore_CloseWhileStoreGoroutinesStart(t *testing.T) {
 	_ = captureLogs(t) // the callers log every refusal after Close; keep the test output readable
 	const iterations = 100
-	for it := 0; it < iterations; it++ {
+	for it := range iterations {
 		s, _ := openForCloseTest(t)
 		rc := NewResponseCache()
 		rc.SetStore(s)
@@ -29,9 +29,7 @@ func TestStore_CloseWhileStoreGoroutinesStart(t *testing.T) {
 			starters []string
 		)
 		start := func(name string, f func(i int)) {
-			wg.Add(1)
-			go func() {
-				defer wg.Done()
+			wg.Go(func() {
 				defer func() {
 					if r := recover(); r != nil {
 						mu.Lock()
@@ -47,7 +45,7 @@ func TestStore_CloseWhileStoreGoroutinesStart(t *testing.T) {
 					}
 					f(i)
 				}
-			}()
+			})
 		}
 		start("RecordSynergy", func(i int) { s.RecordSynergy(fmt.Sprintf("h%d", i%32), i%2 == 0) })
 		start("ResponseCache.Set", func(i int) { rc.Set(fmt.Sprintf("k%d", i%32), &mcp.CallToolResult{}, time.Hour) })

@@ -85,10 +85,7 @@ func TestResolveGoBinary(t *testing.T) {
 		home := t.TempDir()
 		shorter := touchSDK(t, home, "go1.27", 0o755)
 		longer := touchSDK(t, home, "go1.27.0", 0o755)
-		want := shorter
-		if longer < shorter {
-			want = longer
-		}
+		want := min(longer, shorter)
 		if got := resolveGoBinary("", home, nil); got != want {
 			t.Fatalf("got %s, want %s", got, want)
 		}

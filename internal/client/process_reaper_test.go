@@ -51,7 +51,7 @@ func TestReportSubServerFailure(t *testing.T) {
 // stale children of the server "self": this process is never asked to be signalled (the fake fails the test if it
 // is), the exclusion is honoured, and the candidate is harvested, which shows the enforcement ran.
 func TestEnforceSingleInstanceSkipsSelf(t *testing.T) {
-	self := SelfInfo{ProcInfo: ProcInfo{PID: 100, PPID: 99, Start: 1}}
+	self := SelfInfo{PID: 100, PPID: 99, Start: 1}
 	m, fake, _ := newFakeProcessTableRegistry(t, self, func(mine Owner) []fakeProc {
 		gone := Owner{Lineage: mine.Lineage, PID: 9999, Start: 1}
 		return []fakeProc{
@@ -187,9 +187,9 @@ func TestParentWalkPerformsNoSyscalls(t *testing.T) {
 // Snapshot calls on a table of ten thousand processes, and no real process is
 // enumerated or signalled.
 func TestPruneOrphansEnumeratesExactlyOnce(t *testing.T) {
-	self := SelfInfo{ProcInfo: ProcInfo{PID: 100, PPID: 99, Start: 1}}
+	self := SelfInfo{PID: 100, PPID: 99, Start: 1}
 	procs := make([]fakeProc, 0, 10000)
-	for i := int32(0); i < 10000; i++ {
+	for i := range int32(10000) {
 		procs = append(procs, fakeProc{info: ProcInfo{PID: 1000 + i, PPID: 1, Start: uint64(i) + 5}, env: []string{"PATH=/bin"}})
 	}
 	fake := newFakeProcessTable(t, self, procs...)

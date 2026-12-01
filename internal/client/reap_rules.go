@@ -142,7 +142,7 @@ func ownerDead(o Owner, procs map[int32]ProcInfo) bool {
 func detached(r ProcInfo, parents map[int32]int32) bool {
 	visited := make(map[int32]bool, 8)
 	cur := r.PID
-	for depth := 0; depth < maxParentWalkDepth; depth++ {
+	for range maxParentWalkDepth {
 		if visited[cur] {
 			return false
 		}

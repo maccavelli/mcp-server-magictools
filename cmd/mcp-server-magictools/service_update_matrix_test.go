@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"os"
+	"slices"
 	"testing"
 
 	"github.com/maccavelli/go-selfupdate-lib/selfupdate"
@@ -190,12 +191,7 @@ func sameStrings(got, want []string) bool {
 }
 
 func containsString(got []string, want string) bool {
-	for _, g := range got {
-		if g == want {
-			return true
-		}
-	}
-	return false
+	return slices.Contains(got, want)
 }
 
 func containsInOrder(got, want []string) bool {

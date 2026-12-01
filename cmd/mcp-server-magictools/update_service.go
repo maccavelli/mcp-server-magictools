@@ -208,7 +208,7 @@ func serviceDefinitionTargets(target string) (bool, error) {
 	if err == nil {
 		target = resolved
 	}
-	for _, line := range strings.Split(string(data), "\n") {
+	for line := range strings.SplitSeq(string(data), "\n") {
 		line = strings.TrimSpace(line)
 		if !strings.HasPrefix(line, "ExecStart=") {
 			continue

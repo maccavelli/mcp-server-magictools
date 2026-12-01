@@ -12,7 +12,7 @@ import (
 // The reaper and the single-instance enforcer over the fake process table (0010, P4a step 4, rules of P4b step 7).
 // The walk-through table of the MADR's D4 is in reap_rules_test.go; these are the flows around it.
 
-func seamSelf() SelfInfo { return SelfInfo{ProcInfo: ProcInfo{PID: 100, PPID: 99, Start: 1}} }
+func seamSelf() SelfInfo { return SelfInfo{PID: 100, PPID: 99, Start: 1} }
 
 // newFakeProcessTableRegistry builds a registry with a fake table attached on a temporary store, and the processes
 // build returns, given the owner stamp this registry's children carry.

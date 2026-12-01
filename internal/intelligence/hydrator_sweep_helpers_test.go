@@ -50,7 +50,7 @@ func TestHydratorSweepHelpers_CapBatch(t *testing.T) {
 	defer store.Close()
 
 	var targets []*db.ToolRecord
-	for i := 0; i < 10; i++ {
+	for range 10 {
 		targets = append(targets, &db.ToolRecord{})
 	}
 

@@ -28,7 +28,7 @@ func openForCloseTest(t *testing.T) (*Store, string) {
 func TestStore_WriteDuringCloseNeverPanicsOrHangs(t *testing.T) {
 	const iterations = 25
 	payload := []byte(strings.Repeat("x", 4096))
-	for it := 0; it < iterations; it++ {
+	for it := range iterations {
 		s, dir := openForCloseTest(t)
 
 		var (
@@ -37,7 +37,7 @@ func TestStore_WriteDuringCloseNeverPanicsOrHangs(t *testing.T) {
 			acked  []string
 			failed []string
 		)
-		for w := 0; w < 4; w++ {
+		for w := range 4 {
 			wg.Add(1)
 			go func(w int) {
 				defer wg.Done()
