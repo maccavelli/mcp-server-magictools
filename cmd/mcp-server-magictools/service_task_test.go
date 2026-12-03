@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"os"
 	"reflect"
 	"slices"
 	"strings"
@@ -14,6 +15,38 @@ import (
 	"github.com/maccavelli/go-selfupdate-lib/selfupdate/service"
 	"github.com/maccavelli/go-selfupdate-lib/selfupdate/service/taskscheduler"
 )
+
+// TestMain keeps every test of this package away from the real Task
+// Scheduler: on Windows the service's task is read by update, status, doctor,
+// refresh and the expected executable, and a test that has not installed a
+// fake gets this error rather than reading the machine's task
+// (0026-PLAN Phase 3).
+func TestMain(m *testing.M) {
+	newWindowsTaskFn = func(string) (windowsTask, error) {
+		return nil, errors.New("a test reached the real Task Scheduler: install a fake with useFakeWindowsTask")
+	}
+	os.Exit(m.Run())
+}
+
+// useWindowsTaskFor installs a fake task whose one Exec command is bin.
+func useWindowsTaskFor(t *testing.T, bin string) *fakeWindowsTask {
+	t.Helper()
+	x, err := renderWindowsTaskDefinition(windowsTaskDefinition{
+		User: testTaskUser, Command: bin, Args: []string{serveSubcommand}, WorkDir: testTaskWorkDir,
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	f := &fakeWindowsTask{installed: true, enabled: true, xml: x}
+	useFakeWindowsTask(t, f)
+	return f
+}
+
+// useAbsentWindowsTask installs a fake for a machine with no task.
+func useAbsentWindowsTask(t *testing.T) {
+	t.Helper()
+	useFakeWindowsTask(t, &fakeWindowsTask{})
+}
 
 // fakeWindowsTask stands in for *taskscheduler.Task, whose own fakes are
 // internal to the library. It follows the library's documented behaviour
@@ -40,6 +73,13 @@ type fakeWindowsTask struct {
 	targets []string
 	// installedErr fails Installed.
 	installedErr error
+	// reconcileResult is what Reconcile returns; restored records what
+	// Restore was handed.
+	reconcileResult selfupdate.ReconcileResult
+	restored        []selfupdate.ReconcileResult
+	// lastResult and pids feed Status.
+	lastResult int32
+	pids       []uint32
 }
 
 func (f *fakeWindowsTask) call(s string) { f.calls = append(f.calls, s) }
@@ -108,11 +148,12 @@ func (f *fakeWindowsTask) WaitHealthy(context.Context, string) error {
 
 func (f *fakeWindowsTask) Reconcile(context.Context, string, string) (selfupdate.ReconcileResult, error) {
 	f.call("reconcile")
-	return selfupdate.ReconcileResult{}, nil
+	return f.reconcileResult, nil
 }
 
-func (f *fakeWindowsTask) Restore(context.Context, string, selfupdate.ReconcileResult) error {
+func (f *fakeWindowsTask) Restore(_ context.Context, _ string, receipt selfupdate.ReconcileResult) error {
 	f.call("restore")
+	f.restored = append(f.restored, receipt)
 	return nil
 }
 
@@ -131,8 +172,27 @@ func (f *fakeWindowsTask) Register(ctx context.Context, _, definition string) er
 		return f.registerErr
 	}
 	f.registered = append(f.registered, definition)
-	f.installed, f.enabled, f.xml = true, true, definition
+	// The definition sets the task's switch (register.go): Settings/Enabled
+	// false keeps it disabled, anything else enables it.
+	f.installed, f.xml = true, definition
+	f.enabled = !strings.Contains(definition, settingsDisabledLine)
 	return nil
+}
+
+// settingsDisabledLine is how the renderer writes a disabled switch.
+const settingsDisabledLine = "    <Enabled>false</Enabled>\n"
+
+// storedDeclaration is how Task Scheduler's get_Xml begins a stored
+// definition (the library's testdata/definitions/*.stored.xml).
+const storedDeclaration = `<?xml version="1.0" encoding="UTF-16"?>` + "\n"
+
+// storedForm is a definition as Definition returns it: with the declaration
+// Task Scheduler adds.
+func storedForm(definition string) string {
+	if strings.HasPrefix(definition, "<?xml") {
+		return definition
+	}
+	return storedDeclaration + definition
 }
 
 func (f *fakeWindowsTask) Definition(context.Context, string) (string, error) {
@@ -140,7 +200,7 @@ func (f *fakeWindowsTask) Definition(context.Context, string) (string, error) {
 	if !f.installed {
 		return "", f.notInstalled()
 	}
-	return f.xml, nil
+	return storedForm(f.xml), nil
 }
 
 func (f *fakeWindowsTask) Delete(ctx context.Context, _ string) error {
@@ -165,7 +225,10 @@ func (f *fakeWindowsTask) Status(context.Context, string) (taskscheduler.Status,
 	if !f.installed {
 		return taskscheduler.Status{}, nil
 	}
-	return taskscheduler.Status{Installed: true, Enabled: f.enabled, Disabled: !f.enabled, Running: f.running}, nil
+	return taskscheduler.Status{
+		Installed: true, Enabled: f.enabled, Disabled: !f.enabled, Running: f.running,
+		PIDs: f.pids, LastResult: f.lastResult,
+	}, nil
 }
 
 var _ windowsTask = (*fakeWindowsTask)(nil)
@@ -258,10 +321,11 @@ func TestInstallWindowsForceRestoresPreviousOnFailure(t *testing.T) {
 	if err == nil {
 		t.Fatal("install --force succeeded although the new task failed to start")
 	}
-	if want := []string{wantTaskXML(t), previous}; !reflect.DeepEqual(f.registered, want) {
+	// The previous definition is registered again as Definition returned it.
+	if want := []string{wantTaskXML(t), storedForm(previous)}; !reflect.DeepEqual(f.registered, want) {
 		t.Fatalf("registered = %q, want the new definition then the previous one", f.registered)
 	}
-	if f.xml != previous || !f.running {
+	if f.xml != storedForm(previous) || !f.running {
 		t.Errorf("after rollback xml = %q running = %t, want the previous definition running", f.xml, f.running)
 	}
 }

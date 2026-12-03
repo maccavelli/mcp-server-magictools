@@ -184,6 +184,9 @@ Exit: no blocker; every Phase 2 row tested on the fleet Windows host; `go build 
    percent-encoding such as `%20` accepted).
 6. The shared `service start` and `restart` probe on Windows expects the task's own `Exec` command, read with
    `Definition` as D8 reads it, in place of the CLI's executable (the CLI's until then, as on Linux).
+7. (Amendment, ruled 2026-12-03: MADR A3, Q6 (a).) On Windows, `service refresh` refuses a task that runs another
+   binary, or is not one Exec action: it registers nothing, and its error names the binary the task runs and
+   `service install --force`. Test: `TestWindowsRefreshRefusesAForeignTask`.
 
 Exit: no blocker; every Phase 3 row tested; planted breaks (report a foreign task installed; refresh creates an
 absent task) caught.
@@ -676,3 +679,147 @@ Phase 4 has landed (Rollback). Phase 3 step 6 binds the shared start's probe to 
 Exit: met for every Phase 2 row on the fleet Windows host: no blocker, every row tested, every plant caught,
 `GOOS=windows golangci-lint` `0 issues.`, three-OS builds pass, and the full module passes on Windows, Linux and
 macOS.
+
+### Phase 3, pass 1 (2026-12-03)
+
+**Approval.** The owner approved Phase 3 with "proceed" on 2026-12-03, with Phase 2 staged and not yet committed;
+Phase 3's changes were kept out of the index, so the staged set stayed Phase 2's alone.
+
+**Re-grounding.** `update_service.go`: `updateLifecycle.Installed` asked the Windows job whether the task existed
+(F14, still so after Phase 2), and `serviceDefinitionTargets` returned false on Windows, so `handOffUpdate` never
+handed off (F13). `service_refresh.go`: `refreshWindowsService` called the job's `Reconcile`, not D9's diff.
+`service_status.go`: Windows status came from `definitionRegistered`, always false (F12). No code runs the hidden
+`service refresh` during an update: update reconciles through the job (0012-PLAN P9), so D9 is the explicit refresh.
+On darwin `expectedServiceExecutable` reads the plist's program; step 6 is its Windows counterpart.
+
+**What changed.**
+
+* New `service_task_update.go`: `taskExecCommand` (the one Exec command; `errNotOneExec` otherwise),
+  `sameWindowsPath`, `windowsTaskCommand`, `windowsTaskTargets` (D8), `refreshWindowsService` and
+  `restoreWindowsReceipt` (D9), `windowsManagerObservation`, `observeWindowsTask` and `windowsDoctorReport` (D10),
+  `refuseExpandedServiceEnv` and `setVariableIn` (D14).
+* `update_service.go`: `serviceDefinitionTargets` on Windows reads the task (D8), so `updateLifecycle.Installed` and
+  `handOffUpdate` see it; the Windows special case in `Installed` is gone.
+* `service_identity.go`: `expectedServiceExecutable` on Windows is the task's command (step 6);
+  `serviceExpectedExecutable` is assigned in `init`, which breaks an initialization cycle through
+  `newWindowsTaskFn`'s probe. `service_lifecycle.go`: on Windows the lifecycle's target is not resolved at
+  construction (review, below).
+* `service_refresh.go`: the receipt's `BackupDefinition`; restore registers it. `service_status.go`: Windows reads
+  the task. `service.go`: doctor prints `windowsDoctorReport`. `service_task.go`: install refuses D14 values after the
+  existing-task check; `windowsTaskInstalled` removed (doctor no longer needs it).
+* `service_task_definition.go`: `windowsTaskDefinition.Disabled` renders the switch off; the constant
+  `serviceEnvArg`. `service_status.go`: the constant `managerStopped` (goconst).
+* Tests: `service_task_phase3_test.go`, `service_task_phase3_windows_test.go`, the stored-form sample
+  `testdata/task-consumer.stored.xml` (go-selfupdate-lib's `testdata/definitions/consumer.stored.xml`, which carries
+  placeholder identifiers), and a `TestMain` in `service_task_test.go` that makes the real Task Scheduler unreachable
+  from this package's tests. Fixtures that drive the Windows path now hold a task definition
+  (`service_task_lifecycle_test.go`, `service_adoption_test.go`'s `ownDefinition`, `update_service_test.go`).
+* `scripts/plant.py`: a case may hold several edits (below); `scripts/plants/0026-phase-3.json` (28 cases); one Phase
+  1 anchor moved with `serviceEnvArg`.
+
+**RED.** The tests were written first. `go test -count=1 ./cmd/mcp-server-magictools` failed to build on the missing
+symbols (`undefined: windowsRefreshBinaryFn`, `taskExecCommand`, `windowsTaskTargets`, `receipt.BackupDefinition`,
+`windowsManagerObservation`, and more).
+
+**GREEN.** The package passed on macOS; on the fleet Windows host seven tests then failed, all for the same reason:
+on Windows they now read the task, and their fixtures had none. Three Phase 2 lifecycle tests used fakes with no
+definition; `TestServiceDefinitionTargets`, `TestHandOffOutsideDoesNotDetach` and
+`TestHandOffInsideReturnsDetachedResult` drove a file definition through `serviceDefinitionPathFn`, which Windows no
+longer reads, and two other tests had been reading the real Task Scheduler of the machine they ran on. The fixtures
+now hold a task definition, and `TestMain` makes any test that reaches the real Task Scheduler fail (its plant
+below). After that the package passed on macOS and on the fleet Windows host.
+
+**Lint.** The first run reported seven findings: `goconst` for `"stopped"` and `"--service-env"`, a `gofmt` miss in
+`service_identity.go`, two `misspell` hits on the test path `C:\other` (read as `\o` plus "ther"; the path is now
+`C:\elsewhere`), and then `unused` for `windowsTaskInstalled`. All were fixed. After the review fixes,
+`CGO_ENABLED=0 GOOS={darwin,linux,windows} golangci-lint run ./cmd/mcp-server-magictools/...`: `0 issues.` each.
+
+**Review.** An independent `code-reviewer` read the Phase 3 diff: one Critical, two Important, five Minor, and open
+questions. Each finding was confirmed in the code or the library before it was acted on.
+
+* Critical: Task Scheduler's stored definition begins `<?xml version="1.0" encoding="UTF-16"?>`, which Go's decoder
+  refuses without a `CharsetReader`, so on a real machine D8, step 6 and doctor would all have failed. The fake
+  returned the rendered text, so no test saw it. Fixed: a pass-through `CharsetReader`, as the library's `flatten`
+  uses; the fake's `Definition` now returns the stored form; `TestTaskExecCommandReadsStoredForm` reads the
+  library's captured sample. RED: `command = "", read the task definition: xml: encoding "UTF-16" declared but
+  Decoder.CharsetReader is nil, want the sample's`.
+* Important: `service stop` depended on reading and parsing the definition, through the lifecycle's constructor;
+  and a task that is not one Exec action made update abort rather than read as absent. Fixed: on Windows the
+  constructor no longer resolves the target (`TestWindowsStopNeedsNoDefinition`), and `windowsTaskTargets` reads such
+  a task as absent (`TestWindowsTaskTargets`).
+* Important: the fake's `Definition` did not return the stored form. Fixed with the Critical.
+* Minor, fixed: a refresh of a stopped task was enabled between `Register` and `Disable`, so a trigger could start
+  it; refresh now renders the switch off and `Disable` is gone from the seam. The D14 refusal ran before the
+  existing-task check, so `install` without `--force` failed on an expanded value; it now runs after it
+  (`TestInstallWindowsExistingTaskWithoutForceIgnoresExpandedEnv`). Doctor printed an HRESULT in signed decimal; it
+  prints hex. Untested paths now tested: a `ComHandler` action and the measured `%%NAME%%` case.
+* Minor, narrowed: `TestWindowsUpdateSamePath` and `TestWindowsUpdateForeignTaskIsAbsent` pin the `Installed` answer
+  the updater acts on; the state table rows now say so (MADR A3). `windowsManagerObservation` no longer reports
+  "running" for a task with no instance listed, which D10 does not name.
+* Open, recorded: refresh repoints a task that runs another binary (MADR A3, Q6 to the owner); the health probe reads
+  the definition on each poll, and whether the library's `WaitHealthy` treats a transient read error as fatal is not
+  verified; `sameWindowsPath` does not clean `.` and `..` in a path whose file does not exist, so such a task reads as
+  foreign, the conservative answer.
+
+**Plants**, through `scripts/plant.py`:
+
+* `scripts/plants/0026-phase-3.json` on the fleet Windows host: `28/28 plants caught`, among them the two the exit
+  names: "a foreign task reported installed (update)" (`installed = true, <nil>, want false for a task that runs
+  another binary`) and "refresh creates an absent task" (`receipt = {Changed:true ...} calls = [definition
+  register]`); and the guard: "a test without a fake reaches it" (`a test reached the real Task Scheduler: install a
+  fake with useFakeWindowsTask`). Three cases were first written wrongly and fixed: two `if false` plants left an
+  import unused and so failed to build, and a case-sensitivity plant left the library's `SameExecutable` in place,
+  which already compares without regard to case on Windows.
+* Phase 1's case file on macOS: `11/11`; Phase 2's on the fleet Windows host: `32/32`, after the last code change.
+* **Deviation (2026-12-03), `plant.py`.** One Phase 2 case ("start reports success for an absent task") stopped
+  failing once start read the definition first, because two paths then gave the same outcome. The harness gained
+  cases with several edits, so a case can remove every path at once. When the review moved the definition read out
+  of the constructor, that case went back to one edit; the D14-order plant uses two edits, because it moves the check.
+  The multi-edit path's own check, on a scratch case file: a case whose second anchor is missing printed `FAIL`, the
+  next case found the first edit's file restored and was caught, a two-file case was caught, and an empty `edits`
+  list made the case file unusable (exit 2).
+
+**Checks.**
+
+* `go test -count=1 ./...` after the last code change: the fleet Windows host, 22 packages `ok`, exit 0; WSL
+  Ubuntu-24.04, 22 `ok`, exit 0; macOS through `run-heavy` against a snapshot of the tree, 22 `ok`, exit 0.
+  `internal/testsafety` passed on each.
+* `CGO_ENABLED=0 GOOS={windows,linux,darwin} go vet ./cmd/mcp-server-magictools/`: exit 0.
+* Identifier scan of the changed files: placeholders and test fixtures only.
+
+**Deviations (2026-12-03).** Beyond `plant.py` above: the `TestMain` guard and the fixture changes are test
+infrastructure the Windows path needed; `Disable` left the seam; `windowsTaskInstalled` was removed. None changes a
+decision; the facts are MADR Amendment A3.
+
+Exit (pass 1): met for every Phase 3 row on the fleet Windows host: no blocker, every row tested, every plant
+caught, and the full module passes on Windows, Linux and macOS. Open for the owner: Q6 (MADR A3).
+
+### Phase 3, pass 2 (2026-12-03)
+
+**Ruling.** The owner ruled Q6 (a) on 2026-12-03 (MADR A3): on Windows, refresh refuses a task that runs another
+binary, or is not one Exec action. Added as step 7.
+
+**What changed.** `service_task_update.go`: `refuseForeignTask`, called by `refreshWindowsService` before it renders
+anything. The refresh tests' stored fixture, a bare `<Task>older</Task>` with no command, would now be refused for
+the wrong reason; it is `olderTaskXML`, the rendered definition with `ExecutionTimeLimit` PT72H, the same command and
+one compared setting different.
+
+**RED.** `TestWindowsRefreshRefusesAForeignTask`, written first, failed on its assertions; the other refresh tests
+passed with the new fixture:
+
+```text
+service_task_phase3_test.go:79: another binary: refresh succeeded
+service_task_phase3_test.go:79: not one Exec: refresh succeeded
+service_task_phase3_test.go:92: err = <nil>, want it to name the binary the task runs
+--- FAIL: TestWindowsRefreshRefusesAForeignTask (0.01s)
+```
+
+**GREEN and checks.** `go test -count=1 ./cmd/mcp-server-magictools` on macOS: `ok`.
+`CGO_ENABLED=0 GOOS={darwin,linux,windows} golangci-lint run ./cmd/mcp-server-magictools/...`: `0 issues.` each.
+Phase 3's case file on the fleet Windows host: `30/30 plants caught`, among them "Q6: refresh repoints a foreign
+task" and "Q6: refresh takes another binary's task for its own" (`another binary: refresh succeeded`).
+`go test -count=1 ./...`: the fleet Windows host, WSL Ubuntu-24.04, and macOS through `run-heavy` against a snapshot
+of the tree: 22 packages `ok`, exit 0, on each.
+
+Exit: met for every Phase 3 row, step 7 included: no blocker, every row tested, every plant caught, and the full
+module passes on Windows, Linux and macOS.

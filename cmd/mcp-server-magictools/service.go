@@ -892,16 +892,18 @@ var serviceDoctorCmd = &cobra.Command{
 			}
 		case goOSWindows:
 			// Task Scheduler answers a standard user; no elevation is needed
-			// (0026-MADR D10). Phase 3 adds the switch, last result and target.
-			if installed, err := windowsTaskInstalled(cmd.Context()); err != nil {
-				fmt.Printf("  ✗ Could not query Task Scheduler: %v\n", err)
+			// (0026-MADR D10).
+			self, err := windowsRefreshBinaryFn()
+			if err != nil {
+				fmt.Printf("  ✗ Could not resolve this binary: %v\n", err)
 				issues++
-			} else if !installed {
-				fmt.Printf("  ✗ Windows logon task %s is not installed\n", windowsTaskPath)
-				issues++
-			} else {
-				fmt.Printf("  ✓ Windows logon task %s is installed\n", windowsTaskPath)
+				break
 			}
+			lines, found := windowsDoctorReport(cmd.Context(), self)
+			for _, line := range lines {
+				fmt.Println(line)
+			}
+			issues += found
 		}
 
 		if issues == 0 {

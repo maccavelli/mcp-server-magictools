@@ -20,7 +20,10 @@ type managerObservation struct {
 	Err        error
 }
 
-const managerUnknown = "unknown"
+const (
+	managerUnknown = "unknown"
+	managerStopped = "stopped"
+)
 
 var observeManager = observeManagerStatus
 
@@ -29,6 +32,9 @@ func unknownManager(err error) managerObservation {
 }
 
 func observeManagerStatus(ctx context.Context) managerObservation {
+	if runtime.GOOS == goOSWindows {
+		return observeWindowsTask(ctx) // 0026-MADR D10
+	}
 	if runtime.GOOS != goOSDarwin {
 		registered, err := definitionRegistered()
 		observed := unknownManager(err)
@@ -53,7 +59,7 @@ func observeManagerStatus(ctx context.Context) managerObservation {
 	if err != nil {
 		return unknownManager(err)
 	}
-	process := "stopped"
+	process := managerStopped
 	if st.Running {
 		process = strconv.Itoa(st.PID)
 	}
@@ -69,7 +75,7 @@ func observeManagerStatus(ctx context.Context) managerObservation {
 // observations.
 func buildServiceStatus(state cliServiceState, readErr error, mgr managerObservation) map[string]any {
 	alive := readErr == nil
-	status := "stopped"
+	status := managerStopped
 	readiness := "not-ready"
 	if alive {
 		status = "running"

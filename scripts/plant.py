@@ -3,23 +3,28 @@
 
 A test is unused until it has been seen to fail on a deliberately broken input
 (docs/decisions/0026-PLAN-run-the-windows-service-as-the-logged-in-user.md,
-Phase 2 step 10). Each case names a file, an anchor that must occur exactly
-once in it, the text that replaces the anchor, and the test that must then
-fail. The harness copies the tree once to a scratch directory outside it,
-plants each case there in turn, runs that one test, and restores the file
-before the next case. The source tree is never written.
+Phase 2 step 10). Each case names one or more edits (a file, an anchor that
+must occur exactly once in it, and the text that replaces the anchor) and the
+test that must then fail. A case with several edits breaks every path to one
+outcome at once, where the code reaches it more than one way. The harness
+copies the tree once to a scratch directory outside it, plants each case
+there in turn, runs that one test, and restores the files before the next
+case. The source tree is never written.
 
 Every case prints one line, CAUGHT or FAIL, and the harness goes on to the
 next case after a failure. It exits 1 when any case is not caught, 2 when
 the case file cannot be used, and 0 when every case is caught.
 
-Case file (JSON):
+Case file (JSON), with a single edit or a list of them:
 
     {"cases": [{"name": "...", "file": "cmd/x/y.go", "anchor": "...",
                 "replacement": "...", "test": "TestName",
-                "package": "./cmd/x"}]}
+                "package": "./cmd/x"},
+               {"name": "...", "test": "TestName",
+                "edits": [{"file": "...", "anchor": "...", "replacement": "..."},
+                          {"file": "...", "anchor": "...", "replacement": "..."}]}]}
 
-"package" is optional; it defaults to the directory of "file".
+"package" is optional; it defaults to the directory of the first edit's file.
 """
 
 from __future__ import annotations
@@ -33,24 +38,52 @@ import tempfile
 from dataclasses import dataclass
 from pathlib import Path
 
-REQUIRED_KEYS = ("name", "file", "anchor", "replacement", "test")
+EDIT_KEYS = ("file", "anchor", "replacement")
 IGNORED = shutil.ignore_patterns(".git", "node_modules", "dist", "__pycache__", ".claude")
 TEST_TIMEOUT_SECONDS = 900
 TAIL_CHARS = 600
 
 
 @dataclass(frozen=True)
-class Case:
-    name: str
+class Edit:
     file: str
     anchor: str
     replacement: str
+
+
+@dataclass(frozen=True)
+class Case:
+    name: str
+    edits: tuple[Edit, ...]
     test: str
     package: str
 
 
 class CaseFileError(Exception):
     """The case file cannot be read or holds an invalid case."""
+
+
+def load_edit(i: int, raw: object) -> Edit:
+    if not isinstance(raw, dict):
+        raise CaseFileError(f"case {i} has an edit that is not an object")
+    missing = [k for k in EDIT_KEYS if not isinstance(raw.get(k), str) or (k != "replacement" and not raw[k])]
+    if missing:
+        raise CaseFileError(f"case {i} has an edit that lacks {', '.join(missing)}")
+    return Edit(raw["file"], raw["anchor"], raw["replacement"])
+
+
+def load_case(i: int, entry: object) -> Case:
+    if not isinstance(entry, dict):
+        raise CaseFileError(f"case {i} is not an object")
+    for key in ("name", "test"):
+        if not isinstance(entry.get(key), str) or not entry[key]:
+            raise CaseFileError(f"case {i} lacks {key}")
+    raw_edits = entry["edits"] if "edits" in entry else [entry]
+    if not isinstance(raw_edits, list) or not raw_edits:
+        raise CaseFileError(f"case {i} has no edits")
+    edits = tuple(load_edit(i, e) for e in raw_edits)
+    package = entry.get("package") or "./" + Path(edits[0].file).parent.as_posix()
+    return Case(entry["name"], edits, entry["test"], package)
 
 
 def load_cases(path: Path) -> list[Case]:
@@ -61,16 +94,7 @@ def load_cases(path: Path) -> list[Case]:
     raw = data.get("cases") if isinstance(data, dict) else None
     if not isinstance(raw, list) or not raw:
         raise CaseFileError(f"{path} has no list of cases")
-    cases = []
-    for i, entry in enumerate(raw, start=1):
-        if not isinstance(entry, dict):
-            raise CaseFileError(f"case {i} is not an object")
-        missing = [k for k in REQUIRED_KEYS if not isinstance(entry.get(k), str) or (k != "replacement" and not entry[k])]
-        if missing:
-            raise CaseFileError(f"case {i} lacks {', '.join(missing)}")
-        package = entry.get("package") or "./" + str(Path(entry["file"]).parent.as_posix())
-        cases.append(Case(entry["name"], entry["file"], entry["anchor"], entry["replacement"], entry["test"], package))
-    return cases
+    return [load_case(i, entry) for i, entry in enumerate(raw, start=1)]
 
 
 def copy_tree(repo: Path, scratch: Path) -> Path:
@@ -104,33 +128,45 @@ def judge(case: Case, result: subprocess.CompletedProcess[str]) -> tuple[bool, s
     return True, failure_line(output) or f"--- FAIL: {case.test}"
 
 
+def plant(tree: Path, edits: tuple[Edit, ...], originals: dict[Path, bytes]) -> str | None:
+    """Apply edits in order inside tree, recording each file's original bytes
+    in originals before its first change. Returns why it could not, or None."""
+    for edit in edits:
+        target = tree / edit.file
+        if not target.resolve().is_relative_to(tree.resolve()):
+            return f"{edit.file} is outside the scratch copy; the harness plants only there"
+        try:
+            raw = target.read_bytes()
+            text = raw.decode("utf-8")
+        except (OSError, UnicodeDecodeError) as exc:
+            return f"cannot read {edit.file}: {exc}"
+        count = text.count(edit.anchor)
+        if count != 1:
+            return f"anchor occurs {count} times in {edit.file}, want 1"
+        planted = text.replace(edit.anchor, edit.replacement, 1)
+        if planted == text:
+            return f"the plant does not change {edit.file}"
+        originals.setdefault(target, raw)
+        # Bytes, not text: text mode would turn every LF into CRLF on Windows.
+        target.write_bytes(planted.encode("utf-8"))
+    return None
+
+
 def run_case(tree: Path, case: Case) -> bool:
-    target = tree / case.file
-    if not target.resolve().is_relative_to(tree.resolve()):
-        print(f"FAIL {case.name}: {case.file} is outside the scratch copy; the harness plants only there")
-        return False
+    originals: dict[Path, bytes] = {}
     try:
-        original = target.read_bytes().decode("utf-8")
-    except (OSError, UnicodeDecodeError) as exc:
-        print(f"FAIL {case.name}: cannot read {case.file}: {exc}")
-        return False
-    count = original.count(case.anchor)
-    if count != 1:
-        print(f"FAIL {case.name}: anchor occurs {count} times in {case.file}, want 1")
-        return False
-    planted = original.replace(case.anchor, case.replacement, 1)
-    if planted == original:
-        print(f"FAIL {case.name}: the plant does not change {case.file}")
-        return False
-    # Bytes, not text: text mode would turn every LF into CRLF on Windows.
-    target.write_bytes(planted.encode("utf-8"))
-    try:
-        result = run_test(tree, case)
-    except subprocess.TimeoutExpired:
-        print(f"FAIL {case.name}: {case.test} ran past {TEST_TIMEOUT_SECONDS}s")
-        return False
+        problem = plant(tree, case.edits, originals)
+        if problem:
+            print(f"FAIL {case.name}: {problem}")
+            return False
+        try:
+            result = run_test(tree, case)
+        except subprocess.TimeoutExpired:
+            print(f"FAIL {case.name}: {case.test} ran past {TEST_TIMEOUT_SECONDS}s")
+            return False
     finally:
-        target.write_bytes(original.encode("utf-8"))
+        for target, raw in originals.items():
+            target.write_bytes(raw)
     caught, detail = judge(case, result)
     print(f"{'CAUGHT' if caught else 'FAIL'} {case.name}: {detail}")
     return caught

@@ -177,8 +177,13 @@ Linux and macOS paths use, so `update`, `refresh`, `status` and `doctor` stay on
 | `service uninstall`, absent | decided | Exit 0, nothing changed. `TestWindowsUninstallAbsent` |
 | `service uninstall`, legacy SCM service exists, not elevated | decided (Q3) | Task removed; the legacy commands are printed; nonzero exit (D11). `TestUninstallWindowsLegacyNotElevated` |
 | `service uninstall`, legacy SCM service exists, elevated | decided (Q3) | Legacy service stopped and deleted, then the task is removed (D11). `TestUninstallWindowsLegacyElevatedRemoves` |
-| `update`, task runs this binary | decided | Stop, replace, `Reconcile` reports no change, start, wait healthy. Fake-task test `TestWindowsUpdateSamePath` |
-| `update`, task runs another binary | decided | Treated as absent (D8); the task is not touched. `TestWindowsUpdateForeignTaskIsAbsent` |
+| `update`, task runs this binary | decided | Stop, replace, `Reconcile` reports no change, start, wait healthy. Fake-task test `TestWindowsUpdateSamePath` pins the `Installed` answer the updater acts on; the sequence is the library updater's (A3) |
+| `update`, task runs another binary | decided | Treated as absent (D8); the task is not touched. `TestWindowsUpdateForeignTaskIsAbsent` pins the `Installed` answer; leaving an absent service alone is the library updater's (A3) |
+| Task definition is not one Exec action | decided (A3) | Update treats it as absent (D8). `TestWindowsTaskTargets`, `TestTaskExecCommandReadsTheOneExec` |
+| Task definition in stored form (UTF-16 declaration) | decided (A3, F26) | Its command is read. `TestTaskExecCommandReadsStoredForm` |
+| `service stop` with a definition this program cannot read | decided (A3) | Stopped; stop does not read the definition. `TestWindowsStopNeedsNoDefinition` |
+| `service refresh` of a task `service stop` disabled | decided (A3) | Registered with its switch off; never enabled. `TestWindowsRefreshKeepsADisabledTaskDisabled` |
+| `service refresh` of a task that runs another binary, or is not one Exec action | decided (A3, Q6 (a)) | Refused, nothing registered; the error names the binary the task runs and `service install --force`. `TestWindowsRefreshRefusesAForeignTask` |
 | `update`, binary moved (`RewritePath`) | decided | `Reconcile` rewrites the path; rollback calls `Restore`. Fake-task test `TestWindowsUpdateRewriteAndRestore` |
 | `update` run from inside the service | decided | `handOffUpdate` sees the task (D8) and hands off. `TestWindowsHandOffSeesTask` |
 | `service refresh`, stored equals rendered | decided | No change. `TestWindowsRefreshNoDiff` |
@@ -358,6 +363,30 @@ No decision changes.
   these commits that replaced the binary an existing `MagicToolsService` runs would never report to the SCM, which
   times the start out (error 1053) and restarts it by its recovery actions. Commits to `main` continue, but no tag
   or release is cut until Phase 4, which detects the legacy service (D11), has landed.
+
+### Amendment A3 (2026-12-03): Phase 3 facts and scope
+
+No decision changes. Facts the Phase 3 review established, each with a state table row or a test:
+
+* **F26, read.** Task Scheduler returns a stored definition (`IRegisteredTask::get_Xml`) beginning
+  `<?xml version="1.0" encoding="UTF-16"?>`, though the COM API hands over decoded text (go-selfupdate-lib's
+  `testdata/definitions/*.stored.xml` and its README). Go's XML decoder refuses a declared non-UTF-8 encoding unless
+  a `CharsetReader` is set; the library sets a pass-through one, and so does D8's reading of the task's command.
+* **D8, applied.** A task whose definition is not exactly one Exec action is not this binary's task: update treats it
+  as absent, as it treats a task that runs another binary.
+* **D5 with Phase 3 step 6.** The shared controller resolves the expected executable only where it is used, in the
+  health probe; `service stop` does not read the task's definition, so a definition this program cannot read never
+  keeps the service from being stopped.
+* **D9, applied.** Register sets the task's switch from the definition (`register.go`), so a refresh of a task
+  `service stop` disabled renders `Settings/Enabled` false; the task is never enabled, not even between two calls.
+  `DiffDefinitions` does not compare the switch.
+* **D10, applied.** `loaded` is whether Task Scheduler runs an instance; D10 names it nowhere else.
+* **Q6 (ruled 2026-12-03: (a)).** Refresh rendered the definition for the binary running it, as the Linux and macOS
+  refreshes do, so a refresh run from another copy pointed the task at that copy. Options were: (a) on Windows,
+  refresh changes nothing when the task runs another binary, or is not one Exec action, and says which binary it runs
+  and how to repoint it (`service install --force` from the intended copy); (b) the same on every OS; (c) keep
+  repointing, as the other platforms do. The owner chose (a): D8's target binding applies to refresh on Windows. Linux
+  and macOS are unchanged by this record.
 
 * Supersedes the two Windows rows of
   [0012-MADR-make-the-per-user-launchagent-lifecycle-correct-restartable-and-verifiable.md](0012-MADR-make-the-per-user-launchagent-lifecycle-correct-restartable-and-verifiable.md):

@@ -1,0 +1,224 @@
+{
+  "record": "docs/decisions/0026-PLAN-run-the-windows-service-as-the-logged-in-user.md, Phase 3. Run on Windows: the dispatch tests are built only for windows.",
+  "cases": [
+    {
+      "name": "a foreign task reported installed (update)",
+      "file": "cmd/mcp-server-magictools/service_task_update.go",
+      "anchor": "\treturn sameWindowsPath(cmd, target), nil",
+      "replacement": "\treturn cmd != \"\" || target != \"\", nil",
+      "test": "TestWindowsUpdateForeignTaskIsAbsent"
+    },
+    {
+      "name": "a foreign task reported installed (targets)",
+      "file": "cmd/mcp-server-magictools/service_task_update.go",
+      "anchor": "\treturn sameWindowsPath(cmd, target), nil",
+      "replacement": "\treturn cmd != \"\" || target != \"\", nil",
+      "test": "TestWindowsTaskTargets"
+    },
+    {
+      "name": "paths compared case-sensitively",
+      "file": "cmd/mcp-server-magictools/service_task_update.go",
+      "anchor": "\treturn strings.EqualFold(norm(a), norm(b)) || service.SameExecutable(a, b)",
+      "replacement": "\treturn norm(a) == norm(b)",
+      "test": "TestWindowsTaskTargets"
+    },
+    {
+      "name": "refresh creates an absent task",
+      "file": "cmd/mcp-server-magictools/service_task_update.go",
+      "anchor": "\tif errors.Is(err, service.ErrNotInstalled) {\n\t\treturn refreshReceipt{Changed: false, Detail: \"no installed task\"}, nil\n\t}",
+      "replacement": "\tif errors.Is(err, service.ErrNotInstalled) {\n\t\terr = nil\n\t}",
+      "test": "TestWindowsRefreshAbsentCreatesNothing"
+    },
+    {
+      "name": "refresh registers an equal definition",
+      "file": "cmd/mcp-server-magictools/service_task_update.go",
+      "anchor": "\tif len(diffs) == 0 {",
+      "replacement": "\tif false && len(diffs) == 0 {",
+      "test": "TestWindowsRefreshNoDiff"
+    },
+    {
+      "name": "refresh keeps no backup",
+      "file": "cmd/mcp-server-magictools/service_task_update.go",
+      "anchor": "Changed: true, Path: windowsTaskPath, BackupDefinition: stored,",
+      "replacement": "Changed: true, Path: windowsTaskPath, BackupDefinition: \"\",",
+      "test": "TestWindowsRefreshRewritesAndRestores"
+    },
+    {
+      "name": "restore ignores a Windows receipt",
+      "file": "cmd/mcp-server-magictools/service_refresh.go",
+      "anchor": "\tif r.BackupDefinition != \"\" {\n\t\treturn restoreWindowsReceipt(r)\n\t}\n",
+      "replacement": "",
+      "test": "TestWindowsRefreshRewritesAndRestores"
+    },
+    {
+      "name": "Q6: refresh repoints a foreign task",
+      "file": "cmd/mcp-server-magictools/service_task_update.go",
+      "anchor": "\tif err := refuseForeignTask(stored, bin); err != nil {\n\t\treturn refreshReceipt{}, err\n\t}\n",
+      "replacement": "",
+      "test": "TestWindowsRefreshRefusesAForeignTask"
+    },
+    {
+      "name": "Q6: refresh takes another binary's task for its own",
+      "file": "cmd/mcp-server-magictools/service_task_update.go",
+      "anchor": "\tcase !sameWindowsPath(cmd, bin):",
+      "replacement": "\tcase cmd == \"\" && bin == \"\":",
+      "test": "TestWindowsRefreshRefusesAForeignTask"
+    },
+    {
+      "name": "refresh enables a stopped task",
+      "file": "cmd/mcp-server-magictools/service_task_update.go",
+      "anchor": "\tif st.Disabled {\n\t\t// Register sets the switch from the definition",
+      "replacement": "\tif false && st.Disabled {\n\t\t// Register sets the switch from the definition",
+      "test": "TestWindowsRefreshKeepsADisabledTaskDisabled"
+    },
+    {
+      "name": "review critical: the stored form's UTF-16 declaration is not read",
+      "file": "cmd/mcp-server-magictools/service_task_update.go",
+      "anchor": "\td.CharsetReader = func(_ string, r io.Reader) (io.Reader, error) { return r, nil }",
+      "replacement": "\td.CharsetReader = func(_ string, r io.Reader) (io.Reader, error) { return nil, io.EOF }",
+      "test": "TestTaskExecCommandReadsStoredForm"
+    },
+    {
+      "name": "review: a task that is not one Exec is an error to update, not absent",
+      "file": "cmd/mcp-server-magictools/service_task_update.go",
+      "anchor": "errors.Is(err, service.ErrNotInstalled) || errors.Is(err, errNotOneExec)",
+      "replacement": "errors.Is(err, service.ErrNotInstalled)",
+      "test": "TestWindowsTaskTargets"
+    },
+    {
+      "name": "review: stop reads the task's definition",
+      "file": "cmd/mcp-server-magictools/service_lifecycle.go",
+      "anchor": "\tif target == \"\" && runtime.GOOS != goOSWindows {",
+      "replacement": "\tif target == \"\" {",
+      "test": "TestWindowsStopNeedsNoDefinition"
+    },
+    {
+      "name": "review: D14 refuses before the existing-task check",
+      "test": "TestInstallWindowsExistingTaskWithoutForceIgnoresExpandedEnv",
+      "edits": [
+        {
+          "file": "cmd/mcp-server-magictools/service_task.go",
+          "anchor": "\tif err := refuseExpandedServiceEnv(def.Args, os.LookupEnv); err != nil {\n\t\treturn err\n\t}\n",
+          "replacement": ""
+        },
+        {
+          "file": "cmd/mcp-server-magictools/service_task.go",
+          "anchor": "\tprevious, err := task.Definition(ctx, cmdName)\n",
+          "replacement": "\tif err := refuseExpandedServiceEnv(def.Args, os.LookupEnv); err != nil {\n\t\treturn err\n\t}\n\tprevious, err := task.Definition(ctx, cmdName)\n"
+        }
+      ]
+    },
+    {
+      "name": "review: doctor prints a failure result in signed decimal",
+      "file": "cmd/mcp-server-magictools/service_task_update.go",
+      "anchor": "\"  ✗ The task's last run ended with last result %#x\", result",
+      "replacement": "\"  ✗ The task's last run ended with last result %d\", st.LastResult",
+      "test": "TestWindowsDoctorNeedsNoAdmin"
+    },
+    {
+      "name": "review: status reports running with no instance listed",
+      "file": "cmd/mcp-server-magictools/service_task_update.go",
+      "anchor": "\tprocess := managerStopped\n\tif len(st.PIDs) > 0 {",
+      "replacement": "\tprocess := managerStopped\n\tif st.Running && len(st.PIDs) == 0 {\n\t\tprocess = \"running\"\n\t}\n\tif len(st.PIDs) > 0 {",
+      "test": "TestWindowsStatusFromTaskStatus"
+    },
+    {
+      "name": "F25: %% treated as an escape",
+      "file": "cmd/mcp-server-magictools/service_task_update.go",
+      "anchor": "\t\tname := value[start+1 : start+1+end]\n",
+      "replacement": "\t\tname := value[start+1 : start+1+end]\n\t\tif name == \"\" {\n\t\t\tstart += 2 + end\n\t\t\tcontinue\n\t\t}\n",
+      "test": "TestWindowsInstallRefusesExpandedServiceEnv"
+    },
+    {
+      "name": "refresh accepts an expanded value",
+      "file": "cmd/mcp-server-magictools/service_task_update.go",
+      "anchor": "\tif err := refuseExpandedServiceEnv(def.Args, os.LookupEnv); err != nil {\n\t\treturn refreshReceipt{}, err\n\t}\n",
+      "replacement": "",
+      "test": "TestWindowsRefreshRefusesExpandedServiceEnv"
+    },
+    {
+      "name": "install accepts an expanded value",
+      "file": "cmd/mcp-server-magictools/service_task.go",
+      "anchor": "\tif err := refuseExpandedServiceEnv(def.Args, os.LookupEnv); err != nil {\n\t\treturn err\n\t}\n",
+      "replacement": "",
+      "test": "TestWindowsInstallRefusesExpandedServiceEnv"
+    },
+    {
+      "name": "an unset name's closing percent does not open the next",
+      "file": "cmd/mcp-server-magictools/service_task_update.go",
+      "anchor": "\t\tstart += 1 + end",
+      "replacement": "\t\tstart += 2 + end",
+      "test": "TestWindowsInstallRefusesExpandedServiceEnv"
+    },
+    {
+      "name": "two actions accepted",
+      "file": "cmd/mcp-server-magictools/service_task_update.go",
+      "anchor": "\tif len(t.Actions.Exec) != 1 || len(t.Actions.Other) != 0 {",
+      "replacement": "\tif len(t.Actions.Exec) == 0 {",
+      "test": "TestTaskExecCommandReadsTheOneExec"
+    },
+    {
+      "name": "update's Restore loses the receipt",
+      "file": "cmd/mcp-server-magictools/update_service.go",
+      "anchor": "\treturn rec.Restore(ctx, product, receipt)",
+      "replacement": "\treturn rec.Restore(ctx, product, selfupdate.ReconcileResult{})",
+      "test": "TestWindowsUpdateRewriteAndRestore"
+    },
+    {
+      "name": "status reports no process",
+      "file": "cmd/mcp-server-magictools/service_task_update.go",
+      "anchor": "\t\tprocess = strconv.FormatUint(uint64(st.PIDs[0]), 10)",
+      "replacement": "\t\tprocess = \"running\"",
+      "test": "TestWindowsStatusFromTaskStatus"
+    },
+    {
+      "name": "status on Windows not read from the task",
+      "file": "cmd/mcp-server-magictools/service_status.go",
+      "anchor": "\tif runtime.GOOS == goOSWindows {\n\t\treturn observeWindowsTask(ctx)",
+      "replacement": "\tif false {\n\t\treturn observeWindowsTask(ctx)",
+      "test": "TestWindowsObserveManagerReadsTask"
+    },
+    {
+      "name": "doctor does not count a disabled task",
+      "file": "cmd/mcp-server-magictools/service_task_update.go",
+      "anchor": "\tif st.Disabled {\n\t\tissues++",
+      "replacement": "\tif st.Disabled {\n\t\tissues += 0",
+      "test": "TestWindowsDoctorNeedsNoAdmin"
+    },
+    {
+      "name": "doctor accepts another binary",
+      "file": "cmd/mcp-server-magictools/service_task_update.go",
+      "anchor": "\tcase sameWindowsPath(cmd, self):",
+      "replacement": "\tcase cmd != \"\" || self != \"\":",
+      "test": "TestWindowsDoctorNeedsNoAdmin"
+    },
+    {
+      "name": "update's target check on Windows not read from the task",
+      "file": "cmd/mcp-server-magictools/update_service.go",
+      "anchor": "\tif runtime.GOOS == goOSWindows {\n\t\t// The task's Exec command, read from Task Scheduler (0026-MADR D8).",
+      "replacement": "\tif runtime.GOOS == \"plan9\" {\n\t\t// The task's Exec command, read from Task Scheduler (0026-MADR D8).",
+      "test": "TestWindowsUpdateSamePath"
+    },
+    {
+      "name": "handoff on Windows does not see the task",
+      "file": "cmd/mcp-server-magictools/update_service.go",
+      "anchor": "\tif runtime.GOOS == goOSWindows {\n\t\t// The task's Exec command, read from Task Scheduler (0026-MADR D8).",
+      "replacement": "\tif runtime.GOOS == \"plan9\" {\n\t\t// The task's Exec command, read from Task Scheduler (0026-MADR D8).",
+      "test": "TestWindowsHandOffSeesTask"
+    },
+    {
+      "name": "expected executable on Windows is the CLI's",
+      "file": "cmd/mcp-server-magictools/service_identity.go",
+      "anchor": "\tif runtime.GOOS == goOSWindows {\n\t\t// The task's Exec command, as darwin reads the plist's program",
+      "replacement": "\tif false {\n\t\t// The task's Exec command, as darwin reads the plist's program",
+      "test": "TestWindowsExpectedExecutableIsTheTaskCommand"
+    },
+    {
+      "name": "the test guard: a test without a fake reaches it",
+      "file": "cmd/mcp-server-magictools/update_service_test.go",
+      "anchor": "\tuseAbsentWindowsTask(t)\n\tprev := serviceDefinitionPathFn",
+      "replacement": "\tprev := serviceDefinitionPathFn",
+      "test": "TestServiceDefinitionAbsent"
+    }
+  ]
+}

@@ -11,6 +11,7 @@ import (
 	"context"
 	"errors"
 	"reflect"
+	"slices"
 	"testing"
 
 	"github.com/maccavelli/go-selfupdate-lib/selfupdate/service"
@@ -19,12 +20,15 @@ import (
 // D5: a task an earlier `service stop` disabled, in another process, is
 // enabled, started and waited for.
 func TestWindowsStartEnablesThenWaits(t *testing.T) {
-	f := &fakeWindowsTask{installed: true}
+	f := &fakeWindowsTask{xml: wantTaskXML(t), installed: true}
 	useFakeWindowsTask(t, f)
 	if err := runSharedServiceAction(context.Background(), serviceActionStart); err != nil {
 		t.Fatal(err)
 	}
-	if want := []string{"enable", "start", "health"}; !reflect.DeepEqual(f.calls, want) {
+	// On Windows the shared controller first reads the definition for the
+	// expected executable (Phase 3 step 6); the order pinned here is the rest.
+	got := slices.DeleteFunc(slices.Clone(f.calls), func(c string) bool { return c == "definition" })
+	if want := []string{"enable", "start", "health"}; !reflect.DeepEqual(got, want) {
 		t.Fatalf("calls = %v, want %v", f.calls, want)
 	}
 }
@@ -45,7 +49,7 @@ func TestWindowsStartNotInstalled(t *testing.T) {
 // documented behaviour (taskscheduler/lifecycle.go), which the fake follows
 // and Phase 0 probe P0-6 measured.
 func TestWindowsStopDisablesAndPersists(t *testing.T) {
-	f := &fakeWindowsTask{installed: true, enabled: true, running: true}
+	f := &fakeWindowsTask{xml: wantTaskXML(t), installed: true, enabled: true, running: true}
 	useFakeWindowsTask(t, f)
 	if err := runSharedServiceAction(context.Background(), serviceActionStop); err != nil {
 		t.Fatal(err)
@@ -62,7 +66,7 @@ func TestWindowsStopDisablesAndPersists(t *testing.T) {
 // D5: a stop of a task that is not running still reaches its Stop, which
 // disables it (the library's behaviour, which the fake follows).
 func TestWindowsStopNotRunning(t *testing.T) {
-	f := &fakeWindowsTask{installed: true, enabled: true}
+	f := &fakeWindowsTask{xml: wantTaskXML(t), installed: true, enabled: true}
 	useFakeWindowsTask(t, f)
 	if err := runSharedServiceAction(context.Background(), serviceActionStop); err != nil {
 		t.Fatal(err)
@@ -74,7 +78,7 @@ func TestWindowsStopNotRunning(t *testing.T) {
 
 // D5: restart ends enabled and running, also after an earlier stop.
 func TestWindowsRestartEndsEnabled(t *testing.T) {
-	f := &fakeWindowsTask{installed: true}
+	f := &fakeWindowsTask{xml: wantTaskXML(t), installed: true}
 	useFakeWindowsTask(t, f)
 	if err := runSharedServiceAction(context.Background(), "restart"); err != nil {
 		t.Fatal(err)

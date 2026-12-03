@@ -6,6 +6,7 @@ import (
 	"os"
 	"path/filepath"
 	"reflect"
+	"runtime"
 	"testing"
 	"time"
 
@@ -119,6 +120,9 @@ func TestServiceDefinitionTargets(t *testing.T) {
 	prev := serviceDefinitionPathFn
 	serviceDefinitionPathFn = func() (string, bool) { return def, true }
 	t.Cleanup(func() { serviceDefinitionPathFn = prev })
+	if runtime.GOOS == goOSWindows {
+		useWindowsTaskFor(t, mine) // the definition is the task's (0026-MADR D8)
+	}
 
 	if ok, err := serviceDefinitionTargets(mine); err != nil || !ok {
 		t.Errorf("a definition naming this binary must be Installed: %v %v", ok, err)
@@ -129,6 +133,7 @@ func TestServiceDefinitionTargets(t *testing.T) {
 }
 
 func TestServiceDefinitionAbsent(t *testing.T) {
+	useAbsentWindowsTask(t)
 	prev := serviceDefinitionPathFn
 	serviceDefinitionPathFn = func() (string, bool) { return filepath.Join(t.TempDir(), "missing"), true }
 	t.Cleanup(func() { serviceDefinitionPathFn = prev })

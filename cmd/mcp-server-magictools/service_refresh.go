@@ -11,7 +11,6 @@ import (
 	"runtime"
 	"text/template"
 
-	"github.com/maccavelli/go-selfupdate-lib/selfupdate"
 	"github.com/spf13/cobra"
 
 	"github.com/maccavelli/mcp-server-magictools/internal/config"
@@ -24,7 +23,10 @@ type refreshReceipt struct {
 	Changed    bool   `json:"changed"`
 	Path       string `json:"path,omitempty"`
 	BackupPath string `json:"backup_path,omitempty"`
-	Detail     string `json:"detail,omitempty"`
+	// BackupDefinition is the Windows task's stored definition before a
+	// refresh replaced it; restore registers it again (0026-MADR D9).
+	BackupDefinition string `json:"backup_definition,omitempty"`
+	Detail           string `json:"detail,omitempty"`
 }
 
 // serviceDefinitionPathFn is the seam tests replace so definition handling can
@@ -51,8 +53,8 @@ func platformServiceDefinitionPath() (string, bool) {
 		}
 		return path, true
 	case goOSWindows:
-		// The Windows definition lives in the service control manager, not on
-		// disk. The refresh path handles it through mgr.Config.
+		// The Windows definition lives in Task Scheduler, not on disk; refresh
+		// reads and registers it there (0026-MADR D9).
 		return "", false
 	default:
 		return "", false
@@ -153,6 +155,9 @@ func refreshServiceDefinition() (refreshReceipt, error) {
 
 // restoreServiceDefinition puts a backed-up definition back during rollback.
 func restoreServiceDefinition(r refreshReceipt) error {
+	if r.BackupDefinition != "" {
+		return restoreWindowsReceipt(r)
+	}
 	if !r.Changed || r.Path == "" || r.BackupPath == "" {
 		return nil
 	}
@@ -170,35 +175,6 @@ func restoreServiceDefinition(r refreshReceipt) error {
 		return fmt.Errorf("remove definition backup: %w", rerr)
 	}
 	return nil
-}
-
-func refreshWindowsService() (refreshReceipt, error) {
-	ctx, cancel := serviceActionContext(context.Background())
-	defer cancel()
-	job, err := newPlatformJob()
-	if err != nil {
-		return refreshReceipt{}, err
-	}
-	installed, err := job.Installed(ctx, cmdName)
-	if err != nil {
-		return refreshReceipt{}, err
-	}
-	if !installed {
-		return refreshReceipt{Changed: false, Detail: "no installed service"}, nil
-	}
-	rec, ok := job.(selfupdate.Reconciler)
-	if !ok {
-		return refreshReceipt{}, errors.New("windows service job is not a reconciler")
-	}
-	bin, err := os.Executable()
-	if err != nil {
-		return refreshReceipt{}, err
-	}
-	result, err := rec.Reconcile(ctx, cmdName, bin)
-	if err != nil {
-		return refreshReceipt{}, err
-	}
-	return refreshReceipt{Changed: result.Changed, Detail: result.Detail}, nil
 }
 
 // renderServiceDefinition renders the definition THIS binary ships, for the

@@ -53,7 +53,7 @@
     {
       "name": "MCP_ENDPOINT_IDE_PORT argument removed",
       "file": "cmd/mcp-server-magictools/service_task_definition.go",
-      "anchor": "\t\t\"--service-env\", \"MCP_ENDPOINT_IDE_PORT=\" + configBindAddr(),\n",
+      "anchor": "\t\tserviceEnvArg, \"MCP_ENDPOINT_IDE_PORT=\" + configBindAddr(),\n",
       "replacement": "",
       "test": "TestDefaultWindowsTaskDefinitionCarriesServiceEnv"
     },

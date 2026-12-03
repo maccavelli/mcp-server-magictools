@@ -135,6 +135,11 @@ func installWindowsLocked(ctx context.Context, binPath string) error {
 		fmt.Printf("Task %s already exists.\nUse --force to overwrite for upgrades.\n", windowsTaskPath)
 		return nil
 	}
+	// D14: refused before anything changes, once install is going to
+	// register this definition.
+	if err := refuseExpandedServiceEnv(def.Args, os.LookupEnv); err != nil {
+		return err
+	}
 	wasRunning := false
 	if existed {
 		if wasRunning, err = task.Running(ctx, cmdName); err != nil {
@@ -252,15 +257,6 @@ func uninstallWindowsLocked(ctx context.Context) error {
 	cleanupWindowsArtifactsFn()
 	fmt.Println("✓ Windows logon task removed")
 	return nil
-}
-
-// windowsTaskInstalled reports whether the task exists, without elevation.
-func windowsTaskInstalled(ctx context.Context) (bool, error) {
-	task, err := newWindowsTaskFn("")
-	if err != nil {
-		return false, err
-	}
-	return task.Installed(ctx, cmdName)
 }
 
 // enableBeforeStart enables the Windows task before `service start` and

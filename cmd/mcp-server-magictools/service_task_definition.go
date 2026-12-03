@@ -24,6 +24,10 @@ type windowsTaskDefinition struct {
 	Args []string
 	// WorkDir is the absolute Windows working directory.
 	WorkDir string
+	// Disabled renders the task's switch off. Register sets the switch from
+	// the definition, so refresh of a stopped task keeps it stopped without
+	// a moment enabled (D9, Phase 3 review).
+	Disabled bool
 }
 
 const (
@@ -35,6 +39,8 @@ const (
 	taskTrue        = "true"
 	taskFalse       = "false"
 	serveSubcommand = "serve"
+	// serviceEnvArg is the task action's flag for one service-environment entry.
+	serviceEnvArg = "--service-env"
 )
 
 // serviceEnvKeys are the only variables `serve --service-env` sets (D4): the
@@ -63,14 +69,14 @@ type windowsTaskOptions struct {
 // (D3, D4).
 func defaultWindowsTaskDefinition(o windowsTaskOptions) windowsTaskDefinition {
 	args := []string{serveSubcommand,
-		"--service-env", "MCP_SERVICE_MODE=" + serviceModeTrue,
-		"--service-env", "MCP_ENDPOINT_IDE_PORT=" + configBindAddr(),
+		serviceEnvArg, "MCP_SERVICE_MODE=" + serviceModeTrue,
+		serviceEnvArg, "MCP_ENDPOINT_IDE_PORT=" + configBindAddr(),
 	}
 	if v := resolveRecallURL(); v != "" {
-		args = append(args, "--service-env", "MCP_REC_URL="+v)
+		args = append(args, serviceEnvArg, "MCP_REC_URL="+v)
 	}
 	if v := resolveSocraticURL(); v != "" {
-		args = append(args, "--service-env", "MCP_SOC_URL="+v)
+		args = append(args, serviceEnvArg, "MCP_SOC_URL="+v)
 	}
 	workDir := o.WorkDir
 	if workDir == "" {
@@ -98,6 +104,10 @@ func renderWindowsTaskDefinition(d windowsTaskDefinition) (string, error) {
 	b.WriteString("  </Triggers>\n")
 	b.WriteString(`  <Principals><Principal id="Author"><LogonType>InteractiveToken</LogonType><RunLevel>LeastPrivilege</RunLevel></Principal></Principals>` + "\n")
 	b.WriteString("  <Settings>\n")
+	enabled := taskTrue
+	if d.Disabled {
+		enabled = taskFalse
+	}
 	for _, s := range [][2]string{
 		{"MultipleInstancesPolicy", "IgnoreNew"},
 		{"DisallowStartIfOnBatteries", taskFalse},
@@ -105,7 +115,7 @@ func renderWindowsTaskDefinition(d windowsTaskDefinition) (string, error) {
 		{"AllowHardTerminate", taskTrue},
 		{"StartWhenAvailable", taskTrue},
 		{"AllowStartOnDemand", taskTrue},
-		{"Enabled", taskTrue},
+		{"Enabled", enabled},
 		{"Hidden", taskFalse},
 		{"ExecutionTimeLimit", "PT0S"},
 	} {

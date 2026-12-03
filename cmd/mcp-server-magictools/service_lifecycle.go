@@ -107,7 +107,11 @@ func waitServiceHealth(ctx context.Context, product string, running func(context
 }
 
 func newPlatformServiceLifecycle(target string) (serviceLifecycle, error) {
-	if target == "" {
+	// On Windows the target is not read here (Installed asks the job), and
+	// resolving it means reading the task's definition, which `service stop`
+	// must not depend on; the health probe reads it when it polls
+	// (0026-PLAN Phase 3 review).
+	if target == "" && runtime.GOOS != goOSWindows {
 		var err error
 		target, err = expectedServiceExecutable()
 		if err != nil {

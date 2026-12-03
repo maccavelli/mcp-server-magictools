@@ -59,13 +59,6 @@ func (l *updateLifecycle) Installed(ctx context.Context, _ string) (bool, error)
 	if l.installedFn != nil {
 		return l.installedFn(ctx, l.target)
 	}
-	if runtime.GOOS == goOSWindows {
-		life, err := l.serviceJob()
-		if err != nil {
-			return false, err
-		}
-		return life.Installed(ctx, cmdName)
-	}
 	return serviceDefinitionTargets(l.target)
 }
 func (l *updateLifecycle) Running(ctx context.Context, _ string) (bool, error) {
@@ -190,6 +183,12 @@ func serviceStatePath() string {
 // refers to this exact executable. A definition for another binary is reported
 // absent so the update leaves it alone.
 func serviceDefinitionTargets(target string) (bool, error) {
+	if runtime.GOOS == goOSWindows {
+		// The task's Exec command, read from Task Scheduler (0026-MADR D8).
+		ctx, cancel := serviceActionContext(context.Background())
+		defer cancel()
+		return windowsTaskTargets(ctx, target)
+	}
 	path, ok := serviceDefinitionPath()
 	if !ok {
 		return false, nil

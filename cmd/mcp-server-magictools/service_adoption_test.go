@@ -65,6 +65,10 @@ func TestSharedStartUsesTheController(t *testing.T) {
 
 func ownDefinition(t *testing.T, bin string) {
 	t.Helper()
+	if runtime.GOOS == goOSWindows {
+		useWindowsTaskFor(t, bin) // the definition is the task's (0026-MADR D8)
+		return
+	}
 	dir := t.TempDir()
 	if runtime.GOOS == goOSDarwin {
 		text, err := renderLaunchdDefinition(defaultLaunchdDefinition(bin, dir, productionServiceLabel))
@@ -93,6 +97,7 @@ func ownDefinition(t *testing.T, bin string) {
 }
 
 func TestHandOffOutsideDoesNotDetach(t *testing.T) {
+	useAbsentWindowsTask(t)
 	dir := t.TempDir()
 	missing := filepath.Join(dir, "missing.plist")
 	oldPath := launchdPlistPathFn

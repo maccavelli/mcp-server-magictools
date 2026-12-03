@@ -50,7 +50,14 @@ func (systemIdentityReader) Verify(id processIdentity) (bool, error) {
 var errStaleIdentity = errors.New("state process identity is stale or reused")
 
 var serviceIdentity identityReader = systemIdentityReader{}
-var serviceExpectedExecutable = expectedServiceExecutable
+
+// serviceExpectedExecutable is assigned in init: on Windows it reads the task
+// through newWindowsTaskFn, whose health probe calls it back, which a
+// package-level initializer may not do.
+var serviceExpectedExecutable func() (string, error)
+
+func init() { serviceExpectedExecutable = expectedServiceExecutable }
+
 var serviceStateFile = serviceStatePath
 var serviceHTTPClient = &http.Client{Timeout: 3 * time.Second}
 
@@ -67,6 +74,13 @@ func expectedServiceExecutable() (string, error) {
 			return "", err
 		}
 		return program, nil
+	}
+	if runtime.GOOS == goOSWindows {
+		// The task's Exec command, as darwin reads the plist's program
+		// (0026-PLAN Phase 3 step 6).
+		ctx, cancel := serviceActionContext(context.Background())
+		defer cancel()
+		return windowsTaskCommand(ctx)
 	}
 	bin, err := os.Executable()
 	if err != nil {
