@@ -113,6 +113,11 @@ func installWindows(binPath string) error {
 }
 
 func installWindowsLocked(ctx context.Context, binPath string) error {
+	// D11: nothing is registered beside the legacy LocalSystem service, and a
+	// failed detection is not taken for its absence.
+	if err := refuseWhileLegacySCM(); err != nil {
+		return err
+	}
 	logonUser, workDir, err := windowsTaskTargetFn()
 	if err != nil {
 		return err
@@ -235,7 +240,13 @@ func uninstallWindows() error {
 	return withServiceLock(ctx, productionServiceLabel, uninstallWindowsLocked)
 }
 
+// uninstallWindowsLocked removes the task and deals with the legacy SCM
+// service in D11's order (uninstallWithLegacySCM).
 func uninstallWindowsLocked(ctx context.Context) error {
+	return uninstallWithLegacySCM(ctx, removeWindowsTask)
+}
+
+func removeWindowsTask(ctx context.Context) error {
 	task, err := newWindowsTaskFn("")
 	if err != nil {
 		return err

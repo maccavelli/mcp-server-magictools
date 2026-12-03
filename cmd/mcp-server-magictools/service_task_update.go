@@ -252,10 +252,19 @@ const (
 	taskResultNeverRuns = 0x41303
 )
 
-// windowsDoctorReport is `service doctor`'s Windows check (D10): the task,
-// its switch, its last result, and whether it runs self. Everything is read
-// from Task Scheduler as the user; nothing needs elevation.
-func windowsDoctorReport(ctx context.Context, self string) (lines []string, issues int) {
+// windowsDoctorReport is `service doctor`'s Windows check: the task (D10)
+// and the legacy SCM service (D11). Nothing needs elevation, and nothing is
+// deleted.
+func windowsDoctorReport(ctx context.Context, self string) ([]string, int) {
+	lines, issues := windowsTaskDoctorReport(ctx, self)
+	legacy, found := legacyDoctorReport()
+	return append(lines, legacy...), issues + found
+}
+
+// windowsTaskDoctorReport checks the task (D10): its switch, its last result,
+// and whether it runs self. Everything is read from Task Scheduler as the
+// user.
+func windowsTaskDoctorReport(ctx context.Context, self string) (lines []string, issues int) {
 	task, err := newWindowsTaskFn("")
 	if err != nil {
 		return []string{fmt.Sprintf("  ✗ Could not query Task Scheduler: %v", err)}, 1

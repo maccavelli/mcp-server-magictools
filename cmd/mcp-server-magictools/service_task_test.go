@@ -25,7 +25,53 @@ func TestMain(m *testing.M) {
 	newWindowsTaskFn = func(string) (windowsTask, error) {
 		return nil, errors.New("a test reached the real Task Scheduler: install a fake with useFakeWindowsTask")
 	}
+	// Nor the real Service Control Manager, where the legacy service may
+	// really exist (0026-PLAN Phase 4).
+	newLegacySCMFn = func() legacySCM { return reachedRealSCM{} }
 	os.Exit(m.Run())
+}
+
+// reachedRealSCM is the guard TestMain installs for the legacy service.
+type reachedRealSCM struct{}
+
+func (reachedRealSCM) Present() (bool, error) {
+	return false, errors.New("a test reached the real Service Control Manager: install a fake with useLegacySCM")
+}
+func (reachedRealSCM) Elevated() bool { return false }
+func (reachedRealSCM) Remove(context.Context) error {
+	return errors.New("a test reached the real Service Control Manager: install a fake with useLegacySCM")
+}
+
+// fakeLegacySCM stands in for the legacy LocalSystem service (D11).
+type fakeLegacySCM struct {
+	present   bool
+	err       error
+	elevated  bool
+	removeErr error
+	removed   bool
+	// log, when set, records "legacy-remove" in a shared call order.
+	log *[]string
+}
+
+func (l *fakeLegacySCM) Present() (bool, error) { return l.present, l.err }
+func (l *fakeLegacySCM) Elevated() bool         { return l.elevated }
+func (l *fakeLegacySCM) Remove(context.Context) error {
+	if l.log != nil {
+		*l.log = append(*l.log, "legacy-remove")
+	}
+	if l.removeErr != nil {
+		return l.removeErr
+	}
+	l.removed, l.present = true, false
+	return nil
+}
+
+// useLegacySCM points the legacy-service check at l.
+func useLegacySCM(t *testing.T, l *fakeLegacySCM) {
+	t.Helper()
+	old := newLegacySCMFn
+	newLegacySCMFn = func() legacySCM { return l }
+	t.Cleanup(func() { newLegacySCMFn = old })
 }
 
 // useWindowsTaskFor installs a fake task whose one Exec command is bin.
@@ -252,6 +298,7 @@ func useFakeWindowsTask(t *testing.T, f *fakeWindowsTask) (workDirs *[]string, c
 	})
 	dir := t.TempDir()
 	serviceLockDir = func() (string, error) { return dir, nil }
+	useLegacySCM(t, &fakeLegacySCM{}) // no legacy service unless a test says so
 	newWindowsTaskFn = func(target string) (windowsTask, error) {
 		f.targets = append(f.targets, target)
 		return f, nil

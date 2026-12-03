@@ -271,7 +271,8 @@ Exit: A0 to A5 recorded. Only then is this PLAN `complete`.
 * Every decided row of the MADR's state table has its named test, passing on the hosts named in Verification.
 * Every new test was seen to fail on its planted break, recorded in the Execution Record.
 * No reference to `mgr.Connect`, `svc.Run`, `CreateService`, the `Services\MagicToolsService` registry key or the
-  `schtasks` pre-flight remains in `cmd/`, except Phase 4's read-only legacy detection.
+  `schtasks` pre-flight remains in `cmd/`, except Phase 4's read-only legacy detection and its elevated removal, which
+  step 3 makes through `mgr` (`service_legacy_windows.go`).
 * The guides named in the MADR's F23 describe the task, and 0012-MADR carries its amendment.
 * Owner-run acceptance A0 to A5 is recorded.
 * `make check-records` and `make markdownlint` pass.
@@ -823,3 +824,87 @@ of the tree: 22 packages `ok`, exit 0, on each.
 
 Exit: met for every Phase 3 row, step 7 included: no blocker, every row tested, every plant caught, and the full
 module passes on Windows, Linux and macOS.
+
+### Phase 4, pass 1 (2026-12-03)
+
+**Approval.** The owner committed Phase 2 and said "committed, proceed" on 2026-12-03; Phase 3 was staged and then
+committed by the owner, and Phase 4 was kept out of the index.
+
+**What changed.**
+
+* New `service_legacy.go`: `windowsServiceName` back (step 1), `legacySystemProfileData`, `errLegacySCMPresent`, the
+  `legacySCM` seam and `newLegacySCMFn`, `refuseWhileLegacySCM` (step 2), `uninstallWithLegacySCM` (step 3) and
+  `legacyDoctorReport` (step 4).
+* New `service_legacy_windows.go`: detection with `SC_MANAGER_CONNECT` and `SERVICE_QUERY_STATUS`,
+  `legacyLookupResult` (only `ERROR_SERVICE_DOES_NOT_EXIST` is absent), `Elevated`, and the elevated `Remove` through
+  `mgr` with `legacyStopControlTolerated` and `legacyDeleteOutcome`. New `service_legacy_other.go`: absent elsewhere.
+* `service_task.go`: install refuses first, before it reads or touches anything; uninstall goes through
+  `uninstallWithLegacySCM`. `service_task_update.go`: doctor adds the legacy report to the task's.
+* Tests: `service_legacy_test.go`, `service_legacy_windows_test.go`; `TestMain` also keeps every test off the real
+  Service Control Manager, and `useFakeWindowsTask` installs an absent legacy service unless a test says otherwise.
+  `scripts/plants/0026-phase-4.json` (14 cases).
+
+**RED.** The tests were written first; the package failed to build on the missing symbols
+(`undefined: errLegacySCMPresent`, `legacySystemProfileData`, `newLegacySCMFn`, `legacySCM`, and more).
+
+**GREEN.** The package passed on macOS and on the fleet Windows host, the Windows-only `TestLegacySCMLookupResult`
+included.
+
+**Measured: detection without elevation** (D11's premise; MADR F27). A scratch probe, not this module, ran inside a
+task registered at `LeastPrivilege` on the fleet Windows host, which runs a real `MagicToolsService`, and was deleted
+after; it only opened handles to query:
+
+```text
+launcher identity: {PID:61596 Session:0 Integrity:0x3000 Elevated:true}
+driver identity: {"pid":36660,"session":1,"integrity_rid":"0x2000","elevated":false}
+P4 OpenSCManager(SC_MANAGER_CONNECT): ok
+P4 OpenService(MagicToolsService, SERVICE_QUERY_STATUS): ok; does-not-exist=false; state=4
+P4 OpenService(MagicToolsService-absent-0026, SERVICE_QUERY_STATUS): The specified service does not exist as an installed service.; does-not-exist=true; state=0
+P4 control: OpenSCManager(SC_MANAGER_ALL_ACCESS) at this integrity: Access is denied.
+delete driver: ok
+```
+
+The elevated `Remove` was not run against the real service: it would end the owner's running service, and nothing in
+this phase needed it. Its decisions are pure functions, tested on the fleet Windows host.
+
+**Review.** An independent `code-reviewer` read the Phase 4 diff: no Critical, one Important, two Minor, three open
+questions. Each finding was confirmed in the code or in `x/sys` before it was acted on.
+
+* Important: `Remove` gave up before the delete when the stop control was refused with
+  `ERROR_SERVICE_CANNOT_ACCEPT_CTRL` or `ERROR_INVALID_SERVICE_CONTROL`, which `mgr`'s `Control` returns
+  (`svc/mgr/service.go`), as for a service whose start will time out with error 1053. Fixed:
+  `legacyStopControlTolerated`, `TestLegacyStopControlTolerated`.
+* Minor: after the 35-second wait, a delete of a service still running only marks it, and uninstall said "removed".
+  Fixed: `legacyDeleteOutcome` reports it pending, nonzero, also for a service already marked for deletion
+  (`TestLegacyDeleteOutcome`); the refusal text says a service already deleted goes once it stops.
+* Minor: no test for a failed elevated removal. Added `TestUninstallWindowsLegacyRemoveFails`.
+* Open question, settled by the record: the code removed the task before the legacy service, where the state table's
+  elevated row says the legacy service first. The code now follows the row, and a failed task removal still reports
+  the legacy service (`TestUninstallWindowsLegacyElevatedRemoves` pins the order;
+  `TestUninstallWindowsTaskErrorStillReportsLegacy`). This also gives the legacy removal the uninstall's whole 90-second
+  budget first, which answers the review's budget question.
+
+RED for the order and the task-error case, on macOS before the fix:
+
+```text
+service_legacy_test.go:76: calls = [installed stop delete legacy-remove], want the legacy service removed before the task
+service_legacy_test.go:105: err = task scheduler: query failed, want both the task error and errLegacySCMPresent
+```
+
+**Plants**, through `scripts/plant.py` on the fleet Windows host, after the review fixes: `14/14 plants caught`,
+among them the one the exit names, "access denied treated as absent" (`access denied: present = false err = <nil>,
+want present false error true`), the order plant (two edits), and the guard (`a test reached the real Service
+Control Manager: install a fake with useLegacySCM`). The earlier phases' case files after the last change: Phase 1
+`11/11` (macOS), Phase 2 `32/32` and Phase 3 `30/30` (Windows).
+
+**Checks.** `gofmt -l`: empty. `CGO_ENABLED=0 GOOS={darwin,linux,windows} golangci-lint run
+./cmd/mcp-server-magictools/...`: `0 issues.` each, after an `unused` finding (the pending error, used only on
+Windows, moved to the Windows file) and a `gofmt` miss were fixed. `go test -count=1 ./...` after the last change:
+the fleet Windows host, WSL Ubuntu-24.04, and macOS through `run-heavy` against a snapshot: 22 packages `ok`, exit 0,
+on each.
+
+**Deviation (2026-12-03).** The elevated removal uses `mgr.Connect`, as step 3 says; the completion criterion that
+allowed only "read-only legacy detection" is annotated to name it.
+
+Exit: met for every Q3 row: no blocker, every row tested, every plant caught, and the full module passes on Windows,
+Linux and macOS.

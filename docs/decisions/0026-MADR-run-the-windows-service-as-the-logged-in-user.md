@@ -177,6 +177,9 @@ Linux and macOS paths use, so `update`, `refresh`, `status` and `doctor` stay on
 | `service uninstall`, absent | decided | Exit 0, nothing changed. `TestWindowsUninstallAbsent` |
 | `service uninstall`, legacy SCM service exists, not elevated | decided (Q3) | Task removed; the legacy commands are printed; nonzero exit (D11). `TestUninstallWindowsLegacyNotElevated` |
 | `service uninstall`, legacy SCM service exists, elevated | decided (Q3) | Legacy service stopped and deleted, then the task is removed (D11). `TestUninstallWindowsLegacyElevatedRemoves` |
+| `service uninstall`, elevated, legacy removal fails | decided (A4) | The task is still removed; the error is returned and nothing claims the legacy service is gone. `TestUninstallWindowsLegacyRemoveFails` |
+| `service uninstall`, task removal fails, legacy SCM service exists | decided (A4) | Both errors are returned, so the elevated step is not lost. `TestUninstallWindowsTaskErrorStillReportsLegacy` |
+| Legacy service in a pending state, or not stopped in time, or already marked for deletion | decided (A4) | The stop control's refusal does not end the removal; a delete that only marks the service is reported as pending, nonzero. `TestLegacyStopControlTolerated`, `TestLegacyDeleteOutcome` |
 | `update`, task runs this binary | decided | Stop, replace, `Reconcile` reports no change, start, wait healthy. Fake-task test `TestWindowsUpdateSamePath` pins the `Installed` answer the updater acts on; the sequence is the library updater's (A3) |
 | `update`, task runs another binary | decided | Treated as absent (D8); the task is not touched. `TestWindowsUpdateForeignTaskIsAbsent` pins the `Installed` answer; leaving an absent service alone is the library updater's (A3) |
 | Task definition is not one Exec action | decided (A3) | Update treats it as absent (D8). `TestWindowsTaskTargets`, `TestTaskExecCommandReadsTheOneExec` |
@@ -387,6 +390,24 @@ No decision changes. Facts the Phase 3 review established, each with a state tab
   and how to repoint it (`service install --force` from the intended copy); (b) the same on every OS; (c) keep
   repointing, as the other platforms do. The owner chose (a): D8's target binding applies to refresh on Windows. Linux
   and macOS are unchanged by this record.
+
+### Amendment A4 (2026-12-03): Phase 4 facts
+
+No decision changes.
+
+* **F27, measured on the fleet Windows host, which runs a real `MagicToolsService`.** From a non-elevated process at
+  medium integrity in the console session: `OpenSCManager` with `SC_MANAGER_CONNECT` succeeded; `OpenService` of
+  `MagicToolsService` with `SERVICE_QUERY_STATUS` succeeded (state 4, running); `OpenService` of a name that does not
+  exist returned `ERROR_SERVICE_DOES_NOT_EXIST`; `OpenSCManager` with `SC_MANAGER_ALL_ACCESS` was denied (F3). D11's
+  detection needs no elevation. The output is in the PLAN, Phase 4 pass 1.
+* **D11's elevated removal, applied.** `mgr`'s `Control` hands back `ERROR_SERVICE_CANNOT_ACCEPT_CTRL` and
+  `ERROR_INVALID_SERVICE_CONTROL` (a service in a pending state, such as a start that will time out with error 1053)
+  as well as `ERROR_SERVICE_NOT_ACTIVE`; removal goes on to the delete after each. A delete of a service that has not
+  stopped, or of one already marked for deletion, only marks it, so uninstall reports it as pending, never removed, and
+  exits nonzero. The refusal text says that a service already deleted goes once it stops.
+* **D11's order, as the state table has it.** Elevated, uninstall removes the legacy service first, then the task; not
+  elevated, it removes the task and then fails with the commands. A task removal that fails still reports the legacy
+  service.
 
 * Supersedes the two Windows rows of
   [0012-MADR-make-the-per-user-launchagent-lifecycle-correct-restartable-and-verifiable.md](0012-MADR-make-the-per-user-launchagent-lifecycle-correct-restartable-and-verifiable.md):

@@ -1,0 +1,112 @@
+{
+  "record": "docs/decisions/0026-PLAN-run-the-windows-service-as-the-logged-in-user.md, Phase 4. Run on Windows: the lookup, stop-control and delete-outcome tests are built only for windows.",
+  "cases": [
+    {
+      "name": "access denied treated as absent",
+      "file": "cmd/mcp-server-magictools/service_legacy_windows.go",
+      "anchor": "\tcase errors.Is(err, windows.ERROR_SERVICE_DOES_NOT_EXIST):",
+      "replacement": "\tcase err != nil:",
+      "test": "TestLegacySCMLookupResult"
+    },
+    {
+      "name": "a detection error taken for absent",
+      "file": "cmd/mcp-server-magictools/service_legacy.go",
+      "anchor": "\tif err != nil {\n\t\treturn false, fmt.Errorf(\"detect the legacy service %s: %w\", windowsServiceName, err)\n\t}",
+      "replacement": "\tif err != nil {\n\t\treturn false, nil\n\t}",
+      "test": "TestLegacySCMDetectionErrorIsNotAbsent"
+    },
+    {
+      "name": "install does not check for the legacy service",
+      "file": "cmd/mcp-server-magictools/service_task.go",
+      "anchor": "\tif err := refuseWhileLegacySCM(); err != nil {\n\t\treturn err\n\t}\n",
+      "replacement": "",
+      "test": "TestInstallWindowsRefusesWhileLegacySCMExists"
+    },
+    {
+      "name": "uninstall, not elevated, reports success",
+      "file": "cmd/mcp-server-magictools/service_legacy.go",
+      "anchor": "\tcase present:\n\t\tlegacyErr = legacyPresentError()",
+      "replacement": "\tcase present:\n\t\tlegacyErr = nil",
+      "test": "TestUninstallWindowsLegacyNotElevated"
+    },
+    {
+      "name": "uninstall, elevated, leaves the legacy service",
+      "file": "cmd/mcp-server-magictools/service_legacy.go",
+      "anchor": "\t\tif err := l.Remove(ctx); err != nil {",
+      "replacement": "\t\tif err := error(nil); err != nil {",
+      "test": "TestUninstallWindowsLegacyElevatedRemoves"
+    },
+    {
+      "name": "uninstall removes the task before the legacy service",
+      "test": "TestUninstallWindowsLegacyElevatedRemoves",
+      "edits": [
+        {
+          "file": "cmd/mcp-server-magictools/service_legacy.go",
+          "anchor": "\tl := newLegacySCMFn()\n\tpresent, detectErr := detectLegacySCM(l)\n",
+          "replacement": "\ttaskErr := removeTask(ctx)\n\tl := newLegacySCMFn()\n\tpresent, detectErr := detectLegacySCM(l)\n"
+        },
+        {
+          "file": "cmd/mcp-server-magictools/service_legacy.go",
+          "anchor": "\treturn errors.Join(removeTask(ctx), legacyErr)",
+          "replacement": "\treturn errors.Join(taskErr, legacyErr)"
+        }
+      ]
+    },
+    {
+      "name": "a failed task removal drops the legacy report",
+      "file": "cmd/mcp-server-magictools/service_legacy.go",
+      "anchor": "\treturn errors.Join(removeTask(ctx), legacyErr)",
+      "replacement": "\tif err := removeTask(ctx); err != nil {\n\t\treturn err\n\t}\n\treturn legacyErr",
+      "test": "TestUninstallWindowsTaskErrorStillReportsLegacy"
+    },
+    {
+      "name": "a failed elevated removal is not reported",
+      "file": "cmd/mcp-server-magictools/service_legacy.go",
+      "anchor": "\t\t\tlegacyErr = fmt.Errorf(\"remove the legacy service %s: %w\", windowsServiceName, err)",
+      "replacement": "\t\t\tlegacyErr = nil",
+      "test": "TestUninstallWindowsLegacyRemoveFails"
+    },
+    {
+      "name": "uninstall skips the legacy step",
+      "file": "cmd/mcp-server-magictools/service_task.go",
+      "anchor": "\treturn uninstallWithLegacySCM(ctx, removeWindowsTask)",
+      "replacement": "\treturn removeWindowsTask(ctx)",
+      "test": "TestUninstallWindowsLegacyWithoutTask"
+    },
+    {
+      "name": "a pending service's stop control ends the removal",
+      "file": "cmd/mcp-server-magictools/service_legacy_windows.go",
+      "anchor": "\t\terrors.Is(err, windows.ERROR_SERVICE_CANNOT_ACCEPT_CTRL) ||",
+      "replacement": "\t\tfalse ||",
+      "test": "TestLegacyStopControlTolerated"
+    },
+    {
+      "name": "a delete of a running service reported as removed",
+      "file": "cmd/mcp-server-magictools/service_legacy_windows.go",
+      "anchor": "\tcase !stopped:\n",
+      "replacement": "\tcase false && !stopped:\n",
+      "test": "TestLegacyDeleteOutcome"
+    },
+    {
+      "name": "a service already marked for deletion reported as removed",
+      "file": "cmd/mcp-server-magictools/service_legacy_windows.go",
+      "anchor": "\t\treturn fmt.Errorf(\"%w (it was already marked for deletion)\", errLegacyDeletePending)",
+      "replacement": "\t\treturn nil",
+      "test": "TestLegacyDeleteOutcome"
+    },
+    {
+      "name": "doctor leaves the legacy service out",
+      "file": "cmd/mcp-server-magictools/service_task_update.go",
+      "anchor": "\treturn append(lines, legacy...), issues + found",
+      "replacement": "\treturn append(lines, legacy[:0]...), issues + found*0",
+      "test": "TestDoctorReportsLegacySCM"
+    },
+    {
+      "name": "the test guard: a test without a legacy fake reaches it",
+      "file": "cmd/mcp-server-magictools/service_task_test.go",
+      "anchor": "\tuseLegacySCM(t, &fakeLegacySCM{}) // no legacy service unless a test says so\n",
+      "replacement": "",
+      "test": "TestInstallWindowsFreshCreatesWorkDirThenRegisters"
+    }
+  ]
+}
