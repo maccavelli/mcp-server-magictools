@@ -1,6 +1,6 @@
 ---
 status: in-progress
-date: 2026-12-02
+date: 2026-12-03
 associated-madr: "0026-MADR-run-the-windows-service-as-the-logged-in-user.md"
 ---
 
@@ -95,7 +95,9 @@ before Phase 1.
 2. Add the hidden, repeatable `serve --service-env KEY=VALUE` flag. Before `ServeFunc` runs, each value is applied
    with `os.Setenv`; a key outside `MCP_SERVICE_MODE`, `MCP_ENDPOINT_IDE_PORT`, `MCP_REC_URL`, `MCP_SOC_URL`, or an
    argument with no `=`, returns an error before configuration is read.
-3. `defaultWindowsTaskDefinition(binPath)` builds the args from the same resolvers `installWindows` uses today
+3. ~~`defaultWindowsTaskDefinition(binPath)`~~ `defaultWindowsTaskDefinition(windowsTaskOptions{BinPath, User})`
+   (deviation, ruled 2026-12-03; see the Phase 1 execution record) builds the args from the same resolvers
+   `installWindows` uses today
    (`config.ResolveBindAddr("")`, `resolveRecallURL`, `resolveSocraticURL`), so install and refresh render the same
    text.
 4. Tests (run on every OS):
@@ -141,10 +143,22 @@ caught on a scratch copy.
    `TestWindowsStartNotInstalled`, `TestWindowsStopDisablesAndPersists`, `TestWindowsStopRequestsShutdownFirst`,
    `TestWindowsStopRequestFailureStillEnds`, `TestWindowsStopNotRunning`,
    `TestWindowsRestartEndsEnabled`, `TestWindowsUninstallStopsThenDeletes`, `TestWindowsUninstallAbsent`.
+10. (Amendment, ruled 2026-12-03.) Add `scripts/plant.py`, standard-library Python 3.12: it reads a JSON case file
+    (each case: name, file, anchor, replacement, test), copies the tree to a scratch directory outside it, asserts
+    the anchor occurs once, plants, runs `go test -run '^<test>$' -count=1` on the test's package, and prints
+    `CAUGHT` or `FAIL <case>: <why>` for every case, going on after a failure; it exits 1 if any case is not caught
+    and never writes the source tree. Commands run from argument lists, never `shell=True`. Each phase's cases go in
+    `scripts/plants/0026-phase-N.json`, starting with Phase 1's ten cases (so its plant table can be reproduced) and
+    Phase 2's. `.gitignore` already ignores `__pycache__/`. The harness's own check: a case whose break no test
+    catches, and a case whose anchor is missing, each print a `FAIL` line and the run exits 1.
+11. (Amendment, ruled 2026-12-03.) Fix the two `GOOS=windows golangci-lint` findings in `service_lock_windows.go`
+    (one `errorlint`, one `gosec`) test first, each with a test that fails before the fix where the finding is a
+    behaviour; a finding with no behaviour to test is fixed and shown cleared by the lint run.
 
 Exit: no blocker; every Phase 2 row tested on the fleet Windows host; `go build ./...` passes for
-`GOOS=windows`, `linux` and `darwin`; planted breaks (skip `Enable` in start; leave the task on install failure)
-caught.
+`GOOS=windows`, `linux` and `darwin`; `GOOS=windows golangci-lint run ./cmd/mcp-server-magictools/...` reports
+`0 issues.`; planted breaks (skip `Enable` in start; leave the task on install failure), run through
+`scripts/plant.py`, caught.
 
 ## Phase 3: update, refresh, status and doctor
 
@@ -331,3 +345,144 @@ scratch folder is removed (`test -e` exits 1), and `MagicToolsService` is still 
 Amendment A1 records that. No fact differs, so Phase 1 needs no re-approval.
 
 Exit: met. Every fact re-grounded; P0-1 to P0-4, P0-6 and P0-7 recorded; P0-5 is carried to Phase 5 as written.
+
+Committed and pushed to `main` by the owner as `ddb05a9`.
+
+### Phase 1, pass 1 (2026-12-02)
+
+**Changed.** New `cmd/mcp-server-magictools/service_task_definition.go`: `windowsTaskDefinition`,
+`defaultWindowsTaskDefinition`, `renderWindowsTaskDefinition` (D1 to D3, D13; refuses an empty user, a command or
+working directory that is not an absolute Windows path, and a quote in the command; parses its own output),
+`windowsCommandLine` (CommandLineToArgvW quoting), `serviceEnvKeys`, `applyServiceEnv` (validates every entry
+before setting any) and `errServiceEnv`. `serve.go`: the hidden, repeatable `--service-env` flag
+(`StringArray`, so a comma in a URL is not a separator), applied first in `RunE`, before `config.IsServiceMode()`.
+New `service_task_definition_test.go`. No other file changed.
+
+**RED.** The tests were written first. `go test ./cmd/mcp-server-magictools -run 'WindowsTask|DefaultWindowsTask|ServeServiceEnv'`
+failed to build on the missing symbols, as expected:
+
+```text
+cmd/mcp-server-magictools/service_task_definition_test.go:60:29: undefined: windowsTaskDefinition
+cmd/mcp-server-magictools/service_task_definition_test.go:71:19: undefined: renderWindowsTaskDefinition
+FAIL    github.com/maccavelli/mcp-server-magictools/cmd/mcp-server-magictools [build failed]
+```
+
+**GREEN.** The same command after the implementation:
+
+```text
+--- PASS: TestWindowsTaskDefinitionRendersDecidedFields (0.00s)
+--- PASS: TestWindowsTaskDefinitionHasRestartTriggers (0.00s)
+--- PASS: TestWindowsTaskDefinitionEscapes (0.00s)
+--- PASS: TestWindowsTaskDefinitionRefusesQuote (0.00s)
+--- PASS: TestWindowsTaskDefinitionRefusesIncomplete (0.00s)
+--- PASS: TestWindowsTaskArgumentsQuoteLikeCommandLineToArgv (0.00s)
+--- PASS: TestDefaultWindowsTaskDefinitionCarriesServiceEnv (0.00s)
+--- PASS: TestServeServiceEnvAppliesAllowlisted (0.00s)
+--- PASS: TestServeServiceEnvRefusesUnknownKey (0.00s)
+--- PASS: TestServeServiceEnvFlagIsHiddenStringArray (0.00s)
+ok      github.com/maccavelli/mcp-server-magictools/cmd/mcp-server-magictools    0.960s
+```
+
+**Plants.** Each test was seen failing on one planted break in a scratch copy of the tree (never this tree), by a
+scratch Python harness that copies the tree, asserts the anchor occurs once, plants, runs the one test, and reports
+`CAUGHT` or `FAIL` per case:
+
+| Plant | Test | Failure |
+| :--- | :--- | :--- |
+| `ExecutionTimeLimit` setting removed | `TestWindowsTaskDefinitionRendersDecidedFields` | `Settings/ExecutionTimeLimit = "", want "PT0S"` |
+| Allowlist check removed from `applyServiceEnv` | `TestServeServiceEnvRefusesUnknownKey` | `serve started despite a refused --service-env` |
+| `RestartOnFailure` line removed | `TestWindowsTaskDefinitionHasRestartTriggers` | `RestartOnFailure = "" x "", want PT1M x 3` |
+| Logon trigger user not escaped | `TestWindowsTaskDefinitionEscapes` | `XML syntax error on line 4: invalid character entity & (no semicolon)` |
+| Quote check disabled | `TestWindowsTaskDefinitionRefusesQuote` | `render accepted a command path holding a quote` |
+| `isWindowsAbs` always true | `TestWindowsTaskDefinitionRefusesIncomplete` | `render accepted {... Command:/usr/local/bin/mcp-server-magictools ...}` |
+| No argument ever quoted | `TestWindowsTaskArgumentsQuoteLikeCommandLineToArgv` | `windowsCommandLine(["a b"]) = a b, want "a b"` |
+| `MCP_ENDPOINT_IDE_PORT` argument removed | `TestDefaultWindowsTaskDefinitionCarriesServiceEnv` | `args = [... MCP_SOC_URL=...], want [... MCP_ENDPOINT_IDE_PORT=localhost:48080 ...]` |
+| `serve` applies `nil` in place of the flag | `TestServeServiceEnvAppliesAllowlisted` | `serve saw map[... service-mode:no], want map[... service-mode:yes]` |
+| `MarkHidden` skipped | `TestServeServiceEnvFlagIsHiddenStringArray` | `--service-env hidden=false type=stringArray, want hidden stringArray` |
+
+Result: 10 of 10 caught.
+
+**Checks.**
+
+* `gofmt -l cmd/mcp-server-magictools/`: empty, after `gofmt -w` aligned one map literal in the test file.
+* `golangci-lint run ./cmd/mcp-server-magictools/...`: `0 issues.` The first run reported 9 `goconst` findings,
+  because the new file raised the package's count of the literals `"true"`, `"false"` and `"serve"` past the
+  threshold and so flagged older lines too. The new file now uses the constants `taskTrue`, `taskFalse` and
+  `serveSubcommand`.
+* `GOOS=windows golangci-lint run ./cmd/mcp-server-magictools/...`: 14 findings, all older than this change: 11
+  `errcheck` and 1 `revive` in `service_windows.go`, which Phase 2 deletes, and 1 `errorlint` and 1 `gosec` in
+  `service_lock_windows.go`. None is in a Phase 1 file. The two in `service_lock_windows.go` were a follow-up outside
+  this PLAN; the owner pulled them into Phase 2 on 2026-12-03 (Phase 2 step 11).
+* `GOOS=windows go vet ./cmd/mcp-server-magictools/`: exit 0.
+* `CGO_ENABLED=0 GOOS={windows,linux,darwin} GOARCH=amd64 go build ./...`: exit 0 each. An earlier linux attempt with
+  cgo on failed in `runtime/cgo` on this host's assembler; the Makefile builds with cgo off.
+* `go test -count=1 ./...` on the fleet Windows host (native windows/amd64, through `run-on-host`): every package
+  `ok`, exit 0. `MagicToolsService` there was still `RUNNING` as pid 14148 afterwards.
+* `go test -count=1 ./...` on WSL Ubuntu-24.04 (linux/amd64, through `run-on-host`): every package `ok`, exit 0.
+* `go test -count=1 ./cmd/mcp-server-magictools` on this macOS host (darwin/arm64): `ok`, exit 0.
+* **Not run: the full-module `go test ./...` on macOS.** It waited 91 minutes at position 7 of this host's heavy
+  queue, behind another session's `flutter test` that had been running for 2 h 22 min, and never started. It was
+  cancelled (`run-heavy: interrupted while waiting; ... nothing run`), because a run that started later would test
+  whatever the working tree held then, not this phase's staged state. The only package Phase 1 changes passes on
+  macOS (above), and the full module passes on Windows and Linux. The owner ruled on 2026-12-03 that it runs against
+  the Phase 1 commit once the owner has committed it, and its result is added here as a follow-up entry.
+
+**Review.** An independent `code-reviewer` read the diff: no Critical or Important finding, three Minor. Its
+own checks included 300,000 random argument vectors encoded by `windowsCommandLine` and split by Go's Windows
+command-line parser, with 0 mismatches, and `-count=3 -shuffle=on` on the Phase 1 tests, which passed. Two Minor
+findings were fixed test first:
+
+* `isWindowsAbs` accepted any `\\` prefix longer than two characters. It now requires `\\server\share`.
+  `TestWindowsTaskDefinitionRefusesIncomplete` gained `\\server`, `\\server\`, `\\\share` and `\\x`; all four
+  were accepted before the fix (RED: `render accepted {... WorkDir:\\server}` and three more) and are refused after.
+* A refused `--service-env` entry was echoed whole, value included (org rule 007: no secrets in logs). The error now
+  names the key, or the entry's position when it has no `=`, and never a value. New test
+  `TestServeServiceEnvErrorOmitsValue` failed before the fix (`err = invalid --service-env "SOME_API_TOKEN=s3cr3t-value": ...`)
+  and passes after.
+
+After the fixes: the 11 Phase 1 tests pass; `golangci-lint` reports `0 issues.`; `GOOS=windows golangci-lint`
+reports nothing in a Phase 1 file; `go test -count=1 ./cmd/mcp-server-magictools` is `ok` on this macOS host and on
+the fleet Windows host. The full-module runs above were made before these two fixes, which change only this package.
+
+**Deviation (2026-12-02).** Step 3 names `defaultWindowsTaskDefinition(binPath)`; the code takes
+`(binPath, user string)`, because D1's logon trigger names the user and the caller (Phase 2's install) resolves it
+with `user.Current()`. No decision changes. Raised by the review as its third Minor finding; recorded here for the
+owner's ratification.
+
+**Resolution (2026-12-03).** The owner chose an options struct over both ratifying `(binPath, user string)` and
+reverting to `(binPath)`, so a later input does not change the signature again. The function is now
+`defaultWindowsTaskDefinition(o windowsTaskOptions)`, with `windowsTaskOptions{BinPath, User string}`; Step 3 is
+annotated. No MADR decision or fact changes. Made test first:
+
+* RED: `TestDefaultWindowsTaskDefinitionCarriesServiceEnv` changed to pass `windowsTaskOptions{BinPath: ..., User: ...}`;
+  `go test -count=1 ./cmd/mcp-server-magictools -run 'DefaultWindowsTask'` failed to build, as expected:
+
+  ```text
+  cmd/mcp-server-magictools/service_task_definition_test.go:241:36: undefined: windowsTaskOptions
+  cmd/mcp-server-magictools/service_task_definition_test.go:241:36: not enough arguments in call to defaultWindowsTaskDefinition
+  FAIL    github.com/maccavelli/mcp-server-magictools/cmd/mcp-server-magictools [build failed]
+  ```
+
+* GREEN: `go test -count=1 -v ./cmd/mcp-server-magictools -run 'WindowsTask|DefaultWindowsTask|ServeServiceEnv'`:
+  all 11 Phase 1 tests `PASS`, `ok`, exit 0.
+* Plants, on a scratch copy by the same scratch harness: `BinPath` and `User` swapped in the returned definition was
+  caught (`definition = {User:C:\bin\mcp-server-magictools.exe Command:EXAMPLE\user ...}`); the
+  `MCP_ENDPOINT_IDE_PORT` argument removed was caught again (`args = [...], want [... MCP_ENDPOINT_IDE_PORT=localhost:48080 ...]`).
+  2 of 2 caught.
+* `gofmt -l cmd/mcp-server-magictools/`: empty. `golangci-lint run ./cmd/mcp-server-magictools/...`: `0 issues.`
+  `GOOS=windows golangci-lint`: the same 14 older findings (12 in `service_windows.go`, 2 in
+  `service_lock_windows.go`), none in a Phase 1 file. `CGO_ENABLED=0 GOOS={windows,linux,darwin} GOARCH=amd64 go
+  build ./...` and `GOOS=windows go vet ./cmd/mcp-server-magictools/`: exit 0.
+* `go test -count=1 ./cmd/mcp-server-magictools`: `ok` on the fleet Windows host (through `run-on-host`).
+
+**Carried to Phase 2 from the review's open questions:**
+
+* D3's working directory, `config.DefaultCacheDir()`, must exist before the task first starts. Phase 2's install
+  creates it before `Register`.
+* Whether Task Scheduler expands `%NAME%` in an Exec action's arguments, which would alter a `--service-env` URL
+  holding one. Phase 2's live work measures it.
+* The plant harness is a scratch script. The global rule puts a script that runs twice in the repository's
+  `scripts/`. The owner ruled on 2026-12-03 for a generic `scripts/plant.py` driven by per-phase JSON case files,
+  added to Phase 2 as step 10.
+
+Exit: met for every Phase 1 row: no blocker, every row tested, every plant caught.

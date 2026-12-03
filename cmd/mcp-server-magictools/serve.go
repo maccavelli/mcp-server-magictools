@@ -14,10 +14,20 @@ import (
 // This avoids circular dependencies while keeping the logic in main.go for now.
 var ServeFunc func(ctx context.Context, configPath, dbPath, logPath, logLevel string, noOptimize, debug bool) error
 
+// serviceEnvFlag holds `serve --service-env KEY=VALUE` entries. The Windows
+// task action carries the service environment this way, because a task action
+// has no environment block (0026-MADR D4).
+var serviceEnvFlag []string
+
 var serveCmd = &cobra.Command{
 	Use:   "serve",
 	Short: "Start the MCP server (default)",
 	RunE: func(cmd *cobra.Command, args []string) error {
+		// The service environment decides service mode, so it is applied
+		// before anything reads configuration.
+		if err := applyServiceEnv(serviceEnvFlag, setServiceEnv); err != nil {
+			return err
+		}
 		// Skip stdout hijacking in service mode — no stdio pipe to protect
 		if !config.IsServiceMode() {
 			HijackStdout()
@@ -31,6 +41,11 @@ var serveCmd = &cobra.Command{
 }
 
 func init() {
+	serveCmd.Flags().StringArrayVar(&serviceEnvFlag, "service-env", nil,
+		"KEY=VALUE set before serving; only MCP_SERVICE_MODE, MCP_ENDPOINT_IDE_PORT, MCP_REC_URL and MCP_SOC_URL (used by the Windows task)")
+	if err := serveCmd.Flags().MarkHidden("service-env"); err != nil {
+		panic(err)
+	}
 	rootCmd.AddCommand(serveCmd)
 	// Make serve the default if no subcommand is provided
 	// We wrap it to ensure we don't hijack if --version is requested via legacy flag
