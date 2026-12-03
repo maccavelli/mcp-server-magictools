@@ -4,6 +4,7 @@ package main
 
 import (
 	"context"
+	"errors"
 	"os"
 	"time"
 
@@ -11,7 +12,7 @@ import (
 )
 
 func acquireServiceLock(ctx context.Context, path string) (func(), error) {
-	f, err := os.OpenFile(path, os.O_CREATE|os.O_RDWR, 0o600)
+	f, err := os.OpenFile(path, os.O_CREATE|os.O_RDWR, 0o600) //nolint:gosec // lock path is the per-user config dir or a test scratch dir
 	if err != nil {
 		return nil, err
 	}
@@ -27,6 +28,12 @@ func acquireServiceLock(ctx context.Context, path string) (func(), error) {
 	}, nil
 }
 
+// serviceLockBusy reports whether err is another holder's lock, wrapped or
+// not, which waitServiceLock waits out; any other error is returned.
+func serviceLockBusy(err error) bool {
+	return errors.Is(err, windows.ERROR_LOCK_VIOLATION)
+}
+
 func waitServiceLock(ctx context.Context, f *os.File) (bool, error) {
 	for {
 		var ol windows.Overlapped
@@ -34,7 +41,7 @@ func waitServiceLock(ctx context.Context, f *os.File) (bool, error) {
 		if err == nil {
 			return true, nil
 		}
-		if err != windows.ERROR_LOCK_VIOLATION {
+		if !serviceLockBusy(err) {
 			return false, err
 		}
 		timer := time.NewTimer(20 * time.Millisecond)

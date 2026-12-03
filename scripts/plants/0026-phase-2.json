@@ -1,0 +1,229 @@
+{
+  "record": "docs/decisions/0026-PLAN-run-the-windows-service-as-the-logged-in-user.md, Phase 2. Run on Windows: some tests are built only for !darwin or windows.",
+  "cases": [
+    {
+      "name": "start skips Enable",
+      "file": "cmd/mcp-server-magictools/service_lifecycle.go",
+      "anchor": "\tcase serviceActionStart:\n\t\tif err := enableBeforeStart(ctx, life); err != nil {",
+      "replacement": "\tcase serviceActionStart:\n\t\tif err := error(nil); err != nil {",
+      "test": "TestWindowsStartEnablesThenWaits"
+    },
+    {
+      "name": "start reports success for an absent task",
+      "file": "cmd/mcp-server-magictools/service_lifecycle.go",
+      "anchor": "\t\tif err := enableBeforeStart(ctx, life); err != nil {\n\t\t\treturn err\n\t\t}\n\t\tif err := life.Start(ctx, cmdName); err != nil {\n\t\t\treturn err\n\t\t}",
+      "replacement": "\t\t_ = enableBeforeStart(ctx, life)\n\t\t_ = life.Start(ctx, cmdName)",
+      "test": "TestWindowsStartNotInstalled"
+    },
+    {
+      "name": "restart skips Enable",
+      "file": "cmd/mcp-server-magictools/service_lifecycle.go",
+      "anchor": "\tcase \"restart\":\n\t\tif err := enableBeforeStart(ctx, life); err != nil {",
+      "replacement": "\tcase \"restart\":\n\t\tif err := error(nil); err != nil {",
+      "test": "TestWindowsRestartEndsEnabled"
+    },
+    {
+      "name": "stop does nothing (running task)",
+      "file": "cmd/mcp-server-magictools/service_lifecycle.go",
+      "anchor": "\t\treturn life.Stop(ctx, cmdName)",
+      "replacement": "\t\treturn nil",
+      "test": "TestWindowsStopDisablesAndPersists"
+    },
+    {
+      "name": "stop does nothing (task not running)",
+      "file": "cmd/mcp-server-magictools/service_lifecycle.go",
+      "anchor": "\t\treturn life.Stop(ctx, cmdName)",
+      "replacement": "\t\treturn nil",
+      "test": "TestWindowsStopNotRunning"
+    },
+    {
+      "name": "install leaves the task on failure",
+      "file": "cmd/mcp-server-magictools/service_task.go",
+      "anchor": "\t\tif err := task.Delete(ctx, cmdName); err != nil {\n\t\t\terrs = append(errs, err)",
+      "replacement": "\t\tif err := error(nil); err != nil {\n\t\t\terrs = append(errs, err)",
+      "test": "TestInstallWindowsRollsBack"
+    },
+    {
+      "name": "install --force does not restore the previous definition",
+      "file": "cmd/mcp-server-magictools/service_task.go",
+      "anchor": "\tif err := task.Register(ctx, cmdName, previous); err != nil {",
+      "replacement": "\tif err := error(nil); err != nil {",
+      "test": "TestInstallWindowsForceRestoresPreviousOnFailure"
+    },
+    {
+      "name": "install overwrites an existing task without --force",
+      "file": "cmd/mcp-server-magictools/service_task.go",
+      "anchor": "\tif existed && !forceServiceInstall {",
+      "replacement": "\tif false && existed && !forceServiceInstall {",
+      "test": "TestInstallWindowsExistingTaskWithoutForce"
+    },
+    {
+      "name": "install does not create the working directory",
+      "file": "cmd/mcp-server-magictools/service_task.go",
+      "anchor": "\tif err := ensureTaskWorkDirFn(def.WorkDir); err != nil {",
+      "replacement": "\tif err := error(nil); err != nil {",
+      "test": "TestInstallWindowsFreshCreatesWorkDirThenRegisters"
+    },
+    {
+      "name": "a denied registration is not explained",
+      "file": "cmd/mcp-server-magictools/service_task.go",
+      "anchor": "\t\terr = taskPermissionError(\"register\", err)",
+      "replacement": "\t\terr = fmt.Errorf(\"register: %w\", err)",
+      "test": "TestInstallWindowsPermissionDenied"
+    },
+    {
+      "name": "uninstall does not delete the task",
+      "file": "cmd/mcp-server-magictools/service_task.go",
+      "anchor": "\tif err := task.Delete(ctx, cmdName); err != nil {\n\t\treturn taskPermissionError",
+      "replacement": "\tif err := error(nil); err != nil {\n\t\treturn taskPermissionError",
+      "test": "TestWindowsUninstallStopsThenDeletes"
+    },
+    {
+      "name": "uninstall of an absent task cleans up anyway",
+      "file": "cmd/mcp-server-magictools/service_task.go",
+      "anchor": "\t\tfmt.Printf(\"Task %s is not installed\\n\", windowsTaskPath)",
+      "replacement": "\t\tcleanupWindowsArtifactsFn()",
+      "test": "TestWindowsUninstallAbsent"
+    },
+    {
+      "name": "stop grace not shorter than the poll timeout",
+      "file": "cmd/mcp-server-magictools/service_task.go",
+      "anchor": "\twindowsStopGrace   = 30 * time.Second",
+      "replacement": "\twindowsStopGrace   = 40 * time.Second",
+      "test": "TestWindowsTaskSchedulerOptionsFollowD7"
+    },
+    {
+      "name": "TCP fallbacks serve the pipe handler",
+      "file": "cmd/mcp-server-magictools/service_shutdown.go",
+      "anchor": "\treturn m, ipcMux",
+      "replacement": "\treturn m, m",
+      "test": "TestShutdownRouteOnlyOnPrimaryPipe"
+    },
+    {
+      "name": "shutdown accepted without the token",
+      "file": "cmd/mcp-server-magictools/service_shutdown.go",
+      "anchor": "subtle.ConstantTimeCompare([]byte(r.Header.Get(\"Authorization\")), expected) != 1",
+      "replacement": "subtle.ConstantTimeCompare([]byte(r.Header.Get(\"Authorization\")), expected) == 2",
+      "test": "TestShutdownRequiresToken"
+    },
+    {
+      "name": "shutdown answered but not run",
+      "file": "cmd/mcp-server-magictools/service_shutdown.go",
+      "anchor": "\t\tgo shutdown()",
+      "replacement": "\t\t_ = shutdown",
+      "test": "TestShutdownCancelsServeContext"
+    },
+    {
+      "name": "stop request posts to the wrong route",
+      "file": "cmd/mcp-server-magictools/service_shutdown.go",
+      "anchor": "\"http://pipe\"+shutdownRoute",
+      "replacement": "\"http://pipe/health\"",
+      "test": "TestWindowsStopRequestsShutdownFirst"
+    },
+    {
+      "name": "stop request swallows a dial failure",
+      "file": "cmd/mcp-server-magictools/service_shutdown.go",
+      "anchor": "\t\treturn fmt.Errorf(\"post the shutdown request: %w\", err)",
+      "replacement": "\t\treturn nil",
+      "test": "TestWindowsStopRequestFailureStillEnds"
+    },
+    {
+      "name": "stop request accepts a refusal",
+      "file": "cmd/mcp-server-magictools/service_shutdown.go",
+      "anchor": "\tif resp.StatusCode != http.StatusAccepted {",
+      "replacement": "\tif false && resp.StatusCode != http.StatusAccepted {",
+      "test": "TestWindowsStopRequestRefusedIsAnError"
+    },
+    {
+      "name": "console freed when shared",
+      "file": "cmd/mcp-server-magictools/service_console.go",
+      "anchor": "\tif err != nil || n != 1 {",
+      "replacement": "\tif err != nil || n == 0 {",
+      "test": "TestDetachConsoleOnlyWhenSoleProcess"
+    },
+    {
+      "name": "free failure swallowed",
+      "file": "cmd/mcp-server-magictools/service_console.go",
+      "anchor": "\tif err := free(); err != nil {\n\t\treturn false, err\n\t}",
+      "replacement": "\t_ = free()",
+      "test": "TestDetachConsoleReportsFreeFailure"
+    },
+    {
+      "name": "serve does not detach",
+      "file": "cmd/mcp-server-magictools/serve.go",
+      "anchor": "\t\tdetachTaskConsoleFn()\n",
+      "replacement": "",
+      "test": "TestServeDetachesConsoleBeforeServing"
+    },
+    {
+      "name": "lock violation compared with ==",
+      "file": "cmd/mcp-server-magictools/service_lock_windows.go",
+      "anchor": "\treturn errors.Is(err, windows.ERROR_LOCK_VIOLATION)",
+      "replacement": "\treturn errors.Is(err, err) && err == windows.ERROR_LOCK_VIOLATION //nolint:errorlint // planted",
+      "test": "TestServiceLockBusyMatchesWrappedViolation"
+    },
+    {
+      "name": "review 1: install probes the CLI, not the installed binary",
+      "file": "cmd/mcp-server-magictools/service_task.go",
+      "anchor": "\ttask, err := newWindowsTaskFn(binPath)",
+      "replacement": "\ttask, err := newWindowsTaskFn(\"\")",
+      "test": "TestInstallWindowsProbesTheInstalledBinary"
+    },
+    {
+      "name": "review 1: probe at a target ignores it",
+      "file": "cmd/mcp-server-magictools/service_identity.go",
+      "anchor": "\t\treturn probeServiceHealthExpecting(ctx, target)",
+      "replacement": "\t\treturn probeServiceHealth(ctx)",
+      "test": "TestHealthProbeAtTargetAcceptsTheTarget"
+    },
+    {
+      "name": "review 2: rollback on the install's ended context",
+      "file": "cmd/mcp-server-magictools/service_task.go",
+      "anchor": "\tctx, cancel := context.WithTimeout(context.WithoutCancel(parent), windowsRollbackTimeout)",
+      "replacement": "\tctx, cancel := context.WithTimeout(parent, windowsRollbackTimeout)",
+      "test": "TestInstallWindowsRollsBackAfterTheInstallContextEnds"
+    },
+    {
+      "name": "unhealthy fresh install is not rolled back",
+      "file": "cmd/mcp-server-magictools/service_task.go",
+      "anchor": "\tif err == nil {\n\t\terr = task.WaitHealthy(ctx, cmdName)\n\t}\n\tif err != nil {\n\t\treturn errors.Join(fmt.Errorf(\"windows task install failed: %w\", err), rollback())",
+      "replacement": "\tif err == nil {\n\t\t_ = task.WaitHealthy(ctx, cmdName)\n\t}\n\tif err != nil {\n\t\treturn errors.Join(fmt.Errorf(\"windows task install failed: %w\", err), rollback())",
+      "test": "TestInstallWindowsRollsBackWhenUnhealthy"
+    },
+    {
+      "name": "review 4: token sent without the pipe check",
+      "file": "cmd/mcp-server-magictools/service_shutdown.go",
+      "anchor": "\t\tif err := verifyServicePipeFn(conn, pid); err != nil {",
+      "replacement": "\t\tif err := error(nil); err != nil {",
+      "test": "TestWindowsStopRequestRefusesAnotherPipeServer"
+    },
+    {
+      "name": "review 4: pipe check accepts any server",
+      "file": "cmd/mcp-server-magictools/service_shutdown_windows.go",
+      "anchor": "\tif server != pid {",
+      "replacement": "\tif false && server != pid {",
+      "test": "TestVerifyServicePipeServerNamesTheListener"
+    },
+    {
+      "name": "review minor 5: uninstall query denial not explained",
+      "file": "cmd/mcp-server-magictools/service_task.go",
+      "anchor": "\t\treturn taskPermissionError(\"query\", err)",
+      "replacement": "\t\treturn err",
+      "test": "TestWindowsUninstallPermissionDeniedExplains"
+    },
+    {
+      "name": "D12 amendment: children start with a window",
+      "file": "internal/client/process_windows.go",
+      "anchor": "\t\tCreationFlags: syscall.CREATE_NEW_PROCESS_GROUP | windows.CREATE_NO_WINDOW,",
+      "replacement": "\t\tCreationFlags: syscall.CREATE_NEW_PROCESS_GROUP | windows.CREATE_NO_WINDOW&0,",
+      "test": "TestPrepareCommandStartsChildrenWithoutAWindow"
+    },
+    {
+      "name": "WorkDir option ignored",
+      "file": "cmd/mcp-server-magictools/service_task_definition.go",
+      "anchor": "\tworkDir := o.WorkDir",
+      "replacement": "\tworkDir := \"\"",
+      "test": "TestDefaultWindowsTaskDefinitionUsesGivenWorkDir"
+    }
+  ]
+}

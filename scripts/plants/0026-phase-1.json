@@ -1,0 +1,82 @@
+{
+  "record": "docs/decisions/0026-PLAN-run-the-windows-service-as-the-logged-in-user.md, Phase 1: the ten plants of its plant table and the windowsTaskOptions swap of the 2026-12-03 resolution",
+  "cases": [
+    {
+      "name": "ExecutionTimeLimit setting removed",
+      "file": "cmd/mcp-server-magictools/service_task_definition.go",
+      "anchor": "\t\t{\"ExecutionTimeLimit\", \"PT0S\"},\n",
+      "replacement": "",
+      "test": "TestWindowsTaskDefinitionRendersDecidedFields"
+    },
+    {
+      "name": "allowlist check removed from applyServiceEnv",
+      "file": "cmd/mcp-server-magictools/service_task_definition.go",
+      "anchor": "\t\tif !isServiceEnvKey(key) {",
+      "replacement": "\t\tif false && !isServiceEnvKey(key) {",
+      "test": "TestServeServiceEnvRefusesUnknownKey"
+    },
+    {
+      "name": "RestartOnFailure line removed",
+      "file": "cmd/mcp-server-magictools/service_task_definition.go",
+      "anchor": "\tb.WriteString(\"    <RestartOnFailure><Interval>PT1M</Interval><Count>3</Count></RestartOnFailure>\\n\")\n",
+      "replacement": "",
+      "test": "TestWindowsTaskDefinitionHasRestartTriggers"
+    },
+    {
+      "name": "logon trigger user not escaped",
+      "file": "cmd/mcp-server-magictools/service_task_definition.go",
+      "anchor": "<UserId>\" + xmlText(d.User) + \"</UserId>",
+      "replacement": "<UserId>\" + d.User + \"</UserId>",
+      "test": "TestWindowsTaskDefinitionEscapes"
+    },
+    {
+      "name": "quote check disabled",
+      "file": "cmd/mcp-server-magictools/service_task_definition.go",
+      "anchor": "case strings.Contains(d.Command, `\"`):",
+      "replacement": "case false && strings.Contains(d.Command, `\"`):",
+      "test": "TestWindowsTaskDefinitionRefusesQuote"
+    },
+    {
+      "name": "isWindowsAbs always true for a drive path",
+      "file": "cmd/mcp-server-magictools/service_task_definition.go",
+      "anchor": "\treturn len(p) >= 3 && isASCIILetter(p[0])",
+      "replacement": "\treturn true || len(p) >= 3 && isASCIILetter(p[0])",
+      "test": "TestWindowsTaskDefinitionRefusesIncomplete"
+    },
+    {
+      "name": "no argument ever quoted",
+      "file": "cmd/mcp-server-magictools/service_task_definition.go",
+      "anchor": "\tif a != \"\" && !strings.ContainsAny(a, \" \\t\\\"\") {",
+      "replacement": "\tif true {",
+      "test": "TestWindowsTaskArgumentsQuoteLikeCommandLineToArgv"
+    },
+    {
+      "name": "MCP_ENDPOINT_IDE_PORT argument removed",
+      "file": "cmd/mcp-server-magictools/service_task_definition.go",
+      "anchor": "\t\t\"--service-env\", \"MCP_ENDPOINT_IDE_PORT=\" + configBindAddr(),\n",
+      "replacement": "",
+      "test": "TestDefaultWindowsTaskDefinitionCarriesServiceEnv"
+    },
+    {
+      "name": "serve applies nil in place of the flag",
+      "file": "cmd/mcp-server-magictools/serve.go",
+      "anchor": "\t\tif err := applyServiceEnv(serviceEnvFlag, setServiceEnv); err != nil {",
+      "replacement": "\t\tif err := applyServiceEnv(nil, setServiceEnv); err != nil {",
+      "test": "TestServeServiceEnvAppliesAllowlisted"
+    },
+    {
+      "name": "MarkHidden skipped",
+      "file": "cmd/mcp-server-magictools/serve.go",
+      "anchor": "\tif err := serveCmd.Flags().MarkHidden(\"service-env\"); err != nil {",
+      "replacement": "\tif err := error(nil); err != nil {",
+      "test": "TestServeServiceEnvFlagIsHiddenStringArray"
+    },
+    {
+      "name": "windowsTaskOptions BinPath and User swapped",
+      "file": "cmd/mcp-server-magictools/service_task_definition.go",
+      "anchor": "User: o.User, Command: o.BinPath",
+      "replacement": "User: o.BinPath, Command: o.User",
+      "test": "TestDefaultWindowsTaskDefinitionCarriesServiceEnv"
+    }
+  ]
+}

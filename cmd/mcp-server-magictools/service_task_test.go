@@ -1,0 +1,391 @@
+package main
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"reflect"
+	"slices"
+	"strings"
+	"testing"
+	"time"
+
+	"github.com/maccavelli/go-selfupdate-lib/selfupdate"
+	"github.com/maccavelli/go-selfupdate-lib/selfupdate/service"
+	"github.com/maccavelli/go-selfupdate-lib/selfupdate/service/taskscheduler"
+)
+
+// fakeWindowsTask stands in for *taskscheduler.Task, whose own fakes are
+// internal to the library. It follows the library's documented behaviour
+// (taskscheduler/lifecycle.go): Stop disables an enabled task and records it,
+// Start enables again only a task this Task's Stop disabled and refuses any
+// other disabled task, Register enables, Enable clears the record.
+type fakeWindowsTask struct {
+	calls        []string
+	registered   []string
+	installed    bool
+	enabled      bool
+	running      bool
+	stopDisabled bool
+	xml          string
+	failStarts   int
+	registerErr  error
+	// honourCtx makes Stop, Register and Delete refuse an ended context,
+	// as the library's do (lifecycle.go, register.go).
+	honourCtx bool
+	// onHealth runs at the start of WaitHealthy; unhealthy then fails it.
+	onHealth  func()
+	unhealthy bool
+	// targets records the probe target each construction was given.
+	targets []string
+	// installedErr fails Installed.
+	installedErr error
+}
+
+func (f *fakeWindowsTask) call(s string) { f.calls = append(f.calls, s) }
+
+func (f *fakeWindowsTask) notInstalled() error {
+	return fmt.Errorf("%w: fake task", service.ErrNotInstalled)
+}
+
+func (f *fakeWindowsTask) Installed(context.Context, string) (bool, error) {
+	f.call("installed")
+	if f.installedErr != nil {
+		return false, f.installedErr
+	}
+	return f.installed, nil
+}
+
+func (f *fakeWindowsTask) Running(context.Context, string) (bool, error) { return f.running, nil }
+
+func (f *fakeWindowsTask) Stop(ctx context.Context, _ string) error {
+	f.call("stop")
+	if f.honourCtx && ctx.Err() != nil {
+		return ctx.Err()
+	}
+	if !f.installed {
+		return f.notInstalled()
+	}
+	if f.enabled {
+		f.enabled, f.stopDisabled = false, true
+	}
+	f.running = false
+	return nil
+}
+
+func (f *fakeWindowsTask) Start(context.Context, string) error {
+	f.call("start")
+	if !f.installed {
+		return f.notInstalled()
+	}
+	if f.stopDisabled {
+		f.enabled, f.stopDisabled = true, false
+	}
+	if !f.enabled {
+		return fmt.Errorf("%w: fake task", taskscheduler.ErrTaskDisabled)
+	}
+	if f.failStarts > 0 {
+		f.failStarts--
+		return errors.New("fake start failure")
+	}
+	f.running = true
+	return nil
+}
+
+func (f *fakeWindowsTask) WaitHealthy(context.Context, string) error {
+	f.call("health")
+	if f.onHealth != nil {
+		f.onHealth()
+	}
+	if f.unhealthy {
+		return fmt.Errorf("%w: fake task never became healthy", service.ErrTimeout)
+	}
+	if !f.running {
+		return fmt.Errorf("%w: fake task is not running", service.ErrUnhealthy)
+	}
+	return nil
+}
+
+func (f *fakeWindowsTask) Reconcile(context.Context, string, string) (selfupdate.ReconcileResult, error) {
+	f.call("reconcile")
+	return selfupdate.ReconcileResult{}, nil
+}
+
+func (f *fakeWindowsTask) Restore(context.Context, string, selfupdate.ReconcileResult) error {
+	f.call("restore")
+	return nil
+}
+
+func (f *fakeWindowsTask) Inside(context.Context) (bool, error) { return false, nil }
+
+func (f *fakeWindowsTask) Detach(context.Context, service.HandOff) (service.Detached, error) {
+	return service.Detached{}, errors.New("fake task does not detach")
+}
+
+func (f *fakeWindowsTask) Register(ctx context.Context, _, definition string) error {
+	f.call("register")
+	if f.honourCtx && ctx.Err() != nil {
+		return ctx.Err()
+	}
+	if f.registerErr != nil {
+		return f.registerErr
+	}
+	f.registered = append(f.registered, definition)
+	f.installed, f.enabled, f.xml = true, true, definition
+	return nil
+}
+
+func (f *fakeWindowsTask) Definition(context.Context, string) (string, error) {
+	f.call("definition")
+	if !f.installed {
+		return "", f.notInstalled()
+	}
+	return f.xml, nil
+}
+
+func (f *fakeWindowsTask) Delete(ctx context.Context, _ string) error {
+	f.call("delete")
+	if f.honourCtx && ctx.Err() != nil {
+		return ctx.Err()
+	}
+	f.installed = false
+	return nil
+}
+
+func (f *fakeWindowsTask) Enable(context.Context, string) error {
+	f.call("enable")
+	if !f.installed {
+		return f.notInstalled()
+	}
+	f.enabled, f.stopDisabled = true, false
+	return nil
+}
+
+func (f *fakeWindowsTask) Status(context.Context, string) (taskscheduler.Status, error) {
+	if !f.installed {
+		return taskscheduler.Status{}, nil
+	}
+	return taskscheduler.Status{Installed: true, Enabled: f.enabled, Disabled: !f.enabled, Running: f.running}, nil
+}
+
+var _ windowsTask = (*fakeWindowsTask)(nil)
+
+const (
+	testTaskBin     = `C:\bin\mcp-server-magictools.exe`
+	testTaskUser    = `EXAMPLE\user`
+	testTaskWorkDir = `C:\Users\user\AppData\Local\mcp-server-magictools`
+)
+
+// useFakeWindowsTask points install and uninstall at f, a scratch lock
+// directory, a fixed user and working directory, and recorders for the work
+// directory and the uninstall cleanup, so no test touches this machine.
+func useFakeWindowsTask(t *testing.T, f *fakeWindowsTask) (workDirs *[]string, cleaned *int) {
+	t.Helper()
+	oldTask, oldTarget, oldEnsure, oldClean := newWindowsTaskFn, windowsTaskTargetFn, ensureTaskWorkDirFn, cleanupWindowsArtifactsFn
+	oldLock, oldForce, oldJob := serviceLockDir, forceServiceInstall, newPlatformJobFn
+	t.Cleanup(func() {
+		newWindowsTaskFn, windowsTaskTargetFn, ensureTaskWorkDirFn, cleanupWindowsArtifactsFn = oldTask, oldTarget, oldEnsure, oldClean
+		serviceLockDir, forceServiceInstall, newPlatformJobFn = oldLock, oldForce, oldJob
+	})
+	dir := t.TempDir()
+	serviceLockDir = func() (string, error) { return dir, nil }
+	newWindowsTaskFn = func(target string) (windowsTask, error) {
+		f.targets = append(f.targets, target)
+		return f, nil
+	}
+	newPlatformJobFn = func() (selfupdate.Lifecycle, error) { return f, nil }
+	windowsTaskTargetFn = func() (string, string, error) { return testTaskUser, testTaskWorkDir, nil }
+	workDirs, cleaned = &[]string{}, new(int)
+	ensureTaskWorkDirFn = func(dir string) error {
+		*workDirs = append(*workDirs, dir)
+		f.call("workdir")
+		return nil
+	}
+	cleanupWindowsArtifactsFn = func() { *cleaned++ }
+	forceServiceInstall = false
+	return workDirs, cleaned
+}
+
+func wantTaskXML(t *testing.T) string {
+	t.Helper()
+	x, err := renderWindowsTaskDefinition(defaultWindowsTaskDefinition(windowsTaskOptions{
+		BinPath: testTaskBin, User: testTaskUser, WorkDir: testTaskWorkDir,
+	}))
+	if err != nil {
+		t.Fatal(err)
+	}
+	return x
+}
+
+// D3 and the review's carried case: a fresh install creates the working
+// directory before it registers, registers the rendered definition, starts
+// the task and waits for it.
+func TestInstallWindowsFreshCreatesWorkDirThenRegisters(t *testing.T) {
+	f := &fakeWindowsTask{}
+	workDirs, _ := useFakeWindowsTask(t, f)
+	if err := installWindows(testTaskBin); err != nil {
+		t.Fatal(err)
+	}
+	want := []string{"definition", "workdir", "register", "start", "health"}
+	if !reflect.DeepEqual(f.calls, want) {
+		t.Fatalf("calls = %v, want %v", f.calls, want)
+	}
+	if !reflect.DeepEqual(*workDirs, []string{testTaskWorkDir}) {
+		t.Errorf("work dirs = %v, want [%s]", *workDirs, testTaskWorkDir)
+	}
+	if len(f.registered) != 1 || f.registered[0] != wantTaskXML(t) {
+		t.Errorf("registered = %q, want the rendered definition", f.registered)
+	}
+}
+
+func TestInstallWindowsExistingTaskWithoutForce(t *testing.T) {
+	f := &fakeWindowsTask{installed: true, enabled: true, running: true, xml: "<Task>previous</Task>"}
+	useFakeWindowsTask(t, f)
+	if err := installWindows(testTaskBin); err != nil {
+		t.Fatal(err)
+	}
+	if want := []string{"definition"}; !reflect.DeepEqual(f.calls, want) {
+		t.Fatalf("calls = %v, want %v: an existing task without --force is left alone", f.calls, want)
+	}
+}
+
+func TestInstallWindowsForceRestoresPreviousOnFailure(t *testing.T) {
+	const previous = "<Task>previous</Task>"
+	f := &fakeWindowsTask{installed: true, enabled: true, running: true, xml: previous, failStarts: 1}
+	useFakeWindowsTask(t, f)
+	forceServiceInstall = true
+	err := installWindows(testTaskBin)
+	if err == nil {
+		t.Fatal("install --force succeeded although the new task failed to start")
+	}
+	if want := []string{wantTaskXML(t), previous}; !reflect.DeepEqual(f.registered, want) {
+		t.Fatalf("registered = %q, want the new definition then the previous one", f.registered)
+	}
+	if f.xml != previous || !f.running {
+		t.Errorf("after rollback xml = %q running = %t, want the previous definition running", f.xml, f.running)
+	}
+}
+
+func TestInstallWindowsRollsBack(t *testing.T) {
+	f := &fakeWindowsTask{failStarts: 1}
+	useFakeWindowsTask(t, f)
+	if err := installWindows(testTaskBin); err == nil {
+		t.Fatal("install succeeded although the task failed to start")
+	}
+	if !slices.Contains(f.calls, "delete") || f.installed {
+		t.Fatalf("calls = %v installed = %t, want the fresh task deleted", f.calls, f.installed)
+	}
+}
+
+func TestInstallWindowsPermissionDenied(t *testing.T) {
+	f := &fakeWindowsTask{registerErr: fmt.Errorf("%w: access denied", service.ErrPermission)}
+	useFakeWindowsTask(t, f)
+	err := installWindows(testTaskBin)
+	if !errors.Is(err, service.ErrPermission) {
+		t.Fatalf("err = %v, want service.ErrPermission", err)
+	}
+	for _, want := range []string{windowsTaskPath, "no elevation"} {
+		if !strings.Contains(err.Error(), want) {
+			t.Errorf("err = %q, want it to name %q", err, want)
+		}
+	}
+	for _, c := range []string{"start", "stop", "delete"} {
+		if slices.Contains(f.calls, c) {
+			t.Errorf("calls = %v: a denied registration changed something (%s)", f.calls, c)
+		}
+	}
+}
+
+func TestWindowsUninstallStopsThenDeletes(t *testing.T) {
+	f := &fakeWindowsTask{installed: true, enabled: true, running: true}
+	_, cleaned := useFakeWindowsTask(t, f)
+	if err := uninstallWindows(); err != nil {
+		t.Fatal(err)
+	}
+	if want := []string{"installed", "stop", "delete"}; !reflect.DeepEqual(f.calls, want) {
+		t.Fatalf("calls = %v, want %v", f.calls, want)
+	}
+	if f.installed || f.running || *cleaned != 1 {
+		t.Errorf("installed = %t running = %t cleanups = %d, want removed, stopped, cleaned once", f.installed, f.running, *cleaned)
+	}
+}
+
+func TestWindowsUninstallAbsent(t *testing.T) {
+	f := &fakeWindowsTask{}
+	_, cleaned := useFakeWindowsTask(t, f)
+	if err := uninstallWindows(); err != nil {
+		t.Fatal(err)
+	}
+	if want := []string{"installed"}; !reflect.DeepEqual(f.calls, want) {
+		t.Fatalf("calls = %v, want %v", f.calls, want)
+	}
+	if *cleaned != 0 {
+		t.Errorf("cleanups = %d, want none for an absent task", *cleaned)
+	}
+}
+
+// Review finding 1: install waits for the binary it registered, not for the
+// CLI that runs install, so `--bin-path` naming another copy can succeed.
+func TestInstallWindowsProbesTheInstalledBinary(t *testing.T) {
+	f := &fakeWindowsTask{}
+	useFakeWindowsTask(t, f)
+	if err := installWindows(testTaskBin); err != nil {
+		t.Fatal(err)
+	}
+	if !reflect.DeepEqual(f.targets, []string{testTaskBin}) {
+		t.Fatalf("probe targets = %q, want [%s]", f.targets, testTaskBin)
+	}
+}
+
+// Review finding 2: rollback still runs when the install's own context has
+// ended, so a fresh task that never became healthy is deleted.
+func TestInstallWindowsRollsBackAfterTheInstallContextEnds(t *testing.T) {
+	f := &fakeWindowsTask{honourCtx: true, unhealthy: true}
+	useFakeWindowsTask(t, f)
+	ctx, cancel := context.WithCancel(context.Background())
+	defer cancel()
+	f.onHealth = cancel // the install's budget runs out during the health wait
+	if err := installWindowsLocked(ctx, testTaskBin); err == nil {
+		t.Fatal("install succeeded although the task never became healthy")
+	}
+	if f.installed {
+		t.Fatalf("calls = %v: the fresh task was left registered after the install context ended", f.calls)
+	}
+}
+
+// State table "Install fails after Register (start or health)": an unhealthy
+// fresh task is deleted.
+func TestInstallWindowsRollsBackWhenUnhealthy(t *testing.T) {
+	f := &fakeWindowsTask{unhealthy: true}
+	useFakeWindowsTask(t, f)
+	if err := installWindows(testTaskBin); err == nil {
+		t.Fatal("install succeeded although the task never became healthy")
+	}
+	if f.installed || !slices.Contains(f.calls, "delete") {
+		t.Fatalf("calls = %v installed = %t, want the fresh task deleted", f.calls, f.installed)
+	}
+}
+
+// Review minor 5: a denied query in uninstall is explained as install's is.
+func TestWindowsUninstallPermissionDeniedExplains(t *testing.T) {
+	f := &fakeWindowsTask{installedErr: fmt.Errorf("%w: access denied", service.ErrPermission)}
+	useFakeWindowsTask(t, f)
+	err := uninstallWindows()
+	if !errors.Is(err, service.ErrPermission) || !strings.Contains(err.Error(), "no elevation") {
+		t.Fatalf("err = %v, want service.ErrPermission explained", err)
+	}
+}
+
+// D5, D7: the Windows job's options.
+func TestWindowsTaskSchedulerOptionsFollowD7(t *testing.T) {
+	o := windowsTaskSchedulerOptions("")
+	if o.Name != cmdName || !o.RewritePath || o.Probe == nil || o.RequestStop == nil {
+		t.Fatalf("options = %+v, want Name %q, RewritePath, a probe and a stop request", o, cmdName)
+	}
+	if o.Poll.Timeout != 40*time.Second || o.StopGrace != 30*time.Second || o.Poll.Interval != 250*time.Millisecond {
+		t.Errorf("poll = %+v grace = %s, want timeout 40s, interval 250ms, grace 30s", o.Poll, o.StopGrace)
+	}
+	if o.StopGrace >= o.Poll.Timeout {
+		t.Errorf("grace %s is not shorter than the timeout %s, which the library refuses", o.StopGrace, o.Poll.Timeout)
+	}
+}

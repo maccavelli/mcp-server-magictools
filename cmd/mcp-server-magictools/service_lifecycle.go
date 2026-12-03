@@ -138,6 +138,9 @@ func runSharedServiceActionLocked(ctx context.Context, action string) error {
 	}
 	switch action {
 	case serviceActionStart:
+		if err := enableBeforeStart(ctx, life); err != nil {
+			return err
+		}
 		if err := life.Start(ctx, cmdName); err != nil {
 			return err
 		}
@@ -145,6 +148,9 @@ func runSharedServiceActionLocked(ctx context.Context, action string) error {
 	case serviceActionStop:
 		return life.Stop(ctx, cmdName)
 	case "restart":
+		if err := enableBeforeStart(ctx, life); err != nil {
+			return err
+		}
 		return life.Restart(ctx)
 	default:
 		return fmt.Errorf("unknown service action %q", action)

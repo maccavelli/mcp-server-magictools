@@ -53,6 +53,9 @@ type windowsTaskOptions struct {
 	// User is the logged-on account, as DOMAIN\name, whose logon starts the
 	// task (D1); the caller resolves it with user.Current().
 	User string
+	// WorkDir is the action's absolute working directory (D3). Empty means
+	// config.DefaultCacheDir().
+	WorkDir string
 }
 
 // defaultWindowsTaskDefinition is the definition install and refresh render
@@ -69,7 +72,11 @@ func defaultWindowsTaskDefinition(o windowsTaskOptions) windowsTaskDefinition {
 	if v := resolveSocraticURL(); v != "" {
 		args = append(args, "--service-env", "MCP_SOC_URL="+v)
 	}
-	return windowsTaskDefinition{User: o.User, Command: o.BinPath, Args: args, WorkDir: config.DefaultCacheDir()}
+	workDir := o.WorkDir
+	if workDir == "" {
+		workDir = config.DefaultCacheDir()
+	}
+	return windowsTaskDefinition{User: o.User, Command: o.BinPath, Args: args, WorkDir: workDir}
 }
 
 // renderWindowsTaskDefinition renders d as Task Scheduler XML: an

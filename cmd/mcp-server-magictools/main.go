@@ -86,6 +86,9 @@ type OrchestratorApp struct {
 	watcher *config.Watcher      // config hot-reload watcher; Reload() invoked on SIGHUP in service mode
 
 	stopOnce sync.Once // ROB-2: Prevents double-cancel/double-disconnect in Stop()
+	// shutdownOnce runs the ordered drain once, whether a signal or a
+	// POST /shutdown on the primary pipe asked for it (0026-MADR D7).
+	shutdownOnce sync.Once
 }
 
 func main() {
@@ -705,6 +708,10 @@ func (app *OrchestratorApp) startHTTPMode() error {
 		authedIPC.ServeHTTP(w, r)
 	}))
 	ipcMux.HandleFunc("/health", app.healthHandler)
+	// The primary pipe also answers POST /shutdown with the token; the TCP
+	// fallbacks serve ipcMux unchanged, so it is not reachable over TCP
+	// (0026-MADR D7, F24).
+	pipeHandler, tcpHandler := ipcHandlers(ipcMux, token, app.gracefulShutdown)
 
 	// 3. IDE-facing HTTP listener on MCP_ENDPOINT_IDE_PORT (default localhost:48080)
 	ideAddr := config.ResolveBindAddr("")
@@ -729,7 +736,7 @@ func (app *OrchestratorApp) startHTTPMode() error {
 
 	if primaryListener != nil {
 		ipcSrv := &http.Server{
-			Handler:           ipcMux,
+			Handler:           pipeHandler,
 			ReadHeaderTimeout: 10 * time.Second,
 			WriteTimeout:      0, // SDK context deadlines provide timeout; non-zero kills hangResponse
 			IdleTimeout:       300 * time.Second,
@@ -755,7 +762,7 @@ func (app *OrchestratorApp) startHTTPMode() error {
 	for _, l := range tcpListeners {
 		ln := l
 		tcpSrv := &http.Server{
-			Handler:           ipcMux,
+			Handler:           tcpHandler,
 			ReadHeaderTimeout: 10 * time.Second,
 			WriteTimeout:      0, // SDK context deadlines provide timeout; non-zero kills hangResponse
 			IdleTimeout:       300 * time.Second,
@@ -1019,10 +1026,16 @@ func (app *OrchestratorApp) setupGracefulShutdown() {
 				continue
 			}
 			slog.Info("received shutdown signal", "signal", sig)
-			app.performGracefulShutdown()
+			app.gracefulShutdown()
 			return
 		}
 	}()
+}
+
+// gracefulShutdown runs the ordered drain once: a signal and a shutdown
+// request may both arrive.
+func (app *OrchestratorApp) gracefulShutdown() {
+	app.shutdownOnce.Do(app.performGracefulShutdown)
 }
 
 // performGracefulShutdown runs the ordered drain within a 30s hard deadline:

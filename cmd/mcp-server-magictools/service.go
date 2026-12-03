@@ -105,9 +105,10 @@ func runServiceInstall(cmd *cobra.Command, args []string) error {
 		return fmt.Errorf("failed to create config dir %s: %w", cfgDir, err)
 	}
 
-	// Platform-specific pre-flight checks
-	switch runtime.GOOS {
-	case goOSLinux:
+	// Platform-specific pre-flight checks. Windows needs none: the task is
+	// registered through Task Scheduler's COM API, not schtasks.exe
+	// (0026-MADR D6, F11).
+	if runtime.GOOS == goOSLinux {
 		// MISS-6: Verify systemd --user session is available
 		if _, err := timedExec("systemctl", systemctlUserFlag, "status"); err != nil {
 			// HARD-19: Check DBUS_SESSION_BUS_ADDRESS
@@ -127,11 +128,6 @@ func runServiceInstall(cmd *cobra.Command, args []string) error {
 			fmt.Println("  Check with your system administrator if this is permitted by your organization's security policy.")
 			fmt.Println("  To enable: loginctl enable-linger $USER")
 			fmt.Println()
-		}
-	case goOSWindows:
-		// HARD-5: Verify schtasks is available
-		if _, err := exec.LookPath("schtasks"); err != nil {
-			return fmt.Errorf("schtasks not found in PATH — Windows Task Scheduler is required: %w", err)
 		}
 	}
 
@@ -650,49 +646,8 @@ func uninstallLaunchdLocked(ctx context.Context) error {
 var cleanupServiceArtifactsFn = cleanupServiceArtifacts
 
 // -------------------------------------------------------------------------
-// Windows: Service Control Manager (SCM) service — see service_windows.go
+// Windows: per-user Task Scheduler logon task — see service_task.go
 // -------------------------------------------------------------------------
-
-func installWindows(binPath string) error {
-	// B2: env baked into the per-service registry key so the SCM-launched
-	// process boots in service mode with the right endpoints (no .cmd wrapper).
-	env := []string{
-		"MCP_SERVICE_MODE=true",
-		"MCP_ENDPOINT_IDE_PORT=" + config.ResolveBindAddr(""),
-	}
-	if recallURL := resolveRecallURL(); recallURL != "" {
-		env = append(env, "MCP_REC_URL="+recallURL)
-	}
-	if socraticURL := resolveSocraticURL(); socraticURL != "" {
-		env = append(env, "MCP_SOC_URL="+socraticURL)
-	}
-
-	binPathWin := strings.ReplaceAll(binPath, "/", "\\")
-	return installWindowsService(binPathWin, env)
-}
-
-func uninstallWindows() error {
-	// B2: stop + delete the SCM service (idempotent if absent).
-	//nolint:staticcheck // SA4023: always true on !windows, where the stub always errors; the windows build returns nil
-	if err := uninstallWindowsService(); err != nil {
-		return err
-	}
-
-	ctx, cancel := serviceActionContext(context.Background())
-	defer cancel()
-	if err := runSharedServiceAction(ctx, serviceActionStop); err != nil {
-		return err
-	}
-
-	// Legacy cleanup: remove the old Task Scheduler .cmd wrapper from versions
-	// that predate the SCM service, if present.
-	removeFileOrWarn(filepath.Join(config.DefaultConfigDir(), "magictools-service.cmd"))
-
-	cleanupServiceArtifacts()
-
-	fmt.Println("✓ Windows service removed")
-	return nil
-}
 
 // isProcessAlive checks if a PID is still running.
 // BUG-2: Returns false on error instead of assuming alive, which would
@@ -835,8 +790,8 @@ var serviceLogsCmd = &cobra.Command{
 			c.Stderr = os.Stderr
 			return c.Run()
 		case goOSWindows:
-			// B2: the SCM service logs via the app's own hardened log file (there
-			// is no .cmd stdout redirect any more).
+			// The logon task's serve logs to the app's own hardened log file in
+			// the user's profile (there is no .cmd stdout redirect any more).
 			logFile := config.DefaultLogPath()
 			data, err := readConfigFile(logFile)
 			if err != nil {
@@ -936,15 +891,16 @@ var serviceDoctorCmd = &cobra.Command{
 				fmt.Printf("  ✓ LaunchAgent registered; loaded=%t enabled=%s process=%s\n", mgr.Loaded, mgr.Enabled, mgr.Process)
 			}
 		case goOSWindows:
-			//nolint:staticcheck // SA4023: always true on !windows, where the stub always errors; the windows build returns nil
-			if installed, err := windowsServiceInstalled(); err != nil {
-				fmt.Printf("  ✗ Could not query service manager: %v\n", err)
+			// Task Scheduler answers a standard user; no elevation is needed
+			// (0026-MADR D10). Phase 3 adds the switch, last result and target.
+			if installed, err := windowsTaskInstalled(cmd.Context()); err != nil {
+				fmt.Printf("  ✗ Could not query Task Scheduler: %v\n", err)
 				issues++
 			} else if !installed {
-				fmt.Println("  ✗ Windows service not installed")
+				fmt.Printf("  ✗ Windows logon task %s is not installed\n", windowsTaskPath)
 				issues++
 			} else {
-				fmt.Println("  ✓ Windows service is installed")
+				fmt.Printf("  ✓ Windows logon task %s is installed\n", windowsTaskPath)
 			}
 		}
 
@@ -997,7 +953,7 @@ var serviceRestartCmd = &cobra.Command{
 	Short: "Restart the magictools background service (stop then start)",
 	Long: "Restart performs a true stop then start of the already-installed " +
 		"service. Unlike 'reinstall' it does not remove or regenerate the unit/" +
-		"plist/SCM registration — use it to bounce the process after a config or " +
+		"plist/task registration — use it to bounce the process after a config or " +
 		"binary change without re-running install.",
 	RunE: func(cmd *cobra.Command, args []string) error {
 		ctx, cancel := serviceActionContext(cmd.Context())

@@ -10,11 +10,18 @@ import (
 	"strconv"
 	"syscall"
 	"time"
+
+	"golang.org/x/sys/windows"
 )
 
+// prepareCommand starts a sub-server in its own process group and with no
+// console window: its stdio are pipes, and it is ended through taskkill, so
+// it needs no visible console. Without CREATE_NO_WINDOW, a serve that freed
+// its console (0026-MADR D12) would give every console child a window of its
+// own (D12, amended 2026-12-03).
 func prepareCommand(cmd *exec.Cmd) {
 	cmd.SysProcAttr = &syscall.SysProcAttr{
-		CreationFlags: syscall.CREATE_NEW_PROCESS_GROUP,
+		CreationFlags: syscall.CREATE_NEW_PROCESS_GROUP | windows.CREATE_NO_WINDOW,
 	}
 }
 

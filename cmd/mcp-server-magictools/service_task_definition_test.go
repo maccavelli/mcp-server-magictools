@@ -253,6 +253,15 @@ func TestDefaultWindowsTaskDefinitionCarriesServiceEnv(t *testing.T) {
 	}
 }
 
+// D3: install passes the working directory it resolved; empty means the
+// cache directory.
+func TestDefaultWindowsTaskDefinitionUsesGivenWorkDir(t *testing.T) {
+	d := defaultWindowsTaskDefinition(windowsTaskOptions{BinPath: `C:\bin\m.exe`, User: `EXAMPLE\user`, WorkDir: `D:\work`})
+	if d.WorkDir != `D:\work` {
+		t.Errorf("WorkDir = %q, want D:\\work", d.WorkDir)
+	}
+}
+
 // D4: serve applies allowlisted --service-env values before it reads any
 // configuration, so service mode is in force when the server starts.
 func TestServeServiceEnvAppliesAllowlisted(t *testing.T) {

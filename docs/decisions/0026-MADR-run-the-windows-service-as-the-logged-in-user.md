@@ -1,6 +1,6 @@
 ---
 status: accepted
-date: 2026-12-02
+date: 2026-12-03
 decision-makers: repository owner
 consulted: "this repository at f76a399, read 2026-12-02; go-selfupdate-lib v1.26.3 package selfupdate/service/taskscheduler and its records 0021-MADR, 0032-MADR and 0034-MADR, read from the module cache 2026-12-02; golang.org/x/sys v0.49.0 windows/svc/mgr"
 informed: "Windows users of the background service; agents that run this module beside the live service"
@@ -195,6 +195,11 @@ Linux and macOS paths use, so `update`, `refresh`, `status` and `doctor` stay on
 | Crash or nonzero exit | decided (Q4) | Started again within about a minute by `RestartOnFailure` or the repeating trigger (D13). `TestWindowsTaskDefinitionHasRestartTriggers`; Phase 0 probe P0-4 records `RestartOnFailure` alone |
 | Repeating trigger after `service stop` | decided (Q4) | The task is disabled, so the trigger starts nothing (D13). `TestWindowsStopDisablesAndPersists` |
 | Data left in the system profile by the old service | decided (Q3) | Left untouched; `service doctor` reports its location (D11). `TestDoctorReportsLegacySCM` |
+| Downstream server started by a `serve` with no console | decided (A2, D12 amended) | Started with `CREATE_NO_WINDOW` and `CREATE_NEW_PROCESS_GROUP`: no window opens. `TestPrepareCommandStartsChildrenWithoutAWindow` |
+| `--service-env` value holding `%NAME%` of a set variable | decided (A2, Q5 (a)) | Install and refresh refuse it, naming the key, never the value (D14). PLAN Phase 3 `TestWindowsInstallRefusesExpandedServiceEnv` |
+| `service install --bin-path` naming a binary other than the CLI's own | decided (A2, review finding 1) | The health wait expects the installed binary's state. `TestInstallWindowsProbesTheInstalledBinary`, `TestHealthProbeAtTargetAcceptsTheTarget` |
+| Install fails after the install's context has ended | decided (A2, review finding 2) | Rollback runs on its own bounded context and still deletes or restores. `TestInstallWindowsRollsBackAfterTheInstallContextEnds` |
+| Primary pipe held by a process other than the task's | decided (A2, review finding 4) | The stop request sends no token; it fails, and the library ends the task's process. `TestWindowsStopRequestRefusesAnotherPipeServer`, `TestVerifyServicePipeServerNamesTheListener` |
 
 ### Owner rulings
 
@@ -316,6 +321,43 @@ Phase 0 pass 1.
   mechanism that works.
 
 No decision changes.
+
+### Amendment A2 (2026-12-03): Phase 2 measurements and scope
+
+* **F25, measured on the fleet Windows host.** Task Scheduler expands `%NAME%` in an Exec action's `Arguments`
+  when `NAME` is set in the task's environment, after the text is stored unchanged: a scratch task registered with the
+  arguments `"MCP_SOC_URL=http://localhost:47779/%USERNAME%/mcp"`,
+  `"MCP_REC_URL=http://localhost:47669/%NO_SUCH_VAR_0026%/mcp"` and `"%%USERNAME%%"` stored them as sent, and its
+  program received the first with the account name in place of `%USERNAME%`, the second unchanged, and the third as
+  `%<account name>%`: `%%` is not an escape. A `--service-env` value (D4) holding `%NAME%` for a set variable
+  therefore reaches `serve` changed. How to treat it is put to the owner as Q5 (below); D4's allowlist and its
+  values are otherwise unchanged. The output is in the PLAN, Phase 2 pass 1.
+* **Review findings 1, 2 and 4 (2026-12-03), implementation facts, no decision changed.** The install's health wait
+  expects the binary it registered, not the executable running install; a rollback runs on its own bounded context,
+  because the library acts on no ended context (`lifecycle.go:151`, `register.go:38`, `:95`); and the stop request
+  sends the token only after `GetNamedPipeServerProcessId` shows the pipe's server is the task's process, so a process
+  that took the pipe's name first never receives it. Each has a state table row.
+* **D7 on Unix.** `startHTTPMode` is shared, so the primary listener on Linux and macOS, the user-only Unix socket,
+  serves the same handler: `/shutdown` with the bearer token is on that socket too, and on no TCP listener on any OS.
+  This changes no decision: the route stays on the primary listener alone and requires the token.
+* **Q5 (ruled 2026-12-03: (a)).** Options were: (a) `service install` and `service refresh` refuse a
+  `--service-env` value holding `%NAME%` where `NAME` is set in the installing user's environment, naming the key;
+  (b) refuse any value holding a `%NAME%` pattern, set or not; (c) accept it and document the expansion. The owner
+  chose (a), recorded as D14 and its state table row; PLAN Phase 3 implements it.
+* **D14. Expanded arguments (Q5 (a)).** `service install` and `service refresh` refuse a service-environment value
+  holding `%NAME%` where `NAME` is set in the installing user's environment, and the error names the key, not the
+  value. A `%` that does not enclose a set variable's name, such as percent-encoding, is accepted.
+* **D12, amended (Phase 2 review finding 3, ruled 2026-12-03).** A process that has no console gives each
+  console-subsystem child it starts a new, visible console window. After D12's `FreeConsole`, every downstream server
+  the service starts would therefore open a window, and so would those of a stdio `serve` an IDE launched alone on its
+  console. The owner kept D12's detach for every `serve` that is its console's only process, and ruled that every
+  downstream server on Windows starts with `CREATE_NO_WINDOW` beside `CREATE_NEW_PROCESS_GROUP`: a child's stdio are
+  pipes and it is ended through `taskkill`, so it needs no window. Rejected: limiting the detach to service mode (a
+  stdio `serve` would keep today's behaviour) and dropping the detach (one window for the whole session).
+* **Releases between Phase 2 and Phase 4 (ruled 2026-12-03).** Phase 2 removes the SCM dispatch (D6). A build from
+  these commits that replaced the binary an existing `MagicToolsService` runs would never report to the SCM, which
+  times the start out (error 1053) and restarts it by its recovery actions. Commits to `main` continue, but no tag
+  or release is cut until Phase 4, which detects the legacy service (D11), has landed.
 
 * Supersedes the two Windows rows of
   [0012-MADR-make-the-per-user-launchagent-lifecycle-correct-restartable-and-verifiable.md](0012-MADR-make-the-per-user-launchagent-lifecycle-correct-restartable-and-verifiable.md):

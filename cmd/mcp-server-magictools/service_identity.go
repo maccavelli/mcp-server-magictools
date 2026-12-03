@@ -122,6 +122,21 @@ func probeServiceHealth(ctx context.Context) (service.Health, error) {
 	if err != nil {
 		return service.Health{}, err
 	}
+	return probeServiceHealthExpecting(ctx, expected)
+}
+
+// probeServiceHealthAt is the probe for a service that runs target, such as
+// the binary `service install --bin-path` registered, which need not be the
+// executable running the probe
+// (docs/decisions/0026-PLAN-run-the-windows-service-as-the-logged-in-user.md,
+// Phase 2 review finding 1).
+func probeServiceHealthAt(target string) service.HealthProbe {
+	return func(ctx context.Context) (service.Health, error) {
+		return probeServiceHealthExpecting(ctx, target)
+	}
+}
+
+func probeServiceHealthExpecting(ctx context.Context, expected string) (service.Health, error) {
 	st, err := readExpectedServiceState(processIdentity{Executable: expected})
 	if err != nil {
 		return service.Health{Detail: err.Error()}, nil //nolint:nilerr // an unhealthy observation is not a probe transport failure

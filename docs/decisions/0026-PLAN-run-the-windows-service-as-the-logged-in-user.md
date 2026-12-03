@@ -119,12 +119,15 @@ caught on a scratch copy.
    library's own fakes are internal to it.
 2. `newPlatformJob` on Windows returns `taskscheduler.New(taskscheduler.Options{Name: cmdName, Probe:
    probeServiceHealth, Poll: service.PollOptions{Interval: 250 * time.Millisecond, Timeout: 40 * time.Second},
-   RewritePath: true, RequestStop: requestServiceShutdown, StopGrace: 30 * time.Second})` (D7).
-3. D7: in `main.go`, build `pipeMux` holding the IPC mux's routes plus `POST /shutdown` behind
-   `polymorphicAuthMiddleware` with the IPC token. The primary-pipe server (`:730-741`) serves `pipeMux`; the TCP
+   RewritePath: true, RequestStop: requestServiceShutdown, StopGrace: 30 * time.Second})` (D7). (Deviation, ratified
+   2026-12-03: the options take a probe target; install's expects the binary it registered, review finding 1.)
+3. D7: in `main.go`, build `pipeMux` holding the IPC mux's routes plus `POST /shutdown` ~~behind
+   `polymorphicAuthMiddleware` with the IPC token~~ with its own constant-time check of the IPC token (deviation,
+   ratified 2026-12-03: that middleware skips auth on the pipe). The primary-pipe server (`:730-741`) serves `pipeMux`; the TCP
    fallback servers (`:755-766`) keep serving the unchanged `ipcMux`; the IDE listener is untouched. The handler
-   answers 202 and cancels the serve context. `requestServiceShutdown` dials `ipc.DialPrimary`, reads the token from
-   `ipc.ReadAuthFile`, and posts. Tests: `TestShutdownRouteOnlyOnPrimaryPipe` (404 through the TCP handler),
+   answers 202 and ~~cancels the serve context~~ runs the same once-only ordered drain as a signal, which cancels it.
+   `requestServiceShutdown` dials `ipc.DialPrimary`, checks that the pipe's server is the task's process (review
+   finding 4), reads the token from `ipc.ReadAuthFile`, and posts. Tests: `TestShutdownRouteOnlyOnPrimaryPipe` (404 through the TCP handler),
    `TestShutdownRequiresToken` (401, context not cancelled), `TestShutdownCancelsServeContext`.
 4. D12: in `serve` on Windows, before `ServeFunc`, call `FreeConsole` when `GetConsoleProcessList` returns 1, through
    lazy `kernel32` procedures. The decision is a pure function behind a seam: `TestDetachConsoleOnlyWhenSoleProcess`
@@ -136,8 +139,9 @@ caught on a scratch copy.
 7. `service start` on Windows calls `Enable` before the shared start; stop and restart keep the shared controller.
 8. Delete the SCM code (D6): `installWindowsService`, `setWindowsServiceEnv`, `removeWindowsService`,
    `uninstallWindowsService`, `windowsServiceInstalled`, the `svc.Run` handler and dispatch, the `schtasks`
-   pre-flight, the `scm` and `registry` imports, and their `service_other.go` stubs. `windowsServiceName` stays only
-   for Phase 4's legacy detection.
+   pre-flight, the `scm` and `registry` imports, and their `service_other.go` stubs. ~~`windowsServiceName` stays only
+   for Phase 4's legacy detection.~~ `windowsServiceName` is deleted with them, since nothing uses it and the Windows
+   lint exit needs `0 issues.`; Phase 4 adds it back beside its detection (deviation, ratified 2026-12-03).
 9. Tests: `TestInstallWindowsExistingTaskWithoutForce`, `TestInstallWindowsForceRestoresPreviousOnFailure`,
    `TestInstallWindowsRollsBack`, `TestInstallWindowsPermissionDenied`, `TestWindowsStartEnablesThenWaits`,
    `TestWindowsStartNotInstalled`, `TestWindowsStopDisablesAndPersists`, `TestWindowsStopRequestsShutdownFirst`,
@@ -154,6 +158,9 @@ caught on a scratch copy.
 11. (Amendment, ruled 2026-12-03.) Fix the two `GOOS=windows golangci-lint` findings in `service_lock_windows.go`
     (one `errorlint`, one `gosec`) test first, each with a test that fails before the fix where the finding is a
     behaviour; a finding with no behaviour to test is fixed and shown cleared by the lint run.
+12. (Amendment, ruled 2026-12-03: MADR D12 amended.) `internal/client/process_windows.go` `prepareCommand` starts
+    every downstream server with `CREATE_NO_WINDOW` beside `CREATE_NEW_PROCESS_GROUP`. Test:
+    `TestPrepareCommandStartsChildrenWithoutAWindow` (Windows; builds the command, never starts it).
 
 Exit: no blocker; every Phase 2 row tested on the fleet Windows host; `go build ./...` passes for
 `GOOS=windows`, `linux` and `darwin`; `GOOS=windows golangci-lint run ./cmd/mcp-server-magictools/...` reports
@@ -171,13 +178,20 @@ Exit: no blocker; every Phase 2 row tested on the fleet Windows host; `go build 
 4. Tests: `TestWindowsUpdateSamePath`, `TestWindowsUpdateForeignTaskIsAbsent`, `TestWindowsUpdateRewriteAndRestore`,
    `TestWindowsHandOffSeesTask`, `TestWindowsRefreshNoDiff`, `TestWindowsRefreshRewritesAndRestores`,
    `TestWindowsRefreshAbsentCreatesNothing`, `TestWindowsStatusFromTaskStatus`, `TestWindowsDoctorNeedsNoAdmin`.
+5. (Amendment, ruled 2026-12-03: MADR D14.) `service install` and `service refresh` refuse a service-environment
+   value holding `%NAME%` where `NAME` is set in the installing user's environment; the error names the key, never
+   the value. Test: `TestWindowsInstallRefusesExpandedServiceEnv` (a set name refused; an unset name and
+   percent-encoding such as `%20` accepted).
+6. The shared `service start` and `restart` probe on Windows expects the task's own `Exec` command, read with
+   `Definition` as D8 reads it, in place of the CLI's executable (the CLI's until then, as on Linux).
 
 Exit: no blocker; every Phase 3 row tested; planted breaks (report a foreign task installed; refresh creates an
 absent task) caught.
 
 ## Phase 4: the legacy SCM service (D11)
 
-1. `legacySCMServicePresent()`: `windows.OpenSCManager(nil, nil, SC_MANAGER_CONNECT)`,
+1. `legacySCMServicePresent()`, beside `windowsServiceName = "MagicToolsService"` added back (Phase 2 deleted the
+   unused constant): `windows.OpenSCManager(nil, nil, SC_MANAGER_CONNECT)`,
    `windows.OpenService(..., "MagicToolsService", SERVICE_QUERY_STATUS)`; `ERROR_SERVICE_DOES_NOT_EXIST` is absent;
    any other error is reported, not treated as absent. Off Windows it returns false.
 2. `installWindows` refuses while it is present and prints `sc.exe stop MagicToolsService` and
@@ -242,7 +256,12 @@ Exit: A0 to A5 recorded. Only then is this PLAN `complete`.
 * Rollback is reverting this PLAN's commits. A machine that installed the task removes it with
   `schtasks /Delete /TN \mcp-server-magictools /F` as the same user, then installs with the older binary (which
   needs elevation again).
-* Commits land one per phase, after that phase's checks pass, on a branch, never on `main`.
+* ~~Commits land one per phase, after that phase's checks pass, on a branch, never on `main`.~~ Commits land one per
+  phase, after that phase's checks pass, on `main`, committed and pushed by the owner (owner instruction,
+  2026-12-02: no feature branches).
+* No tag or release is cut from these commits until Phase 4 has landed (ruled 2026-12-03, MADR Amendment A2): from
+  Phase 2 on, `serve` no longer answers the SCM, so a build that replaced the binary of an existing
+  `MagicToolsService` would fail its starts (error 1053) until Phase 4 detects and refuses that service.
 
 ## Completion Criteria
 
@@ -486,3 +505,174 @@ annotated. No MADR decision or fact changes. Made test first:
   added to Phase 2 as step 10.
 
 Exit: met for every Phase 1 row: no blocker, every row tested, every plant caught.
+
+**Follow-up (2026-12-03).** The owner committed Phase 1 as `143c92c`. The full-module `go test ./...` on macOS ran
+through `run-heavy` against an export of that commit (`git archive`), after 3,515 s in the queue: 21 packages `ok` and
+one `FAIL`, exit 1:
+
+```text
+--- FAIL: TestCleanupLockHolderNotSignalled_0016 (2.02s)
+    cleanup_lock_unix_test.go:46: helper did not take the store lock
+FAIL    github.com/maccavelli/mcp-server-magictools/internal/db 36.003s
+```
+
+The test gives a re-executed helper 2 s to take a file lock (`cleanup_lock_unix_test.go:41`). Run alone five times on
+the same export, it passed each time in 0.02 to 0.03 s (`go test -count=5 -run
+'^TestCleanupLockHolderNotSignalled_0016$' ./internal/db`, exit 0); the host's load average was about 80 on ten cores
+when it failed. Phase 1 changes nothing in `internal/db`. **The macOS full-module run for Phase 1 therefore did not
+pass:** one test outside this PLAN failed on its fixed deadline under load. Its 2-second deadline is a follow-up outside
+this PLAN; the Phase 2 macOS run, queued, repeats the module.
+
+### Phase 2, pass 1 (2026-12-03)
+
+**Approval.** The owner approved steps 10 and 11 and Phase 2 with "proceed" on 2026-12-03, after the step 3
+signature ruling (options struct) and the rulings that added steps 10 and 11.
+
+**Re-grounding.** At `143c92c` the cited lines held: `service_job_other.go:16-26` built `scm.New` for
+`MagicToolsService` (F15); `service.go:131-136` was the `schtasks` pre-flight (F11); `main.go:693-707`,
+`:730-741` and `:755-766` built the IPC mux and served it on the primary pipe and the TCP fallbacks (F24). The library
+contracts Phase 2 rests on were read in `taskscheduler/lifecycle.go`: `Stop` disables an enabled task and records it;
+`Start` enables again only a task its own `Stop` disabled and refuses any other disabled task with `ErrTaskDisabled`;
+`Register` enables; `New` refuses a `StopGrace` not shorter than `Poll.Timeout` when `RequestStop` is set.
+
+**What changed.**
+
+* New `service_task.go`: the `windowsTask` seam (step 1), `windowsTaskSchedulerOptions(target)` (step 2, D7 bounds),
+  `installWindows` and its rollback (step 5), `uninstallWindows` (step 6), `windowsTaskInstalled`, and
+  `enableBeforeStart`, called by the shared `start` and `restart` (step 7).
+* New `service_shutdown.go` (+ `_windows.go`, `_other.go`): `ipcHandlers` returns the pipe handler (the IPC mux plus
+  `POST /shutdown`) and the TCP handler (the IPC mux unchanged); `shutdownHandler` checks the token itself;
+  `requestServiceShutdown` checks the pipe's server process before it sends the token (step 3).
+* `main.go`: the primary pipe serves the pipe handler, the TCP fallbacks the TCP handler; `gracefulShutdown` runs the
+  ordered drain once for a signal or a request (`shutdownOnce`).
+* New `service_console.go` (+ `_windows.go`, `_other.go`): `detachConsoleIfSole` and the lazy `kernel32` calls;
+  `serve` calls it before `ServeFunc` (step 4).
+* `internal/client/process_windows.go`: children start with `CREATE_NO_WINDOW` (step 12).
+* `service_identity.go`: `probeServiceHealthAt(target)`. `service_task_definition.go`: `windowsTaskOptions.WorkDir`.
+* Deleted (step 8): `service_windows.go`, `service_other.go`, `service_names.go`, the `schtasks` pre-flight and the old
+  `installWindows`/`uninstallWindows` in `service.go`. `service doctor`'s Windows branch asks `windowsTaskInstalled`.
+* `service_lock_windows.go`: `serviceLockBusy` uses `errors.Is`; the lock file's `os.OpenFile` carries the same
+  `gosec` note as the Unix lock (step 11).
+* New `scripts/plant.py`, `scripts/plants/0026-phase-1.json` (11 cases) and `0026-phase-2.json` (32 cases) (step 10).
+* New tests: `service_task_test.go`, `service_task_lifecycle_test.go` (`//go:build !darwin`: the shared controller
+  sends a darwin stop to launchd), `service_shutdown_test.go`, `service_shutdown_windows_test.go`,
+  `service_console_test.go`, `service_lock_windows_test.go`, `internal/client/process_windows_test.go`, and additions
+  to `service_task_definition_test.go` and `service_identity_test.go`.
+* `go mod tidy -diff`: empty. No dependency added; `golang.org/x/sys` and `go-winio` were already required.
+
+**RED.** The tests were written first. `go test -count=1 ./cmd/mcp-server-magictools` failed to build on the missing
+symbols:
+
+```text
+cmd/mcp-server-magictools/service_task_test.go:143:7: undefined: windowsTask
+cmd/mcp-server-magictools/service_console_test.go:25:13: undefined: detachConsoleIfSole
+cmd/mcp-server-magictools/service_shutdown_test.go:28:46: undefined: shutdownRoute
+cmd/mcp-server-magictools/service_shutdown_test.go:40:15: undefined: ipcHandlers
+cmd/mcp-server-magictools/service_shutdown_test.go:98:22: undefined: dialServicePipeFn
+FAIL    github.com/maccavelli/mcp-server-magictools/cmd/mcp-server-magictools [build failed]
+```
+
+**GREEN.** One test failed on the first green run because of the test itself: `TestShutdownRouteOnlyOnPrimaryPipe`
+counted the shutdown calls before the goroutine the handler starts after its 202 had run (`shutdown asked 0 times`).
+The test now waits for the call on a channel, with the same assertion. After that, the package passed on macOS, on
+the fleet Windows host and on WSL Ubuntu-24.04 (through `run-on-host`); on Linux the eight `!darwin` lifecycle tests
+ran and passed. `TestServeDetachesConsoleBeforeServing` was added after the implementation, to cover the `serve`
+call the first set left untested; its plant (below) shows it can fail.
+
+**Review.** An independent `code-reviewer` read the diff against this record and the library: no Critical finding,
+four Important, five Minor. Every Important finding was confirmed in the code before it was acted on:
+
+1. Install's health wait expected the CLI's own executable (`expectedServiceExecutable` off darwin), so
+   `--bin-path` naming another copy could never become healthy and was rolled back. Fixed: install builds the task
+   with `probeServiceHealthAt(binPath)`. Tests `TestInstallWindowsProbesTheInstalledBinary`,
+   `TestHealthProbeAtTargetAcceptsTheTarget`.
+2. Rollback ran on the install's 90-second context; the library acts on no ended context (`lifecycle.go:151`,
+   `register.go:38`, `:95`), so a slow failure could leave a broken task or lose the previous definition. Fixed:
+   rollback runs on `context.WithoutCancel` bounded by `windowsRollbackTimeout` (120 s). RED was an assertion:
+
+   ```text
+   service_task_test.go:347: calls = [definition workdir register start health stop delete]: the fresh task was left registered after the install context ended
+   --- FAIL: TestInstallWindowsRollsBackAfterTheInstallContextEnds (0.00s)
+   ```
+
+3. After D12's `FreeConsole`, every downstream server would open its own console window. Put to the owner, who
+   amended D12 (MADR Amendment A2): children start with `CREATE_NO_WINDOW`. RED on the Windows host:
+
+   ```text
+   process_windows_test.go:25: CreationFlags = 0x200, want CREATE_NO_WINDOW
+   --- FAIL: TestPrepareCommandStartsChildrenWithoutAWindow (0.00s)
+   ```
+
+4. The stop request sent the token to whatever process held the pipe name. Fixed: `verifyServicePipeServer` compares
+   `GetNamedPipeServerProcessId` with the task's process before anything is sent. Tests
+   `TestWindowsStopRequestRefusesAnotherPipeServer`, and on Windows `TestVerifyServicePipeServerNamesTheListener`
+   against a pipe the test creates itself.
+
+Minor findings: the harness planted into a path outside its copy when a case named an absolute path (shown on a scratch
+copy before the fix: the outside file was planted and the test run; after it, `FAIL ... is outside the scratch copy`);
+fixed. Uninstall's denied query was not explained as install's is; fixed, `TestWindowsUninstallPermissionDeniedExplains`
+(RED: `err = selfupdate: service: permission denied: access denied, want service.ErrPermission explained`). The two
+stop tests now say that the disable and its persistence across logon are the library's behaviour, which the fake follows
+and Phase 0 P0-6 measured; what they pin is that `service stop` reaches the task's `Stop`. Left as follow-ups: the
+`main.go` wiring of the two handlers is not unit-tested (`startHTTPMode` builds them inline; `ipcHandlers` is tested
+and its plant caught); `install --force` and `uninstall` on a task that is disabled while its program runs return the
+library's "then update" wording; the fake's `Register` always enables, so restoring a disabled previous definition is
+not tested. The review's open questions went to the owner (below) or are recorded: eager boot before the listeners
+bind could outlast the 40-second health bound on a host with many servers (not measured); the drain on a signal or
+request can be cut short when `main` returns first, which was already so for signals.
+
+**Measured: `%NAME%` in Exec arguments** (carried from Phase 1). A scratch task with no trigger, registered and run
+once on the fleet Windows host, then deleted (account name redacted):
+
+```text
+sent arguments: ["MCP_SOC_URL=http://localhost:47779/%USERNAME%/mcp","MCP_REC_URL=http://localhost:47669/%NO_SUCH_VAR_0026%/mcp","%%USERNAME%%"]
+stored Arguments element: <Arguments>args-helper "<dir>" "MCP_SOC_URL=http://localhost:47779/%USERNAME%/mcp" "MCP_REC_URL=http://localhost:47669/%NO_SUCH_VAR_0026%/mcp" "%%USERNAME%%"</Arguments>
+received arguments: ["MCP_SOC_URL=http://localhost:47779/<user>/mcp","MCP_REC_URL=http://localhost:47669/%NO_SUCH_VAR_0026%/mcp","%<user>%"]
+delete probe task: ok
+```
+
+Recorded in the MADR as F25; the owner ruled Q5 (a), D14, which Phase 3 step 5 implements.
+
+**Plants**, through `scripts/plant.py` in a scratch copy of the tree:
+
+* Phase 1's case file on macOS: `11/11 plants caught` (the ten of Phase 1's table and the options swap).
+* Phase 2's case file on the fleet Windows host, where every Phase 2 test builds: `32/32 plants caught`. They include
+  the two the exit names: "start skips Enable" (`selfupdate: taskscheduler: the task is disabled, and Task Scheduler
+  does not run a disabled task: fake task`) and "install leaves the task on failure" (`calls = [definition workdir
+  register start stop] installed = true, want the fresh task deleted`).
+* The harness's own check, from a scratch case file: a plant no test catches, a missing anchor and a test that does
+  not exist each printed `FAIL`, the real case after them printed `CAUGHT`, and the run exited 1; a scratch directory
+  inside the tree exits 2.
+
+**Checks.**
+
+* `gofmt -l cmd/mcp-server-magictools/ internal/client/`: empty.
+* `CGO_ENABLED=0 GOOS={darwin,linux,windows} golangci-lint run ./cmd/mcp-server-magictools/...`: `0 issues.` each;
+  `./internal/client/...` for darwin and windows: `0 issues.` The first run reported five findings in new code
+  (`errcheck` on a response body close, `gocritic` `singleCaseSwitch` and `httpNoBody`, `gosec` G115 on a console
+  count, and `unused` on `windowsServiceName`); all were fixed.
+* `CGO_ENABLED=0 GOOS={windows,linux,darwin} GOARCH=amd64 go build ./...` and `go vet` for each: exit 0.
+* `go test -count=1 ./...` on the fleet Windows host, after the last code change: 22 packages `ok`, exit 0,
+  `internal/testsafety` among them. On WSL Ubuntu-24.04 after the review fixes: 22 packages `ok`, exit 0 (the change
+  after it, `CREATE_NO_WINDOW`, is in a Windows-only file).
+* `go test -count=1 ./...` on macOS (darwin/arm64), through `run-heavy` against a snapshot of this phase's tree (the
+  git file set, so later edits could not reach it), after 2,567 s in the queue: 22 packages `ok`, exit 0,
+  `internal/db` and `internal/testsafety` among them.
+* Identifier scan of the changed files for the local account names, the hostnames and real home paths: placeholders and
+  test fixtures only.
+
+**Deviations (2026-12-03, ratified by the owner the same day).**
+
+1. `windowsServiceName` deleted with the SCM code; Phase 4 adds it back (step 8 annotated).
+2. `service doctor` on Windows asks Task Scheduler whether the task is installed, since the SCM query it called is
+   deleted; Phase 3 step 3 adds the switch, last result and target.
+3. `/shutdown` checks the token itself rather than through `polymorphicAuthMiddleware`, which skips auth on the pipe,
+   and runs the once-only ordered drain (step 3 annotated).
+4. The review fixes: install's probe target (step 2 annotated), rollback's own context, and the pipe-server check.
+
+Further rulings the same day: D12 amended (step 12 added); Q5 (a) as D14 (Phase 3 step 5); no tag or release until
+Phase 4 has landed (Rollback). Phase 3 step 6 binds the shared start's probe to the task's command.
+
+Exit: met for every Phase 2 row on the fleet Windows host: no blocker, every row tested, every plant caught,
+`GOOS=windows golangci-lint` `0 issues.`, three-OS builds pass, and the full module passes on Windows, Linux and
+macOS.

@@ -28,15 +28,16 @@ var serveCmd = &cobra.Command{
 		if err := applyServiceEnv(serviceEnvFlag, setServiceEnv); err != nil {
 			return err
 		}
+		// On Windows, a serve that Task Scheduler started frees the console
+		// it alone was given (0026-MADR D12); elsewhere this does nothing.
+		detachTaskConsoleFn()
 		// Skip stdout hijacking in service mode — no stdio pipe to protect
 		if !config.IsServiceMode() {
 			HijackStdout()
 		}
-		// B2: under the Windows SCM, runServe dispatches into svc.Run and maps a
-		// Stop control event to context cancellation; elsewhere it just runs fn.
-		return runServe(cmd.Context(), func(ctx context.Context) error {
-			return ServeFunc(ctx, CfgPath, DBPath, LogPath, LogLevelFlag, NoOptimize, Debug)
-		})
+		// The serve loop runs directly under every launcher: the Windows
+		// task stops it through POST /shutdown (0026-MADR D6, D7).
+		return ServeFunc(cmd.Context(), CfgPath, DBPath, LogPath, LogLevelFlag, NoOptimize, Debug)
 	},
 }
 

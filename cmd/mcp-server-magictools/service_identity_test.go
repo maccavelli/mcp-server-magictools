@@ -156,4 +156,26 @@ func TestHealthRequiresDefinitionExecutable(t *testing.T) {
 	}
 }
 
+// 0026 review finding 1: a probe bound to a target accepts that target's
+// state, whatever executable runs the probe.
+func TestHealthProbeAtTargetAcceptsTheTarget(t *testing.T) {
+	oldIdentity := serviceIdentity
+	serviceIdentity = controlledIdentity{valid: true}
+	t.Cleanup(func() { serviceIdentity = oldIdentity })
+	oldExpected := serviceExpectedExecutable
+	serviceExpectedExecutable = func() (string, error) { return "/the-cli", nil }
+	t.Cleanup(func() { serviceExpectedExecutable = oldExpected })
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) { _, _ = w.Write([]byte(`{"status":"ok"}`)) }))
+	defer srv.Close()
+	writeIdentityFixture(t, cliServiceState{PID: 10, StartToken: 20, BinaryPath: "/installed", Addr: srv.URL})
+
+	h, err := probeServiceHealthAt("/installed")(context.Background())
+	if err != nil || !h.Ready {
+		t.Fatalf("probe at the installed binary: %#v %v, want ready", h, err)
+	}
+	if h, err := probeServiceHealthAt("/elsewhere")(context.Background()); err != nil || h.Ready {
+		t.Fatalf("probe at another binary: %#v %v, want not ready", h, err)
+	}
+}
+
 var _ = errors.New
