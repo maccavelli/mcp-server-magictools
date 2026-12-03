@@ -1,0 +1,333 @@
+---
+status: in-progress
+date: 2026-12-02
+associated-madr: "0026-MADR-run-the-windows-service-as-the-logged-in-user.md"
+---
+
+# Implement the Windows service as a per-user logon task
+
+Associated MADR: [0026-MADR-run-the-windows-service-as-the-logged-in-user.md](0026-MADR-run-the-windows-service-as-the-logged-in-user.md)
+
+## Goal
+
+On Windows, `service install`, `start`, `stop`, `restart`, `status`, `doctor`, `refresh`, `update` and `uninstall`
+manage one Task Scheduler task, `\mcp-server-magictools`, that runs `serve` as the logged-in user, starts at that
+user's logon, and needs no elevation. The LocalSystem SCM service code is removed.
+
+## Scope
+
+In scope:
+
+* `cmd/mcp-server-magictools/service.go` (Windows install, uninstall, doctor, pre-flight)
+* `cmd/mcp-server-magictools/service_windows.go` and `service_other.go` (SCM code removed; task and legacy-detection
+  code in its place)
+* new `cmd/mcp-server-magictools/service_task_definition.go` (OS-independent rendering) and its test
+* `cmd/mcp-server-magictools/service_job_other.go` (Windows job)
+* `cmd/mcp-server-magictools/serve.go` (`--service-env`; `runServe` without `svc.Run`)
+* `cmd/mcp-server-magictools/service_refresh.go`, `service_status.go`, `update_service.go`, `service_names.go`
+* `cmd/mcp-server-magictools/main.go`: the pipe-only handler that carries `POST /shutdown` (D7)
+* the Windows rows of the existing service tests, and new tests named below
+* `docs/guides/services-and-transports.md`, `platform-installation.md`, `operations-and-security.md`,
+  `repository-assessment.md`, `cli-reference.md` if it names the SCM, and `docs/README.md` status rows
+* a dated amendment to 0012-MADR pointing at 0026-MADR
+
+Out of scope: Linux and macOS behaviour; the IPC pipe naming in `internal/ipc/ipc_windows.go`; deleting data the old
+service left in the system profile; a GUI launcher (Q1 ruled (a)); a hidden window for a graceful logoff; any run of a built binary of this module on
+a machine with a live magictools service; `go.mod` and `go.sum`, which do not change.
+
+## Grounding Reference
+
+Read at `f76a399` on 2026-12-02. Re-ground every line at execution HEAD in Phase 0 and amend this list and the
+MADR's fact table where a line moved.
+
+* `service_windows.go:32-42` (`runServe` SCM dispatch), `:99-154` (install), `:159-167` (registry env),
+  `:170-219` (remove, uninstall, installed)
+* `service.go:58-70` (default bin path), `:131-136` (`schtasks` pre-flight), `:150-165` (post-install health),
+  `:656-695` (`installWindows`, `uninstallWindows`), `:938-948` (doctor Windows branch)
+* `service_job_other.go:16-26`; `service_lifecycle.go:38-76`, `:109-126`
+* `service_refresh.go:39-60`, `:108-116`, `:175-202`
+* `service_status.go:31-37`, `:94-115`
+* `update_service.go:54-70`, `:192-227`; `update.go:86-104`
+* `serve.go:17-31`; `infra_windows.go:19-23`
+* `main.go:693-707` (IPC mux), `:730-741` (primary pipe server), `:755-766` (TCP fallback servers on the same mux)
+* `internal/config/config.go:175-209`; `internal/ipc/ipc_windows.go:13-39`; `internal/ipc/ipc.go:28-39`
+* library `taskscheduler/task.go:63-115`, `:157-203`; `register.go:37-58`, `:132-169`; `lifecycle.go:139-211`,
+  `:293-393`; `reconcile.go:37-117`; `status.go:18-103`; `definition.go:61-98`, `:194-227`
+
+## Prerequisites
+
+* The MADR is `accepted` with Q1 to Q4 ruled (done 2026-12-02: Q1 (a), Q2 (a), Q3 confirmed, Q4 (a); D7, D11, D12
+  and D13).
+* This PLAN is approved, and the owner says `proceed`, `execute the plan` or `do phase N`.
+* Work happens on a branch, not on `main`.
+* The fleet Windows host is reachable through `available-dev-hosts`.
+
+## Phase 0: re-ground and measure
+
+Read-only in this tree. Probes run in a scratch clone on the fleet Windows host, never in this working tree.
+
+1. Re-ground every line in the Grounding Reference at HEAD. Record moved lines in the execution record.
+2. Load `available-dev-hosts`; run `pick-host --need windows`. Every Windows command below runs there through
+   `scripts/run-on-host`.
+3. Confirm the host has no live magictools service, or that the probes neither run this module's binary nor use the
+   names `\mcp-server-magictools` or `MagicToolsService`. Probes use the task name `mcp-server-magictools-probe-<n>`
+   and a helper program built from the scratch clone's test data, not this module.
+4. As a standard user (medium integrity), measure and record:
+   * P0-1: `Task.Register` of a D1 to D3 definition, with the `LogonTrigger` `UserId` set, succeeds without
+     elevation.
+   * P0-2: `Task.Definition` read back compares equal to the rendered definition under `DiffDefinitions`.
+   * P0-3: a helper started by the task reports the count `GetConsoleProcessList` returns (D12 expects 1). After
+     `FreeConsole` it reports that it has no console. The visible flash itself is for the owner to observe in Phase 6.
+   * P0-4: a helper that exits 1 under a task with `RestartOnFailure` PT1M and no repeating trigger is restarted
+     within three minutes, or is not. The result is recorded; D13 keeps the repeating trigger either way.
+   * P0-6: a helper task with the D13 repeating trigger, disabled, does not start within three minutes.
+   * P0-5: the planned live test file passes `internal/testsafety`'s guard, or the guard's finding is recorded.
+5. Delete every probe task. Record the commands and their output, not a summary, in the execution record.
+
+Exit: every fact re-grounded; P0-1 to P0-6 recorded; any fact that differs is amended in the MADR and re-approved
+before Phase 1.
+
+## Phase 1: the definition and the service environment (OS-independent)
+
+1. Add `service_task_definition.go`: `windowsTaskDefinition{User, Command, Args, WorkDir}` and
+   `renderWindowsTaskDefinition`, which emits the D1 to D3 XML with every value escaped, refuses a `"` in `Command`,
+   and parses its own output before returning. It includes the D13 triggers and `RestartOnFailure`.
+2. Add the hidden, repeatable `serve --service-env KEY=VALUE` flag. Before `ServeFunc` runs, each value is applied
+   with `os.Setenv`; a key outside `MCP_SERVICE_MODE`, `MCP_ENDPOINT_IDE_PORT`, `MCP_REC_URL`, `MCP_SOC_URL`, or an
+   argument with no `=`, returns an error before configuration is read.
+3. `defaultWindowsTaskDefinition(binPath)` builds the args from the same resolvers `installWindows` uses today
+   (`config.ResolveBindAddr("")`, `resolveRecallURL`, `resolveSocraticURL`), so install and refresh render the same
+   text.
+4. Tests (run on every OS):
+   * `TestWindowsTaskDefinitionRendersDecidedFields`: principal, logon trigger user, every D2 setting, the action,
+     the working directory; `DiffDefinitions(rendered, rendered)` is empty.
+   * `TestWindowsTaskDefinitionEscapes`: `&`, `<`, a non-ASCII path.
+   * `TestWindowsTaskDefinitionRefusesQuote`.
+   * `TestWindowsTaskDefinitionHasRestartTriggers`: `RestartOnFailure` PT1M × 3, a `TimeTrigger` repeating every PT1M
+     with no end, `MultipleInstancesPolicy` IgnoreNew.
+   * `TestServeServiceEnvAppliesAllowlisted`, `TestServeServiceEnvRefusesUnknownKey` (uses `t.Setenv` scoping).
+
+Exit: no blocker; every Phase 1 row tested; a planted break (drop `ExecutionTimeLimit`; accept an unknown key) is
+caught on a scratch copy.
+
+## Phase 2: the Windows lifecycle on the task
+
+1. Add a package seam `windowsTask` (the `selfupdate.Lifecycle`, `Reconciler` and `Detacher` methods plus `Register`,
+   `Definition`, `Delete`, `Enable`, `Status`) implemented by `*taskscheduler.Task`, and a fake for tests. The
+   library's own fakes are internal to it.
+2. `newPlatformJob` on Windows returns `taskscheduler.New(taskscheduler.Options{Name: cmdName, Probe:
+   probeServiceHealth, Poll: service.PollOptions{Interval: 250 * time.Millisecond, Timeout: 40 * time.Second},
+   RewritePath: true, RequestStop: requestServiceShutdown, StopGrace: 30 * time.Second})` (D7).
+3. D7: in `main.go`, build `pipeMux` holding the IPC mux's routes plus `POST /shutdown` behind
+   `polymorphicAuthMiddleware` with the IPC token. The primary-pipe server (`:730-741`) serves `pipeMux`; the TCP
+   fallback servers (`:755-766`) keep serving the unchanged `ipcMux`; the IDE listener is untouched. The handler
+   answers 202 and cancels the serve context. `requestServiceShutdown` dials `ipc.DialPrimary`, reads the token from
+   `ipc.ReadAuthFile`, and posts. Tests: `TestShutdownRouteOnlyOnPrimaryPipe` (404 through the TCP handler),
+   `TestShutdownRequiresToken` (401, context not cancelled), `TestShutdownCancelsServeContext`.
+4. D12: in `serve` on Windows, before `ServeFunc`, call `FreeConsole` when `GetConsoleProcessList` returns 1, through
+   lazy `kernel32` procedures. The decision is a pure function behind a seam: `TestDetachConsoleOnlyWhenSoleProcess`
+   (1 detaches; 0, 2 and an error do not).
+5. Rewrite `installWindows`: render (Phase 1), `Register`, `Start`, `WaitHealthy`; existing task without `--force`
+   prints and returns; with `--force` keep the stored XML and register it again on failure; fresh install deletes the
+   task on failure. Map `service.ErrPermission` to the D-row message.
+6. Rewrite `uninstallWindows`: `Stop`, `Delete`, `cleanupServiceArtifacts`; absent is success.
+7. `service start` on Windows calls `Enable` before the shared start; stop and restart keep the shared controller.
+8. Delete the SCM code (D6): `installWindowsService`, `setWindowsServiceEnv`, `removeWindowsService`,
+   `uninstallWindowsService`, `windowsServiceInstalled`, the `svc.Run` handler and dispatch, the `schtasks`
+   pre-flight, the `scm` and `registry` imports, and their `service_other.go` stubs. `windowsServiceName` stays only
+   for Phase 4's legacy detection.
+9. Tests: `TestInstallWindowsExistingTaskWithoutForce`, `TestInstallWindowsForceRestoresPreviousOnFailure`,
+   `TestInstallWindowsRollsBack`, `TestInstallWindowsPermissionDenied`, `TestWindowsStartEnablesThenWaits`,
+   `TestWindowsStartNotInstalled`, `TestWindowsStopDisablesAndPersists`, `TestWindowsStopRequestsShutdownFirst`,
+   `TestWindowsStopRequestFailureStillEnds`, `TestWindowsStopNotRunning`,
+   `TestWindowsRestartEndsEnabled`, `TestWindowsUninstallStopsThenDeletes`, `TestWindowsUninstallAbsent`.
+
+Exit: no blocker; every Phase 2 row tested on the fleet Windows host; `go build ./...` passes for
+`GOOS=windows`, `linux` and `darwin`; planted breaks (skip `Enable` in start; leave the task on install failure)
+caught.
+
+## Phase 3: update, refresh, status and doctor
+
+1. `serviceDefinitionTargets` and `updateLifecycle.Installed` on Windows: read `Definition`, take the one `Exec`
+   `Command`, compare with `samePath` rules (case-insensitive, cleaned) to the target (D8).
+2. `refreshWindowsService`: render, `Definition`, `DiffDefinitions`; on difference keep the stored XML in the
+   receipt, `Register` the new XML; `restoreServiceDefinition` on Windows registers the backup (D9).
+3. `observeManagerStatus` on Windows reads `Status` (D10). `service doctor` Windows branch reports installed,
+   `Disabled`, `LastResult`, and the target check; it never calls `mgr.Connect`.
+4. Tests: `TestWindowsUpdateSamePath`, `TestWindowsUpdateForeignTaskIsAbsent`, `TestWindowsUpdateRewriteAndRestore`,
+   `TestWindowsHandOffSeesTask`, `TestWindowsRefreshNoDiff`, `TestWindowsRefreshRewritesAndRestores`,
+   `TestWindowsRefreshAbsentCreatesNothing`, `TestWindowsStatusFromTaskStatus`, `TestWindowsDoctorNeedsNoAdmin`.
+
+Exit: no blocker; every Phase 3 row tested; planted breaks (report a foreign task installed; refresh creates an
+absent task) caught.
+
+## Phase 4: the legacy SCM service (D11)
+
+1. `legacySCMServicePresent()`: `windows.OpenSCManager(nil, nil, SC_MANAGER_CONNECT)`,
+   `windows.OpenService(..., "MagicToolsService", SERVICE_QUERY_STATUS)`; `ERROR_SERVICE_DOES_NOT_EXIST` is absent;
+   any other error is reported, not treated as absent. Off Windows it returns false.
+2. `installWindows` refuses while it is present and prints `sc.exe stop MagicToolsService` and
+   `sc.exe delete MagicToolsService` for an elevated shell.
+3. `uninstallWindows`: when elevated (`windows.GetCurrentProcessToken().IsElevated()`), stop and delete the legacy
+   service through `mgr`; otherwise print the commands, finish the task removal, and exit nonzero.
+4. `service doctor` reports the legacy service and the system-profile data location
+   (`%SystemRoot%\System32\config\systemprofile\AppData\Roaming\mcp-server-magictools`); it deletes nothing.
+5. Tests through a seam: `TestInstallWindowsRefusesWhileLegacySCMExists`, `TestLegacySCMDetectionErrorIsNotAbsent`,
+   `TestUninstallWindowsLegacyNotElevated`, `TestUninstallWindowsLegacyElevatedRemoves`, `TestDoctorReportsLegacySCM`.
+
+Exit: no blocker; Q3 rows tested; a planted break (treat access-denied as absent) caught.
+
+## Phase 5: docs, the 0012 amendment and the live test
+
+1. Rewrite the Windows lines named in the MADR's F23: the service is a per-user Task Scheduler task,
+   `\mcp-server-magictools`, needs no Administrator, starts at logon; describe `service stop` persistence, the
+   restart within about a minute (D13), the logon flash and the undrained logoff (D12), the pipe-only `/shutdown`
+   route in the listener layout (D7), the one elevated migration step (D11), and how to remove the task by hand
+   (`schtasks /Delete /TN \mcp-server-magictools /F`, no elevation). Remove repository-assessment item 7 as done.
+2. Add the dated amendment to 0012-MADR's Windows rows pointing at 0026-MADR.
+3. Add `service_task_live_windows_test.go` (`//go:build windows`, skipped unless an opt-in environment variable is
+   set): register a scratch task running a test helper, read back, `DiffDefinitions`, start, `Status`, stop,
+   delete; as a standard user. Named `TestLiveTaskRegistersWithoutElevation`.
+4. Update `docs/README.md` status rows.
+
+Exit: `make check-records` and `make markdownlint` pass; the live test passes on the fleet Windows host and fails on
+a planted break (render `RunLevel` `HighestAvailable`, which a standard user cannot register).
+
+## Phase 6: owner-run acceptance
+
+On a Windows machine with no live magictools service, as a standard user, the owner runs and records:
+
+* A0: `service install` completes with no UAC prompt; `service status --json` shows `registration: true` and a
+  verified identity.
+* A1: after logoff and logon, the service is running without any command.
+* A2: an MCP client using `proxy` reaches the service over the named pipe.
+* A3: after a logoff (which ends the service undrained, D12) the next logon starts it and the datastore opens.
+* A4: `update` (or a forced reinstall from a newer build) and `service uninstall` complete with no UAC prompt; at
+  logon only a brief console flash appears, and no window stays open.
+* A5: ending the `serve` process from Task Manager is followed by a restart within about a minute; after
+  `service stop` it stays stopped through that minute and through a logon.
+
+Exit: A0 to A5 recorded. Only then is this PLAN `complete`.
+
+## Verification
+
+* Before staging: `gofmt -l` on the staged Go files and `golangci-lint run` on their packages with the repository's
+  `.golangci.yml` (no pre-add wrapper exists here).
+* Before every commit: `make check-records` and `make markdownlint`.
+* Single-package runs may stay on the session host: `go test ./cmd/mcp-server-magictools -run 'WindowsTask|ServeServiceEnv'`.
+* Suite runs are heavy: `go test ./...` on the fleet Windows host through `scripts/run-on-host`, and on a host from
+  `pick-host` for Linux and macOS; any `-race` run through `run-on-host --race`. One heavy run per host at a time.
+* Cross-builds: `GOOS=windows GOARCH=amd64 go build ./...`, `GOOS=linux`, `GOOS=darwin`.
+* Each new test is shown to fail on its planted break in a scratch copy before the phase is closed; the handoff
+  names the break and the failure output.
+
+## Rollback
+
+* Release notes state: Windows service moves from a LocalSystem SCM service to a per-user logon task; no
+  Administrator is needed; machines with `MagicToolsService` need the one elevated removal from Q3.
+* Rollback is reverting this PLAN's commits. A machine that installed the task removes it with
+  `schtasks /Delete /TN \mcp-server-magictools /F` as the same user, then installs with the older binary (which
+  needs elevation again).
+* Commits land one per phase, after that phase's checks pass, on a branch, never on `main`.
+
+## Completion Criteria
+
+* Every decided row of the MADR's state table has its named test, passing on the hosts named in Verification.
+* Every new test was seen to fail on its planted break, recorded in the Execution Record.
+* No reference to `mgr.Connect`, `svc.Run`, `CreateService`, the `Services\MagicToolsService` registry key or the
+  `schtasks` pre-flight remains in `cmd/`, except Phase 4's read-only legacy detection.
+* The guides named in the MADR's F23 describe the task, and 0012-MADR carries its amendment.
+* Owner-run acceptance A0 to A5 is recorded.
+* `make check-records` and `make markdownlint` pass.
+
+## Execution Record
+
+### Approval
+
+2026-12-02: the owner accepted the MADR with Q1 (a), Q2 (a), Q3 confirmed and Q4 (a), then approved this PLAN
+("accepted proceed").
+
+Owner grants given during Phase 0, recorded with their limits:
+
+* "you can do whatever you need to with the service on the windows host": covers the live `MagicToolsService` on
+  the fleet Windows host only. Phase 0 did not use it; the service was running before and after.
+* "you have permissions and approval to commit, push, and tag, to main, for this session": the organization's git
+  policy (ADR 011) forbids commit, push and merge on `main`. That policy takes precedence over a session grant, so
+  this work is committed and pushed on `feature/windows-user-logon-task`, and the merge to `main` stays with the
+  owner.
+
+### Phase 0, pass 1 (2026-12-02)
+
+**Re-grounding.** HEAD is `f76a399`. `git diff --stat f76a399 HEAD -- cmd internal go.mod go.sum` is empty, so every
+line in the Grounding Reference holds. The only addition is `main.go:693-707`, `:730-741` and `:755-766`, read at
+acceptance (MADR F24).
+
+**Host.** The fleet Windows host (windows/amd64, Windows 11 Home, go1.27.4). Its ssh shell is an elevated
+administrator (integrity `0x3000`), so, as library 0032-PLAN did, the probes ran inside a driver task registered
+from that shell with `InteractiveToken` and `LeastPrivilege`. The account was signed in at the console (session 1).
+
+**The live legacy service on that host, read only:**
+
+* `sc.exe qc MagicToolsService`: `START_TYPE 2 AUTO_START`,
+  `BINARY_PATH_NAME C:\Users\<user>\AppData\Local\Programs\magictools\mcp-server-magictools.exe serve`,
+  `SERVICE_START_NAME LocalSystem`.
+* `tasklist /V`: the one `mcp-server-magictools.exe` process, pid 14148, session `Services`, user
+  `NT AUTHORITY\SYSTEM`. It owns the listener on port 48080.
+* `%APPDATA%\mcp-server-magictools\` (the user's) holds `config.yaml` (1,458 bytes), `servers.yaml` (3,080 bytes)
+  and `service.state` for pid 47292, which is not running.
+  `C:\Windows\System32\config\systemprofile\AppData\Roaming\mcp-server-magictools\` holds a different
+  `config.yaml` (12,513 bytes), a different `servers.yaml` (13,085 bytes), its own `db`, and the `service.state`
+  for the live pid 14148. Both state files claim `localhost:48080`.
+
+**Probes.** Built outside the tree as a scratch Go module (`p0probe`) against `go-selfupdate-lib` v1.26.3's
+`taskscheduler` API, vetted and cross-compiled with `CGO_ENABLED=0 GOOS=windows GOARCH=amd64`, copied to a scratch
+folder in the host's `%TEMP%`, and run as `p0probe.exe launch <dir> [driver|driver-repeat]`. Task names were
+`mcp-server-magictools-probe-driver` and `-probe-1` to `-probe-3`. Output, with identifiers replaced:
+
+```text
+launcher identity: {PID:50956 Session:0 Integrity:0x3000 Elevated:true}
+02:45:31 driver identity: {"pid":6072,"session":1,"integrity_rid":"0x2000","elevated":false}
+02:45:31 P0-1 register mcp-server-magictools-probe-1 (logon trigger for the user, repeating trigger, RestartOnFailure, D2 settings): ok
+02:45:31 P0-2 DiffDefinitions(stored, rendered): err=ok diffs=null
+02:45:32 P0-4 register mcp-server-magictools-probe-2: ok
+02:45:32 P0-4 start mcp-server-magictools-probe-2: ok
+02:45:32 P0-3 start mcp-server-magictools-probe-1: ok
+02:45:34 P0-3 console report: {"identity":{"pid":52088,"session":1,"integrity_rid":"0x2000","elevated":false},"console_procs_before":1,"console_window_before":true,"console_window_visible_before":false,"free_console_ok":true,"console_procs_after":0,"console_window_after":false}
+02:45:59 P0-6 after disable: runs=1 status={"installed":true,"enabled":false,"disabled":true,"state":"disabled","running":false,"pids":null,"last_result":0}
+02:48:59 P0-6 after 180 s disabled: runs=1 (was 1) status={"installed":true,"enabled":false,"disabled":true,"state":"disabled","running":false,"pids":null,"last_result":0}
+02:48:59 P0-4 after ~210 s: fail-runs=1 status={"installed":true,"enabled":true,"disabled":false,"state":"ready","running":false,"pids":null,"last_result":1}
+02:48:59 cleanup delete mcp-server-magictools-probe-2: ok
+02:48:59 cleanup delete mcp-server-magictools-probe-1: ok
+delete driver: ok
+
+02:49:35 driver identity: {"pid":40260,"session":1,"integrity_rid":"0x2000","elevated":false}
+02:49:35 P0-7 register mcp-server-magictools-probe-3 (repeating trigger, action exits 1): ok
+02:50:15 P0-7 t+40s: runs=2 ... "last_result":1
+02:51:35 P0-7 t+120s: runs=3 ... "last_result":1
+02:52:15 P0-7 t+160s: runs=4 ... "last_result":1
+02:52:55 P0-7 run times: 02:49:35Z, 02:50:01Z, 02:51:01Z, 02:52:01Z
+02:52:56 cleanup delete mcp-server-magictools-probe-3: ok
+delete driver: ok
+```
+
+| Probe | Result | Bearing |
+| :--- | :--- | :--- |
+| P0-1 | Registration at medium integrity, not elevated, succeeded with the logon trigger, repeating trigger, `RestartOnFailure` and every D2 setting | D1 to D3 and D13 hold for a standard token |
+| P0-2 | Read-back compares equal to the rendered definition: no differences. Task Scheduler stored the principal as `<sid>`, kept the logon trigger's `UserId` as `<host>\<user>`, and dropped `RunLevel` `LeastPrivilege` and other defaults, as library 0032-MADR F13 describes | D9's refresh comparison works on this shape |
+| P0-3 | The task-started program is its console's only process (1); a console window exists and is not visible; `FreeConsole` succeeds and leaves 0 processes and no window | D12's test (`== 1`) matches what Task Scheduler gives. Whether anything flashes on screen is still owner acceptance A4 |
+| P0-4 | `RestartOnFailure` PT1M × 3 did not restart a program that exited 1: one run in about 210 s, last result 1 | `RestartOnFailure` alone does not restart a crashed service; D13's repeating trigger is required |
+| P0-5 | Not run on a file: the planned live test does not exist yet. The guard's primitives (`internal/testsafety/guard.go:82-105`) are kill and signal calls, `os.FindProcess`, gopsutil, `.Kill`, `.Signal`, `.Environ` and the `taskkill`, `systemctl`, `launchctl` and `kill` commands. The planned test calls only `taskscheduler` methods | Run the guard on the real file in Phase 5 |
+| P0-6 | A disabled task with the repeating trigger ran 0 times in 180 s | `service stop` persists (D5, D13) |
+| P0-7 | An enabled task with the repeating trigger, whose program exits 1, ran again at each minute boundary: 02:50:01, 02:51:01, 02:52:01 | D13 restarts within 60 s |
+
+**Added probe.** P0-7 was not in the PLAN as written. P0-6 measured only that a disabled task stays stopped, and
+D13 rests on the opposite case, so P0-7 was added inside Phase 0. It changed nothing in the tree or in the plan's
+outcome.
+
+**Cleanup.** After both runs, `Get-ScheduledTask -TaskName "mcp-server-magictools*"` lists 0 tasks, the host's
+scratch folder is removed (`test -e` exits 1), and `MagicToolsService` is still `RUNNING`.
+
+**Facts.** Every MADR fact holds. F1, F5, F6 and F9 are now measured on the host, not only derived; MADR
+Amendment A1 records that. No fact differs, so Phase 1 needs no re-approval.
+
+Exit: met. Every fact re-grounded; P0-1 to P0-4, P0-6 and P0-7 recorded; P0-5 is carried to Phase 5 as written.

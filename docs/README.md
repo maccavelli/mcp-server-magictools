@@ -66,6 +66,8 @@ This tree holds three kinds of document:
 | 0024 | MADR | [0024-MADR-add-llm-setup-and-rename-thinking-keys-to-reasoning.md](decisions/0024-MADR-add-llm-setup-and-rename-thinking-keys-to-reasoning.md) | proposed |
 | 0024 | PLAN | [0024-PLAN-add-llm-setup-and-rename-thinking-keys-to-reasoning.md](decisions/0024-PLAN-add-llm-setup-and-rename-thinking-keys-to-reasoning.md) | proposed |
 | 0025 | MADR | [0025-MADR-make-observability-truthful-and-wire-or-retire-dead-metrics.md](decisions/0025-MADR-make-observability-truthful-and-wire-or-retire-dead-metrics.md) | proposed |
+| 0026 | MADR | [0026-MADR-run-the-windows-service-as-the-logged-in-user.md](decisions/0026-MADR-run-the-windows-service-as-the-logged-in-user.md) | accepted |
+| 0026 | PLAN | [0026-PLAN-run-the-windows-service-as-the-logged-in-user.md](decisions/0026-PLAN-run-the-windows-service-as-the-logged-in-user.md) | in-progress |
 
 ## I want to…
 
