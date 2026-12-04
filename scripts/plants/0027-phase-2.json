@@ -1,0 +1,45 @@
+{
+  "record": "docs/decisions/0027-PLAN-make-the-installers-honour-the-canonical-release-contract.md, Phase 2. Runs on macOS or Linux.",
+  "cases": [
+    {
+      "name": "exact name match becomes an index match",
+      "file": "scripts/install.sh",
+      "anchor": "NF == 2 && ($2 == c ||",
+      "replacement": "NF == 2 && (index($2, c) > 0 ||",
+      "test": "decoy line is no entry",
+      "command": ["sh", "scripts/install_test.sh"]
+    },
+    {
+      "name": "exactly-one check loosened to at-least-one",
+      "file": "scripts/install.sh",
+      "anchor": "    [ \"$count\" -eq 1 ] || die 2",
+      "replacement": "    [ \"$count\" -ge 1 ] || die 2",
+      "test": "duplicate canonical is ambiguous",
+      "command": ["sh", "scripts/install_test.sh"]
+    },
+    {
+      "name": "hash pattern check removed",
+      "file": "scripts/install.sh",
+      "anchor": "    printf '%s\\n' \"$want\" | grep -Eq '^[0-9a-fA-F]{64}$' || die 2",
+      "replacement": "    true || die 2",
+      "test": "malformed hash is named",
+      "command": ["sh", "scripts/install_test.sh"]
+    },
+    {
+      "name": "lowercasing of the manifest hash removed",
+      "file": "scripts/install.sh",
+      "anchor": "    want=$(printf '%s\\n' \"$want\" | awk '{print tolower($0)}')",
+      "replacement": "    : the manifest hash is compared as written",
+      "test": "uppercase hash installs",
+      "command": ["sh", "scripts/install_test.sh"]
+    },
+    {
+      "name": "version taken from a canonical name",
+      "file": "scripts/install.sh",
+      "anchor": "        RESOLVED_VER=\"\"",
+      "replacement": "        RESOLVED_VER=$name",
+      "test": "canonical latest reports no file name",
+      "command": ["sh", "scripts/install_test.sh"]
+    }
+  ]
+}

@@ -80,24 +80,29 @@ Windows: irm https://github.com/maccavelli/mcp-server-magictools/releases/latest
 }
 
 verify_and_resolve() {
-    # Canonical releases (MADR 0005) list the exact downloaded basename;
-    # pre-canonical releases listed a version-suffixed name. Both are looked up
-    # and a manifest carrying BOTH is ambiguous: preferring either shape would
-    # let an appended line authorize a substituted binary, so it fails closed.
-    canon=$(grep -E "  ${PRODUCT}-${OS}-${ARCH}$" "$TMP_DIR/SHA256SUMS" | head -n 1) || true
-    versioned=$(grep -E "  ${PRODUCT}-${OS}-${ARCH}-[0-9]" "$TMP_DIR/SHA256SUMS" | head -n 1) || true
-    if [ -n "$canon" ] && [ -n "$versioned" ]; then
-        die 2 "ambiguous SHA256SUMS: both a canonical and a versioned entry exist for ${PRODUCT}-${OS}-${ARCH}
-A conforming release lists one shape per manifest. Refusing to choose.
+    # The release contract (mcplib 0005-MADR; this repository's
+    # 0027-MADR-make-the-installers-honour-the-canonical-release-contract.md,
+    # D1 to D4): a line is a candidate only when its whole file name equals the
+    # canonical name or the strict legacy versioned name; exactly one candidate
+    # may exist, since preferring one of several would let an appended line
+    # authorize a substituted binary; and its hash is 64 hexadecimal characters.
+    canon_name="${PRODUCT}-${OS}-${ARCH}"
+    legacy_prefix="${canon_name}-"
+    entries=$(awk -v c="$canon_name" -v p="$legacy_prefix" '
+        NF == 2 && ($2 == c || (index($2, p) == 1 && substr($2, length(p) + 1) ~ /^[0-9]+\.[0-9]+\.[0-9]+$/))
+    ' "$TMP_DIR/SHA256SUMS")
+    count=$(printf '%s' "$entries" | awk 'END { print NR }')
+    [ "$count" -gt 0 ] || die 2 "no checksum entry for $canon_name in SHA256SUMS
 Nothing was installed."
-    fi
-    line=$canon
-    [ -n "$line" ] || line=$versioned
-    [ -n "$line" ] || die 2 "no checksum entry for ${PRODUCT}-${OS}-${ARCH} in SHA256SUMS"
+    [ "$count" -eq 1 ] || die 2 "ambiguous SHA256SUMS: $count entries for $canon_name; refusing to choose.
+Nothing was installed."
 
-    want=$(printf '%s\n' "$line" | awk '{print $1}')
-    name=$(printf '%s\n' "$line" | awk '{print $NF}')
-    got=$(sha256_of "$TMP_DIR/$PRODUCT")
+    want=$(printf '%s\n' "$entries" | awk '{print $1}')
+    name=$(printf '%s\n' "$entries" | awk '{print $2}')
+    printf '%s\n' "$want" | grep -Eq '^[0-9a-fA-F]{64}$' || die 2 "malformed SHA256SUMS entry for $name
+Nothing was installed."
+    want=$(printf '%s\n' "$want" | awk '{print tolower($0)}')
+    got=$(sha256_of "$TMP_DIR/$PRODUCT" | awk '{print tolower($0)}')
 
     if [ "$want" != "$got" ]; then
         die 2 "checksum mismatch for $PRODUCT
@@ -105,9 +110,16 @@ Nothing was installed."
   got      $got
 Nothing was installed."
     fi
-    RESOLVED_VER=${name#"${PRODUCT}-${OS}-${ARCH}-"}
-    RESOLVED_VER=${RESOLVED_VER%.exe}
-    vlog "$PRODUCT verified, version $RESOLVED_VER"
+    # D4: the pinned version, else a legacy name's version, else none. A
+    # canonical name carries no version, and the binary is never run to learn one.
+    if [ -n "$PIN_VERSION" ]; then
+        RESOLVED_VER=$PIN_VERSION
+    elif [ "$name" != "$canon_name" ]; then
+        RESOLVED_VER=${name#"$legacy_prefix"}
+    else
+        RESOLVED_VER=""
+    fi
+    vlog "$PRODUCT verified, version ${RESOLVED_VER:-of the latest release}"
 }
 
 download_all() {
@@ -241,7 +253,11 @@ main() {
     check_path
 
     log ""
-    log "$PRODUCT ${RESOLVED_VER:-unknown} installed to $INSTALL_DIR"
+    if [ -n "$RESOLVED_VER" ]; then
+        log "$PRODUCT $RESOLVED_VER installed to $INSTALL_DIR"
+    else
+        log "$PRODUCT (the latest release) installed to $INSTALL_DIR; run '$PRODUCT --version' to see its version"
+    fi
 }
 
 main "$@"

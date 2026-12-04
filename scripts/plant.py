@@ -30,8 +30,9 @@ A case may name a "command" instead of a Go test: an argument list run from
 the scratch copy's root, where "{python}" stands for this interpreter. Its
 "test" is then the name of a case in that command's own output, and the plant
 is caught when the command exits non-zero and prints a line beginning
-"FAIL <test>" (docs/decisions/0027-PLAN-make-the-installers-honour-the-canonical-release-contract.md,
-Phase 1). Such a case takes no "package".
+"FAIL <test>", compared with runs of whitespace collapsed
+(docs/decisions/0027-PLAN-make-the-installers-honour-the-canonical-release-contract.md,
+Phases 1 and 2). Such a case takes no "package".
 
     {"name": "...", "test": "decoy-only",
      "command": ["{python}", "scripts/install_ps1_test.py", "--case", "decoy-only"],
@@ -135,9 +136,13 @@ def judge_command(case: Case, result: subprocess.CompletedProcess[str]) -> tuple
     output = result.stdout + result.stderr
     if result.returncode == 0:
         return False, f"{case.test} passed with the plant in place"
+    want = f"FAIL {' '.join(case.test.split())}"
     for line in output.splitlines():
-        if line.startswith(f"FAIL {case.test}"):
-            return True, line.strip()[:TAIL_CHARS]
+        # Compare with runs of whitespace collapsed: install_test.sh indents
+        # its result lines and pads its sub-check names.
+        normalised = " ".join(line.split())
+        if normalised.startswith(want):
+            return True, normalised[:TAIL_CHARS]
     return False, f"the command exited {result.returncode} without a FAIL {case.test} line: {output[-TAIL_CHARS:]}"
 
 

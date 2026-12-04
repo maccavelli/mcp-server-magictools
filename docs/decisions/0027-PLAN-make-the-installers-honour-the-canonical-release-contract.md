@@ -414,3 +414,68 @@ CAUGHT .prev removal back to SilentlyContinue: FAIL prev-running: R12: output la
 
 Exit: met. No blocker; R1 to R15 tested for `install.ps1` (R12 on Windows); every plant caught; the before and after
 output recorded.
+
+Committed and pushed as `3110c9f`; CI passed on it.
+
+### Phase 2, pass 1 (2026-12-04)
+
+**Step 1, RED.** `install_test.sh` gains a `mk_manifest` fixture (the canonical-shape release, served pinned and as
+latest, one argument per manifest line) and the six named cases. Run against the unchanged `install.sh` on the
+session host:
+
+```text
+  FAIL   canonical pinned reports version
+  FAIL   canonical latest reports no file name
+  FAIL   canonical latest names the latest release
+  FAIL   canonical latest points at --version
+  FAIL duplicate canonical exits 2
+  FAIL   duplicate canonical is ambiguous
+  FAIL   duplicate canonical leaves the install untouched
+  FAIL   malformed hash is named
+  FAIL uppercase hash installs
+41 passed, 9 failed
+```
+
+R1, R2, R5, R8 and R10 fail. R6 ("decoy line is no entry") passes, as the MADR's Confirmation expects, and its plant
+below shows it can fail. R1 fails because a pinned install with a canonical manifest also printed the file name as
+the version.
+
+**Step 2, GREEN.** `verify_and_resolve` in `install.sh`:
+
+* selects candidates with `awk` field equality (`$2 == c`, or the legacy prefix followed by a strict `X.Y.Z`);
+* counts them, refusing zero ("no checksum entry for <name> in SHA256SUMS") and refusing more than one ("ambiguous
+  SHA256SUMS: N entries for <name>; refusing to choose");
+* checks the hash against `^[0-9a-fA-F]{64}$` ("malformed SHA256SUMS entry for <name>");
+* lowercases both hashes with `awk`'s `tolower`, since the test stubs provide no `tr`;
+* sets `RESOLVED_VER` per D4.
+
+The final line reports the version, or "(the latest release) … run 'mcp-server-magictools --version' to see its
+version". The unneeded `.exe` strip is gone: `install.sh` serves only Linux and macOS.
+
+**Step 3, runs.**
+
+* Session host (macOS): `sh scripts/install_test.sh`, 50 passed, 0 failed.
+* Linux (`run-on-host --need linux`): 50 passed, 0 failed.
+* `sh -n scripts/install.sh` and `shellcheck -s sh scripts/install.sh scripts/install_test.sh`: exit 0, no findings.
+  The script still ends with `main "$@"`.
+
+**Step 4, plants** (`scripts/plants/0027-phase-2.json`), on the session host and again on Linux, with the same
+result:
+
+```text
+CAUGHT exact name match becomes an index match: FAIL decoy line is no entry (exit 2)
+CAUGHT exactly-one check loosened to at-least-one: FAIL duplicate canonical is ambiguous
+CAUGHT hash pattern check removed: FAIL malformed hash is named
+CAUGHT lowercasing of the manifest hash removed: FAIL uppercase hash installs
+CAUGHT version taken from a canonical name: FAIL canonical latest reports no file name
+5/5 plants caught
+```
+
+The plant "exactly-one check loosened" still exits 2: the two hashes then fail the comparison as a pair. It is
+caught by the message check, which is why the case asserts the message as well as the exit status.
+
+**Deviation (2026-12-04).** `plant.py`'s command mode now matches `FAIL <case>` with runs of whitespace collapsed,
+because `install_test.sh` indents its result lines and pads its sub-check names. The Phase 1 plants were re-run on
+the fleet Windows host after this change: 7/7 caught.
+
+Exit: met. No blocker; the POSIX rows tested; every plant caught.

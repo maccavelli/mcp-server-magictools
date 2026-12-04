@@ -185,6 +185,75 @@ run_installer "$LINUX" "$R" "$D"
 check "ambiguous manifest exits 2" "$RC" 2
 check "  existing install untouched" "$(cat "$D/$PRODUCT")" "PREEXISTING"
 
+# ------------------------------------------- selection, refusal and reporting
+# docs/decisions/0027-MADR-make-the-installers-honour-the-canonical-release-contract.md,
+# rows R1, R2, R5, R6, R8 and R10. mk_manifest writes the canonical-shape
+# release, served both pinned and as latest; each argument is one manifest
+# line, where @GOOD@ and @UPPER@ stand for the binary's hash.
+mk_manifest() {
+    root=$1
+    shift
+    mk_release "$root" amd64
+    rel="$root/latest/download"
+    good=$(sha_of "$rel/$PRODUCT-linux-amd64")
+    upper=$(printf '%s\n' "$good" | awk '{print toupper($0)}')
+    : > "$rel/SHA256SUMS"
+    for line in "$@"; do
+        printf '%s\n' "$line" | awk -v g="$good" -v u="$upper" '{gsub(/@GOOD@/, g); gsub(/@UPPER@/, u); print}' \
+            >> "$rel/SHA256SUMS"
+    done
+    mkdir -p "$root/download/v$VER"
+    cp "$rel/SHA256SUMS" "$rel/$PRODUCT-linux-amd64" "$root/download/v$VER/"
+}
+final_line() { printf '%s\n' "$OUT" | awk 'NF { last = $0 } END { print last }'; }
+
+R="$WORK/rel-canon-pinned"
+mk_manifest "$R" "@GOOD@  $PRODUCT-linux-amd64"
+run_installer "$LINUX" "$R" "$WORK/bin-canon-pinned" --version "$VER"
+check "canonical pinned reports version (exit 0)" "$RC" 0
+contains "  canonical pinned reports version" "$(final_line)" "$PRODUCT $VER installed"
+
+R="$WORK/rel-canon-latest"
+mk_manifest "$R" "@GOOD@  $PRODUCT-linux-amd64"
+run_installer "$LINUX" "$R" "$WORK/bin-canon-latest"
+check "canonical latest reports no file name (exit 0)" "$RC" 0
+case "$(final_line)" in
+    *-linux-amd64*) bad "  canonical latest reports no file name" "final line: $(final_line)" ;;
+    *) ok "  canonical latest reports no file name" ;;
+esac
+contains "  canonical latest names the latest release" "$(final_line)" "the latest release"
+contains "  canonical latest points at --version" "$(final_line)" "--version"
+
+R="$WORK/rel-duplicate"
+mk_manifest "$R" "@GOOD@  $PRODUCT-linux-amd64" \
+    "0000000000000000000000000000000000000000000000000000000000000000  $PRODUCT-linux-amd64"
+D="$WORK/bin-duplicate"; mkdir -p "$D"; printf 'PREEXISTING\n' > "$D/$PRODUCT"
+run_installer "$LINUX" "$R" "$D"
+check "duplicate canonical exits 2" "$RC" 2
+contains "  duplicate canonical is ambiguous" "$OUT" "ambiguous SHA256SUMS"
+check "  duplicate canonical leaves the install untouched" "$(cat "$D/$PRODUCT")" "PREEXISTING"
+
+R="$WORK/rel-decoy"
+mk_manifest "$R" "@GOOD@  x$PRODUCT-linux-amd64-$VER"
+D="$WORK/bin-decoy"
+run_installer "$LINUX" "$R" "$D"
+check "decoy line is no entry (exit 2)" "$RC" 2
+contains "  decoy line is no entry" "$OUT" "no checksum entry for $PRODUCT-linux-amd64"
+check "  decoy line installs nothing" "$( [ -e "$D/$PRODUCT" ] && echo yes || echo no )" no
+
+R="$WORK/rel-malformed"
+mk_manifest "$R" "deadbeef  $PRODUCT-linux-amd64"
+D="$WORK/bin-malformed"
+run_installer "$LINUX" "$R" "$D"
+check "malformed hash exits 2" "$RC" 2
+contains "  malformed hash is named" "$OUT" "malformed SHA256SUMS entry for $PRODUCT-linux-amd64"
+check "  malformed hash installs nothing" "$( [ -e "$D/$PRODUCT" ] && echo yes || echo no )" no
+
+R="$WORK/rel-upper"
+mk_manifest "$R" "@UPPER@  $PRODUCT-linux-amd64"
+run_installer "$LINUX" "$R" "$WORK/bin-upper" --version "$VER"
+check "uppercase hash installs" "$RC" 0
+
 last=$(tail -n 1 "$INSTALLER")
 check "script ends with main \"\$@\"" "$last" 'main "$@"'
 
