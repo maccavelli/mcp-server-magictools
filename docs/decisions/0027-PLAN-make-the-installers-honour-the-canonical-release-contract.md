@@ -1,0 +1,311 @@
+---
+status: in-progress
+date: 2026-12-04
+associated-madr: "0027-MADR-make-the-installers-honour-the-canonical-release-contract.md"
+---
+
+# Implement the installers' canonical release contract and the Windows installer harness
+
+Associated MADR:
+[0027-MADR-make-the-installers-honour-the-canonical-release-contract.md](0027-MADR-make-the-installers-honour-the-canonical-release-contract.md)
+
+## Goal
+
+Make the documented Windows one-line install work again (GitHub issue #1). Bring `install.ps1` and `install.sh` to one
+rule: mcplib 0005's exact-equality, exactly-one-entry selection (D1 to D3). Make them report versions truthfully
+(D4) and fail with a cause on the Windows upgrade path (D5). Give the PowerShell installer an offline harness that CI
+runs on Linux and Windows (D6, D7). Correct the docs (D8). Then, per the owner's rulings: gate publishing on both
+installers installing the staged release (D10, H3), and make `install.ps1` resolve and check one release through the
+GitHub API, falling back with a warning only when the API cannot answer (D11, D12, H1). Ship in v1.5.1 (D9).
+
+## Scope
+
+In scope:
+
+* `scripts/install.ps1`: selection, refusal, version reporting, the `.prev` check.
+* `scripts/install.sh`: selection (exactly one), hash validation, case-insensitive compare, version reporting.
+* `scripts/install_ps1_test.py` (new) and `scripts/install_test.sh` (new cases).
+* `scripts/installer_fixtures.py` (new, Phase 4): the fixture release and API server shared by the harness and the
+  gate.
+* `scripts/release_install_check.py` (new, Phase 4): the release install gate (D10).
+* `install.ps1`'s API resolution, `-ApiUrl` and the token handling (Phase 5, D11 and D12).
+* `scripts/plants/0027-phase-{1,2,4,5}.json` (new), run with the existing `scripts/plant.py`.
+* `.github/workflows/ci.yml`: the harness steps in the `go` (Linux) and `go-native` (Windows) jobs, replacing the
+  PowerShell `-WhatIf` step at `ci.yml:201-212`; the new `installer-check` job; `publish`'s `needs`.
+* `docs/guides/platform-installation.md`, `docs/guides/getting-started.md` and `README.md` where they describe the
+  installers; `docs/README.md` index rows.
+
+Out of scope:
+
+* H2 (Q2, deferred by the owner on 2026-12-04, MADR R18).
+* API resolution for `install.sh` (the H1 ruling, MADR R19).
+* A macOS leg of `installer-check` (D10).
+* The further candidates in the MADR's hardening assessment, R16 and R17.
+
+## Grounding Reference
+
+The MADR's facts were read at `21d6b4a`:
+
+* `scripts/install.ps1:65-68`, `:84-88`, `:118-123`, `:140-145`;
+* `scripts/install.sh:87-96`, `:108-109`, `:244`;
+* `scripts/install_test.sh:146`;
+* `.github/workflows/ci.yml:92-104`, `:201-212`, `:254`, `:306-315`, `:340`;
+* `docs/guides/platform-installation.md:51`, `:123-125`, `:149-157`.
+
+## Prerequisites
+
+* The MADR is `accepted`. Q1 to Q3 were ruled on 2026-12-04: H3 in (Phase 4), H1 in for `install.ps1` (Phase 5), H2
+  deferred, and H1's API-failure case ruled "Fall back, but warn".
+* `pwsh` 7.x on the session host (7.7.0 measured), and `pwsh` plus Windows PowerShell 5.1 on the fleet Windows host.
+* Python 3.12+ on each host the harness runs on, and on the GitHub runners. Phase 0 checks the runner images.
+
+## Implementation Steps
+
+### Phase 0: re-ground
+
+1. Re-read every line in the Grounding Reference at the execution HEAD and record any that moved.
+2. Re-run the release-shape read (MADR F2) on the latest release to confirm the canonical shape still holds.
+3. Confirm from the runner image documentation that `ubuntu-24.04` ships `pwsh`, and that `windows-2025` ships
+   `pwsh`, Windows PowerShell 5.1 and Python 3.12 or later. If one is missing, stop and prompt: adding a setup action
+   is a CI change this PLAN does not yet name.
+
+Exit: lines re-grounded; the shape is unchanged; the runner tools are confirmed, or a deviation is raised.
+
+### Phase 1: the PowerShell installer and its harness (D1 to D6, `install.ps1`)
+
+1. **RED.** Write `scripts/install_ps1_test.py` (D6):
+   * It serves fixture releases from a temporary directory on `127.0.0.1`, both `latest/download/` and
+     `download/v<X.Y.Z>/`, and runs `install.ps1` once per case with `-BaseUrl`, `-InstallDir` in a temporary
+     directory, and off Windows, `PROCESSOR_ARCHITECTURE=AMD64` and `LOCALAPPDATA` pointing into the temporary
+     directory.
+   * It writes the fixture binary so that running it would leave a marker file, and every case checks the marker is
+     absent, as `install_test.sh:146` does.
+   * Cases, one per MADR row: `canonical-pinned` (R1), `canonical-latest` (R2), `legacy-pinned` (R3), `both-forms`
+     (R4), `duplicate-canonical` (R5), `decoy-only` (R6), `no-entry` (R7), `malformed-hash` (R8), `mismatch` (R9),
+     `uppercase-hash` (R10), `reinstall` (R11), `prev-running` (R12, Windows only, using a copy of
+     `%SystemRoot%\System32\timeout.exe` the harness starts and stops itself), `whatif` (R13),
+     `download-missing` (R14), `arm64-refused` (R15).
+   * Each case asserts the exit status, whether the target exists and its content, and a message fragment.
+   * Output: `ok <case>`, `FAIL <case>: <why>` or `SKIP <case>: <why>`, then a summary line. Exit 1 if any case
+     failed, 0 otherwise. `--shell pwsh|powershell` chooses the interpreter.
+
+   Run it against the unchanged `install.ps1` under `pwsh` on the session host and record the output. It must fail
+   R1, R2, R4, R5, R6 and R8 at least. R12 is recorded failing on the fleet Windows host.
+2. **GREEN.** Change `install.ps1`:
+   * Replace `Resolve-ProductVersion` with a selector that applies D1 (field equality against the canonical name and
+     the strict legacy pattern `^<product>-windows-<arch>-\d+\.\d+\.\d+\.exe$`), D2 (exactly one candidate; the
+     messages as the MADR words them), D3 (`^[0-9a-fA-F]{64}$`; case-insensitive compare) and D4 (pin, then legacy
+     version, then "the latest release" plus the `--version` hint).
+   * Apply D5 to the replace block: remove `.prev` with errors surfaced, and stop with the MADR's message before
+     moving the target when it cannot be removed.
+   * Keep `#Requires -Version 5.1` and `Set-StrictMode -Version Latest`: nothing newer than 5.1 is used.
+3. Run the harness under `pwsh` on the session host and under `pwsh` and `powershell` on the fleet Windows host, the
+   latter from a scratch copy. Every case passes; only R12 skips off Windows.
+4. **Plants** (`scripts/plants/0027-phase-1.json`, run with `scripts/plant.py` on a scratch copy). Each must turn at
+   least one named case to `FAIL`:
+   * the selector goes back to a substring match → `decoy-only`;
+   * the ambiguity check is removed → `both-forms`, `duplicate-canonical`;
+   * the hash pattern check is removed → `malformed-hash`;
+   * the version comes from the matched name for canonical names → `canonical-latest`;
+   * the compare becomes case-sensitive → `uppercase-hash`;
+   * `.prev` removal goes back to `SilentlyContinue` with no stop → `prev-running`, run on the fleet Windows host.
+5. Checks: `pwsh -NoProfile -Command "Invoke-ScriptAnalyzer -Path scripts/install.ps1"` if the module is present on
+   the session host; otherwise record that it was not run. Then `make check-records` and `make markdownlint`.
+
+Exit: no blocker; R1 to R15 tested for `install.ps1`; every plant caught; the harness's before and after output
+recorded.
+
+### Phase 2: the POSIX installer (D1 to D4, `install.sh`)
+
+1. **RED.** Add `install_test.sh` cases, in its existing style:
+   * "canonical pinned reports version" (R1);
+   * "canonical latest reports no file name" (R2: the final line must not contain `-linux-amd64`);
+   * "duplicate canonical exits 2" (R5);
+   * "decoy line is no entry" (R6);
+   * "malformed hash exits 2" with the message (R8);
+   * "uppercase hash installs" (R10).
+
+   Run it against the unchanged `install.sh`. R2, R5, R8 and R10 fail; R6 passes (MADR Confirmation). Record the
+   output.
+2. **GREEN.** Change `install.sh`:
+   * `verify_and_resolve` counts exact candidates with `awk` field equality (`$2 == name`) for the canonical name
+     and the strict legacy pattern. It refuses zero, and refuses two or more.
+   * It validates the hash with `grep -Eq '^[0-9a-fA-F]{64}$'`, lowercases both sides for the compare, and sets
+     `RESOLVED_VER` per D4.
+   * The final line reports "the latest release" with the `--version` hint when no version is known.
+3. Run `sh scripts/install_test.sh` on the session host (macOS) and on a Linux host, plus `shellcheck -s sh` and
+   `sh -n` as `ci.yml:95-103` do. Every case passes.
+4. **Plants** (`scripts/plants/0027-phase-2.json`):
+   * `$2 == name` becomes an index match → "decoy line is no entry";
+   * the count check is removed → "duplicate canonical exits 2";
+   * the hash pattern check is removed → "malformed hash exits 2";
+   * lowercasing is removed → "uppercase hash installs";
+   * D4 is reverted → "canonical latest reports no file name".
+
+Exit: no blocker; the POSIX rows tested; every plant caught.
+
+### Phase 3: CI and docs (D7, D8)
+
+1. `ci.yml`:
+   * In the `go` job, after "Installer (POSIX)", add "Installer (PowerShell harness)": `python3 scripts/install_ps1_test.py --shell pwsh`.
+   * In `go-native`, replace "Installer (PowerShell dry run)" with a Windows-only step that runs the harness with
+     `--shell pwsh` and then `--shell powershell`.
+   * The `release` job's `needs` already include both jobs (`ci.yml:254`), so no `needs` change is required.
+2. Run `actionlint` on `ci.yml` if it is installed on the session host; otherwise record that it was not run.
+3. Docs (D8):
+   * `platform-installation.md` "Manual verified download": the exact names, the one `SHA256SUMS`, and the verify
+     commands for each OS. A sentence on what a same-origin checksum proves.
+   * The upgrade and troubleshooting text: the ambiguous-manifest, malformed-entry and running-`.prev` messages, and
+     their remedies.
+   * `getting-started.md` and `README.md` only where a statement is now false.
+4. `docs/README.md`: the 0027 rows.
+5. `make check-records` and `make markdownlint`. A push of this phase's commit runs CI; the harness steps must pass
+   on Linux and Windows. A macOS runner-capacity cancellation is retried, not treated as a failure (two of three
+   attempts on 2026-12-04 got no runner).
+
+Exit: CI green on the commit with the new steps running and passing; docs state no more than the installers do.
+
+### Phase 4: the release install gate (D10, H3)
+
+1. **Refactor, no behaviour change.** Move the fixture release server out of `install_ps1_test.py` into
+   `scripts/installer_fixtures.py`, so the harness and the gate share one server. Re-run the harness: the same cases
+   pass, with the same output.
+2. **RED, on a real broken release.** Write `scripts/release_install_check.py`:
+   * Usage: `--release-dir DIR --version X.Y.Z --installer sh|ps1 [--shell pwsh|powershell]`.
+   * It serves `DIR` at `download/v<X.Y.Z>/` and `latest/download/` on `127.0.0.1`.
+   * It runs the installer *from `DIR`* (the staged copy, not `scripts/`), pinned and unpinned, into temporary
+     directories.
+   * For each install, it checks that the installed file's SHA-256 equals the staged `SHA256SUMS` entry for the
+     platform's exact name, and that the fixture binary was not executed.
+   * It prints `ok`/`FAIL` lines per run and exits 1 on any failure.
+
+   Download the v1.5.0 assets into a scratch directory and run the check with `--installer ps1`. It must fail with
+   issue #1's error, under `pwsh` on the session host and under both shells on the fleet Windows host. Record the
+   output.
+3. **GREEN.** Copy the Phase 1 `install.ps1` into a scratch copy of that directory and re-run: it passes. Run
+   `--installer sh` against the v1.5.0 assets with the Phase 2 `install.sh`: it passes.
+4. **Plants** (`scripts/plants/0027-phase-4.json`):
+   * the gate checks only the exit status, not the installed hash; a staged binary swapped after `SHA256SUMS` was
+     written must then be caught by the restored check;
+   * the gate runs `scripts/install.ps1` instead of the staged one; the v1.5.0 directory must then fail to show
+     staged-copy use.
+
+   Each must turn the named run to `FAIL`.
+5. `ci.yml`: a new job, `installer-check`.
+   * It runs only on tags (`if: github.ref_type == 'tag'`), with `needs: [go, release]`, and `go` supplies the
+     version.
+   * Matrix: `{ runner: ubuntu-24.04, installer: sh }` and `{ runner: windows-2025, installer: ps1 }`.
+   * Steps: checkout, pinned to the SHA `ci.yml` already uses, for the check script; then download the
+     `magictools-release-<tag>` artifact, pinned to the SHA `ci.yml:270` already uses. Then run the check, on Windows
+     under `pwsh` and under `powershell`.
+   * `publish.needs` becomes `[release, installer-check]`.
+   * Run `actionlint` on `ci.yml` if installed; otherwise record that it was not run.
+6. The job runs only on a tag, so its first real run is v1.5.1 (MADR R31). If it fails there for a workflow mistake,
+   `publish` does not run, so nothing broken is published; the fix then ships under the next patch tag. Record this
+   as the phase's residual risk.
+
+Exit: no blocker; R20 shown failing on the v1.5.0 assets and passing on the fixed installers; plants caught; the job
+is in `ci.yml`, and `publish` waits for it.
+
+### Phase 5: release resolution for `install.ps1` (D11, D12, H1)
+
+1. **RED.** Extend `installer_fixtures.py` to serve an API record at `<api>/releases/latest` and
+   `<api>/releases/tags/v<X.Y.Z>`, built from the fixture release with computed digests. Each case can override
+   `immutable`, `draft`, `prerelease`, the assets (absent, `state`, wrong or absent `digest`), the status (404, 500,
+   or 403 and 429 with `X-RateLimit-Remaining: 0`), and a closed port for "unreachable". The server records every path
+   requested and every `Authorization` header received.
+
+   Add the harness cases for R19 and R21 to R30 (MADR state table), passing `-ApiUrl` at the fixture. R1 to R15 now
+   also run with the API record present. Run against the Phase 3 `install.ps1`: the new cases fail. Record the output.
+2. **GREEN.** In `install.ps1`:
+   * add `-ApiUrl` (default `https://api.github.com/repos/maccavelli/mcp-server-magictools`) and a
+     `Resolve-Release` step that applies D11;
+   * download from `<BaseUrl>/download/<tag_name>/`;
+   * check the asset digest when present;
+   * apply D12: fall back with the warning only on a rate-limited status (403 or 429 with no remaining calls) or no
+     connection, and refuse every other non-success;
+   * send the token only to `https://api.github.com/` or a loopback host, and never print it.
+
+   Windows PowerShell 5.1 and PowerShell 7 report HTTP errors through different exception types (`WebException`
+   versus `HttpResponseException`). One helper reads the status and the rate-limit header from both, and the harness
+   runs under both shells.
+3. Extend `release_install_check.py` so the gate serves an API record built from the staged directory
+   (`immutable: true`, computed digests), and passes `-ApiUrl` to `install.ps1`. Without it, the gate would ask the
+   real API about an unpublished tag, get a 404, and correctly refuse. Re-run the gate against the v1.5.0 assets with
+   the Phase 5 `install.ps1`: it passes.
+4. Run the harness under `pwsh` on the session host and under `pwsh` and `powershell` on the fleet Windows host.
+   Every case passes.
+5. **Plants** (`scripts/plants/0027-phase-5.json`):
+   * the immutability check removed → `api-not-immutable`;
+   * the digest check removed → `api-digest-mismatch`;
+   * fallback on any error → `api-server-error`;
+   * fallback on 404 → `api-tag-missing`;
+   * the token sent to any host → `api-token-foreign-host`;
+   * downloads from `latest/download/` → `api-tag-directory`.
+6. Docs: `platform-installation.md` describes the release check, the fallback warning and `GH_TOKEN`/`GITHUB_TOKEN`.
+   Its pinned-install examples (`:41` and `:51`, both `1.0.3`) move to `1.4.0`, a release in the current format
+   (owner ruling, MADR "Owner rulings").
+
+Exit: no blocker; R19 and R21 to R30 tested under both shells; plants caught; the gate passes with API resolution.
+
+### Phase 6: release and owner acceptance (D9)
+
+1. The owner tags v1.5.1. In the tag run, `installer-check` passes on both runners before `publish` runs (R31). The
+   run publishes `install.ps1` and `install.sh` from this PLAN's commits.
+2. The owner runs the issue's exact one-liner on Windows, as a standard user, in a new PowerShell window:
+   * it installs and reports version `1.5.1`;
+   * `mcp-server-magictools --version` prints `1.5.1`;
+   * `./install.ps1 -Version 1.4.0`, from a downloaded copy into a scratch `-InstallDir`, installs and reports
+     `1.4.0`;
+   * `./install.ps1 -Version 1.0.3` refuses, naming the release as not immutable (MADR R21), and installs nothing.
+3. The owner records the result on issue #1 and closes it. Before v1.5.1, the owner may post the MADR's manual
+   workaround there.
+
+Exit: acceptance recorded. Only then is this PLAN `complete`.
+
+## Verification
+
+* Before staging: `sh -n` and `shellcheck -s sh` on `install.sh`, and the PowerShell harness under `pwsh`. No Go code
+  changes, so no `gofmt` or golangci-lint run is needed unless a Go file is staged.
+* Before every commit: `make check-records` and `make markdownlint`.
+* The harness and `install_test.sh` are single-script runs, not heavy runs. They may stay on the session host, and
+  run on the fleet Windows host for the Windows-only and `powershell` legs, from a scratch copy of the tree.
+* Every new case is seen to fail, on today's script (RED) or on a plant in a scratch copy, before its phase closes.
+  The handoff names the break and quotes the failure.
+
+## Rollback
+
+* Rollout: the fix reaches users only with v1.5.1 (MADR F8). v1.5.0 stays immutable and keeps the broken `install.ps1`, so a
+  pinned `-Version 1.5.0` one-liner from a downloaded v1.5.1 installer is the path for anyone who needs v1.5.0
+  exactly.
+* Rollback is reverting this PLAN's commits and tagging a new patch. Reverting brings issue #1 back, so a rollback
+  is only warranted if the new installers refuse a release from v1.1.0 on that they should install. The gate (D10)
+  and the harness's R1 and R2 rows guard that. Refusing v1.0.3 in `install.ps1` is intended (MADR R21), not a
+  reason to roll back.
+* Commits land one per phase on `main`, after that phase's checks pass, committed and pushed by the owner (or by the
+  agent when the owner authorises it for the session).
+
+## Completion Criteria
+
+* Every decided MADR row (R1 to R15, R19 to R30) has its named case, passing under `pwsh` on Linux and macOS, and
+  under `pwsh` and `powershell` on Windows (R12 on Windows only). R31 is recorded from the v1.5.1 tag run.
+* `installer-check` is in `ci.yml`, and `publish` waits for it.
+* Every plant was caught, recorded in the Execution Record.
+* CI runs the harness on Linux and Windows, and publishing depends on it.
+* The docs no longer claim versioned assets or versioned manifests.
+* Owner acceptance (Phase 4) is recorded and issue #1 is closed.
+* `make check-records` and `make markdownlint` pass.
+
+## Execution Record
+
+### Rulings (2026-12-04)
+
+The owner ruled on the hardening options: "as recommended, H3 first, then H1". H3 is Phase 4, H1 (for `install.ps1`
+only) is Phase 5, and H2 is deferred. Two cases raised while D11 was drafted were also ruled:
+
+* when the API cannot answer: fall back, but warn (D12);
+* pinned releases older than v1.1.0: refuse (D11, MADR F12).
+
+### Approval
+
+2026-12-04: the owner accepted the MADR, approved this PLAN and said "proceed".
