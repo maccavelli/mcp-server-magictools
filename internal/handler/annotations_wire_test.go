@@ -109,7 +109,7 @@ func TestSanitiserPreservesAnnotations(t *testing.T) {
 		InputSchema: map[string]any{"type": "object"},
 		Annotations: &mcp.ToolAnnotations{
 			ReadOnlyHint:  true,
-			OpenWorldHint: boolPtr(false),
+			OpenWorldHint: new(false),
 		},
 	}
 	before := *tool.Annotations

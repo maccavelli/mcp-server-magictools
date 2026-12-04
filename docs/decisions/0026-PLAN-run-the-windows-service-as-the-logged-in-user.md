@@ -1,6 +1,6 @@
 ---
 status: in-progress
-date: 2026-12-03
+date: 2026-12-04
 associated-madr: "0026-MADR-run-the-windows-service-as-the-logged-in-user.md"
 ---
 
@@ -223,6 +223,25 @@ Exit: no blocker; Q3 rows tested; a planted break (treat access-denied as absent
 
 Exit: `make check-records` and `make markdownlint` pass; the live test passes on the fleet Windows host and fails on
 a planted break (render `RunLevel` `HighestAvailable`, which a standard user cannot register).
+
+## Phase 5b: green CI before release (deviation, ruled 2026-12-04)
+
+CI's Linux job runs `make lint` (golangci-lint v2.15.0 over `./...`) and fails on four findings in code from
+`f76a399`, a records commit that also carried a `go fix` modernize sweep with no record of its own. While it fails,
+the publish jobs are skipped, so no release of this PLAN's work can be cut. The owner ruled on 2026-12-04 to fix them
+here rather than under a new pair. Files added to scope: `internal/testsafety/guard_third_read_test.go`,
+`internal/handler/inventory_annotations_test.go`, `internal/handler/pipeline_tools.go`.
+
+1. Merge the lone `import "maps"` into the import block of `guard_third_read_test.go` (goimports).
+2. Delete the unused `boolPtr` from `inventory_annotations_test.go` (unused). Its one caller,
+   `annotations_wire_test.go` (`//go:build magictoolstestseam`, which `make test` sets), is invisible to the untagged
+   lint; that call is inlined as `new(false)`, as the helper's `//go:fix inline` directive asks, so the tagged build
+   still compiles. `internal/handler/annotations_wire_test.go` is added to scope.
+3. Remove the blank first line of the two `slices.Backward` loop bodies in `topologicalSort` (whitespace).
+
+Exit: `golangci-lint run -c .golangci.yml ./...` with `GOOS=linux CGO_ENABLED=0` reports `0 issues.` where it
+reported these four, and the same with `--build-tags magictoolstestseam`; the two packages' tests pass with and
+without that tag; no behaviour changes.
 
 ## Phase 6: owner-run acceptance
 
@@ -981,3 +1000,38 @@ host: 22 packages `ok`, exit 0. Identifier scan of the changed files: placeholde
 
 Exit: met. `make check-records` and `make markdownlint` pass; the live test passes on the fleet Windows host as a
 standard user and fails on the planted break.
+
+### Phase 5b, pass 1 (2026-12-04)
+
+**Finding.** The owner committed Phase 5 (`a1c2448`) and reported CI failed. The CI run for the 0026 records commit failed in its `Go (linux/amd64; build on tag)` job at `make lint`; the Windows
+and macOS jobs passed, and Smoke and both publish jobs were skipped. The log:
+
+```text
+internal/testsafety/guard_third_read_test.go:3:1: File is not properly formatted (goimports)
+internal/handler/inventory_annotations_test.go:19:6: func boolPtr is unused (unused)
+internal/handler/pipeline_tools.go:178:53: unnecessary leading newline (whitespace)
+internal/handler/pipeline_tools.go:186:53: unnecessary leading newline (whitespace)
+4 issues:
+```
+
+All four lines came from `f76a399`; the CI run for that commit failed the same way. At `a1c2448`,
+`GOOS=linux CGO_ENABLED=0 golangci-lint run -c .golangci.yml ./...` (v2.15.0, as CI) reported the same four and
+nothing in this PLAN's packages; the same command for macOS reported the same four. This is the gate seen failing
+before the fix. **Deviation (2026-12-04).** The owner ruled to fix them under this PLAN (Phase 5b) so a release can
+be cut.
+
+**Changes.** `guard_third_read_test.go`: the two import lines are one block. `pipeline_tools.go`: the blank first
+line of both `slices.Backward` loop bodies is gone. `inventory_annotations_test.go`: `boolPtr` deleted; its one
+caller, in `annotations_wire_test.go` behind `//go:build magictoolstestseam`, is inlined as `new(false)`, which the
+untagged lint could not see and deleting alone would have broken.
+
+**Checks.** `golangci-lint run -c .golangci.yml ./...`: `GOOS=linux CGO_ENABLED=0` exit 0, `0 issues.`; the same
+with `--build-tags magictoolstestseam` exit 0, `0 issues.`; macOS exit 0, `0 issues.` `gofmt -l` on both packages:
+empty. `go test -count=1 ./internal/handler ./internal/testsafety`: both `ok`, with and without
+`-tags magictoolstestseam`.
+
+**Not done.** A whole-module lint for Windows (`GOOS=windows CGO_ENABLED=0`) reports 13 further findings in
+`internal/config`, `internal/db` and `internal/ui` (errcheck, gosec, nilerr, an unused `closeFileOrWarn`), none in
+this PLAN's code. CI does not lint for Windows, so they do not fail CI; they are a follow-up, not fixed here.
+
+Exit: met. The four findings are gone from every target CI lints, and nothing else changed behaviour.

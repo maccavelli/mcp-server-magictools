@@ -15,9 +15,6 @@ type d1AnnotationRow struct {
 	openWorld   bool
 }
 
-//go:fix inline
-func boolPtr(b bool) *bool { return new(b) }
-
 // d1Annotations mirrors the MADR's D1 table exactly. The MADR is the source;
 // a handler behaviour change that falsifies a row updates both in one commit.
 func d1Annotations() map[string]d1AnnotationRow {

@@ -176,7 +176,6 @@ func topologicalSort(stages []PipelineStep, pipelineTools []*db.ToolRecord) ([]P
 	}
 
 	for _, urn := range slices.Backward(orderedNames) {
-
 		if inDegree[urn] == 0 && state[urn] == 0 {
 			dfs(urn)
 		}
@@ -184,7 +183,6 @@ func topologicalSort(stages []PipelineStep, pipelineTools []*db.ToolRecord) ([]P
 
 	// Sweep disjoint components actively.
 	for _, urn := range slices.Backward(orderedNames) {
-
 		if state[urn] == 0 {
 			dfs(urn)
 		}

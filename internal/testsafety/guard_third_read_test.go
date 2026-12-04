@@ -1,8 +1,9 @@
 package testsafety
 
-import "maps"
-
-import "testing"
+import (
+	"maps"
+	"testing"
+)
 
 // Fixtures for the reviewer's third read: rule E2a (the gate's shut branch and Signal's refusal) and rule E2b (the
 // real table's package reaches its primitives only through the gate). The sanctioned shape is a miniature of
