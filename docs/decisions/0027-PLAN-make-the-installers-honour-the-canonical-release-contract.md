@@ -514,3 +514,101 @@ still true, so they are unchanged. The `1.0.3` examples move in Phase 5, with th
 **Step 4.** The PowerShell harness has not run on Linux outside CI: the Linux fleet host has no `pwsh`. The
 `ubuntu-24.04` runner's PowerShell 7.6.10 (Phase 0) is that run. Its result on this phase's commit is the Linux
 evidence, recorded below.
+
+**Step 5, CI on `422f0e9`** (run `47415745613`): success. Every job passed, and the installer steps reported:
+
+```text
+Go (linux/amd64)   Installer (POSIX)                      50 passed, 0 failed
+Go (linux/amd64)   Installer (PowerShell harness, pwsh)   14 passed, 0 failed, 1 skipped (pwsh, install.ps1)   [R12: needs Windows]
+Go (windows/amd64) Installer (PowerShell harness, pwsh)   15 passed, 0 failed, 0 skipped (pwsh, install.ps1)
+Go (windows/amd64) Installer (PowerShell harness, 5.1)    15 passed, 0 failed, 0 skipped (powershell, install.ps1)
+```
+
+The Windows PowerShell 5.1 leg confirms that `windows-2025` runs `powershell` (Phase 0's open point).
+
+Exit: met. CI is green with the new steps running and passing; the docs state no more than the installers do.
+Committed and pushed as `422f0e9`.
+
+### Phase 4, pass 1 (2026-12-04)
+
+**Step 1, refactor.** The fixture server (`serve`, which records the paths requested), `sha256_hex`, `sha256_file`
+and `powershell_argv` (with its own `ShellNotFound` exception) move to `scripts/installer_fixtures.py`. Re-run of
+`install_ps1_test.py --shell pwsh` on the session host: the same 14 passed and 1 skipped as before.
+
+**Step 2, RED on a real broken release.** New `scripts/release_install_check.py`. The v1.5.0 assets were downloaded
+and the gate was run with v1.5.0's own `install.ps1`.
+
+* Session host, `pwsh`: exit 1.
+
+  ```text
+  FAIL ps1/pwsh pinned: the installer exited 1; nothing was installed at mcp-server-magictools.exe; output ended:
+         ...
+            | no checksum entry for mcp-server-magictools-windows-amd64-* in SHA256SUMS
+  FAIL ps1/pwsh latest: the installer exited 1; nothing was installed at mcp-server-magictools.exe; ...
+  ```
+
+* Fleet Windows host: `red pwsh exit=1` and `red powershell exit=1`, with the same error.
+
+**Step 3, GREEN.** In a copy of the v1.5.0 directory with this PLAN's `install.ps1` and `install.sh`:
+
+* `ok   ps1/pwsh pinned` and `ok   ps1/pwsh latest` on the session host;
+* the same under `pwsh` and `powershell` on the fleet Windows host;
+* `ok   sh pinned` and `ok   sh latest` (darwin-arm64) on the session host.
+
+v1.5.0's own `install.sh` also passes: its only defect was the version line (MADR F6).
+
+**Step 4, the gate's tests and plants.**
+
+* New `scripts/release_install_check_test.py` stages fixture releases (fake binaries that are never run, a
+  `SHA256SUMS` over them, one installer) and checks three verdicts per installer:
+  * `gate-accepts-good-release`;
+  * `gate-refuses-pre-canonical-installer`: `install.ps1` at `21d6b4a` (the one v1.5.0 shipped) and `install.sh` at
+    `bcd1ac5`, read from git history; the gate must fail it, saying "the installer exited";
+  * `gate-checks-installed-hash`: the staged installer's checksum check removed and the binaries tampered after
+    `SHA256SUMS` was written; the gate must fail it, saying "is not the SHA256SUMS entry".
+* Runs: session host (sh and ps1, `pwsh`) 6 passed. Fleet Windows host through `run-on-host`, ps1 under `pwsh` 3
+  passed and under `powershell` 3 passed.
+* Plants (`scripts/plants/0027-phase-4.json`), session host:
+
+  ```text
+  CAUGHT gate checks only the installer's exit status: FAIL gate-checks-installed-hash/sh: the gate exited 0, want 1 (a failed run):
+  CAUGHT gate runs the repository's installer, not the staged one: FAIL gate-refuses-pre-canonical-installer/sh: the gate exited 0, want 1 (a failed run):
+  2/2 plants caught
+  ```
+
+  The first run of the second plant was "caught" for the wrong reason: `plant.py`'s scratch copy has no `.git`, so
+  reading the old installer failed before the gate ran. The test now takes `--history-repo`, `plant.py` passes the
+  source tree as `{repo}` (read only), and the re-run above is caught because the planted gate passed a release it
+  must fail.
+
+**Step 5, CI.**
+
+* New tag-only job `installer-check`, with `needs: [go, release]` and three legs:
+  * `ubuntu-24.04`, `install.sh`;
+  * `windows-2025`, `install.ps1` under `pwsh`;
+  * `windows-2025`, `install.ps1` under `powershell`.
+
+  Each leg checks out the repository for the gate, downloads the `magictools-release-<tag>` artifact (the
+  `download-artifact` SHA `ci.yml` already pins) and runs the gate on it.
+* `publish.needs` is `[release, installer-check]`.
+* The `go` job also runs `release_install_check_test.py`, on every push, with the git history its `fetch-depth: 0`
+  checkout provides.
+* `actionlint`: exit 0.
+
+**Step 6, residual risk.** `installer-check` runs only on a tag, so its first real run is v1.5.1 (MADR R31). If it
+fails there because of a workflow mistake, `publish` does not run and nothing is published; the fix then ships under
+the next patch tag. Its script, tests and plants are exercised on every push by the `go` job's gate-test step.
+
+**Deviations (2026-12-04).**
+
+* `scripts/release_install_check_test.py` and its CI step are new. Step 4's plants break the gate itself, and need a
+  test of the gate to fail. The PLAN named only the plants.
+* The gate does not check that the binary was never run. It installs the real release binaries, which carry no
+  marker. Never running a download is the installers' rule, tested by the harness's marker (Phase 1). The gate itself
+  never runs a binary.
+* `plant.py` gains the `{repo}` placeholder (Step 4).
+* The CI job has three legs, one per installer and shell, rather than two runners with two shells in one step, so a
+  failure names its shell.
+
+Exit: met. No blocker; R20 shown failing on the v1.5.0 assets and passing with the fixed installers, on both hosts
+and under both shells; both plants caught; the job is in `ci.yml`, and `publish` waits for it.

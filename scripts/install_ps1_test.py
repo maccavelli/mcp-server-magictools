@@ -19,23 +19,25 @@ case failed, 2 when the harness cannot run, and 0 otherwise.
 from __future__ import annotations
 
 import argparse
-import hashlib
-import http.server
 import os
 import re
 import shutil
 import subprocess
 import sys
 import tempfile
-import threading
 import time
-from collections.abc import Callable, Iterator
-from contextlib import contextmanager
+from collections.abc import Callable
 from dataclasses import dataclass, field
-from functools import partial
 from pathlib import Path
 
-PRODUCT = "mcp-server-magictools"
+from installer_fixtures import (
+    PRODUCT,
+    ShellNotFound,
+    powershell_argv,
+    serve,
+    sha256_hex,
+)
+
 VERSION = "9.9.9"
 CANONICAL = f"{PRODUCT}-windows-amd64.exe"
 LEGACY = f"{PRODUCT}-windows-amd64-{VERSION}.exe"
@@ -83,10 +85,6 @@ def build_fixture_binary(workdir: Path) -> bytes:
     return out.read_bytes()
 
 
-def sha256_hex(data: bytes) -> str:
-    return hashlib.sha256(data).hexdigest()
-
-
 @dataclass
 class Release:
     """One fixture release, served at download/v<VERSION>/ and latest/download/."""
@@ -103,24 +101,6 @@ class Release:
             text = "".join(f"{digest}  {name}\n" for digest, name in self.manifest)
             (rel / "SHA256SUMS").write_bytes(text.encode("ascii"))
 
-
-class _QuietHandler(http.server.SimpleHTTPRequestHandler):
-    def log_message(self, format: str, *args: object) -> None:
-        self.server.requested.append(self.path)  # type: ignore[attr-defined]
-
-
-@contextmanager
-def serve(root: Path) -> Iterator[tuple[str, list[str]]]:
-    """Serve root on 127.0.0.1; yield the base URL and the list of paths requested."""
-    server = http.server.ThreadingHTTPServer(("127.0.0.1", 0), partial(_QuietHandler, directory=str(root)))
-    server.requested = []  # type: ignore[attr-defined]
-    thread = threading.Thread(target=server.serve_forever, daemon=True)
-    thread.start()
-    try:
-        yield f"http://127.0.0.1:{server.server_address[1]}", server.requested  # type: ignore[attr-defined]
-    finally:
-        server.shutdown()
-        server.server_close()
 
 
 # --------------------------------------------------------------------------- running
@@ -145,10 +125,10 @@ class Run:
 
 
 def shell_argv(shell: str, installer: Path) -> list[str]:
-    exe = shutil.which(shell)
-    if not exe:
-        raise HarnessError(f"{shell} is not on PATH")
-    return [exe, "-NoProfile", "-NonInteractive", "-ExecutionPolicy", "Bypass", "-File", str(installer)]
+    try:
+        return powershell_argv(shell, installer)
+    except ShellNotFound as exc:
+        raise HarnessError(str(exc)) from exc
 
 
 def run_installer(shell: str, installer: Path, case_dir: Path, base_url: str | None, requested: list[str],

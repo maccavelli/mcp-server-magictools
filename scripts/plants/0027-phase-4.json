@@ -1,0 +1,21 @@
+{
+  "record": "docs/decisions/0027-PLAN-make-the-installers-honour-the-canonical-release-contract.md, Phase 4. Runs where pwsh and git history are present; the sh cases need macOS or Linux.",
+  "cases": [
+    {
+      "name": "gate checks only the installer's exit status",
+      "file": "scripts/release_install_check.py",
+      "anchor": "        if got != want:",
+      "replacement": "        if False:",
+      "test": "gate-checks-installed-hash",
+      "command": ["{python}", "scripts/release_install_check_test.py", "--history-repo", "{repo}"]
+    },
+    {
+      "name": "gate runs the repository's installer, not the staged one",
+      "file": "scripts/release_install_check.py",
+      "anchor": "        script = release_dir / (\"install.sh\" if args.installer == \"sh\" else \"install.ps1\")",
+      "replacement": "        script = Path(__file__).resolve().parent / (\"install.sh\" if args.installer == \"sh\" else \"install.ps1\")",
+      "test": "gate-refuses-pre-canonical-installer",
+      "command": ["{python}", "scripts/release_install_check_test.py", "--history-repo", "{repo}"]
+    }
+  ]
+}

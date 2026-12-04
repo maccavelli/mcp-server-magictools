@@ -27,7 +27,9 @@ Case file (JSON), with a single edit or a list of them:
 "package" is optional; it defaults to the directory of the first edit's file.
 
 A case may name a "command" instead of a Go test: an argument list run from
-the scratch copy's root, where "{python}" stands for this interpreter. Its
+the scratch copy's root, where "{python}" stands for this interpreter and
+"{repo}" for the source tree (for reading what the copy lacks, such as git
+history; the source tree is still never written). Its
 "test" is then the name of a case in that command's own output, and the plant
 is caught when the command exits non-zero and prints a line beginning
 "FAIL <test>", compared with runs of whitespace collapsed
@@ -124,9 +126,10 @@ def copy_tree(repo: Path, scratch: Path) -> Path:
     return dest
 
 
-def run_test(tree: Path, case: Case) -> subprocess.CompletedProcess[str]:
+def run_test(tree: Path, case: Case, repo: Path) -> subprocess.CompletedProcess[str]:
     if case.command:
-        argv = [sys.executable if arg == "{python}" else arg for arg in case.command]
+        names = {"{python}": sys.executable, "{repo}": str(repo.resolve())}
+        argv = [names.get(arg, arg) for arg in case.command]
     else:
         argv = ["go", "test", case.package, "-run", f"^{case.test}$", "-count=1", "-v"]
     return subprocess.run(argv, cwd=tree, capture_output=True, text=True, check=False, timeout=TEST_TIMEOUT_SECONDS)
@@ -189,7 +192,7 @@ def plant(tree: Path, edits: tuple[Edit, ...], originals: dict[Path, bytes]) -> 
     return None
 
 
-def run_case(tree: Path, case: Case) -> bool:
+def run_case(tree: Path, case: Case, repo: Path) -> bool:
     originals: dict[Path, bytes] = {}
     try:
         problem = plant(tree, case.edits, originals)
@@ -197,7 +200,7 @@ def run_case(tree: Path, case: Case) -> bool:
             print(f"FAIL {case.name}: {problem}")
             return False
         try:
-            result = run_test(tree, case)
+            result = run_test(tree, case, repo)
         except subprocess.TimeoutExpired:
             print(f"FAIL {case.name}: {case.test} ran past {TEST_TIMEOUT_SECONDS}s")
             return False
@@ -232,7 +235,7 @@ def main(argv: list[str]) -> int:
     scratch.mkdir(parents=True, exist_ok=True)
     tree = copy_tree(args.repo, scratch)
     try:
-        results = [run_case(tree, case) for case in cases]
+        results = [run_case(tree, case, args.repo) for case in cases]
     finally:
         shutil.rmtree(tree.parent, ignore_errors=True)
     print(f"{sum(results)}/{len(results)} plants caught")
