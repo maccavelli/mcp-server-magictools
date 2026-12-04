@@ -103,6 +103,11 @@ jobs:
           fi
           sh scripts/install_test.sh
 
+      # docs/decisions/0027-MADR-make-the-installers-honour-the-canonical-release-contract.md, D6/D7:
+      # the PowerShell installer's offline cases, under PowerShell 7 on Linux.
+      - name: Installer (PowerShell harness, pwsh)
+        run: python3 scripts/install_ps1_test.py --shell pwsh
+
       - name: Build release binaries
         id: build
         if: github.ref_type == 'tag'
@@ -198,18 +203,15 @@ jobs:
       - name: Test
         run: go test ./...
 
-      - name: Installer (PowerShell dry run)
+      # The offline cases on Windows, including the running-.prev case (R12), under both shells
+      # install.ps1 supports. The harness's whatif case replaces the former dry-run step.
+      - name: Installer (PowerShell harness, pwsh)
         if: runner.os == 'Windows'
-        shell: pwsh
-        run: |
-          $output = & ./scripts/install.ps1 -WhatIf 6>&1 | Out-String
-          Write-Host $output
-          if ($output -match '(?i)configure|service install') {
-            throw 'installer must only place the binary'
-          }
-          if ($output -notmatch [regex]::Escape('Programs\magictools')) {
-            throw 'installer did not report the expected installation directory'
-          }
+        run: python scripts/install_ps1_test.py --shell pwsh
+
+      - name: Installer (PowerShell harness, Windows PowerShell 5.1)
+        if: runner.os == 'Windows'
+        run: python scripts/install_ps1_test.py --shell powershell
 
   # Execute tag-built non-Linux binaries on their target operating systems.
   smoke-native:

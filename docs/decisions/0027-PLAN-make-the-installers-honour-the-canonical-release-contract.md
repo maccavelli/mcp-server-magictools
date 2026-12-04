@@ -479,3 +479,38 @@ because `install_test.sh` indents its result lines and pads its sub-check names.
 the fleet Windows host after this change: 7/7 caught.
 
 Exit: met. No blocker; the POSIX rows tested; every plant caught.
+
+Committed and pushed as `1e248c0`.
+
+### Phase 3, pass 1 (2026-12-04)
+
+**Step 1, CI.**
+
+* The `go` job gains "Installer (PowerShell harness, pwsh)", after "Installer (POSIX)":
+  `python3 scripts/install_ps1_test.py --shell pwsh`.
+* In `go-native`, "Installer (PowerShell dry run)" is replaced by two Windows-only steps running the harness under
+  `--shell pwsh` and `--shell powershell`. The harness's `whatif` case keeps the old step's two checks: no
+  configure or service-install wording, and the default `Programs\magictools` directory.
+* The `release` job's `needs` already list `go` and `go-native`, so no `needs` change was made.
+
+**Step 2.** `actionlint .github/workflows/ci.yml`: exit 0, no findings.
+
+**Step 3, docs** (`platform-installation.md`):
+
+* "Manual verified download" now lists the exact names and the one manifest, notes the versioned names before
+  v1.1.0, and gives a verify command for each OS. Each command was run against the v1.5.0 assets on 2026-12-04:
+  * Linux, `sha256sum -c --ignore-missing SHA256SUMS`: `mcp-server-magictools-linux-amd64: OK`;
+  * macOS, `grep … | shasum -a 256 -c`: `mcp-server-magictools-darwin-arm64: OK`;
+  * Windows, the `Get-FileHash` lines: `OK`.
+* It states what a same-origin checksum does not prove.
+* The installer paragraphs say each verifies against a single manifest entry, and that `install.ps1` runs under
+  PowerShell 7 and 5.1.
+* "Upgrade or remove" explains the running-`.prev` refusal and its remedies (MADR F7, D5).
+* "Troubleshooting" names the three manifest refusals and the `.prev` message.
+
+`README.md` and `getting-started.md` say only that the installer verifies `SHA256SUMS` and places the binary, which is
+still true, so they are unchanged. The `1.0.3` examples move in Phase 5, with the change that refuses that release.
+
+**Step 4.** The PowerShell harness has not run on Linux outside CI: the Linux fleet host has no `pwsh`. The
+`ubuntu-24.04` runner's PowerShell 7.6.10 (Phase 0) is that run. Its result on this phase's commit is the Linux
+evidence, recorded below.

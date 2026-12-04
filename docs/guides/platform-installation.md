@@ -19,8 +19,9 @@ curl -fsSL https://github.com/maccavelli/mcp-server-magictools/releases/latest/d
 ```
 
 The POSIX installer requires `curl` or `wget`, a SHA-256 implementation, `awk`,
-and `grep`. It verifies the release checksum before moving the binary. An
-existing binary becomes `mcp-server-magictools.prev`.
+and `grep`. It verifies the binary against its single entry in the release's
+`SHA256SUMS` before moving it into place. An existing binary becomes
+`mcp-server-magictools.prev`.
 
 ### Windows PowerShell
 
@@ -28,8 +29,10 @@ existing binary becomes `mcp-server-magictools.prev`.
 irm https://github.com/maccavelli/mcp-server-magictools/releases/latest/download/install.ps1 | iex
 ```
 
-The PowerShell installer uses `Get-FileHash`, preserves an existing executable
-as `.prev`, and reports when the destination is absent from the user `PATH`.
+The PowerShell installer verifies the binary the same way with `Get-FileHash`,
+preserves an existing executable as `.prev`, and reports when the destination
+is absent from the user `PATH`. It runs under PowerShell 7 and Windows
+PowerShell 5.1.
 
 Neither installer initializes configuration or installs a service.
 
@@ -120,15 +123,42 @@ commands. See [Services and transports](services-and-transports.md).
 
 ## Manual verified download
 
-Every release includes versioned binaries, stable unversioned aliases,
-`SHA256SUMS`, and versioned checksum manifests. Download the binary and
-`SHA256SUMS` from the same release, then verify before installation.
-
-The stable artifact names are:
+Each release from v1.1.0 on publishes one binary per target and one
+`SHA256SUMS` manifest that lists each binary exactly once:
 
 - `mcp-server-magictools-linux-amd64`
 - `mcp-server-magictools-darwin-arm64`
 - `mcp-server-magictools-windows-amd64.exe`
+- `SHA256SUMS`
+
+Earlier releases put the version in each file name instead, for example
+`mcp-server-magictools-windows-amd64-1.0.3.exe`.
+
+Download the binary and `SHA256SUMS` from the same release page, then verify
+before installing. Linux:
+
+```bash
+sha256sum -c --ignore-missing SHA256SUMS
+```
+
+macOS:
+
+```bash
+grep ' mcp-server-magictools-darwin-arm64$' SHA256SUMS | shasum -a 256 -c
+```
+
+Windows PowerShell:
+
+```powershell
+$want = ((Select-String -Path SHA256SUMS -Pattern ' mcp-server-magictools-windows-amd64\.exe$').Line -split '\s+')[0]
+$got = (Get-FileHash mcp-server-magictools-windows-amd64.exe -Algorithm SHA256).Hash
+if ($want -ne $got) { throw 'checksum mismatch' } else { 'OK' }
+```
+
+A match shows that the download is intact and is the file the manifest lists.
+It does not prove who published the release, because the binary and the
+manifest come from the same place. The installers make the same check, by the
+same rule.
 
 ## Build current source
 
@@ -153,6 +183,13 @@ For an installed service, update the binary and then use:
 mcp-server-magictools service reinstall
 ```
 
+On Windows, a running binary can be renamed but not deleted. The first upgrade
+over a running service works, and leaves the old image running as `.prev`. A
+second upgrade before that image stops cannot remove `.prev`, so the installer
+stops, replaces nothing, and says so. End the old process (log off, or run
+`mcp-server-magictools service stop`), or update a running service with
+`mcp-server-magictools update`.
+
 The POSIX installer supports `--uninstall`. On Windows, remove the executable
 and `.prev` file manually after uninstalling any service. Removing the binary
 does not remove configuration, data, logs, or service definitions.
@@ -162,6 +199,12 @@ does not remove configuration, data, logs, or service definitions.
 - Unsupported architecture errors mean no native release is published for that
   target. Build from source or use a supported machine.
 - A checksum mismatch installs nothing.
+- "no checksum entry for … in SHA256SUMS", "ambiguous SHA256SUMS" and
+  "malformed SHA256SUMS entry" mean the release's manifest does not list the
+  binary exactly once, in the expected form. Nothing is installed. Report it as
+  a release problem rather than working around it.
+- "cannot remove … .prev": the previous binary is still running. See
+  [Upgrade or remove](#upgrade-or-remove).
 - If the command is not found, add the installer destination to `PATH` or use
   its absolute path.
 - macOS security controls may require explicitly allowing a downloaded binary.
