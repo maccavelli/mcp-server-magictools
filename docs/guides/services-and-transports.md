@@ -28,11 +28,11 @@ Platform implementations are:
 | :--- | :--- | :--- |
 | Linux | systemd user service | `mcp-server-magictools.service` |
 | macOS | launchd LaunchAgent | `com.magictools.mcp-server-magictools` |
-| Windows | Service Control Manager | `MagicToolsService` |
+| Windows | Task Scheduler, a per-user logon task | `\mcp-server-magictools` |
 
 Linux needs an active user D-Bus/systemd session. Enabling user linger is an
-administrator or local policy decision. Windows service installation requires
-Administrator privileges.
+administrator or local policy decision. No step of the Windows service needs
+Administrator rights or a UAC prompt.
 
 ## Service lifecycle
 
@@ -73,12 +73,54 @@ Both launchd output streams use
 truncates that log when it exceeds 50 MiB on open; it does not rotate a
 continuously growing file while the process remains running.
 
+On Windows the service is a Task Scheduler task, `\mcp-server-magictools`,
+registered for the logged-in user. It starts when that user logs on, runs as
+that user with that user's configuration and data, and ends when the user logs
+off. Install, start, stop, restart, update, refresh, status, doctor and
+uninstall all run without elevation. The task runs `serve` in
+`%LOCALAPPDATA%\mcp-server-magictools`, with the service environment passed as
+hidden `--service-env` arguments. Task Scheduler expands `%NAME%` in those
+arguments, so install and refresh refuse an `MCP_REC_URL` or `MCP_SOC_URL` that
+holds `%NAME%` of a variable set in your environment.
+
+`service stop` disables the task, so the stop persists across logons;
+`service start` and `service restart` enable it again. Before ending the process,
+stop asks the service to drain through the primary named pipe and waits up to
+30 seconds. After a crash or a nonzero exit the task starts the service again
+within about a minute. At logon a console window flashes briefly while `serve`
+frees it, and the MCP servers it starts open no window. A logoff ends the
+service without its drain; the datastore recovers at the next start.
+`service refresh` rewrites the task only when it runs the binary refreshing it,
+and a task stopped with `service stop` stays stopped. To remove the task by
+hand, as the same user and without elevation, run
+`schtasks /Delete /TN \mcp-server-magictools /F`.
+
+Versions before
+[0026-MADR-run-the-windows-service-as-the-logged-in-user.md](../decisions/0026-MADR-run-the-windows-service-as-the-logged-in-user.md)
+installed a LocalSystem Service Control Manager service, `MagicToolsService`.
+A standard user cannot remove it, so `service install` refuses while it exists
+and prints the two commands to run once from an elevated shell:
+
+```powershell
+sc.exe stop MagicToolsService
+sc.exe delete MagicToolsService
+```
+
+Run elevated, `service uninstall` removes it before it removes the task. The
+configuration and data that service wrote stay in
+`%SystemRoot%\System32\config\systemprofile\AppData\Roaming\mcp-server-magictools`,
+and `service doctor` reports both the service and that location.
+
 ## Listener layout
 
 Service mode binds several local interfaces:
 
 1. Primary IPC is `/tmp/magictools.sock` on Unix or a user-scoped named pipe on
-   Windows. File/pipe permissions provide the access boundary.
+   Windows. File/pipe permissions provide the access boundary. The primary
+   listener alone also answers `POST /shutdown`, which needs the bearer token
+   from `magictools_auth.json` and starts the normal drain; the Windows task's
+   stop uses it after checking that the pipe's server is the task's process. No
+   TCP listener serves it.
 2. Internal fallback listeners use random IPv4 and IPv6 loopback ports. MCP
    requests require a bearer token and are rate-limited to 100 requests/second
    with a burst of 200.

@@ -37,7 +37,7 @@ This tree holds three kinds of document:
 | 0010 | PLAN | [0010-PLAN-make-tests-unable-to-signal-real-processes.md](decisions/0010-PLAN-make-tests-unable-to-signal-real-processes.md) | implemented |
 | 0011 | MADR | [0011-MADR-make-two-telemetry-tests-own-their-state-under-repeated-rounds.md](decisions/0011-MADR-make-two-telemetry-tests-own-their-state-under-repeated-rounds.md) | accepted |
 | 0011 | PLAN | [0011-PLAN-make-two-telemetry-tests-own-their-state-under-repeated-rounds.md](decisions/0011-PLAN-make-two-telemetry-tests-own-their-state-under-repeated-rounds.md) | implemented |
-| 0012 | MADR | [0012-MADR-make-the-per-user-launchagent-lifecycle-correct-restartable-and-verifiable.md](decisions/0012-MADR-make-the-per-user-launchagent-lifecycle-correct-restartable-and-verifiable.md) | accepted |
+| 0012 | MADR | [0012-MADR-make-the-per-user-launchagent-lifecycle-correct-restartable-and-verifiable.md](decisions/0012-MADR-make-the-per-user-launchagent-lifecycle-correct-restartable-and-verifiable.md) | accepted; Windows rows superseded by 0026 |
 | 0012 | PLAN | [0012-PLAN-make-the-per-user-launchagent-lifecycle-correct-restartable-and-verifiable.md](decisions/0012-PLAN-make-the-per-user-launchagent-lifecycle-correct-restartable-and-verifiable.md) | implemented |
 | 0013 | MADR | [0013-MADR-flatten-execute-pipelines-schema-and-build-the-continuation-it-advertises.md](decisions/0013-MADR-flatten-execute-pipelines-schema-and-build-the-continuation-it-advertises.md) | accepted |
 | 0013 | PLAN | [0013-PLAN-flatten-execute-pipelines-schema-and-build-the-continuation-it-advertises.md](decisions/0013-PLAN-flatten-execute-pipelines-schema-and-build-the-continuation-it-advertises.md) | implemented |

@@ -908,3 +908,76 @@ allowed only "read-only legacy detection" is annotated to name it.
 
 Exit: met for every Q3 row: no blocker, every row tested, every plant caught, and the full module passes on Windows,
 Linux and macOS.
+
+### Phase 5, pass 1 (2026-12-03)
+
+**Approval.** The owner committed Phase 4 (`00af75a`) and said "proceed" on 2026-12-03.
+
+**Step 1, the guides.** The Windows lines F23 named, read again at `00af75a` (the same lines, and no other
+Windows-service mention in `docs/guides/`, `docs/architecture.md` or `README.md`):
+
+* `services-and-transports.md`: the platform table names the per-user Task Scheduler task `\mcp-server-magictools`;
+  the Administrator sentence is gone; a Windows lifecycle section covers logon start and logoff end, no elevation,
+  the `--service-env` arguments and the `%NAME%` refusal (D14), `service stop` persistence, the drain request and its
+  30 seconds (D7), the restart within about a minute (D13), the logon flash, the windowless children and the undrained
+  logoff (D12), refresh's own-binary rule (Q6), and removal by hand with
+  `schtasks /Delete /TN \mcp-server-magictools /F`; a legacy section gives the one elevated step, what elevated
+  uninstall does, and where the old service's data stays (D11). The listener layout names `POST /shutdown` on the
+  primary listener alone (D7).
+* `platform-installation.md`: the service paragraph describes the task and the one-time legacy removal.
+* `operations-and-security.md`: the hardening list runs as the user on all three platforms, with the Windows restart
+  and drain differences; the Administrator paragraph now says the Windows service needs none and why the legacy
+  service should go (F9); the transport boundary names `/shutdown` and the Windows stop's pipe-server check.
+* `repository-assessment.md`, a dated audit: its `schtasks` finding is annotated resolved, item 7 is struck through
+  and marked done, and the "Task Scheduler to SCM" correction is annotated as since reversed; its text is not
+  otherwise rewritten.
+
+**Step 2.** `0012-MADR-make-the-per-user-launchagent-lifecycle-correct-restartable-and-verifiable.md` gained the
+dated "Windows amendment, 2026-12-03": its A6 Windows clause and its "Windows update reconcile" row are superseded by
+this record; its other text is unchanged.
+
+**Step 3, the live test.** New `service_task_live_windows_test.go`, `TestLiveTaskRegistersWithoutElevation`
+(`//go:build windows`; skipped unless `MAGICTOOLS_LIVE_TASK_TEST=1`; it fails if the process is elevated, since it
+proves registration without elevation). It renders a definition with this program's renderer for a scratch task
+`mcp-server-magictools-live-<pid>`, never `\mcp-server-magictools`, whose action is Windows' `timeout.exe`, never this
+module's binary; registers it; reads it back and compares it with `DiffDefinitions`; reads its command from the stored
+form with `taskExecCommand` (a live check of MADR F26); starts it, waits for it, reads its status; stops it and reads
+it stopped and disabled; and deletes it.
+
+The SSH shell on the fleet Windows host is elevated, so the test ran from a scratch launcher, not in this repository:
+a task registered at `LeastPrivilege` runs a `.cmd` that sets the opt-in and runs the cross-built test binary, as
+Phase 0 ran its probes. Run as written:
+
+```text
+launcher identity: {PID:60504 Session:0 Integrity:0x3000 Elevated:true}
+=== RUN   TestLiveTaskRegistersWithoutElevation
+--- PASS: TestLiveTaskRegistersWithoutElevation (11.57s)
+PASS
+delete driver: ok
+```
+
+The planted break the exit names, `RunLevel` rendered `HighestAvailable`, was built from a scratch copy of the tree
+(the binary's hash checked on both ends) and run the same way:
+
+```text
+=== RUN   TestLiveTaskRegistersWithoutElevation
+    service_task_live_windows_test.go:65: register as a standard user: selfupdate: service: permission denied: selfupdate: taskscheduler: register \mcp-server-magictools-live-59688: HRESULT 0x80070005
+--- FAIL: TestLiveTaskRegistersWithoutElevation (0.01s)
+FAIL
+```
+
+A standard user cannot register a task that asks for the highest run level, so the test fails on that break. After
+both runs, Task Scheduler on the host listed no task with `magictools` in its name (a control count of the listing's
+`Microsoft` tasks, 373, showed the listing worked). The scratch launcher's exit-code capture wrote nothing (`echo 0>`
+in a `.cmd` redirects handle 0); the test's own `PASS` and `FAIL` lines are the result. Without the opt-in, the test
+skips on the fleet Windows host.
+
+**Step 4.** `docs/README.md`: 0012-MADR's status reads "accepted; Windows rows superseded by 0026". This PLAN stays
+`in-progress` until Phase 6.
+
+**Checks.** `make check-records` and `make markdownlint`: exit 0, `0 issues`. `CGO_ENABLED=0 GOOS=windows go vet` and
+`golangci-lint run ./cmd/mcp-server-magictools/...`: exit 0, `0 issues.` `go test -count=1 ./...` on the fleet Windows
+host: 22 packages `ok`, exit 0. Identifier scan of the changed files: placeholders only.
+
+Exit: met. `make check-records` and `make markdownlint` pass; the live test passes on the fleet Windows host as a
+standard user and fails on the planted break.

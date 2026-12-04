@@ -386,3 +386,21 @@ Chosen option: "H. Move the existing decoder into a non-test file", because the 
 * Good, because a mis-paired dict cannot return another key's program text.
 * Neutral, because the unmarshal shape is unchanged. This does not add a new plist policy.
 * Bad, because the types remain a product parser rather than a library call. The library reader is unexported, so that call is not available.
+
+### Windows amendment, 2026-12-03
+
+[0026-MADR-run-the-windows-service-as-the-logged-in-user.md](0026-MADR-run-the-windows-service-as-the-logged-in-user.md)
+supersedes this record's two Windows rows. The Windows service is no longer the LocalSystem SCM service
+`MagicToolsService`; it is a per-user Task Scheduler task, `\mcp-server-magictools`, driven through go-selfupdate-lib's
+`taskscheduler` backend.
+
+* A6's "Windows start and stop use the local SCM code" and the adoption table's "Windows update reconcile" row
+  (`scm.Service.Reconcile`) no longer hold. Windows start, stop and restart run through the shared controller on the
+  task's job (0026-MADR D5); update reconciles through `taskscheduler.Task.Reconcile`, and "installed" means the task
+  exists and its one Exec action runs the update's target (D8). Windows refresh rewrites the task's definition from
+  Task Scheduler, not from disk (D9).
+* The adoption amendment's sentence that `scm.Service` implements the same Lifecycle, Reconciler and Detacher now
+  reads `taskscheduler.Task` for Windows.
+
+Every other decision and row in this record stands, the rest of its text is not rewritten, and the Linux and macOS
+paths are unchanged.

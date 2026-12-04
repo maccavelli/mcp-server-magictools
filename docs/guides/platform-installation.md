@@ -111,8 +111,12 @@ The standard locations are derived from Go's platform APIs:
 - Config and data: `%APPDATA%\mcp-server-magictools\`
 - Cache and log: `%LOCALAPPDATA%\mcp-server-magictools\`
 
-The optional service is the Windows Service Control Manager service
-`MagicToolsService` and requires Administrator privileges.
+The optional service is a per-user Task Scheduler task,
+`\mcp-server-magictools`, that starts when you log on and runs as you.
+Installing, updating and removing it need no Administrator rights or UAC prompt.
+If an earlier version installed the LocalSystem service `MagicToolsService`,
+remove that once from an elevated shell first; `service install` prints the
+commands. See [Services and transports](services-and-transports.md).
 
 ## Manual verified download
 

@@ -131,7 +131,10 @@ multi-client architecture.
   across Linux, macOS, and Windows.
 - Windows now uses a real SCM service, but cross-platform preflight still checks
   for `schtasks` and reports Task Scheduler as required. That is obsolete and
-  can reject an otherwise valid SCM installation.
+  can reject an otherwise valid SCM installation. (Resolved 2026-12-03 by
+  [0026-MADR-run-the-windows-service-as-the-logged-in-user.md](../decisions/0026-MADR-run-the-windows-service-as-the-logged-in-user.md):
+  the Windows service is now a per-user Task Scheduler task registered through
+  its COM API, and the `schtasks` preflight is gone.)
 - Startup stale-PID cleanup can terminate the PID recorded in the datastore.
   This reinforces the rule that version probes should use `--version`, not a
   bare invocation, and that a live service data path should not be shared with
@@ -198,7 +201,8 @@ tests and concise current contracts when touching those areas.
 5. Protect or remove the non-loopback IDE bind override, or add mandatory auth
    and TLS for remote exposure.
 6. Align synthesis-weight defaults, normalization, comments, and tests.
-7. Remove the stale Windows `schtasks` preflight.
+7. ~~Remove the stale Windows `schtasks` preflight.~~ Done 2026-12-03 by
+   [0026-MADR-run-the-windows-service-as-the-logged-in-user.md](../decisions/0026-MADR-run-the-windows-service-as-the-logged-in-user.md).
 8. Stamp a coherent source fallback version.
 9. Implement `dash --find` or remove the flag.
 10. Add supported cold backup/restore commands and clean generated artifacts.
@@ -211,7 +215,9 @@ This documentation rewrite:
 - distinguishes binary installation, initialization, configuration, and
   service installation;
 - documents only the three published and natively tested targets;
-- corrects Windows service management from Task Scheduler to SCM;
+- corrects Windows service management from Task Scheduler to SCM (since
+  reversed: the Windows service is a per-user Task Scheduler task again, by
+  [0026-MADR-run-the-windows-service-as-the-logged-in-user.md](../decisions/0026-MADR-run-the-windows-service-as-the-logged-in-user.md));
 - replaces stale health, timeout, config path, and log path claims;
 - treats Go as workflow-specific rather than universally required;
 - documents actual MCP inventory, pipeline gates, and transport authentication;

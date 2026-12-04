@@ -45,7 +45,10 @@ Practical controls:
 
 Primary Unix sockets and Windows named pipes use OS access controls. Random TCP
 fallbacks require a bearer token read from `magictools_auth.json`. The shared
-LLM generation endpoints use a different scoped token.
+LLM generation endpoints use a different scoped token. `POST /shutdown` is
+served only on the primary socket or pipe and requires the bearer token as
+well; the Windows stop sends that token only to a pipe whose server process is
+the service task's.
 
 The IDE-facing HTTP `/mcp` endpoint and `/health` endpoint have no bearer
 authentication. The runtime forces non-loopback binds back to loopback unless
@@ -135,15 +138,21 @@ can disclose inherited values to children if configured carelessly.
 
 Generated service definitions:
 
-- run as the current user on Linux and macOS;
-- use a real auto-start Windows SCM service;
+- run as the current user on Linux, macOS and Windows (a per-user logon task on
+  Windows);
 - keep network listeners on loopback by default;
-- restart after failures;
-- reserve 35 seconds for the application's 30-second graceful drain.
+- restart after failures (on Windows, within about a minute);
+- reserve 35 seconds for the application's 30-second graceful drain on Linux
+  and macOS; on Windows, stop asks for the drain and allows 30 seconds, and a
+  logoff ends the service without it.
 
 Linux user linger allows processes to survive logout and should be enabled only
-when compatible with local policy. Windows service installation requires
-Administrator and therefore deserves extra scrutiny of the binary path.
+when compatible with local policy. The Windows service needs no Administrator.
+A machine that still has the LocalSystem `MagicToolsService` of earlier
+versions should have it removed promptly: it ran a binary from a folder the user
+can write with LocalSystem rights
+([0026-MADR-run-the-windows-service-as-the-logged-in-user.md](../decisions/0026-MADR-run-the-windows-service-as-the-logged-in-user.md),
+F9). `service doctor` reports it.
 
 ## Incident response
 
