@@ -733,3 +733,23 @@ exit 75 and `"ran":false`. The retry ran them.
 
 Exit: met. No blocker; R19 and R21 to R30 tested under both shells; every plant caught; the gate passes with API
 resolution.
+
+Committed and pushed as `ec3a7f1`. CI run `47423105043`:
+
+* **Linux job:** the harness under `pwsh`, 34 passed and 1 skipped; `install_test.sh`, 50 passed; the gate tests,
+  6 passed.
+* **Windows job:** the harness, 35 passed under `pwsh` and 35 under `powershell`.
+* **macOS job:** failed once, in a test this PLAN does not touch:
+
+  ```text
+  --- FAIL: TestOSTableEscalationKillsTermIgnoringChild (2.14s)
+      table_test.go:236: Escalate = false, no such process; want true, nil
+  FAIL	github.com/maccavelli/mcp-server-magictools/internal/proctable	2.440s
+  ```
+
+  `internal/proctable` last changed in `f76a399`, and the test passed on the five runs before this one. The re-run
+  of the failed job passed, and the run's conclusion is success.
+
+**Follow-up (not in this PLAN's scope).** `TestOSTableEscalationKillsTermIgnoringChild` is flaky on the macOS runner.
+It runs the real 2-second escalation against a real child, and here the child was already gone when the escalation
+sent its kill. It belongs to that package's own record.
