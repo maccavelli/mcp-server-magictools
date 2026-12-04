@@ -25,6 +25,17 @@ Case file (JSON), with a single edit or a list of them:
                           {"file": "...", "anchor": "...", "replacement": "..."}]}]}
 
 "package" is optional; it defaults to the directory of the first edit's file.
+
+A case may name a "command" instead of a Go test: an argument list run from
+the scratch copy's root, where "{python}" stands for this interpreter. Its
+"test" is then the name of a case in that command's own output, and the plant
+is caught when the command exits non-zero and prints a line beginning
+"FAIL <test>" (docs/decisions/0027-PLAN-make-the-installers-honour-the-canonical-release-contract.md,
+Phase 1). Such a case takes no "package".
+
+    {"name": "...", "test": "decoy-only",
+     "command": ["{python}", "scripts/install_ps1_test.py", "--case", "decoy-only"],
+     "file": "scripts/install.ps1", "anchor": "...", "replacement": "..."}
 """
 
 from __future__ import annotations
@@ -57,6 +68,7 @@ class Case:
     edits: tuple[Edit, ...]
     test: str
     package: str
+    command: tuple[str, ...] = ()
 
 
 class CaseFileError(Exception):
@@ -82,6 +94,13 @@ def load_case(i: int, entry: object) -> Case:
     if not isinstance(raw_edits, list) or not raw_edits:
         raise CaseFileError(f"case {i} has no edits")
     edits = tuple(load_edit(i, e) for e in raw_edits)
+    raw_command = entry.get("command")
+    if raw_command is not None:
+        if not isinstance(raw_command, list) or not raw_command or not all(isinstance(a, str) and a for a in raw_command):
+            raise CaseFileError(f"case {i} has a command that is not a list of strings")
+        if "package" in entry:
+            raise CaseFileError(f"case {i} names both a command and a package")
+        return Case(entry["name"], edits, entry["test"], "", tuple(raw_command))
     package = entry.get("package") or "./" + Path(edits[0].file).parent.as_posix()
     return Case(entry["name"], edits, entry["test"], package)
 
@@ -105,8 +124,21 @@ def copy_tree(repo: Path, scratch: Path) -> Path:
 
 
 def run_test(tree: Path, case: Case) -> subprocess.CompletedProcess[str]:
-    argv = ["go", "test", case.package, "-run", f"^{case.test}$", "-count=1", "-v"]
+    if case.command:
+        argv = [sys.executable if arg == "{python}" else arg for arg in case.command]
+    else:
+        argv = ["go", "test", case.package, "-run", f"^{case.test}$", "-count=1", "-v"]
     return subprocess.run(argv, cwd=tree, capture_output=True, text=True, check=False, timeout=TEST_TIMEOUT_SECONDS)
+
+
+def judge_command(case: Case, result: subprocess.CompletedProcess[str]) -> tuple[bool, str]:
+    output = result.stdout + result.stderr
+    if result.returncode == 0:
+        return False, f"{case.test} passed with the plant in place"
+    for line in output.splitlines():
+        if line.startswith(f"FAIL {case.test}"):
+            return True, line.strip()[:TAIL_CHARS]
+    return False, f"the command exited {result.returncode} without a FAIL {case.test} line: {output[-TAIL_CHARS:]}"
 
 
 def failure_line(output: str) -> str:
@@ -167,7 +199,7 @@ def run_case(tree: Path, case: Case) -> bool:
     finally:
         for target, raw in originals.items():
             target.write_bytes(raw)
-    caught, detail = judge(case, result)
+    caught, detail = judge_command(case, result) if case.command else judge(case, result)
     print(f"{'CAUGHT' if caught else 'FAIL'} {case.name}: {detail}")
     return caught
 

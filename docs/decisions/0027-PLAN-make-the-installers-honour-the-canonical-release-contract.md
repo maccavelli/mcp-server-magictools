@@ -308,4 +308,109 @@ only) is Phase 5, and H2 is deferred. Two cases raised while D11 was drafted wer
 
 ### Approval
 
-2026-12-04: the owner accepted the MADR, approved this PLAN and said "proceed".
+2026-12-04: the owner accepted the MADR, approved this PLAN and said "proceed". The records were committed and pushed
+as `6803fe5`.
+
+### Phase 0, pass 1 (2026-12-04)
+
+1. **Re-grounding.** `git diff --stat 21d6b4a 6803fe5 -- scripts .github docs/guides README.md` is empty, so every
+   line in the Grounding Reference is where the MADR cites it.
+2. **Release shape.** The latest release is still v1.5.0, and its `SHA256SUMS` names are
+   `mcp-server-magictools-darwin-arm64`, `mcp-server-magictools-linux-amd64` and
+   `mcp-server-magictools-windows-amd64.exe`, the canonical shape.
+3. **Runner tools**, read from `actions/runner-images` (`images/ubuntu/Ubuntu2404-Readme.md` and
+   `images/windows/Windows2025-Readme.md`) on 2026-12-04:
+   * `ubuntu-24.04`: Python 3.12.3, PowerShell 7.6.10, PSScriptAnalyzer 1.25.0, shellcheck 0.9.0.
+   * `windows-2025`: Python 3.12.10 (as `python`), PowerShell 7.6.10, PSScriptAnalyzer 1.25.0.
+
+   Windows PowerShell 5.1 is not in the readme's tool list: it ships with Windows Server itself, and Actions'
+   `shell: powershell` runs it. Phase 3's first CI run confirms it. Every tool is present, so no setup action is
+   needed.
+4. **Session and fleet tools.** On the session host: `pwsh` 7.7.0, `shellcheck`, `actionlint`, no
+   PSScriptAnalyzer. On the fleet Windows host: `pwsh` with PSScriptAnalyzer 1.25.0, Windows PowerShell 5.1, and
+   Python 3.14.
+
+Exit: met. Lines re-grounded; shape unchanged; runner tools confirmed.
+
+### Phase 1, pass 1 (2026-12-04)
+
+**Step 1, RED.** New `scripts/install_ps1_test.py`, with the 15 cases R1 to R15. It builds the fixture binary from a
+small Go program that writes a marker file when run; every case checks that the marker is absent, that no
+`magictools-install-*` temporary directory is left, and that nothing mentions configuring or installing a service.
+Run under `pwsh` 7.7.0 on the session host against the unchanged `install.ps1`:
+
+```text
+FAIL canonical-pinned: R1: exit 1, want 0; the fixture binary is not installed; output lacks 'mcp-server-magictools 9.9.9 installed'
+FAIL canonical-latest: R2: exit 1, want 0; the fixture binary is not installed; output lacks '--version'
+ok   legacy-pinned
+FAIL both-forms: R4: exit 0, want a refusal; the existing target changed; output lacks 'ambiguous SHA256SUMS'
+FAIL duplicate-canonical: R5: output lacks 'ambiguous SHA256SUMS'
+FAIL decoy-only: R6: exit 0, want a refusal; something was installed; output lacks 'no checksum entry for mcp-server-magictools-windows-amd64.exe'
+FAIL no-entry: R7: output lacks 'no checksum entry for mcp-server-magictools-windows-amd64.exe'
+FAIL malformed-hash: R8: output lacks 'malformed SHA256SUMS entry for mcp-server-magictools-windows-amd64.exe'
+FAIL mismatch: R9: output lacks 'checksum mismatch'
+FAIL uppercase-hash: R10: exit 1, want 0; the fixture binary is not installed
+FAIL reinstall: R11: first install: exit 1, want 0; ...
+SKIP prev-running: needs Windows (R12)
+ok   whatif
+ok   download-missing
+ok   arm64-refused
+4 passed, 10 failed, 1 skipped (pwsh, install.ps1)
+```
+
+The canonical cases fail with the issue's own error (`no checksum entry for mcp-server-magictools-windows-amd64-* in
+SHA256SUMS`). R1, R2, R4, R5, R6 and R8, the rows the step names, all fail. On the fleet Windows host, `prev-running`
+also fails against the unchanged script, but for the same reason: it never reaches the `.prev` code. The R12 path is
+shown failing by its plant below.
+
+**Step 2, GREEN.** `install.ps1`:
+
+* `Resolve-ProductVersion` is replaced by `Select-ChecksumEntry` (D1 to D3: whole-name `-ceq` against the canonical
+  name, `-cmatch` against the strict legacy pattern, exactly one candidate, 64 hexadecimal characters),
+  `Confirm-Checksum` and `Get-VersionLabel` (D4).
+* The final line reports the version, or "(the latest release) … run 'mcp-server-magictools --version' to see its
+  version".
+* The `.prev` removal now surfaces its error and stops with D5's message before the target is moved.
+
+**Step 3, runs.**
+
+* Session host, `pwsh`: 14 passed, 0 failed, 1 skipped (R12).
+* Fleet Windows host, from a scratch copy: `pwsh`, 15 passed; `powershell` (Windows PowerShell 5.1), 15 passed.
+
+**Step 4, plants** (`scripts/plants/0027-phase-1.json`, run with `run-on-host --need windows`):
+
+```text
+CAUGHT selector back to a substring match: FAIL decoy-only: R6: exit 0, want a refusal; something was installed; ...
+CAUGHT ambiguity check removed (both forms): FAIL both-forms: R4: exit 0, want a refusal; the existing target changed; ...
+CAUGHT ambiguity check removed (duplicate canonical): FAIL duplicate-canonical: R5: exit 0, want a refusal; ...
+CAUGHT hash pattern check removed: FAIL malformed-hash: R8: output lacks 'malformed SHA256SUMS entry for ...'
+CAUGHT version taken from a canonical name: FAIL canonical-latest: R2: output lacks '--version'; final line 'install: mcp-server-magictools mcp-server-magictools-windows-amd64.exe installed to ...'
+CAUGHT checksum compare made case-sensitive: FAIL uppercase-hash: R10: exit 1, want 0; the fixture binary is not installed
+CAUGHT .prev removal back to SilentlyContinue: FAIL prev-running: R12: output lacks 'still running'; output lacks 'service stop'; output lacks 'update'
+7/7 plants caught
+```
+
+**Step 5, checks.**
+
+* PSScriptAnalyzer 1.25.0 (fleet Windows host) on the new `install.ps1` reports four warnings:
+  `PSAvoidUsingWriteHost` twice, `PSReviewUnusedParameter` (`BaseUrl`, which `Get-UrlDir` reads) and
+  `PSAvoidOverwritingBuiltInCmdlets` (`Write-Log`). The unchanged script reports the same four. A fifth,
+  `PSUseShouldProcessForStateChangingFunctions`, appeared when D5 was a separate `Remove-PreviousBackup` function.
+  It went away when that code was inlined in the `ShouldProcess` block that is its only caller.
+* `ruff check scripts/install_ps1_test.py`: all checks passed.
+* `scripts/plant.py`: ruff reports `SIM401` and `EXE001`, as it does on the committed `plant.py`.
+* Every plant file, the four from 0026 and the new one, loads under the changed `plant.py`.
+
+**Deviations (2026-12-04).**
+
+* `scripts/plant.py` gains a "command" case type. Step 4 names it, but it ran only `go test`. A command case runs an
+  argument list from the scratch copy (`{python}` is the running interpreter), and is caught when the command exits
+  non-zero and prints a line beginning `FAIL <case>`. Go cases are unchanged.
+* The first run of the plants caught 6 of 7. The plant "checksum compare made case-sensitive" removed
+  `ToLowerInvariant()`, but PowerShell's `-ne` already ignores case, so it broke nothing: a mistake in the plant, not
+  a gap in the harness. It now also makes the comparison `-cne`, and is caught.
+* D5's code is inlined rather than kept as a function, for the analyzer finding above. Behaviour is unchanged, and
+  all three runs were repeated after the change.
+
+Exit: met. No blocker; R1 to R15 tested for `install.ps1` (R12 on Windows); every plant caught; the before and after
+output recorded.

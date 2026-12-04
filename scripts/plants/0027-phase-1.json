@@ -1,0 +1,62 @@
+{
+  "record": "docs/decisions/0027-PLAN-make-the-installers-honour-the-canonical-release-contract.md, Phase 1. Run on Windows: prev-running is a Windows-only case and skips elsewhere.",
+  "cases": [
+    {
+      "name": "selector back to a substring match",
+      "file": "scripts/install.ps1",
+      "anchor": "        if ($name -ceq $canonical) {",
+      "replacement": "        if ($name -like \"*$Product-windows-$Arch*\") {",
+      "test": "decoy-only",
+      "command": ["{python}", "scripts/install_ps1_test.py", "--case", "decoy-only"]
+    },
+    {
+      "name": "ambiguity check removed (both forms)",
+      "file": "scripts/install.ps1",
+      "anchor": "    if ($found.Count -gt 1) {",
+      "replacement": "    if ($false) {",
+      "test": "both-forms",
+      "command": ["{python}", "scripts/install_ps1_test.py", "--case", "both-forms"]
+    },
+    {
+      "name": "ambiguity check removed (duplicate canonical)",
+      "file": "scripts/install.ps1",
+      "anchor": "    if ($found.Count -gt 1) {",
+      "replacement": "    if ($false) {",
+      "test": "duplicate-canonical",
+      "command": ["{python}", "scripts/install_ps1_test.py", "--case", "duplicate-canonical"]
+    },
+    {
+      "name": "hash pattern check removed",
+      "file": "scripts/install.ps1",
+      "anchor": "    if ($entry.Hash -notmatch '^[0-9a-fA-F]{64}$') {",
+      "replacement": "    if ($false) {",
+      "test": "malformed-hash",
+      "command": ["{python}", "scripts/install_ps1_test.py", "--case", "malformed-hash"]
+    },
+    {
+      "name": "version taken from a canonical name",
+      "file": "scripts/install.ps1",
+      "anchor": "    if ($Version) { return $Version }\n    return $Entry.Version",
+      "replacement": "    if ($Version) { return $Version }\n    if ($Entry.Version) { return $Entry.Version }\n    return $Entry.Name",
+      "test": "canonical-latest",
+      "command": ["{python}", "scripts/install_ps1_test.py", "--case", "canonical-latest"]
+    },
+    {
+      "name": "checksum compare made case-sensitive",
+      "edits": [
+        {"file": "scripts/install.ps1", "anchor": "    $want = $Entry.Hash.ToLowerInvariant()", "replacement": "    $want = $Entry.Hash"},
+        {"file": "scripts/install.ps1", "anchor": "    if ($want -ne $got) {", "replacement": "    if ($want -cne $got) {"}
+      ],
+      "test": "uppercase-hash",
+      "command": ["{python}", "scripts/install_ps1_test.py", "--case", "uppercase-hash"]
+    },
+    {
+      "name": ".prev removal back to SilentlyContinue",
+      "file": "scripts/install.ps1",
+      "anchor": "                    Remove-Item -LiteralPath $backup -Force -ErrorAction Stop",
+      "replacement": "                    Remove-Item -LiteralPath $backup -Force -ErrorAction SilentlyContinue",
+      "test": "prev-running",
+      "command": ["{python}", "scripts/install_ps1_test.py", "--case", "prev-running"]
+    }
+  ]
+}

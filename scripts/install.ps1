@@ -56,36 +56,65 @@ function Get-File {
     }
 }
 
-function Resolve-ProductVersion {
+function Select-ChecksumEntry {
+    # The release contract (mcplib 0005-MADR; this repository's
+    # 0027-MADR-make-the-installers-honour-the-canonical-release-contract.md,
+    # D1 to D3): a line is a candidate only when its whole file name equals the
+    # canonical name or the strict legacy versioned name, exactly one candidate
+    # may exist, and its hash must be 64 hexadecimal characters.
     param(
         [string]$Arch,
-        [string]$BinaryPath,
         [string[]]$Sums
     )
-    $prefix = "$Product-windows-$Arch-"
-    $line = $Sums | Where-Object { $_ -match [regex]::Escape($prefix) } | Select-Object -First 1
-    if (-not $line) {
-        throw "no checksum entry for $prefix* in SHA256SUMS"
+    $canonical = "$Product-windows-$Arch.exe"
+    $legacy = '^' + [regex]::Escape("$Product-windows-$Arch-") + '(\d+\.\d+\.\d+)\.exe$'
+    $found = @()
+    foreach ($line in $Sums) {
+        $fields = @($line -split '\s+' | Where-Object { $_ })
+        if ($fields.Count -ne 2) { continue }
+        $name = $fields[1]
+        if ($name -ceq $canonical) {
+            $found += [pscustomobject]@{ Hash = $fields[0]; Name = $name; Version = '' }
+        } elseif ($name -cmatch $legacy) {
+            $found += [pscustomobject]@{ Hash = $fields[0]; Name = $name; Version = $Matches[1] }
+        }
     }
-    $fields = $line -split '\s+' | Where-Object { $_ }
-    $want = $fields[0]
-    $name = $fields[-1]
-    $got = (Get-FileHash -Path $BinaryPath -Algorithm SHA256).Hash.ToLower()
+    if ($found.Count -eq 0) {
+        throw "no checksum entry for $canonical in SHA256SUMS. Nothing was installed."
+    }
+    if ($found.Count -gt 1) {
+        throw "ambiguous SHA256SUMS: $($found.Count) entries for $Product-windows-$Arch; refusing to choose. Nothing was installed."
+    }
+    $entry = $found[0]
+    if ($entry.Hash -notmatch '^[0-9a-fA-F]{64}$') {
+        throw "malformed SHA256SUMS entry for $($entry.Name). Nothing was installed."
+    }
+    return $entry
+}
 
-    if ($want.ToLower() -ne $got) {
+function Confirm-Checksum {
+    param(
+        [object]$Entry,
+        [string]$BinaryPath
+    )
+    $want = $Entry.Hash.ToLowerInvariant()
+    $got = (Get-FileHash -Path $BinaryPath -Algorithm SHA256).Hash.ToLowerInvariant()
+    if ($want -ne $got) {
         throw @"
 checksum mismatch for $Product
-  expected $($want.ToLower())
+  expected $want
   got      $got
 Nothing was installed.
 "@
     }
+}
 
-    $resolved = $name.Substring($prefix.Length)
-    if ($resolved.EndsWith('.exe')) {
-        $resolved = $resolved.Substring(0, $resolved.Length - 4)
-    }
-    return $resolved
+function Get-VersionLabel {
+    # D4: the pinned version, else a legacy name's version, else none: a
+    # canonical name carries no version, and the binary is never run to learn one.
+    param([object]$Entry)
+    if ($Version) { return $Version }
+    return $Entry.Version
 }
 
 function Add-ToPathNotice {
@@ -131,23 +160,46 @@ try {
 
     $download = Join-Path $tmp "$Product.exe"
     Get-File -Url "$urlDir/$Product-windows-$arch.exe" -Destination $download
-    $resolvedVersion = Resolve-ProductVersion -Arch $arch -BinaryPath $download -Sums $sums
-    Write-Log "$Product verified, version $resolvedVersion"
+    $entry = Select-ChecksumEntry -Arch $arch -Sums $sums
+    Confirm-Checksum -Entry $entry -BinaryPath $download
+    $versionLabel = Get-VersionLabel -Entry $entry
+    if ($versionLabel) {
+        Write-Log "$Product verified, version $versionLabel"
+    } else {
+        Write-Log "$Product verified, the latest release"
+    }
 
     New-Item -ItemType Directory -Path $InstallDir -Force | Out-Null
     $target = Join-Path $InstallDir "$Product.exe"
     if ($PSCmdlet.ShouldProcess($target, 'install verified binary')) {
-        if (Test-Path $target) {
+        if (Test-Path -LiteralPath $target) {
             $backup = "$target.prev"
-            Remove-Item -Path $backup -Force -ErrorAction SilentlyContinue
-            Move-Item -Path $target -Destination $backup -Force
+            # D5: a .prev that cannot be removed is still running; stop before
+            # the target is touched, and say why.
+            if (Test-Path -LiteralPath $backup) {
+                try {
+                    Remove-Item -LiteralPath $backup -Force -ErrorAction Stop
+                } catch {
+                    throw @"
+cannot remove $backup
+The previous $Product is probably still running. End it (log off, or run
+'$Product service stop'), or update an installed service with '$Product update'.
+Nothing was replaced.
+"@
+                }
+            }
+            Move-Item -LiteralPath $target -Destination $backup -Force
         }
-        Move-Item -Path $download -Destination $target -Force
+        Move-Item -LiteralPath $download -Destination $target -Force
         Write-Log "installed $target"
     }
 
     Add-ToPathNotice -Dir $InstallDir
-    Write-Log "$Product $resolvedVersion installed to $InstallDir"
+    if ($versionLabel) {
+        Write-Log "$Product $versionLabel installed to $InstallDir"
+    } else {
+        Write-Log "$Product (the latest release) installed to $InstallDir; run '$Product --version' to see its version"
+    }
 } finally {
     Remove-Item -Path $tmp -Recurse -Force -ErrorAction SilentlyContinue
 }
