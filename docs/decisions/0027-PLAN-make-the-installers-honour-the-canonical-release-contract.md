@@ -744,7 +744,7 @@ Committed and pushed as `ec3a7f1`. CI run `47423105043`:
   ```text
   --- FAIL: TestOSTableEscalationKillsTermIgnoringChild (2.14s)
       table_test.go:236: Escalate = false, no such process; want true, nil
-  FAIL	github.com/maccavelli/mcp-server-magictools/internal/proctable	2.440s
+  FAIL    github.com/maccavelli/mcp-server-magictools/internal/proctable    2.440s
   ```
 
   `internal/proctable` last changed in `f76a399`, and the test passed on the five runs before this one. The re-run
