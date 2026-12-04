@@ -29,10 +29,20 @@ and `grep`. It verifies the binary against its single entry in the release's
 irm https://github.com/maccavelli/mcp-server-magictools/releases/latest/download/install.ps1 | iex
 ```
 
-The PowerShell installer verifies the binary the same way with `Get-FileHash`,
-preserves an existing executable as `.prev`, and reports when the destination
-is absent from the user `PATH`. It runs under PowerShell 7 and Windows
-PowerShell 5.1.
+The PowerShell installer first asks the GitHub release API for the release
+(the latest, or the one given with `-Version`). It installs only a release
+that is published, immutable and fully uploaded, and downloads both files
+from that one release. It verifies the binary against its single
+`SHA256SUMS` entry and against GitHub's own digest of the file, preserves an
+existing executable as `.prev`, and reports when the destination is absent
+from the user `PATH`. It runs under PowerShell 7 and Windows PowerShell 5.1.
+
+If the API is rate-limited (60 requests an hour per address without a token)
+or cannot be reached, the installer warns which checks it skipped and
+verifies against `SHA256SUMS` alone. Set `GH_TOKEN` or `GITHUB_TOKEN` to raise
+the limit; the installer sends the token only to `https://api.github.com`
+(or to a test server on `127.0.0.1`), and never prints it. Any other answer from the API, such as an unknown version or a
+release that is not immutable, installs nothing.
 
 Neither installer initializes configuration or installs a service.
 
@@ -41,7 +51,7 @@ Neither installer initializes configuration or installs a service.
 Download `install.sh` first when passing POSIX flags:
 
 ```bash
-sh install.sh --version 1.0.3 --dir /custom/bin --dry-run --verbose
+sh install.sh --version 1.4.0 --dir /custom/bin --dry-run --verbose
 sh install.sh --dir /custom/bin --uninstall
 ```
 
@@ -51,8 +61,11 @@ Piped POSIX installation supports `MCP_MAGICTOOLS_VERSION` and
 PowerShell supports `-Version`, `-InstallDir`, `-Verbose`, and `-WhatIf`:
 
 ```powershell
-./install.ps1 -Version 1.0.3 -WhatIf
+./install.ps1 -Version 1.4.0 -WhatIf
 ```
+
+The PowerShell installer installs releases from v1.1.0 on: v1.0.3 predates
+immutable releases, so it is refused.
 
 ## Linux walkthrough
 
@@ -205,6 +218,12 @@ does not remove configuration, data, logs, or service definitions.
   a release problem rather than working around it.
 - "cannot remove … .prev": the previous binary is still running. See
   [Upgrade or remove](#upgrade-or-remove).
+- "the GitHub release API could not be used": the API was rate-limited or
+  unreachable, so the PowerShell installer checked `SHA256SUMS` only. Set
+  `GH_TOKEN` or `GITHUB_TOKEN`, or retry later, for the full check.
+- "is not immutable", "is a draft", "is a prerelease", "is not fully
+  uploaded", "does not match GitHub's digest" or "no release v…": the
+  PowerShell installer refused the release. Nothing is installed.
 - If the command is not found, add the installer destination to `PATH` or use
   its absolute path.
 - macOS security controls may require explicitly allowing a downloaded binary.

@@ -1,0 +1,93 @@
+{
+  "record": "docs/decisions/0027-PLAN-make-the-installers-honour-the-canonical-release-contract.md, Phase 5. Runs anywhere pwsh and Go are present.",
+  "cases": [
+    {
+      "name": "immutability check removed",
+      "file": "scripts/install.ps1",
+      "anchor": "    if ((Get-Field $release 'immutable') -ne $true) {",
+      "replacement": "    if ($false) {",
+      "test": "api-not-immutable",
+      "command": ["{python}", "scripts/install_ps1_test.py", "--case", "api-not-immutable"]
+    },
+    {
+      "name": "draft check removed",
+      "file": "scripts/install.ps1",
+      "anchor": "    if ((Get-Field $release 'draft') -eq $true) {",
+      "replacement": "    if ($false) {",
+      "test": "api-draft",
+      "command": ["{python}", "scripts/install_ps1_test.py", "--case", "api-draft"]
+    },
+    {
+      "name": "prerelease check removed",
+      "file": "scripts/install.ps1",
+      "anchor": "    if ((Get-Field $release 'prerelease') -eq $true) {",
+      "replacement": "    if ($false) {",
+      "test": "api-prerelease",
+      "command": ["{python}", "scripts/install_ps1_test.py", "--case", "api-prerelease"]
+    },
+    {
+      "name": "upload-state check removed",
+      "file": "scripts/install.ps1",
+      "anchor": "        if ((Get-Field $matching[0] 'state') -ne 'uploaded') {",
+      "replacement": "        if ($false) {",
+      "test": "api-asset-not-uploaded",
+      "command": ["{python}", "scripts/install_ps1_test.py", "--case", "api-asset-not-uploaded"]
+    },
+    {
+      "name": "digest check removed",
+      "file": "scripts/install.ps1",
+      "anchor": "        Confirm-GitHubDigest -Digest $release.Digest -BinaryPath $download",
+      "replacement": "        $null = $release.Digest",
+      "test": "api-digest-mismatch",
+      "command": ["{python}", "scripts/install_ps1_test.py", "--case", "api-digest-mismatch"]
+    },
+    {
+      "name": "fallback on any error",
+      "file": "scripts/install.ps1",
+      "anchor": "        if (($failure.Status -eq 403 -or $failure.Status -eq 429) -and $failure.Remaining -eq '0') {",
+      "replacement": "        if ($true) {",
+      "test": "api-server-error",
+      "command": ["{python}", "scripts/install_ps1_test.py", "--case", "api-server-error"]
+    },
+    {
+      "name": "fallback on any 403, rate-limited or not",
+      "file": "scripts/install.ps1",
+      "anchor": "        if (($failure.Status -eq 403 -or $failure.Status -eq 429) -and $failure.Remaining -eq '0') {",
+      "replacement": "        if ($failure.Status -eq 403 -or $failure.Status -eq 429) {",
+      "test": "api-forbidden",
+      "command": ["{python}", "scripts/install_ps1_test.py", "--case", "api-forbidden"]
+    },
+    {
+      "name": "fallback on 404 for a pinned tag",
+      "file": "scripts/install.ps1",
+      "anchor": "            throw \"no release v$Version on GitHub. Nothing was installed.\"",
+      "replacement": "            Write-ApiFallback -Reason 'not found'\n            return $null",
+      "test": "api-tag-missing",
+      "command": ["{python}", "scripts/install_ps1_test.py", "--case", "api-tag-missing"]
+    },
+    {
+      "name": "token sent to any host",
+      "file": "scripts/install.ps1",
+      "anchor": "    if ($token -and (Test-TokenAllowed -Uri $uri)) {",
+      "replacement": "    if ($token) {",
+      "test": "api-token-foreign-host",
+      "command": ["{python}", "scripts/install_ps1_test.py", "--case", "api-token-foreign-host"]
+    },
+    {
+      "name": "token printed in an API error",
+      "file": "scripts/install.ps1",
+      "anchor": "        throw \"the GitHub API answered $($failure.Status) for $uri. Nothing was installed.\"",
+      "replacement": "        throw \"the GitHub API answered $($failure.Status) for $uri with $token. Nothing was installed.\"",
+      "test": "api-token-not-leaked",
+      "command": ["{python}", "scripts/install_ps1_test.py", "--case", "api-token-not-leaked"]
+    },
+    {
+      "name": "downloads from latest/download after resolving a tag",
+      "file": "scripts/install.ps1",
+      "anchor": "    $urlDir = \"$BaseUrl/download/$($release.Tag)\"",
+      "replacement": "    $urlDir = Get-UrlDir",
+      "test": "api-tag-directory",
+      "command": ["{python}", "scripts/install_ps1_test.py", "--case", "api-tag-directory"]
+    }
+  ]
+}

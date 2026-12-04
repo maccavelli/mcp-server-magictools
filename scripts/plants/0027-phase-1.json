@@ -38,8 +38,8 @@
       "file": "scripts/install.ps1",
       "anchor": "    if ($Version) { return $Version }\n    return $Entry.Version",
       "replacement": "    if ($Version) { return $Version }\n    if ($Entry.Version) { return $Entry.Version }\n    return $Entry.Name",
-      "test": "canonical-latest",
-      "command": ["{python}", "scripts/install_ps1_test.py", "--case", "canonical-latest"]
+      "test": "api-rate-limited",
+      "command": ["{python}", "scripts/install_ps1_test.py", "--case", "api-rate-limited"]
     },
     {
       "name": "checksum compare made case-sensitive",

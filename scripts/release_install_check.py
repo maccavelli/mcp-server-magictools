@@ -9,6 +9,11 @@ unpinned, into temporary directories, and checks that each installed file's
 SHA-256 equals the staged SHA256SUMS entry for this platform's exact name. It
 never runs the binaries.
 
+For an install.ps1 that declares -ApiUrl (D11), the gate also serves a GitHub
+release record built from the staged files (immutable, every asset uploaded,
+with its SHA-256 digest) and points the installer at it: the tag is not
+published yet, so the real API would answer 404.
+
 Every run prints `ok <run>` or `FAIL <run>: <why>`, and the gate goes on after
 a failure. It exits 1 when any run failed, 2 when it cannot run, and 0 when
 every run passed.
@@ -31,9 +36,12 @@ from dataclasses import dataclass
 from pathlib import Path
 
 from installer_fixtures import (
+    API_PREFIX,
     PRODUCT,
+    ApiFixture,
     ShellNotFound,
     powershell_argv,
+    release_record,
     serve,
     sha256_file,
 )
@@ -41,6 +49,7 @@ from installer_fixtures import (
 RUN_TIMEOUT_SECONDS = 600
 ANSI = re.compile(r"\x1b\[[0-9;?]*[A-Za-z]")
 VERSION_PATTERN = re.compile(r"^\d+\.\d+\.\d+$")
+DECLARES_API_URL = re.compile(r"\[string\]\$ApiUrl\b")
 
 
 class GateError(Exception):
@@ -95,9 +104,12 @@ def run_ps1(script: Path, shell: str, base_url: str, install_dir: Path, temp_dir
             pinned: str | None) -> subprocess.CompletedProcess[str]:
     argv = powershell_argv(shell, script)
     argv += ["-BaseUrl", base_url, "-InstallDir", str(install_dir)] + (["-Version", pinned] if pinned else [])
+    if DECLARES_API_URL.search(script.read_text(encoding="utf-8")):
+        argv += ["-ApiUrl", base_url + API_PREFIX]
     env = dict(os.environ, NO_COLOR="1", PROCESSOR_ARCHITECTURE="AMD64", TMPDIR=str(temp_dir), TEMP=str(temp_dir),
                TMP=str(temp_dir))
-    env.pop("PROCESSOR_ARCHITEW6432", None)
+    for name in ("PROCESSOR_ARCHITEW6432", "GH_TOKEN", "GITHUB_TOKEN"):
+        env.pop(name, None)
     return subprocess.run(argv, capture_output=True, text=True, env=env, timeout=RUN_TIMEOUT_SECONDS, check=False)
 
 
@@ -149,7 +161,9 @@ def main(argv: list[str]) -> int:
     try:
         root = work / "srv"
         stage_served_tree(release_dir, version, root)
-        with serve(root) as (base_url, _requested):
+        staged = {p.name: sha256_file(p) for p in sorted(release_dir.iterdir()) if p.is_file()}
+        api = ApiFixture(record=release_record(f"v{version}", staged))
+        with serve(root, api) as (base_url, _requested):
             for name, pinned in (("pinned", version), ("latest", None)):
                 run_dir = work / name
                 install_dir = run_dir / "install"

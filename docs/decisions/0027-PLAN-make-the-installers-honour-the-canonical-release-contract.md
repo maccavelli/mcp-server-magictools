@@ -612,3 +612,124 @@ the next patch tag. Its script, tests and plants are exercised on every push by 
 
 Exit: met. No blocker; R20 shown failing on the v1.5.0 assets and passing with the fixed installers, on both hosts
 and under both shells; both plants caught; the job is in `ci.yml`, and `publish` waits for it.
+
+Committed and pushed as `2bc6cb3`. CI passed on it (run `47417356505`); its Linux job's gate-test step printed the
+six `ok` lines and `6 passed, 0 failed`.
+
+### Phase 5, pass 1 (2026-12-04)
+
+**Step 1, RED.**
+
+* `installer_fixtures.py` gains `ApiFixture`, `release_record` and `closed_port_url`. `serve` answers `/api/...`
+  with the fixture record (or a chosen status and headers) and records each `Authorization` header.
+* Every harness case now runs with a fixture API, from a record built from the files it serves. 19 cases are added
+  for D11 and D12:
+  * `legacy-fallback` (R3);
+  * `api-tag-directory` (R19);
+  * `api-not-immutable` and `api-pre-canonical-pin` (R21);
+  * `api-draft` and `api-prerelease` (R22);
+  * `api-tag-missing` (R23);
+  * `api-asset-missing` and `api-asset-not-uploaded` (R24);
+  * `api-digest-mismatch` (R25);
+  * `api-digest-absent` (R26);
+  * `api-rate-limited` and `api-rate-limited-429` (R27);
+  * `api-unreachable` (R28);
+  * `api-server-error` and `api-forbidden` (R29);
+  * `api-token-sent`, `api-github-token-sent`, `api-token-not-leaked` and `api-token-foreign-host` (R30).
+* `canonical-latest` (R2) now expects the release's tag version.
+* The harness passes `-ApiUrl` only to an installer that declares it, so the Phase 3 script fails on what it lacks,
+  not on an unknown parameter.
+
+Against the Phase 3 `install.ps1`, under `pwsh` on the session host:
+
+```text
+FAIL canonical-latest: R2: output lacks 'mcp-server-magictools 9.9.9 installed'
+FAIL legacy-fallback: R3: output lacks 'could not be used'
+FAIL api-tag-directory: R19: the API's latest release was not asked for (requests: ['/latest/download/SHA256SUMS', ...
+FAIL api-not-immutable: R21: exit 0, want a refusal; something was installed; output lacks 'is not immutable'
+FAIL api-pre-canonical-pin: R21: output lacks 'v1.0.3 is not immutable'
+FAIL api-draft / api-prerelease / api-tag-missing / api-asset-missing / api-asset-not-uploaded / api-digest-mismatch:
+     exit 0, want a refusal; ...
+FAIL api-rate-limited / api-rate-limited-429 / api-unreachable: output lacks 'could not be used'
+FAIL api-server-error / api-forbidden: exit 0, want a refusal; ...
+FAIL api-token-sent / api-github-token-sent: the API received no bearer token (Authorization headers: [])
+FAIL api-token-not-leaked: exit 0, want a refusal; ...
+FAIL api-token-foreign-host: the API was never reached, so the foreign-host case proves nothing
+13 passed, 21 failed, 1 skipped (pwsh, install.ps1)
+```
+
+`api-digest-absent` also failed in that run, but for the wrong reason: it rejected any `WARNING`, which the PATH
+notice prints. It now rejects only the fallback warning and the words "GitHub's digest". A second false failure,
+after GREEN, came from the case's temporary directory name containing "digest". That is why the check names the
+phrase, not the word.
+
+**Step 2, GREEN.** `install.ps1` gains:
+
+* `-ApiUrl`, defaulting to `https://api.github.com/repos/maccavelli/mcp-server-magictools`;
+* `Resolve-Release` (D11);
+* `Get-ApiFailure`, which reads the status and `X-RateLimit-Remaining` from Windows PowerShell 5.1's
+  `WebException` and PowerShell 7's `HttpResponseException`;
+* `Write-ApiFallback` (D12);
+* `Test-TokenAllowed`;
+* `Confirm-GitHubDigest`.
+
+Downloads come from `<BaseUrl>/download/<tag>/` once a release is resolved, and the version reported is the tag's.
+MADR Amendment A1 records three details: the exact token host, non-SHA-256 digests, and the omitted `Accept`
+header.
+
+**Step 3, the gate.** `release_install_check.py` serves a record built from the staged files, and passes `-ApiUrl`
+to an `install.ps1` that declares it. Session host results:
+
+* the v1.5.0 assets with this `install.ps1`: `ok` pinned and latest;
+* with v1.5.0's own `install.ps1`: still `FAIL`;
+* `release_install_check_test.py`: 6 passed.
+
+**Step 4, runs.**
+
+* Session host, `pwsh`: 34 passed, 0 failed, 1 skipped (R12).
+* Fleet Windows host (`run-on-host`): `pwsh` 35 passed, `powershell` 35 passed.
+* `release_install_check_test.py` on the fleet Windows host: `pwsh` 3 passed, `powershell` 3 passed.
+* PSScriptAnalyzer: the same four warnings as before. Line 23 is still `BaseUrl`, which a function reads.
+
+**Step 5, plants.** `scripts/plants/0027-phase-5.json`, on the session host and again on the fleet Windows host,
+with the same result:
+
+```text
+CAUGHT immutability check removed: FAIL api-not-immutable: ...
+CAUGHT draft check removed: FAIL api-draft: ...
+CAUGHT prerelease check removed: FAIL api-prerelease: ...
+CAUGHT upload-state check removed: FAIL api-asset-not-uploaded: ...
+CAUGHT digest check removed: FAIL api-digest-mismatch: ...
+CAUGHT fallback on any error: FAIL api-server-error: ...
+CAUGHT fallback on any 403, rate-limited or not: FAIL api-forbidden: ...
+CAUGHT fallback on 404 for a pinned tag: FAIL api-tag-missing: ...
+CAUGHT token sent to any host: FAIL api-token-foreign-host: R30: the token was sent to a host other than api.github.com or 127.0.0.1
+CAUGHT token printed in an API error: FAIL api-token-not-leaked: R30: the API token appears in the output
+CAUGHT downloads from latest/download after resolving a tag: FAIL api-tag-directory: R19: fetched outside /download/v9.9.9/: ['/latest/download/SHA256SUMS', ...
+11/11 plants caught
+```
+
+The Phase 1 plants, re-run on the fleet Windows host against this script, were also all caught: 7/7. The first
+Windows attempt at the Phase 5 plants ran nothing: `run-on-host`'s copy failed on an SSH transport warning, with
+exit 75 and `"ran":false`. The retry ran them.
+
+**Step 6, docs** (`platform-installation.md`):
+
+* the PowerShell installer's release check;
+* the rate limit, the fallback warning, and `GH_TOKEN`/`GITHUB_TOKEN`, sent only to the API or the test address;
+* the refusal messages in "Troubleshooting";
+* the v1.0.3 refusal;
+* both pinned examples moved from `1.0.3` to `1.4.0`.
+
+**Deviations (2026-12-04).**
+
+* There are 11 plants, not the 6 the step names. The extra five cover the draft, prerelease and upload-state
+  checks, the rate-limit header check and the token never being printed.
+* There are four cases beyond the rows' named cases: `legacy-fallback` (R3), `api-rate-limited-429` (R27),
+  `api-forbidden` (R29) and `api-github-token-sent` (R30).
+* The Phase 1 plant "version taken from a canonical name" now targets `api-rate-limited`, the unpinned fallback
+  path. With an API, `canonical-latest` reports the tag, so it no longer passes through `Get-VersionLabel`.
+  `api-rate-limited` also gained the no-file-name check on its final line.
+
+Exit: met. No blocker; R19 and R21 to R30 tested under both shells; every plant caught; the gate passes with API
+resolution.

@@ -360,6 +360,19 @@ recommended, H3 first, then H1":
 
 ## More Information
 
+### Amendment A1 (2026-12-04): details settled while implementing D11 and D12
+
+Recorded from 0027-PLAN Phase 5. None of these changes a decision; each makes one exact.
+
+* **The loopback test address is `127.0.0.1` exactly.** D12's "a loopback test address" is implemented as that
+  one literal host, not every loopback name. So the harness can use `localhost`, which reaches the same fixture
+  server, as the "other host" in R30.
+* **Only a SHA-256 digest is compared.** An asset `digest` that is not `sha256:<64 hex>` is treated as absent (R26):
+  the `SHA256SUMS` check alone applies, as for a missing digest. A future algorithm then neither blocks installs
+  nor is half-checked.
+* **No `Accept` header.** Windows PowerShell 5.1 refuses `Accept` in `Invoke-RestMethod -Headers`, so the request
+  sends only `X-GitHub-Api-Version` (and the token, when allowed). GitHub answers JSON by default.
+
 ### Hardening assessment
 
 Beyond D1 to D9, the installers and their release path were read for further weaknesses. Each finding below says

@@ -2,11 +2,16 @@
 """Offline tests for scripts/install.ps1.
 
 docs/decisions/0027-MADR-make-the-installers-honour-the-canonical-release-contract.md
-(D6). Each case serves a fixture release from a temporary directory on
-127.0.0.1, runs the installer once with PowerShell, and checks its exit
-status, what it installed and what it printed. The fixture binary is a tiny Go
-program that writes a marker file when run; every case checks the installer
-never ran it.
+(D6, D11, D12). Each case serves a fixture release from a temporary directory
+on 127.0.0.1, with a fixture GitHub release API beside it, runs the installer
+once with PowerShell, and checks its exit status, what it installed, what it
+printed, what it fetched and which Authorization headers the API received.
+The fixture binary is a tiny Go program that writes a marker file when run;
+every case checks the installer never ran it.
+
+The API is passed with -ApiUrl only to an installer that declares that
+parameter, so the cases can be run against an installer from before the API
+step (they then fail on what is missing, not on an unknown parameter).
 
 Every case prints one line, `ok <case>`, `FAIL <case>: <why>` or
 `SKIP <case>: <why>`, and the run goes on after a failure. It exits 1 when any
@@ -26,27 +31,38 @@ import subprocess
 import sys
 import tempfile
 import time
-from collections.abc import Callable
+from collections.abc import Callable, Iterator
+from contextlib import contextmanager
 from dataclasses import dataclass, field
 from pathlib import Path
+from typing import Any
 
 from installer_fixtures import (
+    API_PREFIX,
     PRODUCT,
+    ApiFixture,
     ShellNotFound,
+    closed_port_url,
     powershell_argv,
+    release_record,
     serve,
     sha256_hex,
 )
 
 VERSION = "9.9.9"
+TAG = f"v{VERSION}"
 CANONICAL = f"{PRODUCT}-windows-amd64.exe"
 LEGACY = f"{PRODUCT}-windows-amd64-{VERSION}.exe"
 TARGET = f"{PRODUCT}.exe"
 PREEXISTING = b"PREEXISTING\n"
 WRONG_HASH = "0" * 64
+TOKEN = "fixture-token-must-not-be-printed"
 RUN_TIMEOUT_SECONDS = 180
 ANSI = re.compile(r"\x1b\[[0-9;?]*[A-Za-z]")
+DECLARES_API_URL = re.compile(r"\[string\]\$ApiUrl\b")
 ON_WINDOWS = os.name == "nt"
+TOKEN_VARIABLES = ("GH_TOKEN", "GITHUB_TOKEN")
+FALLBACK_WARNING = "could not be used"
 
 MARKER_PROGRAM = """package main
 
@@ -93,14 +109,22 @@ class Release:
     manifest: list[tuple[str, str]]
     include_binary: bool = True
 
-    def write(self, root: Path) -> None:
-        for rel in (root / "download" / f"v{VERSION}", root / "latest" / "download"):
+    def write(self, root: Path) -> dict[str, str]:
+        """Write the release under root; return its assets as name -> SHA-256 hex."""
+        text = "".join(f"{digest}  {name}\n" for digest, name in self.manifest).encode("ascii")
+        for rel in (root / "download" / TAG, root / "latest" / "download"):
             rel.mkdir(parents=True, exist_ok=True)
             if self.include_binary:
                 (rel / CANONICAL).write_bytes(self.binary)
-            text = "".join(f"{digest}  {name}\n" for digest, name in self.manifest)
-            (rel / "SHA256SUMS").write_bytes(text.encode("ascii"))
+            (rel / "SHA256SUMS").write_bytes(text)
+        assets = {"SHA256SUMS": sha256_hex(text)}
+        if self.include_binary:
+            assets[CANONICAL] = sha256_hex(self.binary)
+        return assets
 
+
+def asset(record: dict[str, Any], name: str) -> dict[str, Any]:
+    return next(a for a in record["assets"] if a["name"] == name)
 
 
 # --------------------------------------------------------------------------- running
@@ -114,6 +138,7 @@ class Run:
     temp_dir: Path
     marker: Path
     requested: list[str]
+    authorizations: list[str]
 
     def target_bytes(self) -> bytes | None:
         path = self.install_dir / TARGET
@@ -131,25 +156,35 @@ def shell_argv(shell: str, installer: Path) -> list[str]:
         raise HarnessError(str(exc)) from exc
 
 
-def run_installer(shell: str, installer: Path, case_dir: Path, base_url: str | None, requested: list[str],
-                  args: list[str], env_extra: dict[str, str], use_install_dir: bool = True) -> Run:
+@dataclass
+class Served:
+    base_url: str
+    api_url: str
+    requested: list[str]
+    api: ApiFixture
+
+
+def run_installer(shell: str, installer: Path, case_dir: Path, served: Served, args: list[str],
+                  env_extra: dict[str, str], use_install_dir: bool = True) -> Run:
     install_dir = case_dir / "install"
     temp_dir = case_dir / "tmp"
     temp_dir.mkdir(exist_ok=True)
     marker = case_dir / "executed.marker"
-    argv = shell_argv(shell, installer)
-    if base_url is not None:
-        argv += ["-BaseUrl", base_url]
+    argv = shell_argv(shell, installer) + ["-BaseUrl", served.base_url]
+    if DECLARES_API_URL.search(installer.read_text(encoding="utf-8")):
+        argv += ["-ApiUrl", served.api_url]
     if use_install_dir:
         argv += ["-InstallDir", str(install_dir)]
     argv += args
     env = dict(os.environ, NO_COLOR="1", PROCESSOR_ARCHITECTURE="AMD64", LOCALAPPDATA=str(case_dir / "localappdata"),
                TMPDIR=str(temp_dir), TEMP=str(temp_dir), TMP=str(temp_dir), MT_FIXTURE_MARKER=str(marker))
-    env.pop("PROCESSOR_ARCHITEW6432", None)
+    for name in ("PROCESSOR_ARCHITEW6432", *TOKEN_VARIABLES):
+        env.pop(name, None)
     env.update(env_extra)
     proc = subprocess.run(argv, capture_output=True, text=True, env=env, timeout=RUN_TIMEOUT_SECONDS, check=False)
     output = ANSI.sub("", proc.stdout + proc.stderr)
-    return Run(proc.returncode, output, install_dir, temp_dir, marker, list(requested))
+    return Run(proc.returncode, output, install_dir, temp_dir, marker, list(served.requested),
+               list(served.api.authorizations))
 
 
 # --------------------------------------------------------------------------- cases
@@ -167,15 +202,38 @@ class Case:
     installs: bool | None = None
     preexisting: bool = False
     expect_text: list[str] = field(default_factory=list)
+    reject_text: list[str] = field(default_factory=list)
     final_must_not_contain: list[str] = field(default_factory=list)
     include_binary: bool = True
     env: dict[str, str] = field(default_factory=dict)
     windows_only: bool = False
+    api_record: Callable[[dict[str, Any]], None] | None = None
+    api_status: int = 200
+    api_headers: dict[str, str] = field(default_factory=dict)
+    api_target: str = "fixture"  # fixture | unreachable | localhost
+    extra: Callable[[Run], list[str]] | None = None
     custom: Callable[[Case, str, Path, Path, bytes], list[str]] | None = None
 
 
+@contextmanager
+def serve_case(case: Case, root: Path, assets: dict[str, str]) -> Iterator[Served]:
+    """Serve the release under root with the case's fixture API."""
+    record = release_record(TAG, assets)
+    if case.api_record:
+        case.api_record(record)
+    api = ApiFixture(record=record, status=case.api_status, headers=dict(case.api_headers))
+    with serve(root, api) as (base, requested):
+        if case.api_target == "unreachable":
+            api_url = closed_port_url()
+        elif case.api_target == "localhost":
+            api_url = base.replace("127.0.0.1", "localhost") + API_PREFIX
+        else:
+            api_url = base + API_PREFIX
+        yield Served(base, api_url, requested, api)
+
+
 def check_common(case: Case, run: Run, binary: bytes) -> list[str]:
-    """Checks every ordinary case shares; returns the problems found."""
+    """Checks every case shares; returns the problems found."""
     problems: list[str] = []
     if case.succeeds and run.exit_code != 0:
         problems.append(f"exit {run.exit_code}, want 0")
@@ -191,52 +249,62 @@ def check_common(case: Case, run: Run, binary: bytes) -> list[str]:
     for text in case.expect_text:
         if text not in run.output:
             problems.append(f"output lacks {text!r}")
+    for text in case.reject_text:
+        if text in run.output:
+            problems.append(f"output contains {text!r}")
     final = run.final_line()
     for text in case.final_must_not_contain:
         if text in final:
             problems.append(f"final line {final!r} contains {text!r}")
     if re.search(r"(?i)configure|service install", run.output):
         problems.append("output mentions configure or service install; the installer only places the binary")
+    if TOKEN in run.output:
+        problems.append("the API token appears in the output")
     if run.marker.exists():
         problems.append("the installer executed the binary it installs")
     leftovers = sorted(p.name for p in run.temp_dir.glob("magictools-install-*"))
     if leftovers:
         problems.append(f"temporary directories left behind: {leftovers}")
+    if case.extra:
+        problems += case.extra(run)
     return problems
+
+
+def with_output(problems: list[str], run: Run) -> list[str]:
+    return problems + ([f"output was:\n{indent(run.output)}"] if problems else [])
 
 
 def run_ordinary(case: Case, shell: str, installer: Path, case_dir: Path, binary: bytes) -> list[str]:
     root = case_dir / "srv"
     manifest = case.manifest(sha256_hex(binary)) if case.manifest else []
-    Release(binary, manifest, case.include_binary).write(root)
+    assets = Release(binary, manifest, case.include_binary).write(root)
     if case.preexisting:
         (case_dir / "install").mkdir(parents=True, exist_ok=True)
         (case_dir / "install" / TARGET).write_bytes(PREEXISTING)
-    with serve(root) as (base, requested):
-        run = run_installer(shell, installer, case_dir, base, requested, case.args, case.env)
-    problems = check_common(case, run, binary)
-    return problems + ([f"output was:\n{indent(run.output)}"] if problems else [])
+    with serve_case(case, root, assets) as served:
+        run = run_installer(shell, installer, case_dir, served, case.args, case.env)
+    return with_output(check_common(case, run, binary), run)
 
 
 def run_reinstall(case: Case, shell: str, installer: Path, case_dir: Path, binary: bytes) -> list[str]:
     root = case_dir / "srv"
-    Release(binary, [(sha256_hex(binary), CANONICAL)]).write(root)
-    with serve(root) as (base, requested):
-        first = run_installer(shell, installer, case_dir, base, requested, ["-Version", VERSION], {})
-        second = run_installer(shell, installer, case_dir, base, requested, ["-Version", VERSION], {})
+    assets = Release(binary, [(sha256_hex(binary), CANONICAL)]).write(root)
+    with serve_case(case, root, assets) as served:
+        first = run_installer(shell, installer, case_dir, served, ["-Version", VERSION], {})
+        second = run_installer(shell, installer, case_dir, served, ["-Version", VERSION], {})
     problems = [f"first install: {p}" for p in check_common(case, first, binary)]
     problems += [f"reinstall: {p}" for p in check_common(case, second, binary)]
     prev = second.install_dir / f"{TARGET}.prev"
     if not prev.exists() or prev.read_bytes() != binary:
         problems.append("the reinstall kept no .prev copy of the previous binary")
-    return problems + ([f"reinstall output was:\n{indent(second.output)}"] if problems else [])
+    return with_output(problems, second)
 
 
 def run_whatif(case: Case, shell: str, installer: Path, case_dir: Path, binary: bytes) -> list[str]:
     root = case_dir / "srv"
-    Release(binary, [(sha256_hex(binary), CANONICAL)]).write(root)
-    with serve(root) as (base, requested):
-        run = run_installer(shell, installer, case_dir, base, requested, ["-WhatIf"], {}, use_install_dir=False)
+    assets = Release(binary, [(sha256_hex(binary), CANONICAL)]).write(root)
+    with serve_case(case, root, assets) as served:
+        run = run_installer(shell, installer, case_dir, served, ["-WhatIf"], {}, use_install_dir=False)
     problems = check_common(case, run, binary)
     if run.requested:
         problems.append(f"-WhatIf fetched {run.requested}")
@@ -244,13 +312,13 @@ def run_whatif(case: Case, shell: str, installer: Path, case_dir: Path, binary: 
         problems.append("output does not name the default Programs\\magictools directory")
     if (case_dir / "localappdata").exists():
         problems.append("-WhatIf created the installation directory")
-    return problems + ([f"output was:\n{indent(run.output)}"] if problems else [])
+    return with_output(problems, run)
 
 
 def run_prev_running(case: Case, shell: str, installer: Path, case_dir: Path, binary: bytes) -> list[str]:
     """R12: the previous binary, kept as .prev, is still running (Windows only)."""
     root = case_dir / "srv"
-    Release(binary, [(sha256_hex(binary), CANONICAL)]).write(root)
+    assets = Release(binary, [(sha256_hex(binary), CANONICAL)]).write(root)
     install_dir = case_dir / "install"
     install_dir.mkdir(parents=True)
     (install_dir / TARGET).write_bytes(PREEXISTING)
@@ -264,17 +332,19 @@ def run_prev_running(case: Case, shell: str, installer: Path, case_dir: Path, bi
         time.sleep(1.0)
         if child.poll() is not None:
             return [f"the stand-in for the running binary exited early ({child.returncode})"]
-        with serve(root) as (base, requested):
-            run = run_installer(shell, installer, case_dir, base, requested, ["-Version", VERSION], {})
+        with serve_case(case, root, assets) as served:
+            run = run_installer(shell, installer, case_dir, served, ["-Version", VERSION], {})
     finally:
         child.kill()
         child.wait(timeout=30)
-    problems = check_common(case, run, binary)
-    return problems + ([f"output was:\n{indent(run.output)}"] if problems else [])
+    return with_output(check_common(case, run, binary), run)
 
 
 def indent(text: str) -> str:
     return "\n".join("       " + line for line in text.strip().splitlines()[-25:])
+
+
+# --------------------------------------------------------------------------- case table
 
 
 def good(digest: str) -> list[tuple[str, str]]:
@@ -282,35 +352,141 @@ def good(digest: str) -> list[tuple[str, str]]:
     return [(digest, CANONICAL)]
 
 
+def set_field(key: str, value: object) -> Callable[[dict[str, Any]], None]:
+    def mutate(record: dict[str, Any]) -> None:
+        record[key] = value
+    return mutate
+
+
+def drop_asset(name: str) -> Callable[[dict[str, Any]], None]:
+    def mutate(record: dict[str, Any]) -> None:
+        record["assets"] = [a for a in record["assets"] if a["name"] != name]
+    return mutate
+
+
+def set_asset(name: str, key: str, value: object) -> Callable[[dict[str, Any]], None]:
+    def mutate(record: dict[str, Any]) -> None:
+        if value is None:
+            asset(record, name).pop(key, None)
+        else:
+            asset(record, name)[key] = value
+    return mutate
+
+
+def pre_canonical(record: dict[str, Any]) -> None:
+    """A v1.0.3-shaped record: not immutable (MADR F12)."""
+    record["tag_name"] = "v1.0.3"
+    record["immutable"] = False
+
+
+def fetched_from_tag_directory(run: Run) -> list[str]:
+    """R19: both files come from the checked tag's directory, none from latest/download/."""
+    problems = []
+    if f"{API_PREFIX}/releases/latest" not in run.requested:
+        problems.append(f"the API's latest release was not asked for (requests: {run.requested})")
+    files = [p for p in run.requested if not p.startswith(API_PREFIX + "/")]
+    if not files:
+        problems.append("no release file was fetched")
+    stray = [p for p in files if not p.startswith(f"/download/{TAG}/")]
+    if stray:
+        problems.append(f"fetched outside /download/{TAG}/: {stray}")
+    return problems
+
+
+def fetched_latest_after_fallback(run: Run) -> list[str]:
+    files = [p for p in run.requested if not p.startswith(API_PREFIX + "/")]
+    if not any(p.startswith("/latest/download/") for p in files):
+        return [f"the fallback did not fetch from latest/download/ (requests: {run.requested})"]
+    return []
+
+
+def token_sent(run: Run) -> list[str]:
+    if f"Bearer {TOKEN}" not in run.authorizations:
+        return [f"the API received no bearer token (Authorization headers: {run.authorizations!r})"]
+    return []
+
+
+def token_not_sent(run: Run) -> list[str]:
+    if not run.authorizations:
+        return ["the API was never reached, so the foreign-host case proves nothing"]
+    if any(run.authorizations):
+        return ["the token was sent to a host other than api.github.com or 127.0.0.1"]
+    return []
+
+
+RATE_LIMITED = {"X-RateLimit-Remaining": "0", "X-RateLimit-Limit": "60"}
+
+
 def build_cases() -> list[Case]:
+    pinned = ["-Version", VERSION]
     return [
-        Case("canonical-pinned", "R1", good, ["-Version", VERSION], installs=True,
+        Case("canonical-pinned", "R1", good, pinned, installs=True, expect_text=[f"{PRODUCT} {VERSION} installed"]),
+        Case("canonical-latest", "R2", good, installs=True, final_must_not_contain=["windows-amd64"],
              expect_text=[f"{PRODUCT} {VERSION} installed"]),
-        Case("canonical-latest", "R2", good, installs=True,
-             final_must_not_contain=["windows-amd64"], expect_text=["--version"]),
-        Case("legacy-pinned", "R3", lambda h: [(h, LEGACY)], ["-Version", VERSION], installs=True,
+        Case("legacy-pinned", "R3", lambda h: [(h, LEGACY)], pinned, installs=True,
              expect_text=[f"{PRODUCT} {VERSION} installed"]),
-        Case("both-forms", "R4", lambda h: [(h, CANONICAL), (h, LEGACY)], ["-Version", VERSION],
+        Case("legacy-fallback", "R3", lambda h: [(h, LEGACY)], pinned, installs=True, api_status=403,
+             api_headers=RATE_LIMITED, expect_text=[f"{PRODUCT} {VERSION} installed", FALLBACK_WARNING]),
+        Case("both-forms", "R4", lambda h: [(h, CANONICAL), (h, LEGACY)], pinned, succeeds=False, installs=False,
+             preexisting=True, expect_text=["ambiguous SHA256SUMS"]),
+        Case("duplicate-canonical", "R5", lambda h: [(h, CANONICAL), (WRONG_HASH, CANONICAL)], pinned,
              succeeds=False, installs=False, preexisting=True, expect_text=["ambiguous SHA256SUMS"]),
-        Case("duplicate-canonical", "R5", lambda h: [(h, CANONICAL), (WRONG_HASH, CANONICAL)], ["-Version", VERSION],
-             succeeds=False, installs=False, preexisting=True, expect_text=["ambiguous SHA256SUMS"]),
-        Case("decoy-only", "R6", lambda h: [(h, "x" + LEGACY)], ["-Version", VERSION], succeeds=False,
-             installs=False, expect_text=[f"no checksum entry for {CANONICAL}"]),
-        Case("no-entry", "R7", lambda h: [], ["-Version", VERSION], succeeds=False, installs=False,
+        Case("decoy-only", "R6", lambda h: [(h, "x" + LEGACY)], pinned, succeeds=False, installs=False,
              expect_text=[f"no checksum entry for {CANONICAL}"]),
-        Case("malformed-hash", "R8", lambda h: [("deadbeef", CANONICAL)], ["-Version", VERSION], succeeds=False,
-             installs=False, expect_text=[f"malformed SHA256SUMS entry for {CANONICAL}"]),
-        Case("mismatch", "R9", lambda h: [(WRONG_HASH, CANONICAL)], ["-Version", VERSION], succeeds=False,
-             installs=False, preexisting=True, expect_text=["checksum mismatch"]),
-        Case("uppercase-hash", "R10", lambda h: [(h.upper(), CANONICAL)], ["-Version", VERSION], installs=True),
+        Case("no-entry", "R7", lambda h: [], pinned, succeeds=False, installs=False,
+             expect_text=[f"no checksum entry for {CANONICAL}"]),
+        Case("malformed-hash", "R8", lambda h: [("deadbeef", CANONICAL)], pinned, succeeds=False, installs=False,
+             expect_text=[f"malformed SHA256SUMS entry for {CANONICAL}"]),
+        Case("mismatch", "R9", lambda h: [(WRONG_HASH, CANONICAL)], pinned, succeeds=False, installs=False,
+             preexisting=True, expect_text=["checksum mismatch"]),
+        Case("uppercase-hash", "R10", lambda h: [(h.upper(), CANONICAL)], pinned, installs=True),
         Case("reinstall", "R11", installs=True, custom=run_reinstall),
         Case("prev-running", "R12", succeeds=False, installs=False, preexisting=True,
              expect_text=["still running", "service stop", "update"], windows_only=True, custom=run_prev_running),
         Case("whatif", "R13", installs=None, custom=run_whatif),
-        Case("download-missing", "R14", good, ["-Version", VERSION], succeeds=False, installs=False,
-             include_binary=False),
-        Case("arm64-refused", "R15", good, ["-Version", VERSION], succeeds=False, installs=False,
+        Case("download-missing", "R14", good, pinned, succeeds=False, installs=False, include_binary=False),
+        Case("arm64-refused", "R15", good, pinned, succeeds=False, installs=False,
              env={"PROCESSOR_ARCHITECTURE": "ARM64"}, expect_text=["windows/arm64 is not a published target"]),
+        # D11 and D12: the release API.
+        Case("api-tag-directory", "R19", good, installs=True, extra=fetched_from_tag_directory),
+        Case("api-not-immutable", "R21", good, pinned, succeeds=False, installs=False,
+             api_record=set_field("immutable", False), expect_text=["is not immutable"]),
+        Case("api-pre-canonical-pin", "R21", lambda h: [(h, f"{PRODUCT}-windows-amd64-1.0.3.exe")],
+             ["-Version", "1.0.3"], succeeds=False, installs=False, api_record=pre_canonical,
+             expect_text=["v1.0.3 is not immutable"]),
+        Case("api-draft", "R22", good, pinned, succeeds=False, installs=False, api_record=set_field("draft", True),
+             expect_text=["is a draft"]),
+        Case("api-prerelease", "R22", good, pinned, succeeds=False, installs=False,
+             api_record=set_field("prerelease", True), expect_text=["is a prerelease"]),
+        Case("api-tag-missing", "R23", good, pinned, succeeds=False, installs=False, api_status=404,
+             expect_text=[f"no release {TAG}"]),
+        Case("api-asset-missing", "R24", good, pinned, succeeds=False, installs=False,
+             api_record=drop_asset(CANONICAL), expect_text=[f"has no asset {CANONICAL}"]),
+        Case("api-asset-not-uploaded", "R24", good, pinned, succeeds=False, installs=False,
+             api_record=set_asset("SHA256SUMS", "state", "starter"), expect_text=["is not fully uploaded"]),
+        Case("api-digest-mismatch", "R25", good, pinned, succeeds=False, installs=False, preexisting=True,
+             api_record=set_asset(CANONICAL, "digest", f"sha256:{WRONG_HASH}"),
+             expect_text=["does not match GitHub's digest"]),
+        Case("api-digest-absent", "R26", good, pinned, installs=True, api_record=set_asset(CANONICAL, "digest", None),
+             expect_text=[f"{PRODUCT} {VERSION} installed"], reject_text=[FALLBACK_WARNING, "GitHub's digest"]),
+        Case("api-rate-limited", "R27", good, installs=True, api_status=403, api_headers=RATE_LIMITED,
+             expect_text=[FALLBACK_WARNING, "SHA256SUMS check still applies", "the latest release"],
+             final_must_not_contain=["windows-amd64"], extra=fetched_latest_after_fallback),
+        Case("api-rate-limited-429", "R27", good, pinned, installs=True, api_status=429, api_headers=RATE_LIMITED,
+             expect_text=[FALLBACK_WARNING, f"{PRODUCT} {VERSION} installed"]),
+        Case("api-unreachable", "R28", good, pinned, installs=True, api_target="unreachable",
+             expect_text=[FALLBACK_WARNING, f"{PRODUCT} {VERSION} installed"]),
+        Case("api-server-error", "R29", good, pinned, succeeds=False, installs=False, api_status=500,
+             expect_text=["the GitHub API answered 500"]),
+        Case("api-forbidden", "R29", good, pinned, succeeds=False, installs=False, api_status=403,
+             api_headers={"X-RateLimit-Remaining": "42"}, expect_text=["the GitHub API answered 403"]),
+        Case("api-token-sent", "R30", good, pinned, installs=True, env={"GH_TOKEN": TOKEN}, extra=token_sent),
+        Case("api-github-token-sent", "R30", good, pinned, installs=True, env={"GITHUB_TOKEN": TOKEN},
+             extra=token_sent),
+        Case("api-token-not-leaked", "R30", good, pinned, succeeds=False, installs=False, api_status=500,
+             env={"GH_TOKEN": TOKEN}, extra=token_sent),
+        Case("api-token-foreign-host", "R30", good, pinned, installs=True, api_target="localhost",
+             env={"GH_TOKEN": TOKEN}, extra=token_not_sent),
     ]
 
 
