@@ -1,6 +1,6 @@
 ---
-status: in-progress
-date: 2026-12-04
+status: implemented
+date: 2026-12-05
 associated-madr: "0026-MADR-run-the-windows-service-as-the-logged-in-user.md"
 ---
 
@@ -1035,3 +1035,20 @@ empty. `go test -count=1 ./internal/handler ./internal/testsafety`: both `ok`, w
 this PLAN's code. CI does not lint for Windows, so they do not fail CI; they are a follow-up, not fixed here.
 
 Exit: met. The four findings are gone from every target CI lints, and nothing else changed behaviour.
+
+### Phase 6, pass 1: owner acceptance (2026-12-05)
+
+The owner ran A0 to A5 on Windows, as a standard user, and reported on 2026-12-05 that all six passed:
+
+* A0: `service install` completed with no UAC prompt; `service status --json` showed `registration: true` and a
+  verified identity.
+* A1: after logoff and logon, the service was running without any command.
+* A2: an MCP client using `proxy` reached the service over the named pipe.
+* A3: after a logoff, the next logon started the service and the datastore opened.
+* A4: `update` (or a forced reinstall) and `service uninstall` completed with no UAC prompt, and no window stayed
+  open at logon.
+* A5: after `serve` was ended from Task Manager, the service restarted within about a minute; after `service stop` it
+  stayed stopped through that minute and through a logon.
+
+Every exit criterion is met. This PLAN is `implemented`. The 13 Windows lint findings recorded under Phase 5b, pass 1
+remain a follow-up outside this PLAN.
