@@ -23,7 +23,7 @@ func AcquireLock(path string) error {
 	lockPath := filepath.Join(path, "LOCK.magic")
 
 	// Open exclusively preventing concurrent reads via Windows filesystem bounds natively
-	f, err := os.OpenFile(lockPath, os.O_CREATE|os.O_RDWR, 0666)
+	f, err := os.OpenFile(filepath.Clean(lockPath), os.O_CREATE|os.O_RDWR, 0o600) //nolint:gosec // lock path is under controlled database directory
 	if err != nil {
 		return fmt.Errorf("database is locked by another instance (open error): %w", err)
 	}
@@ -32,7 +32,7 @@ func AcquireLock(path string) error {
 	var overlapped windows.Overlapped
 	err = windows.LockFileEx(h, windows.LOCKFILE_EXCLUSIVE_LOCK|windows.LOCKFILE_FAIL_IMMEDIATELY, 0, 1, 0, &overlapped)
 	if err != nil {
-		f.Close()
+		closeFileOrWarn(f, "lock")
 		return fmt.Errorf("database is locked by another instance: %w", err)
 	}
 
@@ -50,26 +50,32 @@ func releaseOSLock(f *os.File) error {
 // A lock this process acquires during the probe is released. A probe that
 // cannot be made is treated as held, so the caller does not signal.
 func storeLockHeld(path string) bool {
-	f, err := os.Open(filepath.Join(path, "LOCK.magic"))
+	f, err := os.Open(filepath.Join(path, "LOCK.magic")) //nolint:gosec // lock path is under the store directory
 	if err != nil {
 		return !os.IsNotExist(err)
 	}
-	defer f.Close()
+	defer closeFileOrWarn(f, "lock-probe")
 	h := windows.Handle(f.Fd())
 	var overlapped windows.Overlapped
 	err = windows.LockFileEx(h, windows.LOCKFILE_EXCLUSIVE_LOCK|windows.LOCKFILE_FAIL_IMMEDIATELY, 0, 1, 0, &overlapped)
 	if err != nil {
 		return true
 	}
-	_ = windows.UnlockFileEx(h, 0, 1, 0, &overlapped)
+	if err := windows.UnlockFileEx(h, 0, 1, 0, &overlapped); err != nil {
+		slog.Warn("failed to release lock probe", "error", err)
+		return true
+	}
 	return false
 }
 
 func cleanupStaleProcess(path string) error {
 	pidFile := filepath.Join(path, "server.pid")
-	data, err := os.ReadFile(pidFile) //nolint:gosec // pid path is under the store directory
+	data, err := os.ReadFile(filepath.Clean(pidFile)) //nolint:gosec // pid path is under controlled database directory
 	if err != nil {
-		return nil
+		if os.IsNotExist(err) {
+			return nil
+		}
+		return err
 	}
 
 	rec, ok := parsePIDFile(data)

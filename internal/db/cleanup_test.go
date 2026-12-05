@@ -11,10 +11,11 @@ import (
 	"time"
 )
 
-// windowsNeverAPID is used only on Windows. cleanupStaleProcess there runs taskkill /F on the recorded pid with no
-// liveness test (cleanup_windows.go), so a pid taken from a reaped child could, if Windows reused it in the gap, end a
-// stranger; Windows hands out pids that are multiples of four (an implementation detail, not a documented guarantee),
-// so this number is not one and taskkill fails on it.
+// windowsNeverAPID is used only on Windows. cleanupStaleProcess there ends the recorded pid only after it finds the
+// pid running and its executable equal to this binary's (cleanup_windows.go, 0016), so a pid taken from an exited child
+// could, if Windows reused it in the gap, reach a stranger only if that stranger ran this binary. A number that is never
+// a pid avoids the question: Windows hands out pids that are multiples of four (an implementation detail, not a
+// documented guarantee), and this number is not one, so the cleanup finds no process at it.
 const windowsNeverAPID = 999999
 
 // deadPID returns a pid that is provably dead and was this test's own: it starts a child that exits at once, waits for
@@ -94,6 +95,23 @@ func TestCleanupStaleProcess(t *testing.T) {
 	}
 	if _, err := os.Stat(pidFile); !os.IsNotExist(err) {
 		t.Fatal("pid file of a foreign executable was left in place")
+	}
+}
+
+// TestCleanupUnreadablePIDFileReported pins 0029 R8: a server.pid that exists but cannot be read is reported as an
+// error, as on Unix, and is left in place. A directory stands in for the unreadable file. Nothing is signalled.
+func TestCleanupUnreadablePIDFileReported(t *testing.T) {
+	tmpDir := t.TempDir()
+	pidFile := filepath.Join(tmpDir, "server.pid")
+	if err := os.Mkdir(pidFile, 0o700); err != nil {
+		t.Fatal(err)
+	}
+
+	if err := cleanupStaleProcess(tmpDir); err == nil {
+		t.Fatal("cleanupStaleProcess returned nil for a server.pid that cannot be read")
+	}
+	if info, err := os.Stat(pidFile); err != nil || !info.IsDir() {
+		t.Fatalf("the unreadable server.pid was not left in place: %v", err)
 	}
 }
 

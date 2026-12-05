@@ -72,6 +72,8 @@ This tree holds three kinds of document:
 | 0027 | PLAN | [0027-PLAN-make-the-installers-honour-the-canonical-release-contract.md](decisions/0027-PLAN-make-the-installers-honour-the-canonical-release-contract.md) | implemented |
 | 0028 | MADR | [0028-MADR-signal-the-pid-before-its-group-so-a-reaped-target-is-not-an-error.md](decisions/0028-MADR-signal-the-pid-before-its-group-so-a-reaped-target-is-not-an-error.md) | accepted |
 | 0028 | PLAN | [0028-PLAN-signal-the-pid-before-its-group-so-a-reaped-target-is-not-an-error.md](decisions/0028-PLAN-signal-the-pid-before-its-group-so-a-reaped-target-is-not-an-error.md) | implemented |
+| 0029 | MADR | [0029-MADR-clear-the-windows-only-lint-findings-and-lint-every-release-target.md](decisions/0029-MADR-clear-the-windows-only-lint-findings-and-lint-every-release-target.md) | accepted |
+| 0029 | PLAN | [0029-PLAN-clear-the-windows-only-lint-findings-and-lint-every-release-target.md](decisions/0029-PLAN-clear-the-windows-only-lint-findings-and-lint-every-release-target.md) | in-progress |
 
 ## I want to…
 

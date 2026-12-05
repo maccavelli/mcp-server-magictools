@@ -1,0 +1,29 @@
+{
+  "record": "docs/decisions/0029-PLAN-clear-the-windows-only-lint-findings-and-lint-every-release-target.md, Phase 1. Windows only: both broken files build only for Windows.",
+  "cases": [
+    {
+      "name": "pid-file read error swallowed again",
+      "edits": [
+        {
+          "file": "internal/db/cleanup_windows.go",
+          "anchor": "\tif err != nil {\n\t\tif os.IsNotExist(err) {\n\t\t\treturn nil\n\t\t}\n\t\treturn err\n\t}\n",
+          "replacement": "\tif err != nil {\n\t\treturn nil\n\t}\n"
+        }
+      ],
+      "test": "TestCleanupUnreadablePIDFileReported",
+      "package": "./internal/db"
+    },
+    {
+      "name": "console set error dropped",
+      "edits": [
+        {
+          "file": "internal/ui/init_windows.go",
+          "anchor": "\t\t\terrs = append(errs, fmt.Errorf(\"set console mode on handle %d: %w\", h, err))\n",
+          "replacement": "\t\t\t_ = fmt.Errorf(\"set console mode on handle %d: %w\", h, err)\n"
+        }
+      ],
+      "test": "TestEnableVirtualTerminalHandles",
+      "package": "./internal/ui"
+    }
+  ]
+}
