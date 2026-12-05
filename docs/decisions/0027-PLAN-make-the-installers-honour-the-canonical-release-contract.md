@@ -756,3 +756,27 @@ sent its kill. It belongs to that package's own record.
 
 *Update (2026-12-04):* the cause was a race in `signalGroupAndPID`, not slow timing. It is fixed under
 [0028-PLAN-signal-the-pid-before-its-group-so-a-reaped-target-is-not-an-error.md](0028-PLAN-signal-the-pid-before-its-group-so-a-reaped-target-is-not-an-error.md).
+
+### Phase 6, pass 1: the v1.5.1 tag run (2026-12-05)
+
+The owner pushed `v1.5.1` at `1b64528` (the 0027 work plus
+0028-PLAN-signal-the-pid-before-its-group-so-a-reaped-target-is-not-an-error.md). Run 47456100571 concluded
+`success`; every job passed:
+
+| Job | Result | Started | Completed |
+| :--- | :--- | :--- | :--- |
+| Go (linux, darwin, windows) | success | | |
+| Smoke (darwin/arm64, windows/amd64) | success | | |
+| Publish Release assets (stages the files as an artifact; publishes nothing) | success | 00:45:18Z | 00:45:29Z |
+| Installer check (linux install.sh) | success | 00:45:32Z | 00:45:51Z |
+| Installer check (windows install.ps1 pwsh) | success | 00:45:32Z | 00:45:52Z |
+| Installer check (windows install.ps1 powershell) | success | 00:45:31Z | 00:45:54Z |
+| Publish self-update release / publish | success | 00:45:56Z | 00:46:20Z |
+
+**R31 decided and observed:** the publish job started after all three installer checks had passed. The release is
+published, not a draft or prerelease, and the release API reports `immutable: true`. Its assets are `install.ps1`,
+`install.sh`, `mcp-server-magictools-darwin-arm64`, `mcp-server-magictools-linux-amd64`,
+`mcp-server-magictools-windows-amd64.exe` and `SHA256SUMS`.
+
+Still open: the owner's acceptance on Windows (the issue #1 one-liner, `-Version 1.4.0`, `-Version 1.0.3`) and closing
+issue #1. This PLAN stays `in-progress` until those are recorded.
