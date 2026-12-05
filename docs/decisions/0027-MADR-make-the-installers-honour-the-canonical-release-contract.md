@@ -373,6 +373,50 @@ Recorded from 0027-PLAN Phase 5. None of these changes a decision; each makes on
 * **No `Accept` header.** Windows PowerShell 5.1 refuses `Accept` in `Invoke-RestMethod -Headers`, so the request
   sends only `X-GitHub-Api-Version` (and the token, when allowed). GitHub answers JSON by default.
 
+### Amendment A2 (2026-12-05): the one-liner runs the installer through `Invoke-Expression`
+
+Found in 0027-PLAN Phase 6, the owner's acceptance of v1.5.1. This adds a decision (D13) and four rows (R32 to R35).
+
+**Facts.**
+
+* **F13.** The issue #1 one-liner (`irm …/install.ps1 | iex`) failed on v1.5.1 with
+  `Invoke-Expression: The variable '$PSCmdlet' cannot be retrieved because it has not been set`. Under
+  `Invoke-Expression`, the script's `[CmdletBinding(SupportsShouldProcess = $true)]` is ignored, so `$PSCmdlet` is never
+  set, and `install.ps1:307` reads it under `Set-StrictMode -Version Latest`. Parameter defaults still apply. It fails
+  after the downloads and both checks, so nothing is installed, though the installation directory may be created.
+* **F14.** Reproduced with a probe script under PowerShell 7.7 on the macOS host and Windows PowerShell 5.1 on the fleet
+  Windows host: run as a file (with and without `-WhatIf`) it works; through `Invoke-Expression` it fails with F13's
+  error; through `& ([scriptblock]::Create(…))` it works.
+* **F15.** The same `$PSCmdlet.ShouldProcess` line, with the same header and strict mode, is in the v1.0.3 and v1.5.0
+  installers. The documented one-liner has never completed an install. Before v1.5.1 it failed earlier (issue #1).
+* **F16.** `Invoke-Expression` runs the text in the caller's scope. A completed run would leave strict mode,
+  `$ErrorActionPreference = 'Stop'`, the installer's functions and its variables set in the user's PowerShell window.
+* **F17.** Under `Invoke-Expression`, `$MyInvocation` describes the calling command, not the script's text (probed), so
+  the script cannot re-run itself.
+* **F18.** The harness (D6) and the release gate (D10) run `install.ps1` only with `-File`. No test ran the documented
+  invocation, so F13 and F15 went unseen.
+* **F19.** A probe with the whole body inside `& { [CmdletBinding(SupportsShouldProcess = $true)] param(…) … } @args`
+  behaved correctly under both shells: as a file with no arguments, with named arguments, with `-WhatIf`, with
+  `-Verbose`, when called with `&` and named arguments, through `Invoke-Expression`, and through
+  `Invoke-Expression` with `$WhatIfPreference = $true`. After the `Invoke-Expression` run, strict mode was off,
+  `$ErrorActionPreference` was `Continue`, and none of the probe's variables were left behind.
+
+**D13 (owner ruling 2026-12-05, "Wrap the body").** The whole of `install.ps1`, after its help comment, is one script
+block, `& { [CmdletBinding(SupportsShouldProcess = $true)] param(…) … } @args`. The one parameter list stays the only
+one. The harness gains cases that run the installer as the one-liner does (`irm <url> | iex` against the fixture
+server, with the default URLs replaced in the served copy), and the release gate gains an `Invoke-Expression` run of
+the staged installer. v1.5.1 is immutable, so the fix reaches users with v1.5.2.
+
+Rejected: a guard that skips `$PSCmdlet` when it is unset (fixes F13 but leaves F16), and documenting the
+`[scriptblock]::Create` form instead (leaves the issue #1 one-liner broken).
+
+| # | Input or state | Outcome | Pinned by |
+| :--- | :--- | :--- | :--- |
+| R32 | The one-liner: `irm <url>/install.ps1 \| iex`, latest release | installs and reports the version; afterwards strict mode is off, `$ErrorActionPreference` is unchanged, and none of the installer's functions or variables remain in the session | harness `iex-latest` (both shells); release gate run `latest-iex` |
+| R33 | The one-liner with `$WhatIfPreference = $true` in the session | downloads nothing beyond the installer and installs nothing | harness `iex-whatif` |
+| R34 | The one-liner against a release the installer refuses | exits non-zero, installs nothing, and names the reason | harness `iex-refused` |
+| R35 | Every existing file invocation (R1 to R30) | unchanged by the wrap | the existing harness cases, both shells |
+
 ### Hardening assessment
 
 Beyond D1 to D9, the installers and their release path were read for further weaknesses. Each finding below says

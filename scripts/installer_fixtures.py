@@ -25,6 +25,9 @@ from typing import Any
 
 PRODUCT = "mcp-server-magictools"
 API_PREFIX = "/api"
+IEX_PATH = "/iex/install.ps1"
+DEFAULT_BASE_URL = f"https://github.com/maccavelli/{PRODUCT}/releases"
+DEFAULT_API_URL = f"https://api.github.com/repos/maccavelli/{PRODUCT}"
 
 
 def sha256_hex(data: bytes) -> str:
@@ -49,6 +52,42 @@ def powershell_argv(shell: str, script: Path) -> list[str]:
     if not exe:
         raise ShellNotFound(f"{shell} is not on PATH")
     return [exe, "-NoProfile", "-NonInteractive", "-ExecutionPolicy", "Bypass", "-File", str(script)]
+
+
+class InstallerShapeError(Exception):
+    """The installer's default URLs are not where the one-liner tests expect them."""
+
+
+def iex_installer_text(text: str, base_url: str, api_url: str) -> str:
+    """install.ps1 with its default URLs pointed at a fixture server.
+
+    The one-liner (`irm <url> | iex`) passes no parameters, so a test of it can
+    only redirect the installer by serving a copy whose defaults are local
+    (0027-MADR Amendment A2, D13). The base URL default must occur exactly once;
+    the API default at most once (an installer from before D11 has none).
+    """
+    out = text
+    for default, local, required in ((DEFAULT_BASE_URL, base_url, True), (DEFAULT_API_URL, api_url, False)):
+        literal = f"'{default}'"
+        count = out.count(literal)
+        if count > 1 or (required and count == 0):
+            raise InstallerShapeError(f"the installer holds {literal} {count} times; want exactly once")
+        out = out.replace(literal, f"'{local}'")
+    return out
+
+
+def iex_argv(shell: str, url: str, whatif: bool = False, probe_session: str = "") -> list[str]:
+    """The argument list that runs `irm <url> | iex` in one PowerShell process, as the one-liner does.
+
+    A failed installer exits 1. probe_session, when given, runs after a successful install in the same session.
+    """
+    exe = shutil.which(shell)
+    if not exe:
+        raise ShellNotFound(f"{shell} is not on PATH")
+    command = ("$WhatIfPreference = $true; " if whatif else "") + f"irm '{url}' | iex; if (-not $?) {{ exit 1 }}"
+    if probe_session:
+        command += "; " + probe_session
+    return [exe, "-NoProfile", "-NonInteractive", "-ExecutionPolicy", "Bypass", "-Command", command]
 
 
 def release_record(tag: str, assets: dict[str, str]) -> dict[str, Any]:

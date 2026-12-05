@@ -224,6 +224,13 @@ does not remove configuration, data, logs, or service definitions.
 - "is not immutable", "is a draft", "is a prerelease", "is not fully
   uploaded", "does not match GitHub's digest" or "no release v…": the
   PowerShell installer refused the release. Nothing is installed.
+- "The variable '$PSCmdlet' cannot be retrieved because it has not been set"
+  from the one-line command: the installer is from a release before v1.5.2,
+  which could not run through `iex`. Nothing was installed. Open a new
+  PowerShell window (that run left strict mode on in the old one) and run the
+  one-liner again, which fetches the latest installer. To run an older
+  installer, use
+  `& ([scriptblock]::Create((irm <installer URL>)))` instead of `| iex`.
 - If the command is not found, add the installer destination to `PATH` or use
   its absolute path.
 - macOS security controls may require explicitly allowing a downloaded binary.

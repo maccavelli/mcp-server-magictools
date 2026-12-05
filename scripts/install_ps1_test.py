@@ -13,6 +13,12 @@ The API is passed with -ApiUrl only to an installer that declares that
 parameter, so the cases can be run against an installer from before the API
 step (they then fail on what is missing, not on an unknown parameter).
 
+The iex-* cases run the installer as the documented one-liner does,
+`irm <url> | iex` in one PowerShell process (MADR Amendment A2, D13). The
+one-liner passes no parameters, so they serve a copy of the installer whose
+default URLs point at the fixture server, and name the destination with
+MCP_MAGICTOOLS_INSTALL_DIR.
+
 Every case prints one line, `ok <case>`, `FAIL <case>: <why>` or
 `SKIP <case>: <why>`, and the run goes on after a failure. It exits 1 when any
 case failed, 2 when the harness cannot run, and 0 otherwise.
@@ -39,10 +45,14 @@ from typing import Any
 
 from installer_fixtures import (
     API_PREFIX,
+    IEX_PATH,
     PRODUCT,
     ApiFixture,
+    InstallerShapeError,
     ShellNotFound,
     closed_port_url,
+    iex_argv,
+    iex_installer_text,
     powershell_argv,
     release_record,
     serve,
@@ -63,6 +73,13 @@ DECLARES_API_URL = re.compile(r"\[string\]\$ApiUrl\b")
 ON_WINDOWS = os.name == "nt"
 TOKEN_VARIABLES = ("GH_TOKEN", "GITHUB_TOKEN")
 FALLBACK_WARNING = "could not be used"
+# Run in the one-liner's session after the install: what the installer left behind (R32).
+SESSION_PROBE = ("\"SESSION strict=$(try { $null = $mtNeverSet; 'off' } catch { 'on' }) "
+                 "eap=$ErrorActionPreference "
+                 "functions=$(@(Get-Command -CommandType Function -Name Write-Log,Select-ChecksumEntry,"
+                 "Resolve-Release -ErrorAction SilentlyContinue).Count) "
+                 "product=$(Test-Path variable:Product)\"")
+CLEAN_SESSION = "SESSION strict=off eap=Continue functions=0 product=False"
 
 MARKER_PROGRAM = """package main
 
@@ -166,25 +183,42 @@ class Served:
 
 def run_installer(shell: str, installer: Path, case_dir: Path, served: Served, args: list[str],
                   env_extra: dict[str, str], use_install_dir: bool = True) -> Run:
-    install_dir = case_dir / "install"
-    temp_dir = case_dir / "tmp"
-    temp_dir.mkdir(exist_ok=True)
-    marker = case_dir / "executed.marker"
     argv = shell_argv(shell, installer) + ["-BaseUrl", served.base_url]
     if DECLARES_API_URL.search(installer.read_text(encoding="utf-8")):
         argv += ["-ApiUrl", served.api_url]
     if use_install_dir:
-        argv += ["-InstallDir", str(install_dir)]
-    argv += args
+        argv += ["-InstallDir", str(case_dir / "install")]
+    return execute(argv + args, case_dir, served, env_extra)
+
+
+def execute(argv: list[str], case_dir: Path, served: Served, env_extra: dict[str, str]) -> Run:
+    """Run one PowerShell process with the case's isolated environment."""
+    install_dir = case_dir / "install"
+    temp_dir = case_dir / "tmp"
+    temp_dir.mkdir(exist_ok=True)
+    marker = case_dir / "executed.marker"
     env = dict(os.environ, NO_COLOR="1", PROCESSOR_ARCHITECTURE="AMD64", LOCALAPPDATA=str(case_dir / "localappdata"),
                TMPDIR=str(temp_dir), TEMP=str(temp_dir), TMP=str(temp_dir), MT_FIXTURE_MARKER=str(marker))
-    for name in ("PROCESSOR_ARCHITEW6432", *TOKEN_VARIABLES):
+    for name in ("PROCESSOR_ARCHITEW6432", "MCP_MAGICTOOLS_INSTALL_DIR", *TOKEN_VARIABLES):
         env.pop(name, None)
     env.update(env_extra)
     proc = subprocess.run(argv, capture_output=True, text=True, env=env, timeout=RUN_TIMEOUT_SECONDS, check=False)
     output = ANSI.sub("", proc.stdout + proc.stderr)
     return Run(proc.returncode, output, install_dir, temp_dir, marker, list(served.requested),
                list(served.api.authorizations))
+
+
+def run_one_liner(shell: str, installer: Path, root: Path, case_dir: Path, served: Served, whatif: bool) -> Run:
+    """Serve a copy of the installer pointed at the fixture server and run it as `irm <url> | iex` (D13)."""
+    text = iex_installer_text(installer.read_text(encoding="utf-8"), served.base_url, served.api_url)
+    copy = root / IEX_PATH.lstrip("/")
+    copy.parent.mkdir(parents=True, exist_ok=True)
+    copy.write_text(text, encoding="utf-8")
+    try:
+        argv = iex_argv(shell, served.base_url + IEX_PATH, whatif=whatif, probe_session=SESSION_PROBE)
+    except ShellNotFound as exc:
+        raise HarnessError(str(exc)) from exc
+    return execute(argv, case_dir, served, {"MCP_MAGICTOOLS_INSTALL_DIR": str(case_dir / "install")})
 
 
 # --------------------------------------------------------------------------- cases
@@ -340,6 +374,37 @@ def run_prev_running(case: Case, shell: str, installer: Path, case_dir: Path, bi
     return with_output(check_common(case, run, binary), run)
 
 
+def run_iex(case: Case, shell: str, installer: Path, case_dir: Path, binary: bytes, whatif: bool = False) -> list[str]:
+    """R32 and R34: the one-liner, against the case's release."""
+    root = case_dir / "srv"
+    manifest = case.manifest(sha256_hex(binary)) if case.manifest else good(sha256_hex(binary))
+    assets = Release(binary, manifest).write(root)
+    with serve_case(case, root, assets) as served:
+        run = run_one_liner(shell, installer, root, case_dir, served, whatif)
+    return with_output(check_common(case, run, binary), run)
+
+
+def run_iex_whatif(case: Case, shell: str, installer: Path, case_dir: Path, binary: bytes) -> list[str]:
+    """R33: the one-liner with $WhatIfPreference set fetches nothing but itself."""
+    root = case_dir / "srv"
+    assets = Release(binary, good(sha256_hex(binary))).write(root)
+    with serve_case(case, root, assets) as served:
+        run = run_one_liner(shell, installer, root, case_dir, served, whatif=True)
+    problems = check_common(case, run, binary)
+    fetched = [p for p in run.requested if p != IEX_PATH]
+    if fetched:
+        problems.append(f"under -WhatIf the installer fetched {fetched}")
+    return with_output(problems, run)
+
+
+def clean_session(run: Run) -> list[str]:
+    """R32: the one-liner leaves the caller's session as it found it."""
+    lines = [ln.strip() for ln in run.output.splitlines() if ln.startswith("SESSION ")]
+    if lines != [CLEAN_SESSION]:
+        return [f"after the one-liner the session reads {lines!r}, want [{CLEAN_SESSION!r}]"]
+    return []
+
+
 def indent(text: str) -> str:
     return "\n".join("       " + line for line in text.strip().splitlines()[-25:])
 
@@ -487,6 +552,13 @@ def build_cases() -> list[Case]:
              env={"GH_TOKEN": TOKEN}, extra=token_sent),
         Case("api-token-foreign-host", "R30", good, pinned, installs=True, api_target="localhost",
              env={"GH_TOKEN": TOKEN}, extra=token_not_sent),
+        # D13: the documented one-liner, `irm <url> | iex`.
+        Case("iex-latest", "R32", good, installs=True, expect_text=[f"{PRODUCT} {VERSION} installed"],
+             extra=clean_session, custom=run_iex),
+        Case("iex-whatif", "R33", installs=False, expect_text=["nothing was downloaded (-WhatIf)"],
+             custom=run_iex_whatif),
+        Case("iex-refused", "R34", lambda h: [(WRONG_HASH, CANONICAL)], succeeds=False, installs=False,
+             expect_text=["checksum mismatch"], reject_text=["SESSION "], custom=run_iex),
     ]
 
 
@@ -504,6 +576,8 @@ def run_case(case: Case, shell: str, installer: Path, work: Path, binary: bytes)
         problems = runner(case, shell, installer, case_dir, binary)
     except subprocess.TimeoutExpired:
         problems = [f"the installer ran past {RUN_TIMEOUT_SECONDS}s"]
+    except InstallerShapeError as exc:
+        problems = [str(exc)]
     except OSError as exc:
         problems = [f"{type(exc).__name__}: {exc}"]
     if problems:

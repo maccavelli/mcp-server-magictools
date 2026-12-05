@@ -14,6 +14,11 @@ gate's verdict:
   gate-checks-installed-hash           an installer with its checksum check
                                        removed installs a tampered binary, and
                                        the gate's own hash check fails it
+  gate-runs-the-one-liner              install.ps1 as v1.5.1 shipped it (1b64528)
+                                       installs when run as a file but not as
+                                       `irm <url> | iex`, and the gate's
+                                       latest-iex run fails it (ps1 only;
+                                       0027-MADR Amendment A2, D13)
 
 Every case prints `ok <case>/<installer>` or `FAIL <case>/<installer>: <why>`,
 and the run goes on after a failure. It exits 1 when any case failed, 2 when it
@@ -42,6 +47,7 @@ GATE = SCRIPTS / "release_install_check.py"
 VERSION = "9.9.9"
 ASSETS = (f"{PRODUCT}-linux-amd64", f"{PRODUCT}-darwin-arm64", f"{PRODUCT}-windows-amd64.exe")
 PRE_CANONICAL = {"ps1": ("21d6b4a", "scripts/install.ps1"), "sh": ("bcd1ac5", "scripts/install.sh")}
+UNWRAPPED_PS1 = ("1b64528", "scripts/install.ps1")  # v1.5.1: runs as a file, fails under Invoke-Expression
 CHECKSUM_CHECK = {
     "ps1": ("    Confirm-Checksum -Entry $entry -BinaryPath $download\n", ""),
     "sh": ('    if [ "$want" != "$got" ]; then', "    if false; then"),
@@ -98,6 +104,10 @@ def pre_canonical(installer: str, history: Path) -> str:
     return git_show(history, *PRE_CANONICAL[installer])
 
 
+def unwrapped(_installer: str, history: Path) -> str:
+    return git_show(history, *UNWRAPPED_PS1)
+
+
 @dataclass(frozen=True)
 class Case:
     name: str
@@ -105,6 +115,8 @@ class Case:
     tamper: bool
     gate_passes: bool
     why: str = ""  # text the gate's output must contain when it fails the release
+    installers: tuple[str, ...] = ("sh", "ps1")
+    passing_runs: tuple[str, ...] = ()  # runs the gate's output must still report ok
 
 
 CASES = (
@@ -112,11 +124,15 @@ CASES = (
     Case("gate-refuses-pre-canonical-installer", pre_canonical, False, False,
          "the installer exited"),
     Case("gate-checks-installed-hash", without_checksum_check, True, False, "is not the SHA256SUMS entry"),
+    Case("gate-runs-the-one-liner", unwrapped, False, False, "latest-iex: the installer exited",
+         installers=("ps1",), passing_runs=("pinned", "latest")),
 )
 
 
-def run_case(case: Case, installer: str, shell: str, work: Path, history: Path) -> bool:
+def run_case(case: Case, installer: str, shell: str, work: Path, history: Path) -> bool | None:
     label = f"{case.name}/{installer}"
+    if installer not in case.installers:
+        return None
     try:
         release = work / label.replace("/", "-")
         stage(release, installer, case.script(installer, history), case.tamper)
@@ -136,6 +152,10 @@ def run_case(case: Case, installer: str, shell: str, work: Path, history: Path) 
     if case.why and case.why not in output:
         print(f"FAIL {label}: the gate's output lacks {case.why!r}:\n{output}")
         return False
+    for run in case.passing_runs:
+        if not any(line.startswith("ok") and f" {run} " in line + " " for line in output.splitlines()):
+            print(f"FAIL {label}: the gate's {run!r} run did not pass, so the failure is not the one-liner's:\n{output}")
+            return False
     print(f"ok   {label}")
     return True
 
@@ -152,8 +172,9 @@ def main(argv: list[str]) -> int:
 
     work = Path(tempfile.mkdtemp(prefix="release-install-check-test-"))
     try:
-        results = [run_case(case, installer, args.shell, work, args.history_repo)
-                   for installer in installers for case in CASES]
+        ran = [run_case(case, installer, args.shell, work, args.history_repo)
+               for installer in installers for case in CASES]
+        results = [r for r in ran if r is not None]
     finally:
         shutil.rmtree(work, ignore_errors=True)
     print(f"\n{results.count(True)} passed, {results.count(False)} failed")

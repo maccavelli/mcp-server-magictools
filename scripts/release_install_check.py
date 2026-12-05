@@ -14,6 +14,10 @@ release record built from the staged files (immutable, every asset uploaded,
 with its SHA-256 digest) and points the installer at it: the tag is not
 published yet, so the real API would answer 404.
 
+install.ps1 also gets a third run, latest-iex: the documented one-liner,
+`irm <url> | iex`, against a served copy whose default URLs point at the gate's
+server (0027-MADR Amendment A2, D13).
+
 Every run prints `ok <run>` or `FAIL <run>: <why>`, and the gate goes on after
 a failure. It exits 1 when any run failed, 2 when it cannot run, and 0 when
 every run passed.
@@ -37,9 +41,13 @@ from pathlib import Path
 
 from installer_fixtures import (
     API_PREFIX,
+    IEX_PATH,
     PRODUCT,
     ApiFixture,
+    InstallerShapeError,
     ShellNotFound,
+    iex_argv,
+    iex_installer_text,
     powershell_argv,
     release_record,
     serve,
@@ -106,10 +114,26 @@ def run_ps1(script: Path, shell: str, base_url: str, install_dir: Path, temp_dir
     argv += ["-BaseUrl", base_url, "-InstallDir", str(install_dir)] + (["-Version", pinned] if pinned else [])
     if DECLARES_API_URL.search(script.read_text(encoding="utf-8")):
         argv += ["-ApiUrl", base_url + API_PREFIX]
+    return run_ps1_argv(argv, temp_dir, {})
+
+
+def run_ps1_iex(script: Path, shell: str, base_url: str, root: Path, install_dir: Path,
+                temp_dir: Path) -> subprocess.CompletedProcess[str]:
+    """The one-liner: serve a copy pointed at this server and run `irm <url> | iex` (D13)."""
+    copy = root / IEX_PATH.lstrip("/")
+    copy.parent.mkdir(parents=True, exist_ok=True)
+    copy.write_text(iex_installer_text(script.read_text(encoding="utf-8"), base_url, base_url + API_PREFIX),
+                    encoding="utf-8")
+    return run_ps1_argv(iex_argv(shell, base_url + IEX_PATH), temp_dir,
+                        {"MCP_MAGICTOOLS_INSTALL_DIR": str(install_dir)})
+
+
+def run_ps1_argv(argv: list[str], temp_dir: Path, env_extra: dict[str, str]) -> subprocess.CompletedProcess[str]:
     env = dict(os.environ, NO_COLOR="1", PROCESSOR_ARCHITECTURE="AMD64", TMPDIR=str(temp_dir), TEMP=str(temp_dir),
                TMP=str(temp_dir))
-    for name in ("PROCESSOR_ARCHITEW6432", "GH_TOKEN", "GITHUB_TOKEN"):
+    for name in ("PROCESSOR_ARCHITEW6432", "GH_TOKEN", "GITHUB_TOKEN", "MCP_MAGICTOOLS_INSTALL_DIR"):
         env.pop(name, None)
+    env.update(env_extra)
     return subprocess.run(argv, capture_output=True, text=True, env=env, timeout=RUN_TIMEOUT_SECONDS, check=False)
 
 
@@ -163,8 +187,11 @@ def main(argv: list[str]) -> int:
         stage_served_tree(release_dir, version, root)
         staged = {p.name: sha256_file(p) for p in sorted(release_dir.iterdir()) if p.is_file()}
         api = ApiFixture(record=release_record(f"v{version}", staged))
+        runs = [("pinned", version), ("latest", None)]
+        if args.installer == "ps1":
+            runs.append(("latest-iex", None))
         with serve(root, api) as (base_url, _requested):
-            for name, pinned in (("pinned", version), ("latest", None)):
+            for name, pinned in runs:
                 run_dir = work / name
                 install_dir = run_dir / "install"
                 temp_dir = run_dir / "tmp"
@@ -172,11 +199,15 @@ def main(argv: list[str]) -> int:
                 try:
                     if args.installer == "sh":
                         result = run_sh(script, root, install_dir, pinned)
+                    elif name == "latest-iex":
+                        result = run_ps1_iex(script, args.shell, base_url, root, install_dir, temp_dir)
                     else:
                         result = run_ps1(script, args.shell, base_url, install_dir, temp_dir, pinned)
                     problems = judge(result, install_dir / target.installed, want)
                 except subprocess.TimeoutExpired:
                     problems = [f"the installer ran past {RUN_TIMEOUT_SECONDS}s"]
+                except (InstallerShapeError, ShellNotFound) as exc:
+                    problems = [str(exc)]
                 if problems:
                     failed = True
                     print(f"FAIL {label} {name}: " + "; ".join(problems))

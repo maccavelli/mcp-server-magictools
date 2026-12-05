@@ -263,6 +263,38 @@ Exit: no blocker; R19 and R21 to R30 tested under both shells; plants caught; th
 
 Exit: acceptance recorded. Only then is this PLAN `complete`.
 
+*Deviation (2026-12-05):* acceptance step 2 failed on v1.5.1. The one-liner stops with "`$PSCmdlet` cannot be
+retrieved" (MADR Amendment A2, F13 to F18). The owner ruled "Wrap the body" (D13). Phase 7 is added. Step 2 is
+repeated on v1.5.2, and this PLAN's completion waits for it.
+
+### Phase 7: run under `Invoke-Expression` (D13, R32 to R35)
+
+Files added to scope: `scripts/install.ps1`, `scripts/install_ps1_test.py`, `scripts/installer_fixtures.py`,
+`scripts/release_install_check.py`, `scripts/release_install_check_test.py`, `scripts/plants/0027-phase-7.json`,
+`docs/guides/platform-installation.md`.
+
+1. **Harness first (red).** Add `iex-latest`, `iex-whatif` and `iex-refused` to `install_ps1_test.py`. Each serves a copy
+   of the installer whose two default URLs point at the fixture server, then runs
+   `irm <base>/iex/install.ps1 | iex` in one PowerShell process, with `MCP_MAGICTOOLS_INSTALL_DIR` for the
+   destination. `iex-latest` then prints the session's state (strict mode, `$ErrorActionPreference`, the installer's
+   functions and `$Product`) and checks it. Run the new cases against the unchanged installer: `iex-latest` must fail
+   with F13's error.
+2. **Wrap (green).** Put the body of `install.ps1` in `& { … } @args`, indented one level, with a comment citing D13.
+   No other change; `git diff -w` must show only the wrapper lines and the comment.
+3. **Gate.** `release_install_check.py` runs a third ps1 run, `latest-iex`, the same way. `release_install_check_test.py`
+   keeps passing; its `gate-refuses-pre-canonical-installer` case still fails the v1.5.0 installer.
+4. **Plants** (`scripts/plants/0027-phase-7.json`): remove the wrapper so the body runs at top level again (caught
+   by `iex-latest`); and drop the `@args` forwarding (caught by `canonical-pinned`, whose `-Version` is then lost).
+5. **Docs.** `platform-installation.md` troubleshooting: the `$PSCmdlet` error means a release before v1.5.2; open a
+   new PowerShell window and rerun the one-liner, or use the `[scriptblock]::Create` form.
+6. **Checks.** The harness under `pwsh` on the macOS host, and under `pwsh` and `powershell` on the fleet Windows
+   host; the gate's tests; PSScriptAnalyzer over `install.ps1` (no new findings); `ruff`; `make check-records`;
+   `make markdownlint`. Commit, push, CI green on all three operating systems.
+7. **Release.** The owner tags v1.5.2. In the tag run, `installer-check` passes with its `latest-iex` run before
+   `publish`. Then Phase 6 step 2 is repeated on v1.5.2.
+
+Exit: no blocker; R32 to R35 tested in both shells; both plants caught; CI green; v1.5.2 acceptance recorded.
+
 ## Verification
 
 * Before staging: `sh -n` and `shellcheck -s sh` on `install.sh`, and the PowerShell harness under `pwsh`. No Go code
@@ -780,3 +812,70 @@ published, not a draft or prerelease, and the release API reports `immutable: tr
 
 Still open: the owner's acceptance on Windows (the issue #1 one-liner, `-Version 1.4.0`, `-Version 1.0.3`) and closing
 issue #1. This PLAN stays `in-progress` until those are recorded.
+
+### Phase 6, pass 1: owner acceptance of v1.5.1 (2026-12-05)
+
+The issue #1 one-liner failed on the owner's Windows machine:
+
+```text
+Invoke-Expression: The variable '$PSCmdlet' cannot be retrieved because it has not been set
+```
+
+Recorded as the deviation under Phase 6 and as MADR Amendment A2. The owner ruled "Wrap the body" (D13).
+
+### Phase 7, pass 1 (2026-12-05)
+
+**Reproduction.** A probe script with the installer's header, strict mode and a `$PSCmdlet.ShouldProcess` call gave
+F13's error through `Invoke-Expression` under PowerShell 7.7 (macOS host) and Windows PowerShell 5.1 (fleet Windows
+host). It worked as a file and through `[scriptblock]::Create`. `$MyInvocation` under `Invoke-Expression` held the
+calling command (103 characters), not the script (F17). A second probe, with the body wrapped in `& { … } @args`,
+passed all seven invocation styles in both shells and left the session clean (F19).
+
+**Red.** `iex-latest`, `iex-whatif` and `iex-refused` were added to `install_ps1_test.py` and run against the
+unchanged installer under `pwsh` on the macOS host:
+
+```text
+FAIL iex-latest: R32: exit 1, want 0; the fixture binary is not installed; ...
+       Invoke-Expression: The variable '$PSCmdlet' cannot be retrieved because it has not been set.
+ok   iex-whatif
+ok   iex-refused
+```
+
+`iex-whatif` and `iex-refused` pass on the old installer: both stop before line 307.
+
+**Wrap.** A scripted edit put everything from `[CmdletBinding(…)]` on inside `& { … } @args`, indented one level,
+with a comment citing D13. The bodies and terminators of the three here-strings stay at column 0.
+`git diff -w --stat scripts/install.ps1` reports `7 insertions(+)`: the five comment lines, `& {` and `} @args`.
+
+**Gate.** `release_install_check.py` adds a `latest-iex` run for `install.ps1`. `release_install_check_test.py` adds
+`gate-runs-the-one-liner`: `install.ps1` as v1.5.1 shipped it (`1b64528`) must fail the gate's `latest-iex` run while
+its `pinned` and `latest` file runs pass. The shared helpers `iex_installer_text` and `iex_argv` are in
+`installer_fixtures.py`. The served copy's default URLs must each occur exactly once, or the run fails as an
+installer-shape error.
+
+**Plants** (`scripts/plants/0027-phase-7.json`), macOS host under `pwsh`, and the fleet Windows host under `pwsh`:
+
+```text
+CAUGHT wrapper removed (body back at top level): FAIL iex-latest: R32: exit 1, want 0; ...
+CAUGHT @args no longer forwarded: FAIL canonical-pinned: R1: exit 1, want 0; the fixture binary is not installed; ...
+2/2 plants caught
+```
+
+The second plant also points the default URLs at a closed local port, so the experiment stays offline. A control
+with only that URL change, and `@args` kept, was not caught (`canonical-pinned passed with the plant in place`). So the
+catch comes from the lost `@args`.
+
+**Checks.**
+
+* `install_ps1_test.py`: macOS host `pwsh`, 37 passed, 1 skipped (`prev-running`, Windows only); fleet Windows host
+  `pwsh`, 38 passed; fleet Windows host `powershell` (5.1), 38 passed.
+* `release_install_check_test.py`: macOS host (sh and ps1 under `pwsh`), 7 passed; fleet Windows host (ps1 under
+  `powershell`), 4 passed.
+* PSScriptAnalyzer 1.25.0 on the fleet Windows host: 4 findings on HEAD's installer and the same 4 on the wrapped one
+  (`PSAvoidUsingWriteHost` twice, `PSReviewUnusedParameter`, `PSAvoidOverwritingBuiltInCmdlets`), each six lines
+  lower. No new findings.
+* `ruff check` over the four changed scripts: `All checks passed!`.
+* `make check-records` and `make markdownlint`: pass.
+
+R32, R33 and R34 are tested in both shells; R35 by the 35 existing cases in both shells. CI and the v1.5.2 tag run are
+recorded below when they finish.

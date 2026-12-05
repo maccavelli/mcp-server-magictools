@@ -1,0 +1,24 @@
+{
+  "record": "docs/decisions/0027-PLAN-make-the-installers-honour-the-canonical-release-contract.md, Phase 7 (MADR Amendment A2, D13). The second case also points the default URLs at a closed local port, so that the installer, given no parameters, fails offline instead of reaching GitHub; with @args kept, the case's own -BaseUrl and -ApiUrl override those defaults.",
+  "cases": [
+    {
+      "name": "wrapper removed (body back at top level)",
+      "edits": [
+        {"file": "scripts/install.ps1", "anchor": "\n& {\n", "replacement": "\n"},
+        {"file": "scripts/install.ps1", "anchor": "\n} @args\n", "replacement": "\n"}
+      ],
+      "test": "iex-latest",
+      "command": ["{python}", "scripts/install_ps1_test.py", "--case", "iex-latest"]
+    },
+    {
+      "name": "@args no longer forwarded",
+      "edits": [
+        {"file": "scripts/install.ps1", "anchor": "\n} @args\n", "replacement": "\n}\n"},
+        {"file": "scripts/install.ps1", "anchor": "'https://github.com/maccavelli/mcp-server-magictools/releases'", "replacement": "'http://127.0.0.1:9/releases'"},
+        {"file": "scripts/install.ps1", "anchor": "'https://api.github.com/repos/maccavelli/mcp-server-magictools'", "replacement": "'http://127.0.0.1:9/api'"}
+      ],
+      "test": "canonical-pinned",
+      "command": ["{python}", "scripts/install_ps1_test.py", "--case", "canonical-pinned"]
+    }
+  ]
+}
