@@ -302,4 +302,8 @@ The owner accepted the MADR, approved this PLAN and said "proceed" on 2026-12-05
 * By reading: R23 and R24 log and fall through to `removePIDFile`; R25 `defer closeProcessHandle` right after a
   successful open; R26 the liveness check, the executable read and `TerminateProcess` all happen while the one handle
   is open; R27 no `os/exec` import. R16: the `windowsNeverAPID` comment written in Phase 1 still fits.
-* Not done: CI's result for this commit is recorded after the push, below.
+* Commit `b6394af`, pushed. CI run 47540087163: `success`; `Go (linux/amd64; build on tag): success`,
+  `Go (darwin/arm64): success`, `Go (windows/amd64): success`; Smoke, Publish and Installer check skipped, as on any
+  untagged push. The Linux job's Lint step ran `make lint`, then the `GOOS=windows` and `GOOS=darwin` forms; the log
+  shows three `golangci-lint run -c .golangci.yml ./...` lines and three `0 issues.` lines. Phase 2's exit criterion
+  and the Completion Criteria are met.
