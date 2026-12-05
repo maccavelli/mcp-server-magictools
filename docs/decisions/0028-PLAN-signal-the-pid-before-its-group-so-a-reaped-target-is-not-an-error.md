@@ -1,5 +1,5 @@
 ---
-status: in-progress
+status: implemented
 date: 2026-12-04
 associated-madr: "0028-MADR-signal-the-pid-before-its-group-so-a-reaped-target-is-not-an-error.md"
 ---
@@ -153,3 +153,7 @@ output Go prints a test's messages before its result line); it was corrected and
 
 Rows: R1 (escalation test, plant, control, load run), R7 (Linux host run) and R9 (`internal/testsafety`) tested. R2,
 R4, R5 and R8 by reading, as the MADR records. R6 and the CI result are recorded below once CI finishes.
+
+**CI** (run 47453332903, commit `78f4cd4`): conclusion `success`. `Go (darwin/arm64)`, `Go (linux/amd64; build on
+tag)` and `Go (windows/amd64)` passed (R6, R7). Smoke, the installer check and both publish jobs were skipped, as
+they run only on a tag. Every completion criterion is met; this PLAN is implemented.
