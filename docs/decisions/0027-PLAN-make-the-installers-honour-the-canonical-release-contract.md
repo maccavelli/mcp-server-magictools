@@ -1,6 +1,6 @@
 ---
-status: in-progress
-date: 2026-12-04
+status: implemented
+date: 2026-12-05
 associated-madr: "0027-MADR-make-the-installers-honour-the-canonical-release-contract.md"
 ---
 
@@ -884,3 +884,39 @@ recorded below when they finish.
 Harness totals from the log: Windows `38 passed, 0 failed, 0 skipped` under `pwsh` and under `powershell`; Linux
 `37 passed, 0 failed, 1 skipped (pwsh, install.ps1)`, `install_test.sh` `50 passed, 0 failed`, and the gate's tests
 `7 passed, 0 failed`. Tag-only jobs skipped. Next: the owner tags v1.5.2 (Phase 7 step 7).
+
+### Phase 7, pass 1: the v1.5.2 tag run (2026-12-05)
+
+The owner pushed `v1.5.2` at `0d2d56d` (the Phase 7 fix, `8883775`, plus its CI record). Run 47462016395 concluded
+`success`; every job passed:
+
+| Job | Result | Started | Completed |
+| :--- | :--- | :--- | :--- |
+| Go (linux, darwin, windows) | success | 01:32:43Z | 01:37:09Z |
+| Smoke (darwin/arm64, windows/amd64) | success | 01:37:12Z | 01:37:23Z |
+| Publish Release assets (stages the files as an artifact; publishes nothing) | success | 01:37:25Z | 01:37:40Z |
+| Installer check (linux install.sh) | success | 01:37:42Z | 01:37:49Z |
+| Installer check (windows install.ps1 pwsh) | success | 01:37:42Z | 01:38:00Z |
+| Installer check (windows install.ps1 powershell) | success | 01:37:42Z | 01:38:02Z |
+| Publish self-update release / publish | success | 01:38:05Z | 01:38:34Z |
+
+Each Windows installer check logged `ok` for its `pinned`, `latest` and `latest-iex` runs, for example
+`ok   ps1/powershell latest-iex mcp-server-magictools-windows-amd64.exe`. **R31** held again: publish started after
+all three installer checks had passed. The release API reports v1.5.2 as published, not a draft or prerelease, and
+`immutable: true`, with the same six assets as v1.5.1.
+
+### Phase 6, pass 2: owner acceptance of v1.5.2 (2026-12-05)
+
+The owner repeated Phase 6 step 2 on Windows against v1.5.2 and reported:
+
+* the issue #1 one-liner installed version `1.5.2`;
+* `./install.ps1 -Version 1.4.0` ran and installed;
+* `./install.ps1 -Version 1.0.3` failed, as MADR R21 intends.
+
+Issue #1 was closed as completed on 2026-12-05. Its closing comment names v1.5.1 (canonical `SHA256SUMS`) and
+v1.5.2 (the one-liner under `Invoke-Expression`) as the fixes, and notes the release gate's `latest-iex` run.
+
+Every exit criterion of Phases 6 and 7 is met. This PLAN is `implemented`. The follow-ups stay open: the 13 findings
+of the whole-module Windows lint, and
+[0028-PLAN-signal-the-pid-before-its-group-so-a-reaped-target-is-not-an-error.md](0028-PLAN-signal-the-pid-before-its-group-so-a-reaped-target-is-not-an-error.md)'s
+untested other group members (its MADR's R5).

@@ -69,7 +69,7 @@ This tree holds three kinds of document:
 | 0026 | MADR | [0026-MADR-run-the-windows-service-as-the-logged-in-user.md](decisions/0026-MADR-run-the-windows-service-as-the-logged-in-user.md) | accepted |
 | 0026 | PLAN | [0026-PLAN-run-the-windows-service-as-the-logged-in-user.md](decisions/0026-PLAN-run-the-windows-service-as-the-logged-in-user.md) | in-progress |
 | 0027 | MADR | [0027-MADR-make-the-installers-honour-the-canonical-release-contract.md](decisions/0027-MADR-make-the-installers-honour-the-canonical-release-contract.md) | accepted |
-| 0027 | PLAN | [0027-PLAN-make-the-installers-honour-the-canonical-release-contract.md](decisions/0027-PLAN-make-the-installers-honour-the-canonical-release-contract.md) | in-progress |
+| 0027 | PLAN | [0027-PLAN-make-the-installers-honour-the-canonical-release-contract.md](decisions/0027-PLAN-make-the-installers-honour-the-canonical-release-contract.md) | implemented |
 | 0028 | MADR | [0028-MADR-signal-the-pid-before-its-group-so-a-reaped-target-is-not-an-error.md](decisions/0028-MADR-signal-the-pid-before-its-group-so-a-reaped-target-is-not-an-error.md) | accepted |
 | 0028 | PLAN | [0028-PLAN-signal-the-pid-before-its-group-so-a-reaped-target-is-not-an-error.md](decisions/0028-PLAN-signal-the-pid-before-its-group-so-a-reaped-target-is-not-an-error.md) | implemented |
 
