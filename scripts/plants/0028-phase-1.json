@@ -1,0 +1,22 @@
+{
+  "record": "docs/decisions/0028-PLAN-signal-the-pid-before-its-group-so-a-reaped-target-is-not-an-error.md, Phase 1. Unix only: the test skips on Windows.",
+  "cases": [
+    {
+      "name": "old order (group first) with a 50 ms gap",
+      "edits": [
+        {
+          "file": "internal/proctable/signal_unix.go",
+          "anchor": "\terr := syscall.Kill(pid, sig)\n\t_ = syscall.Kill(-pid, sig) //nolint:errcheck // best-effort group signal\n\treturn err\n",
+          "replacement": "\t_ = syscall.Kill(-pid, sig) //nolint:errcheck // best-effort group signal\n\ttime.Sleep(50 * time.Millisecond)\n\treturn syscall.Kill(pid, sig)\n"
+        },
+        {
+          "file": "internal/proctable/signal_unix.go",
+          "anchor": "import (\n\t\"syscall\"\n",
+          "replacement": "import (\n\t\"syscall\"\n\t\"time\"\n"
+        }
+      ],
+      "test": "TestOSTableEscalationKillsTermIgnoringChild",
+      "package": "./internal/proctable"
+    }
+  ]
+}

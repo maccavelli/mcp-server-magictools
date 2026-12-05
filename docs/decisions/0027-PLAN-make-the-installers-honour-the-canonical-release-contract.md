@@ -753,3 +753,6 @@ Committed and pushed as `ec3a7f1`. CI run `47423105043`:
 **Follow-up (not in this PLAN's scope).** `TestOSTableEscalationKillsTermIgnoringChild` is flaky on the macOS runner.
 It runs the real 2-second escalation against a real child, and here the child was already gone when the escalation
 sent its kill. It belongs to that package's own record.
+
+*Update (2026-12-04):* the cause was a race in `signalGroupAndPID`, not slow timing. It is fixed under
+[0028-PLAN-signal-the-pid-before-its-group-so-a-reaped-target-is-not-an-error.md](0028-PLAN-signal-the-pid-before-its-group-so-a-reaped-target-is-not-an-error.md).
