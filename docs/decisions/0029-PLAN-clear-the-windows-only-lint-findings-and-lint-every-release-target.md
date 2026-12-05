@@ -1,5 +1,5 @@
 ---
-status: in-progress
+status: implemented
 date: 2026-12-05
 associated-madr: "0029-MADR-clear-the-windows-only-lint-findings-and-lint-every-release-target.md"
 ---
@@ -132,8 +132,10 @@ the Windows lint shows L10 alone; CI green on all three operating systems.
    * one `windows.OpenProcess` with `PROCESS_TERMINATE`, `SYNCHRONIZE` and `PROCESS_QUERY_LIMITED_INFORMATION`, and
      a `defer` close;
    * liveness from the handle's exit status;
-   * the executable read through the handle (`QueryFullProcessImageName`, then `filepath.EvalSymlinks` as
-     `readExecutable` does), behind the seam that `TestCleanupUnreadableExecutableLeft_0016` replaces;
+   * ~~the executable read through the handle (`QueryFullProcessImageName`, then `filepath.EvalSymlinks` as
+     `readExecutable` does), behind the seam that `TestCleanupUnreadableExecutableLeft_0016` replaces;~~ the
+     executable read with `lookupExecutable(rec.PID)` while the handle is open, so that test's fake still applies
+     (deviation of 2026-12-05, MADR Q4 (a); `cleanup_identity.go` is unchanged);
    * `decideCleanup`, unchanged;
    * on its signal decision, `windows.TerminateProcess` on the same handle, then `WaitForSingleObject` for up to
      3 s, with warnings for R23 and R24;
@@ -245,3 +247,59 @@ The owner accepted the MADR, approved this PLAN and said "proceed" on 2026-12-05
   that cannot be read`, `CAUGHT console set error dropped: init_windows_test.go:69: the SetConsoleMode error was
   dropped`, `2/2 plants caught`.
 * R6 by reading: `storeLockHeld` logs `failed to release lock probe` and returns `true` when `UnlockFileEx` fails.
+* Commit `2191209`, pushed. CI run 47535704131: `success`; `Go (windows/amd64): success`, `Go (darwin/arm64): success`,
+  `Go (linux/amd64; build on tag): success`; Smoke, Publish and Installer check skipped, as on any untagged push.
+  Phase 1's exit criterion is met.
+
+### Phase 2, pass 1 (2026-12-05)
+
+* **Deviation (2026-12-05), before any Phase 2 code.** Step 2 read the executable "through the handle", but
+  `TestCleanupUnreadableExecutableLeft_0016` (R21 on Windows, per Phase 0) fakes the read by replacing
+  `lookupExecutable(pid)`, which a handle read would bypass. Owner's resolution, MADR Q4 (a): call
+  `lookupExecutable(rec.PID)` while the handle is open. The MADR's L10 bullet and R21 wording are amended. No file is
+  added to the phase.
+* Tests first, in `internal/db/cleanup_kill_windows_test.go`: `TestCleanupEndsStaleInstance_0029` (R22),
+  `TestCleanupLeavesForeignProgram_0029` (R20, a `ping -n 30 127.0.0.1` child) and
+  `TestCleanupExitedProcessNotEnded_0029` (R19; the test holds its own `SYNCHRONIZE` handle to an exited helper and
+  checks that the log names no stale instance). No R21 test: Phase 0 showed the 0016 test runs on Windows. The first
+  run did not compile (`writePIDFile redeclared in this block`, a clash with the product's function); the helper was
+  renamed `writeTestPIDFile`. The next attempt ran nothing (`run-on-host` exit 75, `"ran":false`, a failed copy to the
+  host) and was retried. Against the `taskkill` code, the three new tests passed (0.24 s, 0.62 s, 0.02 s), as step 1
+  allowed: `taskkill` also ends the child. Their red runs are the plants below.
+* Change: `cleanupStaleProcess` opens one handle (`openStaleProcess`, `staleProcessAccess`), maps
+  `ERROR_INVALID_PARAMETER` to not alive (R17) and any other open error to a warning with `server.pid` left (R18),
+  closes the handle by `defer` (R25), reads liveness with `WaitForSingleObject(h, 0)` (`WAIT_TIMEOUT` means alive,
+  R19), calls `lookupExecutable(rec.PID)` while the handle is open (Q4), applies `decideCleanup` unchanged, and on
+  `cleanupSignal` calls `TerminateProcess(h, 1)` then `WaitForSingleObject(h, 3000)`, logging a failure (R23) or a
+  timeout (R24). `os/exec`, `strconv` and gopsutil leave the file (R27). The first Windows lint after the change
+  reported `cleanup_windows.go:157:50: G115: integer overflow conversion int64 -> uint32` on
+  `uint32(staleExitWait.Milliseconds())`; the wait became the untyped constant `staleExitWaitMillis = 3000`.
+* Guard (R28): `cleanup_windows.go`'s entry is now `windows.OpenProcess` 1 and `windows.TerminateProcess` 1 in place of
+  `cmd:taskkill` and gopsutil `NewProcess`. Before the test file's entries were added, `go test ./internal/testsafety`
+  failed with rule B for `.Kill`, `test-exec-nonliteral`, `test-call:cleanupStaleProcess` and `windows.OpenProcess` in
+  `cleanup_kill_windows_test.go`; the entries are `test-call:cleanupStaleProcess` 3 (S4) and `test-exec-nonliteral` 1,
+  `.Kill` 1, `windows.OpenProcess` 1 (own-child).
+* Gate (R14): the Linux job's Lint step runs `make lint` again with `GOOS=windows CGO_ENABLED=0` and with
+  `GOOS=darwin CGO_ENABLED=0`. `actionlint .github/workflows/ci.yml`: exit 0.
+* Green:
+  * `gofmt -l` on the changed Go files: empty.
+  * Lint: `GOOS=windows`, `linux` and `darwin` `CGO_ENABLED=0 golangci-lint run -c .golangci.yml ./...`: each exit 0,
+    `0 issues.`. CI's form, `GOOS=windows CGO_ENABLED=0 GOLANGCI_LINT=<path> make lint` and the same with
+    `GOOS=darwin`: each exit 0, `0 issues.`.
+  * `go test -count=1 ./internal/db ./internal/testsafety` on the macOS host: `ok` (db 30.9 s); through
+    `run-on-host --need windows`: `ok` (db 15.2 s); through `run-on-host --need linux`: `ok` (db 12.8 s).
+  * Verbose on the Windows host: `TestDecideCleanup_0016` (7 cases, R18's decision), the three new tests,
+    `TestCleanupStaleProcess` (case 2 is R17 through `windowsNeverAPID`), `TestCleanupUnreadablePIDFileReported`,
+    `TestCleanupUnreadableExecutableLeft_0016` (R21) and `TestModuleSafety`: all `PASS`.
+* Plants, `run-on-host --need windows -- python3 scripts/plant.py scripts/plants/0029-phase-2.json`: exit 0,
+  `CAUGHT executable check skipped: cleanup_kill_windows_test.go:121: the cleanup ended a process running another
+  program`, `CAUGHT TerminateProcess removed: cleanup_kill_windows_test.go:102: the stale instance (the test's own
+  child running this binary) was not ended within 5 s`, `2/2 plants caught`.
+* Lint plant, by hand on a scratch copy of the tree: `defer closeFileOrWarn(f, "lock-probe")` in `storeLockHeld`
+  replaced by `defer f.Close()`. `GOOS=windows CGO_ENABLED=0 golangci-lint run` exit 1,
+  `internal/db/cleanup_windows.go:63:15: Error return value of f.Close is not checked (errcheck)`, `1 issues`; CI's
+  `make lint` form on the same copy exit 2, `make: *** [lint] Error 1`. The tree was not touched.
+* By reading: R23 and R24 log and fall through to `removePIDFile`; R25 `defer closeProcessHandle` right after a
+  successful open; R26 the liveness check, the executable read and `TerminateProcess` all happen while the one handle
+  is open; R27 no `os/exec` import. R16: the `windowsNeverAPID` comment written in Phase 1 still fits.
+* Not done: CI's result for this commit is recorded after the push, below.

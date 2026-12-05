@@ -4,17 +4,23 @@
 package db
 
 import (
+	"errors"
 	"fmt"
 	"log/slog"
 	"math"
 	"os"
-	"os/exec"
 	"path/filepath"
-	"strconv"
 
-	"github.com/shirou/gopsutil/v4/process"
 	"golang.org/x/sys/windows"
 )
+
+// staleProcessAccess is what the cleanup needs on a stale instance's handle: to wait on it (liveness and exit), to
+// keep its pid from being reused while it checks the executable, and to end it.
+const staleProcessAccess = windows.PROCESS_TERMINATE | windows.SYNCHRONIZE | windows.PROCESS_QUERY_LIMITED_INFORMATION
+
+// staleExitWaitMillis is how long, in milliseconds, the cleanup waits for an ended stale instance to exit, as the Unix
+// path waits three seconds.
+const staleExitWaitMillis = 3000
 
 var dbLockFile *os.File
 
@@ -87,29 +93,77 @@ func cleanupStaleProcess(path string) error {
 	if err != nil {
 		selfExe = ""
 	}
-	alive, exe, exeErr := false, "", error(nil)
-	if rec.PID <= math.MaxInt32 {
-		if found, err := process.NewProcess(int32(rec.PID)); err == nil { //nolint:gosec // range checked above
-			running, runErr := found.IsRunning()
-			alive = runErr == nil && running
-			if alive {
-				exe, exeErr = lookupExecutable(rec.PID)
-			}
+	lockHeld := storeLockHeld(path)
+
+	// One handle for the check and the kill: while it is open, Windows does not give the pid to another process.
+	h, err := openStaleProcess(rec.PID)
+	if err != nil {
+		if errors.Is(err, windows.ERROR_INVALID_PARAMETER) { // no process has this pid
+			return applyCleanup(decideCleanup(rec.PID, os.Getpid(), lockHeld, false, "", selfExe, nil), pidFile)
 		}
-	}
-	switch decideCleanup(rec.PID, os.Getpid(), storeLockHeld(path), alive, exe, selfExe, exeErr) {
-	case cleanupLeave:
+		// Refused (another user's or an elevated process, for example): it cannot be checked, so it is left (0016).
+		slog.Warn("Cannot open the process recorded in server.pid; leaving it", "pid", rec.PID, "error", err)
 		return nil
-	case cleanupRemove:
-		return removePIDFile(pidFile)
-	default:
+	}
+	defer closeProcessHandle(h, rec.PID)
+
+	alive := processAlive(h)
+	exe, exeErr := "", error(nil)
+	if alive {
+		exe, exeErr = lookupExecutable(rec.PID) // the handle keeps this pid on the process it opened
+	}
+	decision := decideCleanup(rec.PID, os.Getpid(), lockHeld, alive, exe, selfExe, exeErr)
+	if decision != cleanupSignal {
+		return applyCleanup(decision, pidFile)
 	}
 
-	// Alive, not us, lock not held, executable matches. /PID, not a tree kill.
-	killCmd := exec.Command("taskkill", "/F", "/PID", strconv.Itoa(rec.PID))
-	if err := killCmd.Run(); err == nil {
-		slog.Warn("Stale Windows instance detected and killed", "pid", rec.PID)
-	}
-
+	// Alive, not us, lock not held, executable matches: end that process, through the same handle.
+	endStaleProcess(h, rec.PID)
 	return removePIDFile(pidFile)
+}
+
+// applyCleanup carries out a decision that ends nothing.
+func applyCleanup(decision cleanupDecision, pidFile string) error {
+	if decision == cleanupRemove {
+		return removePIDFile(pidFile)
+	}
+	return nil
+}
+
+// openStaleProcess opens the pid with staleProcessAccess. A pid outside Windows' range is reported as
+// ERROR_INVALID_PARAMETER, as OpenProcess reports a pid no process has.
+func openStaleProcess(pid int) (windows.Handle, error) {
+	if pid <= 0 || uint64(pid) > math.MaxUint32 {
+		return 0, windows.ERROR_INVALID_PARAMETER
+	}
+	return windows.OpenProcess(staleProcessAccess, false, uint32(pid)) //nolint:gosec // range checked above
+}
+
+// processAlive reports whether the process behind h is still running. An exited process whose object is held open
+// by some handle is not alive.
+func processAlive(h windows.Handle) bool {
+	ev, err := windows.WaitForSingleObject(h, 0)
+	return err == nil && ev == uint32(windows.WAIT_TIMEOUT)
+}
+
+// endStaleProcess ends the process behind h and waits up to staleExitWaitMillis for it to exit. Failures are logged; the
+// caller removes server.pid either way, as the Unix path does after its last signal.
+func endStaleProcess(h windows.Handle, pid int) {
+	slog.Warn("Stale instance detected; terminating it", "pid", pid)
+	if err := windows.TerminateProcess(h, 1); err != nil {
+		slog.Warn("Failed to terminate stale instance", "pid", pid, "error", err)
+		return
+	}
+	ev, err := windows.WaitForSingleObject(h, staleExitWaitMillis)
+	if err != nil || ev != windows.WAIT_OBJECT_0 {
+		slog.Warn("Stale instance did not exit in time", "pid", pid, "event", ev, "error", err)
+		return
+	}
+	slog.Info("Stale instance terminated", "pid", pid)
+}
+
+func closeProcessHandle(h windows.Handle, pid int) {
+	if err := windows.CloseHandle(h); err != nil {
+		slog.Warn("Failed to close the stale instance's process handle", "pid", pid, "error", err)
+	}
 }

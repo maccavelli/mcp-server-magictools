@@ -1,0 +1,29 @@
+{
+  "record": "docs/decisions/0029-PLAN-clear-the-windows-only-lint-findings-and-lint-every-release-target.md, Phase 2. Windows only: the broken file and its tests build only for Windows.",
+  "cases": [
+    {
+      "name": "executable check skipped",
+      "edits": [
+        {
+          "file": "internal/db/cleanup_windows.go",
+          "anchor": "\tdecision := decideCleanup(rec.PID, os.Getpid(), lockHeld, alive, exe, selfExe, exeErr)\n",
+          "replacement": "\tdecision := decideCleanup(rec.PID, os.Getpid(), lockHeld, alive, selfExe, selfExe, nil)\n\t_, _ = exe, exeErr\n"
+        }
+      ],
+      "test": "TestCleanupLeavesForeignProgram_0029",
+      "package": "./internal/db"
+    },
+    {
+      "name": "TerminateProcess removed",
+      "edits": [
+        {
+          "file": "internal/db/cleanup_windows.go",
+          "anchor": "\tif err := windows.TerminateProcess(h, 1); err != nil {\n",
+          "replacement": "\tif err := error(nil); err != nil {\n"
+        }
+      ],
+      "test": "TestCleanupEndsStaleInstance_0029",
+      "package": "./internal/db"
+    }
+  ]
+}

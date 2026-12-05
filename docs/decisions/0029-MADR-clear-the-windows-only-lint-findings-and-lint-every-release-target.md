@@ -118,7 +118,8 @@ Per finding:
   process.
 * L9: return nil only when `server.pid` is missing, and return any other read error (F3: a warning, nothing else).
 * L10 (Phase 2, Q1 (b)): open one handle to the pid with `PROCESS_TERMINATE`, `SYNCHRONIZE` and
-  `PROCESS_QUERY_LIMITED_INFORMATION`. Decide liveness and read the executable through that handle, apply
+  `PROCESS_QUERY_LIMITED_INFORMATION`. Decide liveness through that handle, read the executable with
+  `lookupExecutable(pid)` while the handle is open (amended 2026-12-05, Q4; it first said "through that handle"), apply
   `decideCleanup` unchanged, and when it says to end the process, call `TerminateProcess` on the same handle. Then wait
   on it for up to 3 seconds, as the Unix path waits, and remove `server.pid`. Close the handle on every path. No
   subprocess is started, so `os/exec` and `strconv` leave the file.
@@ -150,7 +151,7 @@ Per finding:
 | R18 | `OpenProcess` is refused (access denied, for example another user's or an elevated process) | decided | cannot be verified: nothing ended, `server.pid` left, a warning logged (0016's rule for an unreadable executable) | `TestDecideCleanup_0016` for the decision; by reading for the mapping. No test: causing a denied open needs a second account or elevation |
 | R19 | The process has exited, but its object is still open somewhere | decided | not alive (exit status read on the handle): `server.pid` removed, nothing ended | new Windows test: the test keeps its own handle to an exited child |
 | R20 | Alive; the executable on the handle is another program | decided | nothing ended; `server.pid` removed (0016) | new Windows test with a child that runs another program from `System32` |
-| R21 | Alive; the executable cannot be read on the handle | decided | nothing ended; `server.pid` left (0016) | `TestCleanupUnreadableExecutableLeft_0016` on Windows, through the executable-read seam that the Windows path keeps |
+| R21 | Alive; the executable cannot be read while the handle is open (wording amended 2026-12-05, Q4) | decided | nothing ended; `server.pid` left (0016) | `TestCleanupUnreadableExecutableLeft_0016` on Windows, through the executable-read seam that the Windows path keeps |
 | R22 | Alive; this binary; not this process; store lock not held | decided | `TerminateProcess` on the same handle; wait up to 3 s for exit; `server.pid` removed | new Windows test: a child that re-runs the test binary (so its executable is the test's own) is ended, and the test sees it exit |
 | R23 | `TerminateProcess` fails | decided | a warning with the error is logged; `server.pid` removed, as today | by reading: an own child opened with `PROCESS_TERMINATE` cannot be made to refuse it |
 | R24 | The process has not exited 3 s after `TerminateProcess` | decided | a warning is logged; `server.pid` removed, as the Unix path does after its last signal | by reading |
@@ -172,6 +173,13 @@ Per finding:
 * **Q3 (L12, L13, console mode).** (a) Return the `SetConsoleMode` error, so a console that refuses ANSI escapes
   produces the dashboard's existing warning. (b) Keep ignoring it, annotated. Ruled (a), as recommended. The caller was
   written to report this (F5), and today a colourless, garbled dashboard gives no reason.
+* **Q4 (the executable read in Phase 2, raised during execution).** `TestCleanupUnreadableExecutableLeft_0016`, which
+  pins R21 and runs on the Windows host (PLAN Phase 0), fakes the read by replacing `lookupExecutable`, which takes a
+  pid. A read through the handle would bypass that fake. (a) Call `lookupExecutable(pid)` while the cleanup's handle
+  is open: Windows does not reuse a pid while a handle to its process is open (F8), so the read reaches the process
+  the handle holds, and R26 is unchanged. (b) A handle-taking read, with `cleanup_identity.go` split by OS and the
+  shared 0016 test changed to fake a per-OS seam. Ruled (a), as recommended. Liveness, `TerminateProcess` and the wait
+  still act on the handle.
 
 ## Consequences
 
