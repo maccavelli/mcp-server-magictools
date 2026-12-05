@@ -1,0 +1,131 @@
+---
+status: proposed
+date: 2026-12-05
+associated-madr: "0032-MADR-replace-squeezelevel-with-an-explicit-maxresponsetokens-setting.md"
+---
+
+# Implement the explicit `maxResponseTokens` setting, remove `squeezeLevel`, and report unknown config keys
+
+Associated MADR: [0032-MADR-replace-squeezelevel-with-an-explicit-maxresponsetokens-setting.md](0032-MADR-replace-squeezelevel-with-an-explicit-maxresponsetokens-setting.md)
+
+## Goal
+
+`squeezeLevel` is gone from code, schema, template and docs. `maxResponseTokens`
+is an optional integer and the only knob for the inline `json:data` budget:
+absent means 5000, `0` means optimisation off, 1–6000 is the budget, and
+anything else is rejected. One resolver serves boot and runtime; the value is
+settable through `update_config`, saved by `SaveConfiguration`, and documented.
+An unknown key in either config source is warned about once and listed in
+`self_check`.
+
+## Scope
+
+In:
+
+* `internal/config/config.go`, `internal/config/templates.go`,
+  `internal/config/patch.go`, `internal/config/patch_yaml.go`,
+  `internal/config/watcher.go`, `internal/config/store.go`;
+* `internal/handler/inventory.go` (enum, bounds, description),
+  `internal/handler/diagnostic_handlers.go` (runtime patch, `SelfCheck`
+  payload), `internal/handler/proxy_handlers.go` (`transformToHybrid`'s zero
+  fallback), the response-stage bypass decision for `0`
+  (`internal/handler/proxy_postprocess_helpers.go`),
+  `internal/client/sync_helpers.go` (`NoOptimize` source);
+* config and handler tests, `docs/guides/configuration.md`,
+  `docs/guides/mcp-tools.md` (`self_check` field), `docs/README.md`.
+
+Out: the response stage's other rows (0030). No alias, migration or tolerance
+code for `squeezeLevel` (owner ruling); a stale `squeezeLevel` is handled only
+as an unknown key.
+
+## Grounding Reference
+
+* `internal/config/config.go:288-289`, `:386`, `:390`, `:572-596`, `:619-622`,
+  `:693-730`, `:952-982`, `:1064`, `:1075`, `:1087-1102`, `:1143-1147`,
+  `:1284-1306`.
+* `internal/config/templates.go:62-66`; `patch.go:83`; `patch_yaml.go:29`;
+  `watcher.go:199-203`; `store.go:128-129`; `constants.go:12`.
+* `internal/handler/inventory.go:271`, `:287`; `diagnostic_handlers.go:284-288`,
+  `:333-380` (`SelfCheck`).
+* `internal/handler/proxy_handlers.go:434-455`;
+  `internal/handler/proxy_postprocess_helpers.go:16-42`;
+  `internal/client/sync_helpers.go:130`.
+* viper v1.21.0 `viper.go:92`, `:986-990`, `:1041`; mapstructure v2.4.0
+  `mapstructure.go:327-339`, `:1601`.
+
+## Prerequisites
+
+* The MADR is `accepted` (2026-12-05; MT-M7, MT-Q0, T7, the default, the cap and
+  unknown keys all ruled).
+* The owner approves this PLAN. It stays `proposed` until then.
+
+## Phase 1 — remove `squeezeLevel`, add the optional setting (red first)
+
+1. Re-ground every line above at HEAD.
+2. On a scratch clone, write T2, T4, T5, T6, T7, T8, T9 and T10 and run them
+   against HEAD. Record the red output, including the measured value when the
+   key is absent (expected today: 800).
+3. Delete every `squeezeLevel` site in T2's list.
+4. Make `MaxResponseTokens` a `*int`. Add `ResolveMaxResponseTokens`: nil gives
+   5000; 0 gives off; 1–6000 gives the budget; anything else is an error naming
+   the key, with the 6000-token / 24,000-byte cap above it. Call it from
+   `LoadFromViper` and `UpdateConfigValue`. In the overlay, copy the value when
+   present, replacing the `!= 0` test.
+5. Off (`0`): set `NoOptimize`; the response stage treats every call as bypass;
+   remove the 0-to-1000 fallback in `transformToHybrid`. The same at boot and
+   at runtime.
+6. `update_config`: enum entry, `minimum: 0`, `maximum: 6000`, description,
+   supported-keys message. `SaveConfiguration` writes the key; the runtime patch
+   carries it.
+7. Template, `update_config` description, `docs/guides/configuration.md` (T10).
+8. Plants on a scratch copy; record each one caught.
+9. Exit criterion: T2 and T4–T10 green, plants caught.
+
+## Phase 2 — unknown-key warning and `self_check` listing (red first)
+
+Files: `internal/config/config.go` (`LoadFromViper`, the overlay block, a
+per-process warned-key set), a new `internal/config/unknown_keys.go` (the
+overlay comparison against `ConfigurationBlock`'s JSON names and the
+latest-load list), `internal/handler/diagnostic_handlers.go` (`SelfCheck`
+payload), config and handler tests, `docs/guides/mcp-tools.md` and
+`docs/guides/configuration.md`.
+
+1. On a scratch clone, write T3, U1, U2, U3 and U4 and run them against HEAD;
+   record the red output.
+2. Viper path: pass a `viper.DecoderConfigOption` that sets
+   `DecoderConfig.Metadata`, and read `Metadata.Unused` after `v.Unmarshal`.
+3. Overlay: decode the `configuration` object as `map[string]any`, and compare
+   its keys case-insensitively with `ConfigurationBlock`'s JSON names. Do not
+   scan top-level keys or `mcpServers`.
+4. Warn once per key and source per process (`slog.Warn` naming the key and the
+   source); store the latest load's list for `self_check`.
+5. `SelfCheck`: add `config.unknown_keys` as a list of `{key, source}`.
+6. Plants on a scratch copy; record each one caught.
+7. Exit criterion: T3 and U1–U4 green, plants caught.
+
+## Phase 3 — suite and gates
+
+1. Config and handler package tests on the session host; the full suite through
+   `pick-host` and `run-on-host` (a heavy run).
+2. `make check-records`, `make markdownlint`, `gofmt -l`, `golangci-lint` v2.15.0.
+3. Exit criterion: no blocker, every decided row tested, plants caught.
+
+## Verification
+
+Red and green output per phase; suite exit 0; gates exit 0.
+
+## Rollback
+
+One commit per phase; revert. A reverted build reads `squeezeLevel` again and
+reads `maxResponseTokens` as a plain integer, so a saved `0` would fall back to
+800 there.
+
+## Completion Criteria
+
+1. T2–T10 and U1–U4 green, each seen red; plants caught.
+2. Docs updated; the docs index lists this pair.
+3. This PLAN is `implemented` only when every criterion is met.
+
+## Execution Record
+
+Not started.

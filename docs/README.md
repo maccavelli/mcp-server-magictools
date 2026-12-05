@@ -74,6 +74,14 @@ This tree holds three kinds of document:
 | 0028 | PLAN | [0028-PLAN-signal-the-pid-before-its-group-so-a-reaped-target-is-not-an-error.md](decisions/0028-PLAN-signal-the-pid-before-its-group-so-a-reaped-target-is-not-an-error.md) | implemented |
 | 0029 | MADR | [0029-MADR-clear-the-windows-only-lint-findings-and-lint-every-release-target.md](decisions/0029-MADR-clear-the-windows-only-lint-findings-and-lint-every-release-target.md) | accepted |
 | 0029 | PLAN | [0029-PLAN-clear-the-windows-only-lint-findings-and-lint-every-release-target.md](decisions/0029-PLAN-clear-the-windows-only-lint-findings-and-lint-every-release-target.md) | implemented |
+| 0030 | MADR | [0030-MADR-stop-the-proxy-duplicating-payloads-and-honour-the-sub-servers-presentation.md](decisions/0030-MADR-stop-the-proxy-duplicating-payloads-and-honour-the-sub-servers-presentation.md) | accepted |
+| 0030 | PLAN | [0030-PLAN-stop-the-proxy-duplicating-payloads-and-honour-the-sub-servers-presentation.md](decisions/0030-PLAN-stop-the-proxy-duplicating-payloads-and-honour-the-sub-servers-presentation.md) | proposed |
+| 0031 | MADR | [0031-MADR-refresh-tool-schemas-whenever-a-sub-server-reconnects.md](decisions/0031-MADR-refresh-tool-schemas-whenever-a-sub-server-reconnects.md) | accepted |
+| 0031 | PLAN | [0031-PLAN-refresh-tool-schemas-whenever-a-sub-server-reconnects.md](decisions/0031-PLAN-refresh-tool-schemas-whenever-a-sub-server-reconnects.md) | proposed |
+| 0032 | MADR | [0032-MADR-replace-squeezelevel-with-an-explicit-maxresponsetokens-setting.md](decisions/0032-MADR-replace-squeezelevel-with-an-explicit-maxresponsetokens-setting.md) | accepted |
+| 0032 | PLAN | [0032-PLAN-replace-squeezelevel-with-an-explicit-maxresponsetokens-setting.md](decisions/0032-PLAN-replace-squeezelevel-with-an-explicit-maxresponsetokens-setting.md) | proposed |
+| 0033 | MADR | [0033-MADR-standardize-the-sub-server-contract-on-declared-schemas-from-go-types.md](decisions/0033-MADR-standardize-the-sub-server-contract-on-declared-schemas-from-go-types.md) | accepted |
+| 0033 | PLAN | [0033-PLAN-standardize-the-sub-server-contract-on-declared-schemas-from-go-types.md](decisions/0033-PLAN-standardize-the-sub-server-contract-on-declared-schemas-from-go-types.md) | proposed |
 
 ## I want to…
 
@@ -94,3 +102,5 @@ This tree holds three kinds of document:
 | back up data or review security boundaries | [Operations and security](guides/operations-and-security.md) |
 | run the tests without killing the live service's sub-servers | [Testing and process safety](guides/testing-and-process-safety.md) |
 | read the code-grounded repository audit | [Repository assessment](guides/repository-assessment.md) |
+| know how the gateway treats a sub-server's `format` and `bypass_minification` | [0030-MADR-stop-the-proxy-duplicating-payloads-and-honour-the-sub-servers-presentation.md](decisions/0030-MADR-stop-the-proxy-duplicating-payloads-and-honour-the-sub-servers-presentation.md) |
+| know the fleet contract between the gateway and its sub-servers | [0033-MADR-standardize-the-sub-server-contract-on-declared-schemas-from-go-types.md](decisions/0033-MADR-standardize-the-sub-server-contract-on-declared-schemas-from-go-types.md) |
