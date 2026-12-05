@@ -879,3 +879,8 @@ catch comes from the lost `@args`.
 
 R32, R33 and R34 are tested in both shells; R35 by the 35 existing cases in both shells. CI and the v1.5.2 tag run are
 recorded below when they finish.
+
+**CI** (run 47460417247, commit `8883775`): conclusion `success`; the Go jobs on Linux, macOS and Windows passed.
+Harness totals from the log: Windows `38 passed, 0 failed, 0 skipped` under `pwsh` and under `powershell`; Linux
+`37 passed, 0 failed, 1 skipped (pwsh, install.ps1)`, `install_test.sh` `50 passed, 0 failed`, and the gate's tests
+`7 passed, 0 failed`. Tag-only jobs skipped. Next: the owner tags v1.5.2 (Phase 7 step 7).
