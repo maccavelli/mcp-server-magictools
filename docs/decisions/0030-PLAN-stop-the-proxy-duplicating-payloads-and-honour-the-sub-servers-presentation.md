@@ -128,8 +128,9 @@ key shape.
 
 ## Execution Record
 
-Not started. Pre-execution evidence (2026-12-05, scratch clone, throwaway test):
-the M5 fixture yields two blocks on today's code; see the MADR.
+Phase 1 implementation landed at `4e1b765facb4058cfe2c92d57ea9ab734f18c174`;
+Phase 2 has not started. Pre-execution evidence (2026-12-05, scratch clone,
+throwaway test): the M5 fixture yields two blocks on today's code; see the MADR.
 
 ### 2026-12-07 — Phase 1 pass 1
 
@@ -137,4 +138,67 @@ Scratch clone at `0ba7aa6`: `TestPhase1ReplaceAndSignalRed` failed with `P3/P20:
 
 ### 2026-12-07 — readiness amendments
 
-The owner approved the migration recommendation and the record amendments. This PLAN now includes P23–P25 and changes its completion status vocabulary to `complete`. No source implementation has started.
+The owner approved the migration recommendation and the record amendments. This PLAN now includes P23–P25 and changes its completion status vocabulary to `complete`. The readiness statement that no source implementation had started was superseded by the Phase 1 pass 1 implementation and evidence above; it is not the current execution state.
+
+### 2026-12-07 — Phase 1 pass 2 completion
+
+Re-grounding confirmed a clean `main` at `4e1b765`, with Phase 1 code present
+and no Phase 2 changes. A Python stdlib scratch harness used `<scratch>` for a
+pre-change clone at `0ba7aa6d10a9f2345ef3a59575947f4a6845b7e1` and a current
+clone at `4e1b765facb4058cfe2c92d57ea9ab734f18c174`. The harness added
+`internal/handler/phase1_evidence_test.go` only in those clones; the real tree
+received no source or test changes.
+
+The pre-change red command was:
+
+```text
+go test -v -count=1 ./internal/handler -run '^TestPhase1Evidence$' > ../red-verbose.log 2>&1
+```
+
+It exited 1. `<scratch>/red-verbose.log` records P3 `blocks=2, want 1`, P4
+`blocks=3`, P5 `blocks=2`, P9 `{}` retained, P16 `raw_bytes=10 post_bytes=3`,
+P17 `blocks=2`, and P20 `blocks=2, want 1`. P10, P19 and P23 were
+baseline-green, as required for preserved behavior. The golden red command was:
+
+```text
+go test -count=1 ./internal/handler -run '^(TestPhase1Evidence|TestMinifyResponse_Golden)$' > ../red.log 2>&1
+```
+
+It exited 1. `<scratch>/red.log` shows the new `json_text_and_struct` and
+`markdown_payload_with_json_text` cases each emitting a rendering plus the
+original JSON block, while the existing `error` and `nil_struct` sections stay
+unchanged. Review of the committed golden diff at `4e1b765` found only those
+two new sections, each retaining just the original JSON because the rendering
+is larger; no existing golden section changed.
+
+The unplanted current-clone control ran:
+
+```text
+go test -count=1 ./internal/handler -run '^(TestPhase1Evidence|TestRenderReplacesOrPreservesJSONText|TestSignalOnlyBlockRemoved|TestDiagnosticsMeasureWhatIsSent|TestMinifyResponse_Golden)$' > ../baseline-current.log 2>&1
+```
+
+It exited 0. Python `run_plants.py` then applied one anchored defect at a time,
+restored the original source after every case, and ran that same focused
+command. Every counted plant's `go test` exited 1:
+
+| Row | Deliberate plant and observed catch | Log |
+| :--- | :--- | :--- |
+| P3, P23 | Restore the prepend; P3 `blocks=2, want 1`, and the existing `replace-one-match` test failed, proving exactly-one replacement is pinned | `<scratch>/plant-P3-P23.log` |
+| P4 | Replace all content with the rendering; distinct block lost, `blocks=1` | `<scratch>/plant-P4.log` |
+| P5 | Always render; original JSON not retained, `blocks=1` | `<scratch>/plant-P5.log` |
+| P9 | Restore the empty-payload re-marshal; signal-only block remained `{}` | `<scratch>/plant-P9.log` |
+| P10 | Retain the signal key; mixed block retained `__orchestrator_signal` | `<scratch>/plant-P10.log` |
+| P16 | Use pre-final-response post size; `raw_bytes=10 post_bytes=3`, want 10 and 10 | `<scratch>/plant-P16.log` |
+| P17 | Restore the markdown-path prepend; `blocks=2` | `<scratch>/plant-P17.log` |
+| P19 | Minify an error result; error content and structured content changed | `<scratch>/plant-P19.log` |
+
+P20 has no MADR plant and is pinned by its red and golden evidence above. The
+first P3/P23 attempt was not counted: it failed compilation because the plant
+left the loop index unused. Correcting only that plant produced the behavioral
+catch recorded above on the second attempt.
+
+Final focused checks in the real tree were `go test -count=1
+./internal/handler` (exit 0; package `ok`, 8.977s) and `golangci-lint run -c
+.golangci.yml ./internal/handler` (exit 0; `0 issues.`). No full-module suite,
+remote run, service call or built-binary run was performed. Phase 1 rows are
+green and every required plant is caught; Phase 2 and Phase 3 remain not done.
