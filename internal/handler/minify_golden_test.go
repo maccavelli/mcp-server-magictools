@@ -35,6 +35,14 @@ func buildMinifyCase(name string) *mcp.CallToolResult {
 		return &mcp.CallToolResult{StructuredContent: map[string]any{"markdown_payload": "# Title\n\nsome body text for the report"}}
 	case "error":
 		return &mcp.CallToolResult{IsError: true, StructuredContent: map[string]any{"x": 1}}
+	case "json_text_and_struct":
+		raw := map[string]any{"a": 1}
+		body, _ := json.Marshal(raw)
+		return &mcp.CallToolResult{StructuredContent: raw, Content: []mcp.Content{&mcp.TextContent{Text: string(body)}}}
+	case "markdown_payload_with_json_text":
+		raw := map[string]any{"markdown_payload": "# Title\n\nbody"}
+		body, _ := json.Marshal(raw)
+		return &mcp.CallToolResult{StructuredContent: raw, Content: []mcp.Content{&mcp.TextContent{Text: string(body)}}}
 	default: // nil_struct
 		return &mcp.CallToolResult{Content: []mcp.Content{&mcp.TextContent{Text: "plain text"}}}
 	}
@@ -65,7 +73,7 @@ func TestMinifyResponse_Golden(t *testing.T) {
 	ps := NewProxyService(h)
 	ctx := context.Background()
 
-	names := []string{"small", "large", "markdown_payload", "error", "nil_struct"}
+	names := []string{"small", "large", "markdown_payload", "error", "nil_struct", "json_text_and_struct", "markdown_payload_with_json_text"}
 
 	var out strings.Builder
 	for _, name := range names {

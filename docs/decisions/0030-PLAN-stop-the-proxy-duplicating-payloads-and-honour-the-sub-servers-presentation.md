@@ -1,5 +1,5 @@
 ---
-status: proposed
+status: in-progress
 date: 2026-12-07
 associated-madr: "0030-MADR-stop-the-proxy-duplicating-payloads-and-honour-the-sub-servers-presentation.md"
 ---
@@ -130,6 +130,10 @@ key shape.
 
 Not started. Pre-execution evidence (2026-12-05, scratch clone, throwaway test):
 the M5 fixture yields two blocks on today's code; see the MADR.
+
+### 2026-12-07 — Phase 1 pass 1
+
+Scratch clone at `0ba7aa6`: `TestPhase1ReplaceAndSignalRed` failed with `P3/P20: got 2 blocks, want 1` (`go test` exit 1). The implementation replaces one matching JSON text block when the rendering is no larger, inserts one rendering when no match exists, and drops a signal-only block. `go test -count=1 ./internal/handler` exited 0. `golangci-lint run -c .golangci.yml ./internal/handler` reported 0 issues. New golden cases `json_text_and_struct` and `markdown_payload_with_json_text` keep the original JSON text because the rendering is larger (P5). Plants and Phase 2 are not done.
 
 ### 2026-12-07 — readiness amendments
 

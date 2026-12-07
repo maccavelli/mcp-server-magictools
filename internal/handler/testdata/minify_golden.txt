@@ -42,3 +42,11 @@ STRUCT:{"x":1}
 plain text
 ---CONTENT-SEP---
 
+=== json_text_and_struct ===
+{"a":1}
+---CONTENT-SEP---
+
+=== markdown_payload_with_json_text ===
+{"markdown_payload":"# Title\n\nbody"}
+---CONTENT-SEP---
+

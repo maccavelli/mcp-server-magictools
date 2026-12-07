@@ -83,9 +83,8 @@ func TestStripOrchestratorSignals(t *testing.T) {
 	// We might panic if Handler.Store is nil, but we can't easily mock it without creating a whole test handler.
 	// So let's skip the actual store call by providing invalid JSON or not testing the goroutine side effect directly.
 	content2 := ps.stripOrchestratorSignals(content, "test:tool")
-	tc := content2[0].(*mcp.TextContent)
-	if tc.Text != "{}" {
-		t.Errorf("expected {}, got %s", tc.Text)
+	if len(content2) != 0 {
+		t.Fatalf("signal-only block remained: %#v", content2)
 	}
 }
 

@@ -1,6 +1,7 @@
 package handler
 
 import (
+	"bytes"
 	"context"
 	"encoding/json"
 	"fmt"
@@ -45,13 +46,16 @@ func (ps *ProxyService) stripOrchestratorSignals(content []mcp.Content, urn stri
 	if content == nil {
 		return []mcp.Content{}
 	}
+	kept := make([]mcp.Content, 0, len(content))
 	for _, c := range content {
 		tc, ok := c.(*mcp.TextContent)
 		if !ok {
+			kept = append(kept, c)
 			continue
 		}
 		var payload map[string]any
 		if err := json.Unmarshal([]byte(tc.Text), &payload); err != nil {
+			kept = append(kept, c)
 			continue
 		}
 		if spendRaw, hasSpend := payload["token_spend"]; hasSpend {
@@ -76,12 +80,62 @@ func (ps *ProxyService) stripOrchestratorSignals(content []mcp.Content, urn stri
 				}(urn, success)
 			}
 			delete(payload, "__orchestrator_signal")
+			if len(payload) == 0 {
+				continue
+			}
 			if stripped, err := json.Marshal(payload); err == nil {
 				tc.Text = string(stripped)
 			}
 		}
+		kept = append(kept, c)
 	}
-	return content
+	return kept
+}
+
+func jsonTextMatchesStructured(text string, structured any) bool {
+	var parsed any
+	if err := json.Unmarshal([]byte(text), &parsed); err != nil {
+		return false
+	}
+	encoded, err := json.Marshal(structured)
+	if err != nil {
+		return false
+	}
+	var normalized any
+	if err := json.Unmarshal(encoded, &normalized); err != nil {
+		return false
+	}
+	left, err := json.Marshal(parsed)
+	if err != nil {
+		return false
+	}
+	right, err := json.Marshal(normalized)
+	if err != nil {
+		return false
+	}
+	return bytes.Equal(left, right)
+}
+
+// placeRendering replaces one semantically matching JSON text block when the
+// rendering is no larger. Otherwise it inserts the rendering once and keeps
+// distinct blocks. A larger replacement is refused so the response is not amplified.
+func placeRendering(content []mcp.Content, structured any, rendering string) []mcp.Content {
+	if content == nil {
+		content = []mcp.Content{}
+	}
+	for i, block := range content {
+		tc, ok := block.(*mcp.TextContent)
+		if !ok || !jsonTextMatchesStructured(tc.Text, structured) {
+			continue
+		}
+		if len(rendering) > len(tc.Text) {
+			return content
+		}
+		next := append([]mcp.Content{}, content...)
+		next[i] = &mcp.TextContent{Text: rendering}
+		return next
+	}
+	return append([]mcp.Content{&mcp.TextContent{Text: rendering}}, content...)
 }
 
 func (ps *ProxyService) applyMinificationStage(

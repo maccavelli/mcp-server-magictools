@@ -458,8 +458,9 @@ func (ps *ProxyService) PostProcessResponse(
 		return res, nil
 	}
 
-	res, postSize := ps.applyMinificationStage(ctx, res, server, tool, bypassMinification, sentSize, truncateLimit, structBytes)
+	res, _ = ps.applyMinificationStage(ctx, res, server, tool, bypassMinification, sentSize, truncateLimit, structBytes)
 	applyResponseByteCap(res, bypassMinification)
+	postSize := measureResponseSize(res, nil)
 	enrichResponseDiagnostics(res, rawSize, postSize, bypassMinification)
 
 	return res, nil
@@ -513,7 +514,7 @@ func (ps *ProxyService) MinifyResponse(ctx context.Context, res *mcp.CallToolRes
 		ps.Handler.Telemetry.AddBytes(server, sentSize, preLen, postLen)
 
 		md := mdPayload + fmt.Sprintf("\n\n[Full raw output available: mcp://magictools/raw/%s]", callID)
-		res.Content = append([]mcp.Content{&mcp.TextContent{Text: md}}, res.Content...)
+		res.Content = placeRendering(res.Content, res.StructuredContent, md)
 		res.StructuredContent = nil
 		return res
 	}
@@ -532,7 +533,7 @@ func (ps *ProxyService) MinifyResponse(ctx context.Context, res *mcp.CallToolRes
 		ps.Handler.Telemetry.AddBytes(server, sentSize, preLen, postLen)
 
 		md += fmt.Sprintf("\n\n[Full raw output available: mcp://magictools/raw/%s]", callID)
-		res.Content = append([]mcp.Content{&mcp.TextContent{Text: md}}, res.Content...)
+		res.Content = placeRendering(res.Content, res.StructuredContent, md)
 		res.StructuredContent = nil
 		return res
 	}
@@ -568,7 +569,7 @@ func (ps *ProxyService) MinifyResponse(ctx context.Context, res *mcp.CallToolRes
 	// Append the retrieval footer for cached raw data
 	md += fmt.Sprintf("\n\n[Full raw output available: mcp://magictools/raw/%s]", callID)
 
-	res.Content = append([]mcp.Content{&mcp.TextContent{Text: md}}, res.Content...)
+	res.Content = placeRendering(res.Content, res.StructuredContent, md)
 	res.StructuredContent = nil
 
 	return res
