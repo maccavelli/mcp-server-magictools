@@ -237,7 +237,7 @@ var InternalToolsInventoryJSON = []byte(`
         },
         "bypass_minification": {
           "type": "boolean",
-          "description": "Skip the Markdown transformation and return raw JSON (Still protected by 10MB Slicer)"
+          "description": "Skip the Markdown transformation and return raw JSON (still protected by the 192,000-byte response cap)"
         }
       },
       "required": [

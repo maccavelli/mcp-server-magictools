@@ -11,6 +11,8 @@ import (
 )
 
 func TestApplyResponseByteCap(t *testing.T) {
+	originalCap := config.Proxy.MaxResponseBytes
+	t.Cleanup(func() { config.Proxy.MaxResponseBytes = originalCap })
 	config.Proxy.MaxResponseBytes = 10
 	res := &mcp.CallToolResult{
 		Content: []mcp.Content{
@@ -26,7 +28,7 @@ func TestApplyResponseByteCap(t *testing.T) {
 
 func TestEnrichResponseDiagnostics(t *testing.T) {
 	res := &mcp.CallToolResult{}
-	enrichResponseDiagnostics(res, 100, 50, false)
+	enrichResponseDiagnostics(res, 100, 50, false, false)
 	if res.Meta == nil {
 		t.Fatal("expected Meta to be created")
 	}
@@ -46,28 +48,6 @@ func TestEnrichResponseDiagnostics(t *testing.T) {
 	if diag["minified"] != true {
 		t.Error("expected minified true")
 	}
-}
-
-func TestResolveBypassMinification(t *testing.T) {
-	ps := &ProxyService{
-		Handler: &OrchestratorHandler{
-			Config: &config.Config{
-				SqueezeBypass: []string{"test"},
-			},
-		},
-	}
-	bypass, limit := ps.resolveBypassMinification("test:tool", map[string]any{})
-	if !bypass {
-		t.Error("expected bypass true from matched target")
-	}
-
-	bypass, _ = ps.resolveBypassMinification("other:tool", map[string]any{
-		"bypass_minification": true,
-	})
-	if !bypass {
-		t.Error("expected bypass true from args")
-	}
-	_ = limit
 }
 
 func TestStripOrchestratorSignals(t *testing.T) {

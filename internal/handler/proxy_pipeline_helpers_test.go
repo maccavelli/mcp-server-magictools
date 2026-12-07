@@ -159,7 +159,7 @@ func TestProxyFinalizeSuccess(t *testing.T) {
 	defer os.RemoveAll(tmpDir)
 	defer store.Close()
 	res := &mcp.CallToolResult{}
-	h.proxyFinalizeSuccess("server", "name", "urn", "corr-id", "cache-key", true, res, time.Now())
+	h.proxyFinalizeSuccess("server", "name", "urn", "corr-id", "cache-key", true, res, res, time.Now())
 }
 
 func TestProxyExecuteLoopback(t *testing.T) {

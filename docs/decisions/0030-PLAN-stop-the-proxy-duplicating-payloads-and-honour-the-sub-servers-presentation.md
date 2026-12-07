@@ -129,7 +129,7 @@ key shape.
 ## Execution Record
 
 Phase 1 implementation landed at `4e1b765facb4058cfe2c92d57ea9ab734f18c174`;
-Phase 2 has not started. Pre-execution evidence (2026-12-05, scratch clone,
+Phase 2 executed on 2026-12-07 and Phase 3 has not started. Pre-execution evidence (2026-12-05, scratch clone,
 throwaway test): the M5 fixture yields two blocks on today's code; see the MADR.
 
 ### 2026-12-07 — Phase 1 pass 1
@@ -210,3 +210,87 @@ darwin/arm64 and windows/amd64 builds, vet and tests passed, together with the
 Linux full test/lint/installer gates. Release, smoke, installer-check and
 publishing jobs were skipped for the untagged push. No live acceptance was
 performed.
+
+### 2026-12-07 — Phase 2 pass 1, explicit bypass and presentation ownership
+
+Provenance: the primary coordinator gobble (Kimi; effort is not exposed by the
+harness) implemented this stream directly. The independent DuckDuckGo stream
+used a separate gobble process and did not write this repository. The owner
+approved Phase 2 and authorized commit and push to `main` in this turn.
+Starting HEAD was clean `f993678e47879318c087c38ae613ad5d21636df0`.
+
+A scratch clone at that HEAD received `phase2_contract_test.go` first. The red
+command selected all thirteen Phase 2 tests with `go test -count=1 -run
+'^(TestPassThroughWhenToolDeclaresFormat|TestPassThroughWhenFormatOmitted|TestFormatWithoutEnumIsRendered|TestNoSchemaIsRendered|TestOversizePassThroughOffloads|TestCallProxyBypassReachesPostProcess|TestAlignInlineBypassReachesPostProcess|TestInnerArgumentDoesNotBypass|TestCallProxyBypassDescriptionMatchesCap|TestNamespacedPathSameRules|TestAcceptanceDuckDuckGoShapedPayload|TestRawCacheReappliesPolicy|TestPresentationWinsRingBuffer)$'
+./internal/handler`. It exited 1 in 5.311s. P1, P2, P11, P12, P21 and P24
+observed nil structured content after unwanted rendering or a processed cache
+hit; P8 had no raw-resource footer; P13 retained inner-argument bypass and its
+fence; P15 retained `10MB`; P25 returned the ring-buffer replacement. P6 and
+P7 were baseline-green because they pin preserved rendering behavior. P14's
+existing `TestProxyEvaluateSqueezeBypass` was also baseline-green.
+
+The direct P11 assertion was then added to the old scratch test and rerun with
+`go test -count=1 -run '^TestCallProxyBypassReachesPostProcess$'
+./internal/handler`: it exited 1 in 1.307s with `structured content changed:
+<nil>`. The corresponding fixed-tree command exited 0 in 1.019s. Thus P11 is
+pinned both at `PostProcessResponse` and through `executeProxyPipeline`.
+
+The implementation adds the explicit bypass parameter at both call sites,
+removes inner-argument bypass resolution and the bypass fence, resolves a
+string `format` enum from the tool record, and adds the `sub-server`
+presentation diagnostic. Declaring tools retain their content and structured
+content below the cap; oversized text is capped and oversized structured
+content is saved raw and replaced by a resource footer. The raw downstream
+result is cloned before presentation and cached without changing the key or
+storage shape; cache hits clone that raw value and reapply current policy.
+Declaring tools skip presentation-changing ring interception.
+
+P18 exposed an implementation deviation inside the already-named
+`internal/handler/list_tools_handler.go`: go-sdk v1.6.1 receiving middleware
+supplies `CallToolParamsRaw`, while the old assertion accepted only
+`CallToolParams`, so the real in-memory namespaced call returned `unknown tool`.
+`callToolRequestParts` now accepts both forms. This changes no MADR outcome and
+needs no new dependency. The first lint run then reported cognitive complexity
+54 (>50); extracting that helper removed the finding rather than suppressing
+it.
+
+Final plant evidence comes from a scratch copy of the final code. Each source
+was restored after one anchored defect; every command was a focused `go test`
+of `./internal/handler` and exited 1:
+
+| Rows | Deliberate defect and observed catch |
+| :--- | :--- |
+| P1 | Ignore the schema; `TestPassThroughWhenToolDeclaresFormat` failed |
+| P2 | Key presentation on call arguments; omitted-format test failed |
+| P6 | Accept any `format`; `TestFormatWithoutEnumIsRendered` failed |
+| P7 | Treat unknown records/schemas as declaring; `TestNoSchemaIsRendered` failed |
+| P8 | Forward oversized structured content; `TestOversizePassThroughOffloads` failed |
+| P11, P12, P18 | Drop the explicit flag; direct/call-proxy, align-inline and namespaced tests failed |
+| P13 | Read inner `bypass_minification`; `TestInnerArgumentDoesNotBypass` failed |
+| P15 | Restore the 10MB description; `TestCallProxyBypassDescriptionMatchesCap` failed |
+| P24 | Cache the processed result; `TestRawCacheReappliesPolicy` failed |
+| P25 | Restore ring interception; `TestPresentationWinsRingBuffer` failed |
+
+P6's first plant was invalid because it redeclared `ok` and failed compilation;
+it was not counted. Correcting only that plant produced the behavioral failure
+above. The final unplanted scratch control ran `go test -count=1
+./internal/handler`, exit 0 in 12.878s.
+
+Real-tree verification: the focused Phase 2 selection exited 0 in 3.995s;
+`go test -count=1 ./internal/handler` exited 0 in 16.104s and again after the
+lint refactor in 17.437s; `go test -count=2 -shuffle=on ./internal/handler`
+exited 0 in 25.954s. `golangci-lint run -c .golangci.yml ./internal/handler`
+reported `0 issues.` The existing byte-cap test now restores
+`config.Proxy.MaxResponseBytes` with `t.Cleanup`, removing order dependence for
+the new cap tests.
+
+`make check-records` exited 0. `make markdownlint` linted 94 files with zero
+issues. `gofmt -l` over every touched Go file produced no paths, and `git diff
+--check` exited 0. This repository has no `make disclosure-check` target; that
+attempt exited 2 without scanning, so the configured global pre-push disclosure
+hook must be run directly over the outgoing commit before `git push`.
+
+Docs rows: this execution record is updated. The existing docs index already
+lists the pair. The guide and architecture response documentation remain in
+Phase 3. No full-module suite, live acceptance, built-binary run, tag or release
+was performed in Phase 2. The PLAN remains `in-progress`.

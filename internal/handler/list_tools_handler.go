@@ -143,6 +143,34 @@ func listToolsSessionID(req mcp.Request) string {
 	return "active-session"
 }
 
+func callToolRequestParts(req mcp.Request) (string, map[string]any, bool) {
+	switch callReq := req.(type) {
+	case *mcp.ServerRequest[*mcp.CallToolParams]:
+		if callReq.Params == nil {
+			return "", nil, false
+		}
+		var args map[string]any
+		if am, ok := callReq.Params.Arguments.(map[string]any); ok {
+			args = am
+		} else if callReq.Params.Arguments != nil {
+			data := marshalJSONOrEmpty(callReq.Params.Arguments) //nolint:errcheck // safe: SDK-provided value
+			unmarshalOrWarn(data, &args)                         //nolint:errcheck // best-effort type coercion fallback
+		}
+		return callReq.Params.Name, args, true
+	case *mcp.CallToolRequest:
+		if callReq.Params == nil {
+			return "", nil, false
+		}
+		var args map[string]any
+		if len(callReq.Params.Arguments) > 0 {
+			unmarshalOrWarn([]byte(callReq.Params.Arguments), &args) //nolint:errcheck // best-effort type coercion fallback
+		}
+		return callReq.Params.Name, args, true
+	default:
+		return "", nil, false
+	}
+}
+
 // CallToolMiddleware intercepts 'tools/call' to correctly route namespaced tool calls.
 func (h *OrchestratorHandler) CallToolMiddleware(next mcp.MethodHandler) mcp.MethodHandler {
 	return func(ctx context.Context, method string, req mcp.Request) (mcp.Result, error) {
@@ -150,30 +178,17 @@ func (h *OrchestratorHandler) CallToolMiddleware(next mcp.MethodHandler) mcp.Met
 			return next(ctx, method, req)
 		}
 
-		callReq, ok := req.(*mcp.ServerRequest[*mcp.CallToolParams])
-		if !ok || callReq.Params == nil {
+		callName, args, ok := callToolRequestParts(req)
+		if !ok {
 			return next(ctx, method, req)
 		}
 
 		// 🛡️ NAMESPACED ROUTING: If the tool name contains a colon, it's a namespaced sub-server tool.
-		if strings.Contains(callReq.Params.Name, ":") {
-			parts := strings.SplitN(callReq.Params.Name, ":", 2)
+		if strings.Contains(callName, ":") {
+			parts := strings.SplitN(callName, ":", 2)
 			serverID, toolName := parts[0], parts[1]
 
 			slog.Info("orchestrator: routing namespaced tool call", "server", serverID, "tool", toolName)
-
-			// 🛡️ ARGUMENT NORMALIZATION: Use RawMessage as-is or transform if needed.
-			var args map[string]any
-			if callReq.Params.Arguments != nil {
-				// The SDK already provides map[string]any if it parsed correctly.
-				// If not, we attempt to treat it as such.
-				if am, ok := callReq.Params.Arguments.(map[string]any); ok {
-					args = am
-				} else {
-					data := marshalJSONOrEmpty(callReq.Params.Arguments) //nolint:errcheck // safe: SDK-provided value
-					unmarshalOrWarn(data, &args)                         //nolint:errcheck // best-effort type coercion fallback
-				}
-			}
 
 			// 🛡️ LAZY ACTIVATION: Ensure sub-server is running and Ready.
 			if srv, ok := h.Registry.GetServer(serverID); !ok || srv.Status != client.StatusReady || srv.Session == nil {
@@ -228,7 +243,8 @@ func (h *OrchestratorHandler) CallToolMiddleware(next mcp.MethodHandler) mcp.Met
 			// 🛡️ UNIFIED RESPONSE PIPELINE: Apply the same post-processing that
 			// call_proxy uses, ensuring namespaced calls get minification, size caps,
 			// and telemetry. Without this, raw multi-MB responses flow to the IDE.
-			return ps.PostProcessResponse(ctx, res, serverID, toolName, urn, toolRecord, args)
+			bypassMinification := h.proxyEvaluateSqueezeBypass(urn, false)
+			return ps.PostProcessResponse(ctx, res, serverID, toolName, urn, toolRecord, args, bypassMinification)
 		}
 
 		// Fallback to standard SDK routing for meta-tools (align_tools, etc.)

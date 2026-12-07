@@ -412,7 +412,7 @@ func (ps *ProxyService) ExecuteProxy(ctx context.Context, server, tool string, a
 //  1. Orchestrator signal telemetry stripping (__orchestrator_signal)
 //  2. Token aggregation (token_spend)
 //  3. Soft failure inspection (InspectResponse)
-//  4. Squeeze minification (MinifyResponse) — respecting bypass_minification arg
+//  4. Declared sub-server presentation or squeeze minification, using the explicit bypass flag
 //  5. 24KB center-truncation safety cap (CenterTruncate)
 //  6. _diagnostics meta enrichment (squeeze ratio, raw/post bytes)
 func (ps *ProxyService) PostProcessResponse(
@@ -421,13 +421,14 @@ func (ps *ProxyService) PostProcessResponse(
 	server, tool, urn string,
 	toolRecord *db.ToolRecord,
 	args map[string]any,
+	bypassMinification bool,
 ) (*mcp.CallToolResult, error) {
 	if res == nil {
 		return nil, nil
 	}
-	_ = toolRecord
 
-	bypassMinification, truncateLimit := ps.resolveBypassMinification(urn, args)
+	truncateLimit := config.Proxy.TruncateLimit
+	presentationOwned := ps.toolOwnsPresentation(toolRecord)
 	res.Content = ps.stripOrchestratorSignals(res.Content, urn)
 
 	var structBytes []byte
@@ -458,12 +459,43 @@ func (ps *ProxyService) PostProcessResponse(
 		return res, nil
 	}
 
+	if presentationOwned {
+		applyResponseByteCap(res, bypassMinification)
+		if !bypassMinification && res.StructuredContent != nil && rawSize > int64(config.Proxy.MaxResponseBytes) {
+			callID := ps.cacheRawResponse(ctx, tool, structBytes)
+			res.StructuredContent = nil
+			res.Content = append(res.Content, &mcp.TextContent{
+				Text: fmt.Sprintf("[Full raw output available: mcp://magictools/raw/%s]", callID),
+			})
+		}
+		postSize := measureResponseSize(res, nil)
+		ps.Handler.Telemetry.AddBytes(server, sentSize, rawSize, postSize)
+		enrichResponseDiagnostics(res, rawSize, postSize, bypassMinification, true)
+		return res, nil
+	}
+
 	res, _ = ps.applyMinificationStage(ctx, res, server, tool, bypassMinification, sentSize, truncateLimit, structBytes)
 	applyResponseByteCap(res, bypassMinification)
 	postSize := measureResponseSize(res, nil)
-	enrichResponseDiagnostics(res, rawSize, postSize, bypassMinification)
+	enrichResponseDiagnostics(res, rawSize, postSize, bypassMinification, false)
 
 	return res, nil
+}
+
+// cacheRawResponse stores the structured payload before presentation changes
+// and returns the identifier used by the raw-resource footer.
+func (ps *ProxyService) cacheRawResponse(ctx context.Context, tool string, rawBytes []byte) string {
+	callID := fmt.Sprintf("%s-full-%d", tool, time.Now().UnixNano())
+	submitBackground(func() {
+		if ctx.Err() != nil {
+			return // Context cancelled; store may be closing
+		}
+		telemetry.OptMetrics.CSSAOffloadBytes.Add(int64(len(rawBytes)))
+		if err := ps.Handler.Store.SaveRawResource(callID, rawBytes); err != nil {
+			slog.Warn("gateway: failed to session-cache raw response", "call_id", callID, keyError, err)
+		}
+	})
+	return callID
 }
 
 // MinifyResponse applies the data hardening pipeline to a proxy result:
@@ -479,7 +511,6 @@ func (ps *ProxyService) MinifyResponse(ctx context.Context, res *mcp.CallToolRes
 	}
 
 	// A. Cache the RAW full version before any reduction.
-	callID := fmt.Sprintf("%s-full-%d", tool, time.Now().UnixNano())
 	rawBytes := rawMarshaled
 	if rawBytes == nil {
 		var rawErr error
@@ -488,15 +519,7 @@ func (ps *ProxyService) MinifyResponse(ctx context.Context, res *mcp.CallToolRes
 		}
 	}
 	preLen := int64(len(rawBytes))
-	submitBackground(func() {
-		if ctx.Err() != nil {
-			return // Context cancelled; store may be closing
-		}
-		telemetry.OptMetrics.CSSAOffloadBytes.Add(int64(len(rawBytes)))
-		if err := ps.Handler.Store.SaveRawResource(callID, rawBytes); err != nil {
-			slog.Warn("gateway: failed to session-cache raw response", "call_id", callID, keyError, err)
-		}
-	})
+	callID := ps.cacheRawResponse(ctx, tool, rawBytes)
 
 	if slog.Default().Enabled(ctx, slog.LevelDebug) {
 		slog.Debug("gateway: pre-transform raw output", "server", server, "tool", tool, "size", len(rawBytes), "content", string(rawBytes))

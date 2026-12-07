@@ -52,6 +52,21 @@ func (h *OrchestratorHandler) proxyExecuteLoopback(
 	return res, err
 }
 
+func cloneProxyResult(res *mcp.CallToolResult) (*mcp.CallToolResult, error) {
+	if res == nil {
+		return nil, nil
+	}
+	data, err := json.Marshal(res)
+	if err != nil {
+		return nil, err
+	}
+	var cloned mcp.CallToolResult
+	if err := json.Unmarshal(data, &cloned); err != nil {
+		return nil, err
+	}
+	return &cloned, nil
+}
+
 func (h *OrchestratorHandler) proxyCheckResponseCache(urn string, arguments map[string]any) (*mcp.CallToolResult, string, bool) {
 	if !h.isSafeToCache(urn) {
 		return nil, "", false
@@ -229,6 +244,7 @@ func proxyExtractDiagnosticSizes(res *mcp.CallToolResult) (rawSize, postSize int
 func (h *OrchestratorHandler) proxyFinalizeSuccess(
 	server, name, urn, corrID, respCacheKey string,
 	cacheable bool,
+	rawRes *mcp.CallToolResult,
 	res *mcp.CallToolResult,
 	hotStart time.Time,
 ) {
@@ -239,8 +255,8 @@ func (h *OrchestratorHandler) proxyFinalizeSuccess(
 	telemetry.GlobalDAGTracker.UpdateActiveNode(urn, telemetry.GetTotalTokens(), rawSize, postSize, "MISS", "")
 	telemetry.GlobalDAGTracker.CompleteNode(urn, true)
 	telemetry.MetaLatencies.CallProxyHot.Record(time.Since(hotStart).Milliseconds())
-	if cacheable && respCacheKey != "" && res != nil {
-		h.Responses.Set(respCacheKey, res, proxyResponseCacheTTL)
+	if cacheable && respCacheKey != "" && rawRes != nil {
+		h.Responses.Set(respCacheKey, rawRes, proxyResponseCacheTTL)
 	}
 	_ = server
 	_ = name

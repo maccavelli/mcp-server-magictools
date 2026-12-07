@@ -302,12 +302,21 @@ func (h *OrchestratorHandler) executeProxyPipeline(ctx context.Context, ps *Prox
 	}
 
 	cacheable := h.isSafeToCache(urn)
+	bypassMinification = h.proxyEvaluateSqueezeBypass(urn, bypassMinification)
 	cached, respCacheKey, hit := h.proxyCheckResponseCache(urn, arguments)
 	if hit {
+		cached, cloneErr := cloneProxyResult(cached)
+		if cloneErr != nil {
+			return nil, fmt.Errorf("clone cached proxy response: %w", cloneErr)
+		}
+		processed, postErr := ps.PostProcessResponse(ctx, cached, server, name, urn, toolRecord, arguments, bypassMinification)
+		if postErr != nil {
+			return nil, postErr
+		}
 		h.Telemetry.AddLatency(server, 0)
 		telemetry.GlobalDAGTracker.UpdateActiveNode(urn, 0, 0, 0, "HIT", respCacheKey)
 		telemetry.GlobalDAGTracker.CompleteNode(urn, true)
-		return cached, nil
+		return processed, nil
 	}
 
 	bootLatency, bootErr := ps.EnsureServerReady(ctx, server)
@@ -351,28 +360,36 @@ func (h *OrchestratorHandler) executeProxyPipeline(ctx context.Context, ps *Prox
 	telemetry.GlobalRouteTracker.RecordRoute(sourceServer, server, false)
 	submitBackground(func() { h.Store.IncrementToolCalls(urn, toolLatency) })
 
+	var rawForCache *mcp.CallToolResult
+	if cacheable {
+		rawForCache, err = cloneProxyResult(res)
+		if err != nil {
+			cacheable = false
+			slog.Warn("gateway: raw response will not be cached", keyURN, urn, keyError, err)
+		}
+	}
+
 	if tier2Res := h.interceptTier2HFSC(ctx, res, server); tier2Res != nil {
 		return tier2Res, nil
 	}
 
-	bypassMinification = h.proxyEvaluateSqueezeBypass(urn, bypassMinification)
 	if !bypassMinification {
 		slog.Log(ctx, util.LevelTrace, "gateway: not in squeeze bypass list", keyURN, urn)
 	}
-	if h.proxyIsRingBufferTarget(urn) && !bypassMinification && (len(res.Content) > 0 || res.StructuredContent != nil) {
+	if h.proxyIsRingBufferTarget(urn) && !bypassMinification && !ps.toolOwnsPresentation(toolRecord) && (len(res.Content) > 0 || res.StructuredContent != nil) {
 		if tier1Res := h.interceptTier1Native(res, server, name); tier1Res != nil {
 			return tier1Res, nil
 		}
 	}
 
-	res, err = ps.PostProcessResponse(ctx, res, server, name, urn, toolRecord, arguments)
+	res, err = ps.PostProcessResponse(ctx, res, server, name, urn, toolRecord, arguments, bypassMinification)
 	if err != nil {
 		return nil, err
 	}
 
 	rawSize, _ := proxyExtractDiagnosticSizes(res)
 	h.proxyHandleMutationMandate(ps, urn, res, bypassMinification, rawSize)
-	h.proxyFinalizeSuccess(server, name, urn, corrID, respCacheKey, cacheable, res, hotStart)
+	h.proxyFinalizeSuccess(server, name, urn, corrID, respCacheKey, cacheable, rawForCache, res, hotStart)
 	return res, nil
 }
 

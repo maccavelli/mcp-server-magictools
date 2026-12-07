@@ -4,43 +4,15 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
-	"fmt"
 	"log/slog"
 
 	"github.com/maccavelli/mcp-server-magictools/internal/config"
+	"github.com/maccavelli/mcp-server-magictools/internal/db"
 	"github.com/maccavelli/mcp-server-magictools/internal/telemetry"
 	"github.com/maccavelli/mcp-server-magictools/internal/util"
 
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 )
-
-func (ps *ProxyService) resolveBypassMinification(urn string, args map[string]any) (bool, int) {
-	bypassMinification := false
-	if bm, ok := args["bypass_minification"].(bool); ok {
-		bypassMinification = bm
-	}
-	truncateLimit := config.Proxy.TruncateLimit
-	if !bypassMinification && ps.Handler.Config != nil {
-		for _, target := range ps.Handler.Config.GetSqueezeBypass() {
-			if isTargetMatched(urn, target) {
-				bypassMinification = true
-				break
-			}
-		}
-	}
-	if !bypassMinification && args != nil {
-		if tuningRaw, ok := args["__orchestrator_squeeze_tuning"]; ok {
-			if tuning, isMap := tuningRaw.(map[string]any); isMap {
-				if limitRaw, exists := tuning["truncate_limit"]; exists {
-					if limitFloat, isNum := limitRaw.(float64); isNum {
-						truncateLimit = int(limitFloat)
-					}
-				}
-			}
-		}
-	}
-	return bypassMinification, truncateLimit
-}
 
 func (ps *ProxyService) stripOrchestratorSignals(content []mcp.Content, urn string) []mcp.Content {
 	if content == nil {
@@ -154,12 +126,6 @@ func (ps *ProxyService) applyMinificationStage(
 		res.Meta["bypass_minification"] = true
 		rawSize := measureResponseSize(res, structBytes)
 		ps.Handler.Telemetry.AddBytes(server, sentSize, rawSize, rawSize)
-		if res.StructuredContent != nil {
-			if rawJSON, marshalErr := util.MarshalIndent(res.StructuredContent); marshalErr == nil {
-				md := fmt.Sprintf("```json\n%s\n```", string(rawJSON))
-				res.Content = append([]mcp.Content{&mcp.TextContent{Text: md}}, res.Content...)
-			}
-		}
 		return res, rawSize
 	}
 	rawSize := measureResponseSize(res, structBytes)
@@ -184,6 +150,35 @@ func (ps *ProxyService) applyMinificationStage(
 	return res, postSize
 }
 
+func (ps *ProxyService) toolOwnsPresentation(record *db.ToolRecord) bool {
+	if record == nil {
+		return false
+	}
+	schema := record.InputSchema
+	if schema == nil && ps.Handler != nil && ps.Handler.Store != nil {
+		schema = ps.Handler.Store.ResolveToolSchema(record)
+	}
+	if schema == nil {
+		return false
+	}
+	properties, ok := schema[keyProperties].(map[string]any)
+	if !ok {
+		return false
+	}
+	format, ok := properties["format"].(map[string]any)
+	if !ok || format[keyType] != schemaTypeString {
+		return false
+	}
+	switch values := format["enum"].(type) {
+	case []any:
+		return len(values) > 0
+	case []string:
+		return len(values) > 0
+	default:
+		return false
+	}
+}
+
 func applyResponseByteCap(res *mcp.CallToolResult, bypassMinification bool) {
 	byteCap := config.Proxy.MaxResponseBytes
 	if bypassMinification {
@@ -202,7 +197,7 @@ func applyResponseByteCap(res *mcp.CallToolResult, bypassMinification bool) {
 	}
 }
 
-func enrichResponseDiagnostics(res *mcp.CallToolResult, rawSize, postSize int64, bypassMinification bool) {
+func enrichResponseDiagnostics(res *mcp.CallToolResult, rawSize, postSize int64, bypassMinification, presentationOwned bool) {
 	if res.Meta == nil {
 		res.Meta = make(map[string]any)
 	}
@@ -210,10 +205,15 @@ func enrichResponseDiagnostics(res *mcp.CallToolResult, rawSize, postSize int64,
 	if rawSize > 0 {
 		squeezeRatio = float64(postSize) / float64(rawSize)
 	}
+	presentation := "gateway"
+	if presentationOwned {
+		presentation = "sub-server"
+	}
 	res.Meta["_diagnostics"] = map[string]any{
 		"raw_bytes":     rawSize,
 		"post_bytes":    postSize,
 		"squeeze_ratio": squeezeRatio,
-		"minified":      !bypassMinification,
+		"minified":      !bypassMinification && !presentationOwned,
+		"presentation":  presentation,
 	}
 }
