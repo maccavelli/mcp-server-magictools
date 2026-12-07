@@ -93,11 +93,50 @@ the other fixed locations and `PATH`.
 
 ## Presentation and bypass
 
-The approved contract is recorded, but not yet implemented, by
+A downstream tool owns its presentation when its resolved input schema declares
+a string property named `format` with a non-empty `enum`. For those tools the
+gateway forwards `content` and `structuredContent` as received, apart from
+orchestrator-signal removal and the response safety caps. This applies whether
+the call supplies `format` or lets the downstream tool use its default. A
+property without a string type or enum does not claim presentation ownership.
+
+For other successful tools with structured content, the gateway renders the
+content once. A rendering
+replaces one text block whose JSON is semantically equal to the structured
+content; distinct text, image, and resource blocks remain. If the rendering
+would be larger than the matching JSON block, the original block remains.
+Structured-only results gain one rendering. A text block containing only an
+orchestrator signal is removed rather than returned as `{}`.
+
+The response cache stores the raw downstream result. Cache hits apply the
+current presentation and bypass policy instead of returning a previously
+processed result. A declaring tool also skips presentation-changing ring-buffer
+interception; size caps and raw-resource offload still apply.
+
+`call_proxy` and inline `align_tools` accept a top-level
+`bypass_minification: true`. The `squeezeBypass` configuration list can also
+select a server or URN; namespaced calls use that configuration source. Bypass
+keeps the downstream content and structured content without adding a Markdown
+or JSON fence. Its text cap is **192,000 bytes**, eight times the normal
+24,000-byte cap. Placing `bypass_minification` inside `arguments` does not
+control the gateway; that key is forwarded to the downstream tool unchanged.
+
+The result's `_diagnostics` metadata reports:
+
+| Field | Meaning |
+| :--- | :--- |
+| `raw_bytes` | Text bytes plus marshalled structured content before presentation, after signal removal |
+| `post_bytes` | The same measurement over the final response |
+| `squeeze_ratio` | `post_bytes / raw_bytes`, or 1 when the raw size is zero |
+| `minified` | Whether gateway minification ran; false for bypass and sub-server-owned presentation |
+| `presentation` | `"sub-server"` for a declaring tool, otherwise `"gateway"` |
+
+On non-bypass calls, oversize structured content on the presentation
+pass-through path is saved raw, removed from the response, and identified by a
+raw-resource footer. See
+[Raw output resources](#raw-output-resources). The implementation decision and
+state matrix are in
 [0030-MADR-stop-the-proxy-duplicating-payloads-and-honour-the-sub-servers-presentation.md](../decisions/0030-MADR-stop-the-proxy-duplicating-payloads-and-honour-the-sub-servers-presentation.md).
-A downstream tool declaring string `format` with an enum owns its presentation.
-The gateway will cache the raw result and apply the current policy on each call.
-The advertised bypass cap is 192,000 bytes.
 
 ## Raw output resources
 

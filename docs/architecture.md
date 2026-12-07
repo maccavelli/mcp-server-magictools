@@ -58,6 +58,30 @@ Git-ignored paths, and any directory whose name starts with `_` (a tree kept as 
 
 No gate checks links in `CLAUDE.md`, or in any `README.md` or `architecture.md` below the root tree.
 
+## Proxy response path
+
+`call_proxy`, trusted inline `align_tools` execution, and namespaced calls share
+`ProxyService.PostProcessResponse`. The response path removes orchestrator
+signal blocks, records soft-failure diagnostics, applies the current bypass and
+presentation policy, enforces text caps, and adds `_diagnostics` byte
+measurements.
+
+The resolved input schema determines presentation ownership. A string `format`
+property with an `enum` passes downstream content through without gateway
+rendering. Other structured results are rendered once, replacing a matching
+JSON text block only when that does not increase its size. On non-bypass
+pass-through calls, oversize structured content is stored through the
+raw-resource store and removed from the inline result.
+
+Cacheable calls store a copy of the raw downstream result under the existing
+response-cache key. Every hit is post-processed again, so changing the explicit
+bypass flag, configuration bypass list, or presentation policy does not reuse a
+stale rendering. Presentation ownership takes precedence over
+presentation-changing ring-buffer interception.
+
+The operator-facing contract is in
+[MCP tools and orchestration](guides/mcp-tools.md#presentation-and-bypass).
+
 ## What is not here
 
 - CI. The gates run by hand before each commit.
@@ -72,10 +96,6 @@ No gate checks links in `CLAUDE.md`, or in any `README.md` or `architecture.md` 
   config and data directories, outside this repository.
 - Downstream MCP servers are separate programs named from the operator's
   `servers.yaml`.
-- The response stage currently prepends rendered content. The approved
-  replacement, raw-cache and presentation-precedence behavior is recorded in
-  [0030-MADR-stop-the-proxy-duplicating-payloads-and-honour-the-sub-servers-presentation.md](decisions/0030-MADR-stop-the-proxy-duplicating-payloads-and-honour-the-sub-servers-presentation.md)
-  and is not yet implemented.
 - Release binaries are produced by the tag workflow. `dist/` is gitignored
   local build output.
 - `internal/forks/hnsw` is a vendored copy of `github.com/coder/hnsw`. Its

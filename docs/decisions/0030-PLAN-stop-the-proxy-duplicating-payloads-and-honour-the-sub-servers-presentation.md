@@ -129,7 +129,8 @@ key shape.
 ## Execution Record
 
 Phase 1 implementation landed at `4e1b765facb4058cfe2c92d57ea9ab734f18c174`;
-Phase 2 executed on 2026-12-07 and Phase 3 has not started. Pre-execution evidence (2026-12-05, scratch clone,
+Phase 2 executed on 2026-12-07. Phase 3 automated work executed on the same
+day; its owner live step remains pending. Pre-execution evidence (2026-12-05, scratch clone,
 throwaway test): the M5 fixture yields two blocks on today's code; see the MADR.
 
 ### 2026-12-07 — Phase 1 pass 1
@@ -292,5 +293,57 @@ hook must be run directly over the outgoing commit before `git push`.
 
 Docs rows: this execution record is updated. The existing docs index already
 lists the pair. The guide and architecture response documentation remain in
-Phase 3. No full-module suite, live acceptance, built-binary run, tag or release
-was performed in Phase 2. The PLAN remains `in-progress`.
+Phase 3. No local full-module suite, live acceptance, built-binary run, tag or
+release was performed in Phase 2. The PLAN remains `in-progress`.
+
+Phase 2 landed as `39bbc6dff9b1333d117c22bbef7129f4593a5299`. GitHub Actions
+run 47847263697 ultimately passed on attempt 4: the owner's automated runner
+retry recovered the Darwin allocation failure, and Darwin build, vet and tests
+passed. Linux and Windows also passed. Tag-only release, smoke, installer-check
+and publishing jobs remained skipped.
+
+### 2026-12-07 — Phase 3 pass 1, docs, suite and gates
+
+Provenance: the primary coordinator gobble (Kimi; effort is not exposed by the
+harness) executed this stream. The owner approved the remaining plan work and
+authorized `main` commits and final pushes in this turn, with no intermediate
+push between phases. Starting HEAD was clean `39bbc6d`, level with
+`origin/main`. No MADR state changed and no production or test Go file was
+edited.
+
+Documentation now matches the implementation:
+
+* `docs/guides/mcp-tools.md` describes string `format` enum ownership,
+  replace-not-prepend behavior, raw-cache policy reapplication, explicit and
+  configured bypass, the 192,000-byte bypass cap, raw offload and every
+  `_diagnostics` field. It distinguishes the outer bypass flag from an
+  identically named downstream argument.
+* `docs/architecture.md` describes the shared `PostProcessResponse` path and
+  removes the stale statement that replacement and presentation precedence are
+  unimplemented.
+* `docs/README.md` already indexed the pair. The `0030` PLAN status is now
+  `in-progress`, and the task row links to the guide as well as the MADR.
+
+The full-module command was:
+
+```text
+run-on-host --need linux -- sh -c 'CGO_ENABLED=0 go test ./...'
+```
+
+`run-on-host` selected a Linux/amd64 WSL target through its normal `pick-host`
+placement. The command exited 0 in 34s. All listed packages passed;
+`internal/prompt_registry` and `internal/serviceidentity` reported no test
+files. No built service binary or live acceptance was run.
+
+`gofmt -l cmd internal` produced no paths. `golangci-lint run -c .golangci.yml
+./internal/handler` reported `0 issues.` On a scratch copy, `make check-records`
+exited 0 and `make markdownlint` linted 94 files with zero issues; `git diff
+--check` exited 0. These gates are rerun after this execution entry before the
+local Phase 3 commit. This repository has no `make disclosure-check` target;
+the configured global pre-push hook scans the outgoing commit before the final
+push.
+
+Phase 3 automated work is complete after those final gates and the local
+commit. The PLAN stays `in-progress`: the owner must install the build and run
+one DuckDuckGo `search_web` per format through `call_proxy`, recording blocks
+and `_diagnostics`. No tag, release or intermediate push is part of this phase.
