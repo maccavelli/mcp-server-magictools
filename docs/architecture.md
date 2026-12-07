@@ -72,6 +72,10 @@ No gate checks links in `CLAUDE.md`, or in any `README.md` or `architecture.md` 
   config and data directories, outside this repository.
 - Downstream MCP servers are separate programs named from the operator's
   `servers.yaml`.
+- The response stage currently prepends rendered content. The approved
+  replacement, raw-cache and presentation-precedence behavior is recorded in
+  [0030-MADR-stop-the-proxy-duplicating-payloads-and-honour-the-sub-servers-presentation.md](decisions/0030-MADR-stop-the-proxy-duplicating-payloads-and-honour-the-sub-servers-presentation.md)
+  and is not yet implemented.
 - Release binaries are produced by the tag workflow. `dist/` is gitignored
   local build output.
 - `internal/forks/hnsw` is a vendored copy of `github.com/coder/hnsw`. Its

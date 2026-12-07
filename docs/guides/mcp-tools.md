@@ -91,6 +91,14 @@ managed process cannot discover `go` on `PATH`. Without that variable, the
 newest `go*` directory under the home directory's `sdk` folder is used before
 the other fixed locations and `PATH`.
 
+## Presentation and bypass
+
+The approved contract is recorded, but not yet implemented, by
+[0030-MADR-stop-the-proxy-duplicating-payloads-and-honour-the-sub-servers-presentation.md](../decisions/0030-MADR-stop-the-proxy-duplicating-payloads-and-honour-the-sub-servers-presentation.md).
+A downstream tool declaring string `format` with an enum owns its presentation.
+The gateway will cache the raw result and apply the current policy on each call.
+The advertised bypass cap is 192,000 bytes.
+
 ## Raw output resources
 
 Large proxied results can be transformed or summarized to protect the client

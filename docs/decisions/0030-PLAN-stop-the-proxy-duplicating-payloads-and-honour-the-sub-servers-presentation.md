@@ -1,6 +1,6 @@
 ---
 status: proposed
-date: 2026-12-05
+date: 2026-12-07
 associated-madr: "0030-MADR-stop-the-proxy-duplicating-payloads-and-honour-the-sub-servers-presentation.md"
 ---
 
@@ -13,8 +13,7 @@ Associated MADR: [0030-MADR-stop-the-proxy-duplicating-payloads-and-honour-the-s
 Every response path sends each piece of data once. `bypass_minification` on
 `call_proxy` and `align_tools` reaches the stage. A tool that declares `format`
 with an `enum` is forwarded as sent (the SC ruling). The signal-only block disappears,
-and `_diagnostics` measures what is sent. Rows P1–P21 each have a test seen
-failing first.
+and `_diagnostics` measures what is sent. Rows P1–P25 each have a test. New assertions are seen failing first; preserved behavior is recorded as baseline-green and then fails on its plant.
 
 ## Scope
 
@@ -28,7 +27,7 @@ In: `internal/handler/proxy_service.go` (`PostProcessResponse`,
 `docs/guides/mcp-tools.md`, `docs/architecture.md`, `docs/README.md`.
 
 Out: schema refresh (0031), the `maxResponseTokens` setting (0032), output-schema storage and
-validation (0033), and the go-mcp-lib migration (its own record).
+validation (0033), and the go-mcp-lib migration (its own record). The response-cache and ring-buffer changes required by P24 and P25 are in scope.
 
 ## Grounding Reference
 
@@ -63,7 +62,7 @@ Re-ground at HEAD before Phase 1:
 
 1. Re-ground. On a scratch clone, add the golden cases `json_text_and_struct`
    and `markdown_payload_with_json_text`, and the tests for P3, P4, P5, P9, P10,
-   P16, P17, P19 and P20. Run them against HEAD and record the red output. P20's
+   P16, P17, P19, P20 and P23. Run them against HEAD and record the red output. P20's
    expected red: two blocks, as in the MADR's scratch replay.
 2. Replace: the rendering takes the place of the text block whose JSON equals
    `StructuredContent` (semantic comparison, after the signal strip). Other
@@ -77,9 +76,9 @@ Re-ground at HEAD before Phase 1:
    recorded, and review the diff line by line in the execution record.
 6. Exit criterion: Phase 1 rows green, every plant caught on a scratch copy.
 
-## Phase 2 — explicit bypass and the presentation rule (M2, M3, M4)
+## Phase 2 — explicit bypass, presentation rule, raw cache and precedence (M2, M3, M4)
 
-1. Red tests for P1, P2, P6, P7, P8, P11, P12, P13, P15, P18 and P21 on a
+1. Red tests for P1, P2, P6, P7, P8, P11, P12, P13, P14, P15, P18, P21, P24 and P25 on a
    scratch clone; record them.
 2. `PostProcessResponse(ctx, res, server, tool, urn, toolRecord, args, bypass
    bool)`: `executeProxyPipeline` passes its resolved flag. The namespaced path
@@ -92,7 +91,9 @@ Re-ground at HEAD before Phase 1:
    rendering, no footer), with P8's offload when over the cap.
 5. `inventory.go`: the `call_proxy.bypass_minification` description states the
    real cap.
-6. Exit criterion: Phase 2 rows green, plants caught.
+6. Cache the raw downstream result and apply the current presentation and bypass policy on every cache hit (P24).
+7. Skip presentation-changing ring-buffer interception for a declaring tool, while retaining cap and offload behavior (P25).
+8. Exit criterion: Phase 2 rows green, plants caught.
 
 ## Phase 3 — docs, suite, gates
 
@@ -120,12 +121,16 @@ key shape.
 
 ## Completion Criteria
 
-1. P1–P21 green, each seen red first; plants caught; P22 carries the owner's ruling.
+1. P1–P25 green, with new assertions seen red first and preserved behavior pinned by plants; P22 carries the owner's ruling.
 2. Guide and architecture updated; docs index lists this pair.
-3. The MADR is `accepted`, and this PLAN is `implemented` only when every
+3. The MADR is `accepted`, and this PLAN is `complete` only when every
    criterion is met.
 
 ## Execution Record
 
 Not started. Pre-execution evidence (2026-12-05, scratch clone, throwaway test):
 the M5 fixture yields two blocks on today's code; see the MADR.
+
+### 2026-12-07 — readiness amendments
+
+The owner approved the migration recommendation and the record amendments. This PLAN now includes P23–P25 and changes its completion status vocabulary to `complete`. No source implementation has started.

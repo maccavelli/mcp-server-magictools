@@ -1,6 +1,6 @@
 ---
 status: accepted
-date: 2026-12-05
+date: 2026-12-07
 decision-makers: repository owner
 consulted: "this repository at 7f7d955; mcp-server-duckduckgo at 0c11bc5; mcplib v1.6.0 and go-sdk v1.6.1 module source; a scratch-clone replay of PostProcessResponse on 2026-12-05"
 informed: "agents that call sub-server tools through call_proxy, align_tools inline execution, or namespaced routing"
@@ -78,7 +78,7 @@ as already rendered?
   property with its `enum`: duckduckgo pins it in a `tools/list` schema test, and
   magictools pins the rule with one fixture tool that declares `format` and one
   that does not. Cost: the gateway reads the stored input schema on each call,
-  which `ResolveToolSchema` already does (magictools `internal/db/badger.go:1356`).
+  which `ResolveToolSchema` already does (magictools `internal/db/badger.go:1356-1370`).
   A third-party tool whose `format` means something else is forwarded unrendered;
   nothing is lost. The gateway's `markdown_payload` fast path stays for its
   current producers (brainstorm and go-modernizer, per `proxy_handlers.go:679-681`)
@@ -139,9 +139,9 @@ correct fix each. The presentation rule is the owner's SC ruling of 2026-12-05
 
 | ID | Condition | Outcome | Test | Plant |
 | :--- | :--- | :--- | :--- | :--- |
-| P1 | tool declares `format` with an `enum`; the call sets `format` | decided (SC, P22) — `content` and `structuredContent` forwarded as received (minus a signal-only block); no rendering, no footer; `_diagnostics.presentation: "sub-server"`, `squeeze_ratio: 1` | `TestPassThroughWhenToolDeclaresFormat` | ignore the schema and always render |
-| P2 | tool declares `format`; the call omits it | decided (SC, P22) — forwarded as in P1 (the sub-server applied its own default) | `TestPassThroughWhenFormatOmitted` | key on the call's arguments only |
-| P3 | tool declares no `format`; the result has `StructuredContent` and a text block that is its JSON serialisation (semantically equal) | decided — the rendering replaces that block; nothing is prepended | `TestRenderReplacesJSONTextBlock`; golden case `json_text_and_struct` | restore the prepend |
+| P1 | tool declares string `format` with an `enum`; the call sets `format` | decided (SC, P22) — `content` and `structuredContent` forwarded as received (minus a signal-only block); no rendering, no footer; `_diagnostics.presentation: "sub-server"`, `squeeze_ratio: 1` | `TestPassThroughWhenToolDeclaresFormat` | ignore the schema and always render |
+| P2 | tool declares string `format` with an `enum`; the call omits it | decided (SC, P22) — forwarded as in P1 (the sub-server applied its own default) | `TestPassThroughWhenFormatOmitted` | key on the call's arguments only |
+| P3 | tool declares no string `format` enum; the result has `StructuredContent` and one text block that is its JSON serialisation (semantically equal) | decided — the rendering replaces that one block; nothing is prepended | `TestRenderReplacesJSONTextBlock`; golden case `json_text_and_struct` | restore the prepend |
 | P4 | as P3, plus non-JSON text, image or resource blocks | decided — those blocks are kept after the rendering | `TestRenderKeepsDistinctBlocks` | replace all content with the rendering |
 | P5 | as P3, but the rendering is larger than the JSON text it would replace | decided — the JSON text block stays, no rendering; `squeeze_ratio ≤ 1` | `TestRenderNeverAmplifies` | always render |
 | P6 | `format` declared without `enum`, or not a string | decided — not a declaration; P3 applies | `TestFormatWithoutEnumIsRendered` | accept any `format` |
@@ -161,6 +161,9 @@ correct fix each. The presentation rule is the owner's SC ruling of 2026-12-05
 | P20 | golden fixture with a JSON `TextContent` and `StructuredContent` | decided — added, and red on today's code first (scratch evidence above: two blocks), then regenerated | `TestMinifyResponse_Golden` case `json_text_and_struct` | — |
 | P21 | acceptance: duckduckgo two-result `format: json` through `call_proxy` | decided — for a declaring tool, output equals sub-server wire (P1); without the declaration, output ≤ wire + footer (P5) | `TestAcceptanceDuckDuckGoShapedPayload` | — |
 | P22 | gateway presentation rule (SC) | decided 2026-12-05, decision-maker: owner — "A tool that declares a 'format' enum owns its presentation; the gateway passes it through (Recommended)" | `TestPassThroughWhenToolDeclaresFormat`, `TestPassThroughWhenFormatOmitted`, `TestFormatWithoutEnumIsRendered`, `TestNoSchemaIsRendered` | render a declaring tool |
+| P23 | structured content with no matching JSON text block | decided 2026-12-07, decision-maker: owner — render structured-only content once; preserve distinct existing content; replace exactly one matching block | `TestRenderStructuredOnlyOnce`, `TestRenderPreservesDistinctContent` | prepend a rendering |
+| P24 | response cache and a later bypass or presentation-policy change | decided 2026-12-07, decision-maker: owner — cache the raw downstream result and apply the current policy on every call | `TestRawCacheReappliesPolicy` | cache the processed result |
+| P25 | ring-buffer target whose tool declares presentation ownership | decided 2026-12-07, decision-maker: owner — presentation ownership wins; skip presentation-changing interception and retain cap/offload behavior | `TestPresentationWinsRingBuffer` | return the ring-buffer result before postprocessing |
 
 ### Confirmation
 
@@ -211,3 +214,11 @@ stay in the shared contract block as considered and not chosen.
 
 Issue: GitHub issue #2 of this repository. Sub-server half: mcp-server-duckduckgo
 `docs/decisions/0015-MADR-make-format-authoritative-with-one-shared-result-shape.md`.
+
+### Owner rulings, 2026-12-07
+
+Decision-maker: owner. These rows resolve cases found during readiness review:
+
+* **P23:** render structured-only content once, preserve distinct existing content, and replace exactly one matching block.
+* **P24:** cache the raw downstream result and apply the current policy on every call.
+* **P25:** presentation ownership wins over presentation-changing ring-buffer interception; documented cap and offload behavior remains.
