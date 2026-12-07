@@ -202,3 +202,11 @@ Final focused checks in the real tree were `go test -count=1
 .golangci.yml ./internal/handler` (exit 0; `0 issues.`). No full-module suite,
 remote run, service call or built-binary run was performed. Phase 1 rows are
 green and every required plant is caught; Phase 2 and Phase 3 remain not done.
+
+### 2026-12-07 — CI evidence
+
+GitHub Actions run 47759962737 passed on `main` at `439c06a`: linux/amd64,
+darwin/arm64 and windows/amd64 builds, vet and tests passed, together with the
+Linux full test/lint/installer gates. Release, smoke, installer-check and
+publishing jobs were skipped for the untagged push. No live acceptance was
+performed.
