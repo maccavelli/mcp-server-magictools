@@ -1,5 +1,5 @@
 ---
-status: proposed
+status: in-progress
 date: 2026-12-05
 associated-madr: "0031-MADR-refresh-tool-schemas-whenever-a-sub-server-reconnects.md"
 ---
@@ -22,7 +22,9 @@ reuses `parseAndSaveTools`), `internal/handler/proxy_handlers.go`
 (re-resolve after boot), client and handler tests,
 `docs/reports/0014-REPORT-mcp-tool-schema-and-description-adherence.md`
 (dated note), `docs/architecture.md`, `docs/guides/mcp-tools.md`,
-`docs/README.md`.
+  `docs/README.md`. Implementation added `internal/client/manager.go` for the
+  per-registry single-flight group and `internal/client/sync_save_helpers.go`
+  remains the existing purge path exercised by S6.
 
 Out: storing or hashing `outputSchema` (0033).
 
@@ -39,7 +41,9 @@ Out: storing or hashing `outputSchema` (0033).
 
 * The MADR is `accepted` (2026-12-05; MT-M6 ruled: re-list on every connect and
   honour `tools/list_changed`). Phase 1 implements both triggers.
-* The owner approves this PLAN. It stays `proposed` until then.
+* The owner approved this PLAN on 2026-12-07. Execution is `in-progress`;
+  this turn did not authorize a phase commit or push, so Phase 1 stops at that
+  boundary with its changes ready.
 * Module tests may run beside the live service (record 0010); the built binary is never run there.
 
 ## Phase 1 — refresh on connect and on list change (red first)
@@ -90,4 +94,69 @@ a manual sync writes.
 
 ## Execution Record
 
-Not started.
+### 2026-12-07 — Phase 1 pass 1, reconnect and list-change refresh
+
+Provenance: primary gobble (Kimi; effort is not exposed by the harness), with
+DuckDuckGo `0016` Phase 1 running in a separate gobble process. The owner
+approved execution after the preceding plans' CI passed. No commit or push
+permission was given in this turn; none was performed.
+
+Starting HEAD was clean `2835a5e9b5ad8baabc98dd8c6970fc5d28fb449b`. The MADR
+had no open rows. S6 was explicitly extended within its decided outcome to
+cover removal of every tool, because the old empty-batch early return skipped
+the purge. No output-schema work entered scope.
+
+The scratch red command at HEAD was:
+
+```text
+go test -count=1 -timeout=60s -run '^(TestReconnectRefreshesChangedSchema|TestReconnectUnchangedListNoWrite|TestListChangedRefreshesOnce|TestRefreshFailureKeepsRecords|TestReconnectPurgesRemovedTool|TestReconnectSchemaUsesSemanticJSON)$' ./internal/client
+```
+
+It exited 1 in 14.298s. S1 retained the old schema with no enum; S2 made zero
+`tools/list` calls; S3 retained the old schema after a real notification and
+reported no `RefreshServerTools` method for the concurrent case; S5 made zero
+failed-list attempts; both S6 removal cases retained two records. The fixture
+uses a real in-memory MCP server over pipes and the production `createSession`,
+with no spawned process.
+
+Harness corrections before that counted red run: initial pipe endpoint reversal
+was fixed; teardown closes raw pipes and the server session without a redundant
+blocking client close. The fixed-tree schema assertion initially used the
+record's nil embedded schema instead of the resolved schema and was corrected.
+The unchanged-list seed now uses `parseAndSaveTools` so normalization and the
+composite hash match production. The all-removed assertion uses the native
+server-tool list rather than a possibly cached direct `GetTool` result.
+
+Implementation: `RefreshServerTools` snapshots the session, finds the managed
+config, lists tools, and uses `parseAndSaveTools` under a per-registry
+single-flight group. `Connect` refreshes after successful connections, while
+the internal sync connection path suppresses that refresh so `indexServer` does
+not list twice. `ToolListChangedHandler` invokes the same refresh. Refresh
+failure logs and preserves records. Empty lists pass through the batch path so
+`scheduleStaleToolPurge` can remove every old record.
+
+Focused fixed-tree tests exited 0 in 3.050s. Full `go test -count=1
+-timeout=120s ./internal/client` exited 0 in 25.303s. The first lint run
+reported a `Connect`/`connect` confusing-naming finding; renaming the private
+method to `connectWithRefresh` and fixing its wrapper removed it. Final
+`golangci-lint run -c .golangci.yml ./internal/client` reported `0 issues.`
+
+Plants ran only in a scratch copy, restoring every source after each case:
+
+| Row | Deliberate defect and observed catch |
+| :--- | :--- |
+| S1 | Public reconnect omitted refresh; changed-schema test retained the old schema |
+| S2 | Bypassed unchanged gate; Badger observer counted one write instead of zero |
+| S3 | Ignored the real notification; `TestListChangedRefreshesOnce/notification` failed |
+| S5 | Purged records after a failed list; old record disappeared |
+| S6 | Skipped stale purge; partial and complete removal tests failed |
+| S7 | Returned early for the fixture's unchanged version; changed schema was not saved |
+
+S6's first harness attempt used the wrong file and ran no test; correcting the
+path to `sync_save_helpers.go` produced the behavioral catch above. The final
+restored scratch control ran the full client package, exit 0 in 26.007s.
+
+S4/S8 belong to Phase 2 and S9/S10 plus docs and the full-module suite belong
+to Phase 3; none is claimed here. The PLAN remains `in-progress`. Changes are
+left uncommitted for the owner's current-turn commit decision.
+

@@ -65,6 +65,10 @@ const IdleReconcileThreshold = 1 * time.Hour
 
 // Connect is the public-facing gateway for ensuring a server is healthy.
 func (m *WarmRegistry) Connect(ctx context.Context, name, command string, args []string, env map[string]string, configHash string) error {
+	return m.connectWithRefresh(ctx, name, command, args, env, configHash, true)
+}
+
+func (m *WarmRegistry) connectWithRefresh(ctx context.Context, name, command string, args []string, env map[string]string, configHash string, refresh bool) error {
 	util.TraceFunc(ctx, "event", "warm_registry_connect", "server", name)
 
 	m.mu.Lock()
@@ -99,6 +103,9 @@ func (m *WarmRegistry) Connect(ctx context.Context, name, command string, args [
 	// 🛡️ SHORTRUN: If already healthy or ready, we are done.
 	if s.Status == StatusHealthy || s.Status == StatusReady {
 		m.mu.Unlock()
+		if refresh {
+			m.refreshAfterConnect(ctx, name)
+		}
 		return nil
 	}
 
@@ -149,6 +156,9 @@ func (m *WarmRegistry) Connect(ctx context.Context, name, command string, args [
 
 		if status == StatusHealthy || status == StatusReady {
 			slog.Log(ctx, util.LevelTrace, "connect: success", "component", "watchdog", "server", name)
+			if refresh {
+				m.refreshAfterConnect(ctx, name)
+			}
 			return nil
 		}
 		slog.Error("lifecycle: server failed to start", "op", "Connect", "server", name, "status", status)
@@ -267,7 +277,8 @@ func (m *WarmRegistry) createSession(ctx context.Context, name string, stdin io.
 		// 🛡️ SUB-SERVER ISOLATION: Handle notifications internally rather than letting the SDK default
 		// which could otherwise leak them or complain about unhandled notifications.
 		ToolListChangedHandler: func(ctx context.Context, req *mcp.ToolListChangedRequest) {
-			slog.Debug("lifecycle: ignored sub-server tool list_changed notification", "server", name)
+			slog.Debug("lifecycle: sub-server tool list_changed notification", "server", name)
+			m.refreshAfterConnect(ctx, name)
 		},
 		ResourceListChangedHandler: func(ctx context.Context, req *mcp.ResourceListChangedRequest) {
 			slog.Debug("lifecycle: ignored sub-server resource list_changed notification", "server", name)

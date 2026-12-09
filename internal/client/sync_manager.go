@@ -150,6 +150,55 @@ func (m *WarmRegistry) SyncServer(ctx context.Context, name string) error {
 	return m.indexServer(ctx, *sc)
 }
 
+// RefreshServerTools re-lists one connected server's tools and saves the batch
+// atomically through the normal sync path. Calls for one server share an
+// in-flight refresh. An empty list is valid and purges all previously known
+// tools for that server.
+func (m *WarmRegistry) RefreshServerTools(ctx context.Context, name string) error {
+	_, err, _ := m.toolRefreshGroup.Do(name, func() (any, error) {
+		m.mu.RLock()
+		srv := m.Servers[name]
+		if srv == nil || srv.Session == nil {
+			m.mu.RUnlock()
+			return nil, fmt.Errorf("server %s has no connected session", name)
+		}
+		session := srv.Session
+		m.mu.RUnlock()
+
+		var sc config.ServerConfig
+		found := false
+		for _, candidate := range m.Config.GetManagedServers() {
+			if candidate.Name == name {
+				sc = candidate
+				found = true
+				break
+			}
+		}
+		if !found {
+			return nil, fmt.Errorf("server %s not found in managed config", name)
+		}
+
+		tools, err := session.ListTools(ctx, nil)
+		if err != nil {
+			return nil, fmt.Errorf("tools/list failed for %s: %w", name, err)
+		}
+		if tools == nil {
+			return nil, fmt.Errorf("tools/list failed for %s: nil result", name)
+		}
+		if _, err := m.parseAndSaveTools(ctx, sc, srv, tools); err != nil {
+			return nil, err
+		}
+		return nil, nil
+	})
+	return err
+}
+
+func (m *WarmRegistry) refreshAfterConnect(ctx context.Context, name string) {
+	if err := m.RefreshServerTools(ctx, name); err != nil {
+		slog.Warn("lifecycle: tool refresh failed; keeping existing records", "server", name, "error", err)
+	}
+}
+
 func (m *WarmRegistry) indexServer(ctx context.Context, sc config.ServerConfig) error {
 	// Always sync to warm up the server on startup or manual sync.
 	// We no longer skip if tools are in the store to ensure handshakes complete.
@@ -168,7 +217,7 @@ func (m *WarmRegistry) indexServer(ctx context.Context, sc config.ServerConfig) 
 		// Wait for sub-servers to fully initialize before dialing.
 		for attempt := range 3 {
 			connectCtx, cancelConnect := context.WithTimeout(ctx, timeoutDur)
-			err = m.Connect(connectCtx, sc.Name, sc.Command, sc.Args, sc.Env, sc.Hash())
+			err = m.connectWithRefresh(connectCtx, sc.Name, sc.Command, sc.Args, sc.Env, sc.Hash(), false)
 			cancelConnect()
 			if err == nil {
 				break
@@ -271,9 +320,6 @@ func (m *WarmRegistry) parseAndSaveTools(ctx context.Context, sc config.ServerCo
 	batchRecords, batchSchemas, indexed := m.buildSyncBatchRecords(sc, tools, disabled)
 	compositeHash := compositeSyncHash(batchRecords)
 	if m.shouldSkipUnchangedSync(sc.Name, compositeHash, batchRecords) {
-		return indexed, nil
-	}
-	if len(batchRecords) == 0 {
 		return indexed, nil
 	}
 	if err := m.persistSyncedTools(ctx, sc, batchRecords, batchSchemas, compositeHash); err != nil {

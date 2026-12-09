@@ -23,6 +23,7 @@ import (
 	"github.com/maccavelli/mcp-server-magictools/internal/util"
 
 	"github.com/modelcontextprotocol/go-sdk/mcp"
+	"golang.org/x/sync/singleflight"
 )
 
 // MaxRunningServers is the LRU eviction threshold.
@@ -69,6 +70,9 @@ type WarmRegistry struct {
 	IsSynced          atomic.Bool
 	lastConfigModTime time.Time
 	mu                sync.RWMutex
+
+	// toolRefreshGroup coalesces reconnect and list_changed refreshes per server.
+	toolRefreshGroup singleflight.Group
 
 	// Shared LLM Backplane connection details (set by orchestrator at startup)
 	LLMEnabled atomic.Bool
