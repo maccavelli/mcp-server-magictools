@@ -171,3 +171,47 @@ Plants ran only on a scratch copy, restoring each file after the case:
 
 Phase 2 (unknown keys, `self_check`) and Phase 3 (full suite and repo gates)
 are not claimed here. This PLAN stays `in-progress`.
+
+### 2026-12-09 — Phase 2
+
+Owner approved Phase 2 in the same turn, including commit and push to `main`.
+Phase 3 was not started. No `proxy_service.go` or output-schema file was
+edited. `main` already contained the output-schema commit when this phase
+started; that commit was left as it stood.
+
+Scratch red, before any production edit, was:
+
+```text
+go test -count=1 -timeout=180s -run '^(TestUnknownYAMLKeyWarnedOnce|TestUnknownOverlayKeyWarnedOnce|TestUnknownKeyWarnsOncePerProcess|TestSelfCheckListsUnknownKeys)$' ./internal/config ./internal/handler
+```
+
+Exit 1. A `squeezeLevel: 3` load kept the 5000 default and emitted no warning.
+An unknown key inside the IDE `configuration` object emitted no warning.
+Two loads of the same unknown key emitted no warning. `self_check` had no
+`config` object.
+
+Green on the fixed tree: the same command exited 0. `go test -count=1
+-timeout=240s ./internal/config ./internal/handler` exited 0 (config 1.629s,
+handler 11.426s). `gofmt -l` on the touched Go files was empty.
+`golangci-lint` v2.15.0 over `./internal/config` and `./internal/handler`
+reported 0 issues. `go.mod` was not changed; mapstructure stays an indirect
+requirement.
+
+Viper `Metadata.Unused` is stored as reported (`configuration.squeezelevel`
+for a stale `squeezeLevel`). That path is skipped when the file itself is the
+JSON overlay, so the same key is not also listed as `config.yaml`. The overlay
+comparison keeps the key spelling from the `configuration` object and ignores
+top-level keys and `mcpServers`.
+
+Plants ran only on a scratch copy, restoring each file after the case:
+
+| Row | Deliberate defect and observed catch |
+| :--- | :--- |
+| T3 | `squeezeLevel` read as an alias of 1400; `TestUnknownYAMLKeyWarnedOnce` failed |
+| U1 | `Unmarshal` without `Metadata`; the same test saw no warning |
+| U2 | Overlay scan skipped; `TestUnknownOverlayKeyWarnedOnce` saw no warning |
+| U3 | Warned on every load; two loads produced two warnings |
+| U4 | `config.unknown_keys` omitted; `self_check` had no `config` object |
+
+Phase 3 (full suite and repo gates) is not claimed here. This PLAN stays
+`in-progress`.

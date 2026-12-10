@@ -62,8 +62,11 @@ The generated template is the authoritative field catalog, but read the
 renders. The default is 5000 tokens when the key is absent. `0` means
 optimisation off. Integers from 1 to 6000 are that budget, at four characters
 per token, and the cap is 6000 tokens (24,000 bytes). Any other value is
-rejected. An unknown key is warned once and listed in `self_check`. Tools that
-declare a format enum are exempt.
+rejected. An unknown key in `config.yaml`, or inside the IDE overlay's
+`configuration` object, is warned once per key and source and listed in
+`self_check` as `config.unknown_keys` (`key` and `source`, where source is
+`config.yaml` or `ide_overlay`). A stale `squeezeLevel` is an unknown key.
+Tools that declare a format enum are exempt.
 
 ### LLM and embedding providers
 

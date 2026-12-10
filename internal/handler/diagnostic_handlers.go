@@ -371,6 +371,9 @@ func (h *OrchestratorHandler) SelfCheck(ctx context.Context, req *mcp.CallToolRe
 			},
 		},
 		"database": dbStats,
+		"config": map[string]any{
+			"unknown_keys": config.LatestUnknownKeys(),
+		},
 	}
 
 	if vectorPayload := selfCheckVectorPayload(); vectorPayload != nil {

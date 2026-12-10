@@ -1040,8 +1040,10 @@ func LoadFromViper(v *viper.Viper) (*Config, error) {
 		return nil, tokenErr
 	}
 
-	// First, let viper load whatever it has
-	if err := v.Unmarshal(&ide); err != nil {
+	// First, let viper load whatever it has. Unused keys are recorded for the
+	// unknown-key warning; they do not fail the load.
+	unused, err := decodeIDEConfig(v, &ide)
+	if err != nil {
 		return nil, fmt.Errorf("failed to unmarshal config: %w", err)
 	}
 	ide.Configuration.MaxResponseTokens = tokenSetting
@@ -1054,7 +1056,9 @@ func LoadFromViper(v *viper.Viper) (*Config, error) {
 		ideConfigPath, _ = DiscoverIDEConfig()
 	}
 
+	var overlayUnknown []string
 	if data, err := os.ReadFile(ideConfigPath); err == nil {
+		overlayUnknown = unknownOverlayConfigurationKeys(data)
 		overlayTokens, overlayPresent, overlayErr := jsonMaxResponseTokens(data)
 		if overlayErr != nil {
 			return nil, overlayErr
@@ -1254,6 +1258,7 @@ func LoadFromViper(v *viper.Viper) (*Config, error) {
 		return nil, err
 	}
 
+	publishUnknownKeys(v.ConfigFileUsed(), unused, overlayUnknown)
 	return cfg, nil
 }
 

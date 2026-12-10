@@ -69,7 +69,7 @@ tool list is generated from indexed schemas rather than a hard-coded catalog.
 | `get_health_report` | Summarize fleet and subsystem health |
 | `analyze_system_logs` | Analyze logs for operational patterns |
 | `update_config` | Persist and apply an allow-listed runtime setting |
-| `self_check` | Audit database, cache, and internal buffer state |
+| `self_check` | Audit database, cache, and internal buffer state. `config.unknown_keys` lists `{key, source}` from the latest load (`config.yaml` or `ide_overlay`), and is empty when there are none |
 
 The schema-exposed `update_config` keys are documented in
 [Configuration](configuration.md#runtime-changes-and-reload-behavior).
