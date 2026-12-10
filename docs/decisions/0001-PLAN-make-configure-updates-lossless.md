@@ -1139,3 +1139,39 @@ Docs. Searched `README.md`, `docs/architecture.md`, and `docs/guides/` for a cor
 
 * `make check-records` exit 0.
 * `make markdownlint` exit 0.
+
+### WP3, pass 1 (2026-12-10)
+
+HEAD `40e1652`. Cited lines re-read before any conclusion. No product code in this tree. No test file changed. No built binary of this module was run. `TestAdvertisedGenerativeProvidersConstruct` already iterates `ForTier` for both generative tiers, so there was no red-first edit.
+
+Re-ground at this HEAD:
+
+* `internal/provider/catalog.go:46-55` names Gemini, Claude, OpenAI, Grok, OpencodeZen, OpencodeGo, HuggingFace, Kilo, Together, and Ollama. Voyage is `catalog.go:60`.
+* Tier flags are `catalog.go:93-156`. Ollama at `catalog.go:134` is fast, thinking, and embedding. Voyage at `catalog.go:149` is embedding-only (`fast` and `thinking` unset). The re-scope ranges `catalog.go:131-134` and `:146-156` still hold those blocks.
+* `TestAdvertisedGenerativeProvidersConstruct` is `internal/provider/contract_test.go:11`. It takes `ForTier(TierFast)` at `:12` and `ForTier(TierThinking)` at `:23`, and constructs each id with `llm.NewProvider` (`:14`, `:25`). Ollama is in both tiers.
+* `llm.NewProvider` (`internal/llm/provider.go:39`) calls `providers.New` (`provider.go:45`). `NewTierProvider` uses that function for an API-key credential (`internal/llm/credential.go:69`). The contract test calls that same function.
+* `TestUnadvertisedGenerativeProvidersRejected` (`contract_test.go:57`) lists `ProviderVoyage` only (`:67`). Ollama is not on that list.
+* Fast menu: `configureFastTier` (`cmd/mcp-server-magictools/config.go:165`) calls `configureTier` with `TierFast`. Thinking menu: the thinking option (`config.go:299`) calls `configureTier` with `TierThinking`. `configureTier` (`config.go:615`) builds option ids from `provider.ForTier` (`config.go:617-620`) and keeps an id only when `DescriptorFor` accepts it. No other fast or thinking menu in that package lists providers. None of those menus names a provider the catalog does not drive.
+
+Test change: none.
+
+Plants ran only in a scratch clone of this HEAD, one at a time, and the clone was discarded. This tree was not planted. Command: `go test -count=1 -tags magictoolstestseam -run 'TestAdvertisedGenerativeProvidersConstruct|TestUnadvertisedGenerativeProvidersRejected' ./internal/provider`. Plant (a) also ran `TestCatalog_VoyageStaysLocal` in that same invocation.
+
+* (a) Voyage's tier spec was set `fast: true, thinking: true` and left without a generative constructor. Exit 1. Failure: `contract_test.go:16: failed to construct advertised Fast provider voyage` and `contract_test.go:27` for the thinking tier. `TestCatalog_VoyageStaysLocal` also failed at `catalog_test.go:93`.
+* (b) Id `plant-fake` was added to the fast tier with no constructor. Exit 1. Failure: `contract_test.go:16: failed to construct advertised Fast provider plant-fake`.
+* (c) `NewProvider` returned an error for Ollama before `providers.New`. Exit 1. Failure: `contract_test.go:16` and `contract_test.go:27`, `failed to construct advertised Fast provider ollama` and the thinking twin, both reporting `plant: ollama generative construction broken`.
+
+Session-host package test, on the unplanted tree:
+
+* `go test -count=1 -tags magictoolstestseam ./internal/provider` exit 0. `ok` for `./internal/provider`.
+* No Go file in this tree changed, so `gofmt` and `golangci-lint` were not run.
+* No heavy run. The package test is single-package and stayed on the session host.
+
+Docs. None edited.
+
+* `README.md`. No provider support list. Not a contradiction. Not edited.
+* `internal/config/templates.go:218` and `:238` still say `Supported providers: gemini, openai, claude`. That omits the other fast and thinking ids the catalog advertises, including Ollama. WP9 owns template wording. Not fixed here.
+* `templates.go:294` lists `ollama, gemini, openai, voyage` for embeddings. Those are the embedding ids `ForTier` returns. Not a contradiction.
+
+* `make check-records` exit 0.
+* `make markdownlint` exit 0.
