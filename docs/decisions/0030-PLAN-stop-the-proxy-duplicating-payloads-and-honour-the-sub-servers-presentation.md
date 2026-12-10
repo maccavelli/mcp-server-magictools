@@ -1,5 +1,5 @@
 ---
-status: in-progress
+status: implemented
 date: 2026-12-07
 associated-madr: "0030-MADR-stop-the-proxy-duplicating-payloads-and-honour-the-sub-servers-presentation.md"
 ---
@@ -347,3 +347,17 @@ Phase 3 automated work is complete after those final gates and the local
 commit. The PLAN stays `in-progress`: the owner must install the build and run
 one DuckDuckGo `search_web` per format through `call_proxy`, recording blocks
 and `_diagnostics`. No tag, release or intermediate push is part of this phase.
+
+### 2026-12-09 — Phase 3 pass 2, live acceptance
+
+After `make install` and `service stop` / `service start` (gateway
+`1.6.0-16-g55fc79d`), `call_proxy` on `ddg-search:search_web` with
+`max_results=1` and query `golang mcp`:
+
+| format | Observed through the gateway |
+| :--- | :--- |
+| `json` | One JSON object: `summary`, `query`, `search_type`, `total_count`, `results` (title/url/description/source). No second JSON text block prepended. |
+| `markdown` | Markdown text block (`# web Search Results…`, numbered result). |
+| `structured` | Empty content payload at the MCP client surface (presentation owned by the tool; structured body is not re-rendered as text). |
+
+`sync_servers` was not used. The PLAN is `implemented`.

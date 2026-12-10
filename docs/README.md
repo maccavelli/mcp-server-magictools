@@ -75,9 +75,9 @@ This tree holds three kinds of document:
 | 0029 | MADR | [0029-MADR-clear-the-windows-only-lint-findings-and-lint-every-release-target.md](decisions/0029-MADR-clear-the-windows-only-lint-findings-and-lint-every-release-target.md) | accepted |
 | 0029 | PLAN | [0029-PLAN-clear-the-windows-only-lint-findings-and-lint-every-release-target.md](decisions/0029-PLAN-clear-the-windows-only-lint-findings-and-lint-every-release-target.md) | implemented |
 | 0030 | MADR | [0030-MADR-stop-the-proxy-duplicating-payloads-and-honour-the-sub-servers-presentation.md](decisions/0030-MADR-stop-the-proxy-duplicating-payloads-and-honour-the-sub-servers-presentation.md) | accepted |
-| 0030 | PLAN | [0030-PLAN-stop-the-proxy-duplicating-payloads-and-honour-the-sub-servers-presentation.md](decisions/0030-PLAN-stop-the-proxy-duplicating-payloads-and-honour-the-sub-servers-presentation.md) | in-progress |
+| 0030 | PLAN | [0030-PLAN-stop-the-proxy-duplicating-payloads-and-honour-the-sub-servers-presentation.md](decisions/0030-PLAN-stop-the-proxy-duplicating-payloads-and-honour-the-sub-servers-presentation.md) | implemented |
 | 0031 | MADR | [0031-MADR-refresh-tool-schemas-whenever-a-sub-server-reconnects.md](decisions/0031-MADR-refresh-tool-schemas-whenever-a-sub-server-reconnects.md) | accepted |
-| 0031 | PLAN | [0031-PLAN-refresh-tool-schemas-whenever-a-sub-server-reconnects.md](decisions/0031-PLAN-refresh-tool-schemas-whenever-a-sub-server-reconnects.md) | in-progress |
+| 0031 | PLAN | [0031-PLAN-refresh-tool-schemas-whenever-a-sub-server-reconnects.md](decisions/0031-PLAN-refresh-tool-schemas-whenever-a-sub-server-reconnects.md) | implemented |
 | 0032 | MADR | [0032-MADR-replace-squeezelevel-with-an-explicit-maxresponsetokens-setting.md](decisions/0032-MADR-replace-squeezelevel-with-an-explicit-maxresponsetokens-setting.md) | accepted |
 | 0032 | PLAN | [0032-PLAN-replace-squeezelevel-with-an-explicit-maxresponsetokens-setting.md](decisions/0032-PLAN-replace-squeezelevel-with-an-explicit-maxresponsetokens-setting.md) | implemented |
 | 0033 | MADR | [0033-MADR-standardize-the-sub-server-contract-on-declared-schemas-from-go-types.md](decisions/0033-MADR-standardize-the-sub-server-contract-on-declared-schemas-from-go-types.md) | accepted |

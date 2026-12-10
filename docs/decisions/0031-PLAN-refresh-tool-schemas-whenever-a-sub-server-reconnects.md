@@ -1,5 +1,5 @@
 ---
-status: in-progress
+status: implemented
 date: 2026-12-05
 associated-madr: "0031-MADR-refresh-tool-schemas-whenever-a-sub-server-reconnects.md"
 ---
@@ -229,4 +229,19 @@ property is a string enum `hybrid`, `json`, `markdown`, description
 was installed, no respawn was caused, and `sync_servers` was not called. No
 built binary of this module was run. The PLAN stays `in-progress` until S10
 is recorded as done.
+
+### 2026-12-09 — Phase 3 pass 2, S10 live acceptance
+
+Owner directed `make install` in both repositories, then
+`mcp-server-magictools service stop`, wait, and `service start`. Service
+status after start: PID 20022, Version `1.6.0-16-g55fc79d`, Binary
+`~/.local/bin/mcp-server-magictools`. Installed duckduckgo was
+`1.4.0-14-g4d5e189`.
+
+Without calling `sync_servers`, `align_tools` (`query=search_web`,
+`full_schema=true`, `server_name=ddg-search`) returned `ddg-search:search_web`
+with `format` enum `json`, `markdown`, `structured` (description matches) and
+an `OutputSchema` for the shared search response. That is S10: the gateway
+served the new sub-server schema after install and gateway restart/reconnect,
+with no manual sync. The PLAN is `implemented`.
 
