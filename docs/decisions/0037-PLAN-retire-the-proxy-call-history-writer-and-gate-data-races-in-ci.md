@@ -20,7 +20,7 @@ In:
 * `internal/db/historical.go`: delete `ProxyCallRecord` and `FlushProxyCall`.
 * `internal/db/historical_extra_test.go`, `internal/db/store_close_gate_test.go`, `internal/db/store_close_recover_test.go`: drop the deleted write site from their call lists and comments.
 * `internal/handler/proxy_service.go`: document the in-place contract on `PostProcessResponse`.
-* New tests: `TestProxyCallHistoryWriterRetired` (`internal/db`), `TestCallProxyResultIsCallerOwned` (`internal/client`), and `TestCIReleaseNeedsRace` (`cmd/mcp-server-magictools`).
+* New tests: `TestProxyCallHistoryWriterRetired` (`internal/db`), `TestCallProxyResultIsCallerOwned` (`internal/client`), `TestCacheHitDoesNotMutateCachedEntry` (`internal/handler`, added by the 2026-12-10 deviation), and `TestCIReleaseNeedsRace` (`cmd/mcp-server-magictools`).
 * `Makefile` (`race` target), `.github/workflows/ci.yml` (`race` job, and `release.needs`).
 * Docs: `README.md` (Project verification), `docs/guides/testing-and-process-safety.md` (its existing `make race` sentence becomes true), and `docs/README.md` index rows.
 * Record edits: dated amendments to `0025-PLAN-make-observability-truthful-and-wire-or-retire-dead-metrics.md` (Phase 9) and `0001-PLAN-make-configure-updates-lossless.md` (WP10).
@@ -62,7 +62,7 @@ Authoring read at `ee31549`. Phase 0 confirms or replaces these at the HEAD exec
 | --- | --- | --- |
 | W1 | `TestProxyCallHistoryWriterRetired` | 1 |
 | O1 | `TestCallProxyResultIsCallerOwned` | 1 |
-| O2 | `TestRawCacheReappliesPolicy` (existing; plant added) | 1 |
+| O2 | `TestCacheHitDoesNotMutateCachedEntry` (amended 2026-12-10; was `TestRawCacheReappliesPolicy`) | 1 |
 | H1 | the WP10 race command | 1 |
 | G1 | `make race` exit status | 2 |
 | G2 | the CI `race` job | 2 |
@@ -108,6 +108,7 @@ Rows W1, O1, O2, H1, K1.
 * `internal/handler/proxy_service.go` (doc comment only)
 * new `internal/db/proxy_call_retired_test.go`
 * new `internal/client/call_proxy_ownership_test.go`
+* new `internal/handler/cache_hit_ownership_test.go` (added by the 2026-12-10 deviation)
 * `docs/decisions/0025-PLAN-make-observability-truthful-and-wire-or-retire-dead-metrics.md` (dated amendment to Phase 9)
 
 #### Product change
@@ -123,7 +124,8 @@ Rows W1, O1, O2, H1, K1.
 
 * `TestProxyCallHistoryWriterRetired` (`internal/db/proxy_call_retired_test.go`). It walks every non-test `.go` file under the module's `cmd/` and `internal/` directories, located from the test's package directory, and parses each with `go/parser`. It fails, naming file and line, on any string literal containing `proxy:call:`, or any identifier `FlushProxyCall` or `ProxyCallRecord`. It must find at least one file, so a wrong root fails instead of passing empty. Red at the pre-change HEAD: it names `internal/db/historical.go` and `internal/client/manager.go`. Plants: (a) restore `FlushProxyCall` and its call in `CallProxy`; (b) add `fmt.Sprintf("proxy:call:%s", urn)` used as a store key in any production file.
 * `TestCallProxyResultIsCallerOwned` (`internal/client/call_proxy_ownership_test.go`). Build a `WarmRegistry` with a temp `db.Store`, and a `SubServer` whose `Session` is the client side of `mcp.NewInMemoryTransports()` (the pattern in `internal/handler/phase2_contract_test.go:70-103`). The downstream tool returns a fresh result with two `TextContent` blocks, a non-nil `StructuredContent` map, and a `Meta` map. Call `CallProxy` 25 times. After each return, overwrite `Content`, every `TextContent.Text`, `Meta`, and `StructuredContent`, and add and delete keys in the `arguments` map passed in. After the loop, close the client and server sessions, then the store, so any store-gated background work drains before the test returns. The test has no correctness assertion beyond `CallProxy` returning no error. Its check is the race detector: under `-race`, any goroutine that still reads the result or the arguments reports a race inside this test. Red at the pre-change HEAD under `-race`: run it via `run-on-host --need linux --race` on the scratch clone and record the report naming `db.FlushProxyCall`. Plant, under `-race`: restore the goroutine at `manager.go:312-325`. The test must fail with `race detected during execution of test`. The test's doc comment says it is meaningful only under `-race`.
-* `TestRawCacheReappliesPolicy` (existing, `internal/handler/phase2_contract_test.go:434`). No edit. Plant for row O2: drop the clone of the cached result at `proxy_handlers.go:347` so the cached pointer itself is post-processed. The test must fail. If it does not, stop: O2's pin is wrong, and the MADR needs an amendment naming a test that does catch it.
+* ~~`TestRawCacheReappliesPolicy` (existing, `internal/handler/phase2_contract_test.go:434`). No edit. Plant for row O2: drop the clone of the cached result at `proxy_handlers.go:347` so the cached pointer itself is post-processed. The test must fail. If it does not, stop: O2's pin is wrong, and the MADR needs an amendment naming a test that does catch it.~~ Superseded by the 2026-12-10 deviation below: the plant did not fail this test.
+* `TestCacheHitDoesNotMutateCachedEntry` (`internal/handler/cache_hit_ownership_test.go`, added by the 2026-12-10 deviation). Reuse the phase-2 fixture (`newPhase2Fixture`, `phase2Schema(false)`, `phase2ResultFactory`, `phase2Call`, `phase2RawResult`, `phase2AssertRaw` in `internal/handler/phase2_contract_test.go`). Call once with minification on (a miss that fills the cache), call again with the same arguments and minification on (a hit that is rendered), then call a third time with bypass (a hit). Assert the third response with `phase2AssertRaw`, that the downstream tool was called once, and that the entry read back from `h.Responses` for that cache key has the raw `Content` and `StructuredContent` and no `bypass_minification` or other `Meta` key that post-processing adds. It is green at the pre-change HEAD, because the clone already exists; that is expected for a pin of existing behaviour, so step 2 of the phase recipe does not apply to it. Its evidence is the plant. Plant for row O2: drop the clone of the cached result at `proxy_handlers.go:347` so the cached pointer itself is post-processed. The test must fail. If it does not, stop.
 * Row H1: after the change, run `run-on-host --need linux --race --max-wait 1800 -- go test -count=1 -race ./internal/config ./cmd/mcp-server-magictools ./internal/handler`, which is WP10's command, without the seam tag, as WP10 writes it. Then run it again with `-tags magictoolstestseam`. Both must exit 0. Record the package lines. H1's plant: on a scratch clone, revert step 1 of the product change and run the same command. It must exit non-zero, with reports naming `db.FlushProxyCall`.
 
 #### Record edit
@@ -174,6 +176,12 @@ Docs and records only. No production code and no test.
 4. `make check-records`, `make markdownlint`, then `git commit --no-edit`.
 
 Exit criterion: no blocker; every decided row tested; both gates exit 0; the index matches the statuses.
+
+### Deviation, 2026-12-10: row O2's pin
+
+Evidence: Phase 1 pass 1 planted the O2 fault on a scratch clone (drop the clone at `internal/handler/proxy_handlers.go:347`). `TestRawCacheReappliesPolicy` passed, exit 0. The test's only hit is bypassed, which changes only `Meta` (`internal/handler/proxy_postprocess_helpers.go:125-129`), and `phase2AssertRaw` checks only `Content` and `StructuredContent`. The in-memory response cache returns its stored pointer (`internal/db/cache.go:174`), so the clone does protect the stored entry. Pre-existing gap in the record, not in the code.
+
+Resolution chosen by the owner on 2026-12-10: pin O2 with the new `TestCacheHitDoesNotMutateCachedEntry` described in Phase 1, with the same plant. The MADR's O2 row and Amendments section record it. Phase 1 resumes as pass 2 on a fresh agent from pass 1's uncommitted edits. Pass 1's red evidence and the W1 and O1 plants stand, and pass 2 does not repeat them.
 
 ## Verification
 
