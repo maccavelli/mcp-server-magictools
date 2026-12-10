@@ -160,3 +160,44 @@ S4/S8 belong to Phase 2 and S9/S10 plus docs and the full-module suite belong
 to Phase 3; none is claimed here. The PLAN remains `in-progress`. Changes are
 left uncommitted for the owner's current-turn commit decision.
 
+Phase 1 was later committed and pushed as `351b97e`. The sentence above
+records the state at the end of that pass, not the tree this phase started from.
+
+### 2026-12-09 — Phase 2 pass 1, first call after respawn
+
+Starting HEAD was clean `351b97e`, level with `origin/main`. Phase 3 was not
+started. No 0030, 0032, or 0033 implementation file was edited.
+
+Grounding at that HEAD: `CallProxy` still resolves and validates at
+`internal/handler/proxy_handlers.go:233-266`. `EnsureServerReady` is called
+from `executeProxyPipeline` at `:322`, and `bootLatency` is recorded at
+`:327-329`. The PLAN's boot citation `:313-320` has drifted; the function
+moved down. `EnsureServerReady` itself is still
+`internal/handler/proxy_service.go:371-394`.
+
+S4 was written only on a scratch clone of that HEAD and run before any
+production edit. `go test -count=1 -timeout=60s -run '^TestFirstCallAfterRespawnUsesFreshSchema$' ./internal/handler`
+exited 1. The fresh enum was stored, and the assertion was:
+`first call after respawn used the pre-boot record: calls=1 err=<nil> isError=false text="dispatched"`.
+
+The fix is in `executeProxyPipeline`: when `bootLatency > 0`, resolve the URN
+again and validate, or coerce and strip when validation is off, before
+`ExecuteProxy`. The same command then exited 0. A lint finding (more than
+five results) was fixed by returning one struct; the test exited 0 again and
+`golangci-lint run -c .golangci.yml ./internal/handler` reported `0 issues.`
+
+The plant, on the scratch copy only, deleted the post-boot call so the
+pre-boot record was used. The same test exited 1 with the same assertion
+(`calls=1`, text `dispatched`). The scratch file was restored and compared
+equal to the real tree.
+
+S8 is `TestReconnectRefreshesChangedSchema` under `-race`, run as
+`run-on-host --race --need any -- go test -count=1 -timeout=180s -race -run '^TestReconnectRefreshesChangedSchema$' ./internal/client`.
+The wrapper exited 0. The package line was `ok` in 1.475s. No race was reported.
+
+`bootLatency > 0` is the PLAN's gate. It is also the warm-path condition
+recorded in `0025-MADR-make-observability-truthful-and-wire-or-retire-dead-metrics.md`:
+a fast already-running call can report 1ms and now re-resolves. A boot that
+finishes in under a millisecond does not. Product docs are Phase 3; this pass
+does not edit them. The PLAN stays `in-progress`.
+

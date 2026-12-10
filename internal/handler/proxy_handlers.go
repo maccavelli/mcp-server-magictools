@@ -266,6 +266,45 @@ func (h *OrchestratorHandler) CallProxy(ctx context.Context, req *mcp.CallToolRe
 	return h.executeProxyPipeline(ctx, ps, params.Arguments, req, params.BypassMinification, server, name, urn, toolRecord)
 }
 
+// refreshedProxyTarget is the post-boot resolve result. rejected is set when
+// the fresh schema refuses the arguments.
+type refreshedProxyTarget struct {
+	server     string
+	name       string
+	urn        string
+	toolRecord *db.ToolRecord
+	rejected   *mcp.CallToolResult
+}
+
+// revalidateAfterBoot resolves the tool record again after a lazy boot and
+// checks arguments against that record. Validation on rejects; validation off
+// still coerces and strips, matching CallProxy's pre-boot path.
+func (h *OrchestratorHandler) revalidateAfterBoot(ctx context.Context, ps *ProxyService, arguments map[string]any, urn string) (refreshedProxyTarget, error) {
+	server, name, resolvedURN, toolRecord, err := ps.ResolveURN(ctx, urn)
+	out := refreshedProxyTarget{server: server, name: name, urn: resolvedURN, toolRecord: toolRecord}
+	if err != nil {
+		telemetry.GlobalRouteTracker.InvalidRoutes.Add(1)
+		return out, err
+	}
+	if h.Config.ValidateProxyCalls {
+		if valErr := ps.ValidateArguments(ctx, resolvedURN, toolRecord, arguments); valErr != nil {
+			telemetry.GlobalRouteTracker.InvalidRoutes.Add(1)
+			slog.Warn("gateway: post-boot firewall trapped hallucination", "tool", name, keyError, valErr)
+			out.rejected = &mcp.CallToolResult{
+				IsError: true,
+				Content: []mcp.Content{&mcp.TextContent{Text: valErr.Error()}},
+			}
+		}
+		return out, nil
+	}
+	slog.Log(ctx, util.LevelTrace, "gateway: post-boot proxy validation disabled by config", "tool", name)
+	if toolRecord != nil {
+		ps.hydrateRecord(toolRecord)
+		ps.CoerceAndStrip(toolRecord, arguments)
+	}
+	return out, nil
+}
+
 func (h *OrchestratorHandler) executeProxyPipeline(ctx context.Context, ps *ProxyService, arguments map[string]any, req *mcp.CallToolRequest, bypassMinification bool, server, name, urn string, toolRecord *db.ToolRecord) (*mcp.CallToolResult, error) {
 	callStart := time.Now()
 	corrID := stripReservedKeys(arguments)
@@ -326,6 +365,18 @@ func (h *OrchestratorHandler) executeProxyPipeline(ctx context.Context, ps *Prox
 	h.Telemetry.AddLatency(server, bootLatency)
 	if bootLatency > 0 {
 		telemetry.MetaLatencies.BootLatency.Record(bootLatency)
+		// The record resolved before EnsureServerReady is the pre-boot schema.
+		// Connect refreshed tools during the boot, so resolve and validate again
+		// before dispatch (0031 S4). A sub-millisecond boot reports 0 and skips
+		// this, matching the bootLatency > 0 gate.
+		refreshed, revalErr := h.revalidateAfterBoot(ctx, ps, arguments, urn)
+		if revalErr != nil {
+			return nil, revalErr
+		}
+		if refreshed.rejected != nil {
+			return refreshed.rejected, nil
+		}
+		server, name, urn, toolRecord = refreshed.server, refreshed.name, refreshed.urn, refreshed.toolRecord
 	}
 	hotStart := time.Now()
 
