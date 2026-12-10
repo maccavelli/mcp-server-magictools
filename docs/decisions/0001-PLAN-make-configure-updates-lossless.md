@@ -493,6 +493,8 @@ Deviation 2026-12-10 (owner), after WP0 pass 1: "In WP4: it already adds the inj
 
 Exit criterion: no blocker, rows S1, S2, and S3 tested, CL6's interactive-decline case tested, plants caught. Follow the work-package rules.
 
+Deviation 2026-12-10 (owner), after WP4 pass 1: "Add a 0001 row (a prompt error that isn't a cancel exits the wizard without writing) and fix it in WP4 pass 2". Row S4. Pass 2 changes the main-menu error branch in `runConfigure` (`cmd/mcp-server-magictools/config.go`, the `promptIndex` error at the top of the loop) to return the error after saying the staged changes were not saved, and adds `TestMenuPromptErrorExitsWithoutWriting`. Sub-prompt errors stay cancels (S2). Pass 2 exit criterion: no blocker, row S4 tested, rows S1-S3 and CL6 still green, plants caught (the `continue` branch restored must fail the test within a bounded number of prompts, not hang).
+
 **Files:**
 
 * add `cmd/mcp-server-magictools/prompter.go`
@@ -849,6 +851,7 @@ The 2026-07-31 inventory above is not this pin table. A test named there that is
 | S1 | `TestSaveAndExitCommitsOnce` | WP4 |
 | S2 | `TestCancelledPromptKeepsDraft` | WP4 |
 | S3 | `TestExitWithoutSavingWritesNothing` | WP4 |
+| S4 | `TestMenuPromptErrorExitsWithoutWriting` | WP4 (pass 2) |
 | CL1a | `TestPatch_UnknownKeysAndCommentsPreserved` | WP2 |
 | CL1b | `TestPatch_NoOpDoesNotWrite` | WP2 |
 | CL2 | `TestStore_RenameFailurePreservesTarget` | WP2 |
