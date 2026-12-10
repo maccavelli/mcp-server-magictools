@@ -150,3 +150,29 @@ Plants ran only on the scratch copy. Each source file was restored to its pre-pl
 | U10 | Renamed the detector property from `format` to `presentation`. `TestPresentationDeclarationRule` exited 1: `format string with an enum does not declare presentation` |
 
 U5, U6, docs, and the full-module suite are Phase 2 and Phase 3. None is claimed here. The PLAN stays `in-progress`.
+
+### 2026-12-09 — Phase 2 pass 1, pass-through check
+
+Started at clean `a4514d6` (`0033` Phase 1 is `0722837`; `a4514d6` is `0032` Phase 1). The owner authorized this phase only, including commit and push to `main`. Phase 3 was not started. No `0032` file and no `docs/guides/mcp-tools.md` was edited.
+
+The pass-through branch is `PostProcessResponse` in `internal/handler/proxy_service.go`. It forwards `structuredContent` when the tool owns presentation.
+
+Red, on scratch clone `/tmp/mt-0033-phase2-scratch` at that HEAD, before any production edit:
+
+* U5 and U6 together: `go test -count=1 -timeout=180s -run 'TestPassThroughOutputViolationReported|TestPassThroughOutputConforms' ./internal/handler` exited 1. `output_schema_phase2_test.go:39: output_schema_violation=<nil>`.
+* U6 alone: `go test -count=1 -timeout=180s -run 'TestPassThroughOutputConforms$' ./internal/handler` exited 0 in 0.521s. A conforming pass-through already carried no `output_schema_violation`, so that row's pre-change result is green. The violation row is the pre-change failure.
+
+Green, after the pass-through branch compiles the stored `OutputSchema` (SHA-256 of its JSON, cache key `output-schema:` plus that hash, separate from the input-schema slot), validates `structuredContent`, and on a violation sets `_diagnostics.output_schema_violation` to the first failing instance location (`/results` for the U5 fixture) and logs `gateway: output schema violation`. The result is still returned.
+
+* The two tests exited 0 in 1.264s on the scratch tree.
+* Those tests plus `TestPassThroughWhenToolDeclaresFormat`, `TestPassThroughWhenFormatOmitted`, `TestFormatWithoutEnumIsRendered`, `TestNoSchemaIsRendered`, and `TestOversizePassThroughOffloads` exited 0 in 1.423s on the scratch tree and 1.904s on the real tree.
+* `go test -count=1 -timeout=180s ./internal/handler` on the real tree exited 0 in 9.511s.
+* `golangci-lint run -c .golangci.yml ./internal/handler` reported `0 issues.` on the scratch tree and on the real tree. `gofmt -l` on the two copied files printed nothing.
+
+The plant ran only on the scratch copy. The call was restored before the next command. Log: `/tmp/mt-0033-plant-logs/U5.txt`. U6 has no plant.
+
+| Row | Deliberate defect and observed catch |
+| :--- | :--- |
+| U5 | Replaced the check with an empty violation. `TestPassThroughOutputViolationReported` exited 1: `output_schema_violation=<nil>` |
+
+Docs and the full-module suite remain Phase 3. The PLAN stays `in-progress`.

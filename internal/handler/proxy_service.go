@@ -3,7 +3,10 @@ package handler
 import (
 	"bytes"
 	"context"
+	"crypto/sha256"
+	"encoding/hex"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"log/slog"
 	"maps"
@@ -460,6 +463,7 @@ func (ps *ProxyService) PostProcessResponse(
 	}
 
 	if presentationOwned {
+		violation := ps.passThroughOutputViolation(server, tool, toolRecord, res.StructuredContent)
 		applyResponseByteCap(res, bypassMinification)
 		if !bypassMinification && res.StructuredContent != nil && rawSize > int64(config.Proxy.MaxResponseBytes) {
 			callID := ps.cacheRawResponse(ctx, tool, structBytes)
@@ -471,6 +475,11 @@ func (ps *ProxyService) PostProcessResponse(
 		postSize := measureResponseSize(res, nil)
 		ps.Handler.Telemetry.AddBytes(server, sentSize, rawSize, postSize)
 		enrichResponseDiagnostics(res, rawSize, postSize, bypassMinification, true)
+		if violation != "" {
+			if diag, ok := res.Meta["_diagnostics"].(map[string]any); ok {
+				diag["output_schema_violation"] = violation
+			}
+		}
 		return res, nil
 	}
 
@@ -480,6 +489,79 @@ func (ps *ProxyService) PostProcessResponse(
 	enrichResponseDiagnostics(res, rawSize, postSize, bypassMinification, false)
 
 	return res, nil
+}
+
+// passThroughOutputViolation compiles the stored output schema, cached by a
+// hash of that schema, and checks pass-through structuredContent. A violation
+// returns the first failing location and logs a warning. The caller still
+// forwards the payload: the sub-server owns the data.
+func (ps *ProxyService) passThroughOutputViolation(server, tool string, record *db.ToolRecord, content any) string {
+	if record == nil || len(record.OutputSchema) == 0 || content == nil || ps.Handler == nil {
+		return ""
+	}
+	schemaBytes, err := json.Marshal(record.OutputSchema)
+	if err != nil {
+		slog.Warn("gateway: output schema marshal failed", "server", server, "tool", tool, keyError, err)
+		return ""
+	}
+	sum := sha256.Sum256(schemaBytes)
+	hash := hex.EncodeToString(sum[:])
+	sch, err := ps.compiledOutputSchema(hash, schemaBytes)
+	if err != nil {
+		slog.Warn("gateway: output schema compile failed", "server", server, "tool", tool, keyError, err)
+		return ""
+	}
+	if sch == nil {
+		return ""
+	}
+	if err := sch.Validate(content); err != nil {
+		location := firstOutputSchemaLocation(err)
+		slog.Warn("gateway: output schema violation", "server", server, "tool", tool, "location", location)
+		return location
+	}
+	return ""
+}
+
+func (ps *ProxyService) compiledOutputSchema(hash string, schemaBytes []byte) (*jsonschema.Schema, error) {
+	key := "output-schema:" + hash
+	if ps.Handler.schemaCache != nil {
+		if cached, ok := ps.Handler.schemaCache.Get(key); ok {
+			if sch := schemaFromCacheOrWarn(cached); sch != nil {
+				return sch, nil
+			}
+		}
+	}
+	c := jsonschema.NewCompiler()
+	resourceName := "output-schema/" + hash + ".json"
+	if err := c.AddResource(resourceName, bytes.NewReader(schemaBytes)); err != nil {
+		return nil, err
+	}
+	sch, err := c.Compile(resourceName)
+	if err != nil {
+		return nil, err
+	}
+	if ps.Handler.schemaCache != nil {
+		ps.Handler.schemaCache.Add(key, sch)
+	}
+	return sch, nil
+}
+
+func firstOutputSchemaLocation(err error) string {
+	var ve *jsonschema.ValidationError
+	if !errors.As(err, &ve) || ve == nil {
+		return "/"
+	}
+	leaf := ve
+	for len(leaf.Causes) > 0 {
+		leaf = leaf.Causes[0]
+	}
+	if leaf.InstanceLocation != "" {
+		return leaf.InstanceLocation
+	}
+	if leaf.KeywordLocation != "" {
+		return leaf.KeywordLocation
+	}
+	return "/"
 }
 
 // cacheRawResponse stores the structured payload before presentation changes
