@@ -139,8 +139,9 @@ func runConfigure(cmd *cobra.Command, args []string) error {
 
 		choice, err := promptIndex("Select option", options)
 		if err != nil {
-			// A cancelled menu prompt keeps the draft and writes nothing.
-			continue
+			// A main-menu prompt error ends the wizard. Sub-prompt errors stay cancels.
+			pterm.Error.Println("Staged changes were not saved.")
+			return err
 		}
 		switch choice {
 		case 0:

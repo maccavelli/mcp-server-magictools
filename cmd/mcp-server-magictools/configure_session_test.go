@@ -4,6 +4,8 @@ import (
 	"bytes"
 	"context"
 	"errors"
+	"fmt"
+	"io"
 	"os"
 	"path/filepath"
 	"strings"
@@ -261,6 +263,35 @@ func TestExitWithoutSavingWritesNothing(t *testing.T) {
 
 	if err := runConfigure(configureCmd, nil); err != nil {
 		t.Fatal(err)
+	}
+	if len(applies) != 0 {
+		t.Fatalf("store.Apply calls = %d, want 0", len(applies))
+	}
+	assertConfigUntouched(t, path, before, mtime)
+}
+
+// TestMenuPromptErrorExitsWithoutWriting pins row S4: an error from the main
+// menu's own prompt ends the wizard, returns that error, and writes nothing.
+// A sub-prompt error stays a cancel (S2). Extra prompts fail the test in
+// scriptedPrompter.take, so a restored continue cannot spin the menu.
+func TestMenuPromptErrorExitsWithoutWriting(t *testing.T) {
+	path, before, mtime := writeSessionConfig(t)
+	configureGlobals(t, path)
+	var applies []config.ConfigurationPatch
+	menuErr := fmt.Errorf("menu read: %w", io.EOF)
+	prompter := &scriptedPrompter{
+		t: t,
+		steps: []promptStep{
+			{kind: promptSelect, match: "2) Thinking"},
+			{kind: promptConfirm, yes: false},
+			{kind: promptSelect, err: menuErr},
+		},
+	}
+	installWizardSeam(t, prompter, countApplies(t, &applies))
+
+	err := runConfigure(configureCmd, nil)
+	if !errors.Is(err, io.EOF) {
+		t.Fatalf("runConfigure error = %v, want io.EOF", err)
 	}
 	if len(applies) != 0 {
 		t.Fatalf("store.Apply calls = %d, want 0", len(applies))

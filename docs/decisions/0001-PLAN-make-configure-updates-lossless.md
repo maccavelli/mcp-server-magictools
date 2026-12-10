@@ -1223,3 +1223,38 @@ Docs. Searched `README.md` and `docs/guides/` for configure save, exit, or cance
 
 * `make check-records` exit 0.
 * `make markdownlint` exit 0.
+
+### WP4, pass 2 (2026-12-10)
+
+HEAD `2a67104`. Cited lines re-read before the edit. The main-menu error branch was `cmd/mcp-server-magictools/config.go:140-144`: a `promptIndex` error continued the loop. A thinking-tier confirm error still returns without staging (`config.go:296-298`). A backplane prompt error still returns without staging (`config.go:529-531` after this pass; the branch itself was not edited). No built binary of this module was run.
+
+Product change is the main-menu error branch only (`config.go:141-145`). It prints `Staged changes were not saved.` and returns the prompt error. `store.Apply` is not called. Sub-prompt errors stay cancels.
+
+Test added: `TestMenuPromptErrorExitsWithoutWriting` (`configure_session_test.go:277`). It stages a thinking clear, then the main menu `Select` returns `io.EOF` wrapped with `fmt.Errorf`. `runConfigure` must match that error (`errors.Is`, `:294`), `store.Apply` calls must be 0, and the config bytes and mtime must be unchanged. `scriptedPrompter.take` fails the test when a prompt arrives after the script (`configure_session_test.go:46`, reported at the `Select` caller `:58`).
+
+Red, scratch clone of this HEAD, product code unchanged. `go test -count=1 -tags magictoolstestseam -run TestMenuPromptErrorExitsWithoutWriting ./cmd/mcp-server-magictools` exit 1. Failure: `configure_session_test.go:58: unexpected select: script ended after 3 steps`. The loop asked the menu again. The test stopped in 0.00s.
+
+The same focused command, after the fix and before the plants, also ran `TestSaveAndExitCommitsOnce`, `TestCancelledPromptKeepsDraft`, `TestExitWithoutSavingWritesNothing`, and `TestInitForceRequiresConfirmation`. Exit 0.
+
+Plants ran only in that scratch clone, one at a time, and the clone was discarded. This tree was not planted. Each plant ran `go test -count=1 -timeout 30s -tags magictoolstestseam -run TestMenuPromptErrorExitsWithoutWriting ./cmd/mcp-server-magictools`.
+
+* `continue` restored. Exit 1. Failure: `configure_session_test.go:58: unexpected select: script ended after 3 steps` (0.00s). It did not hang.
+* The error was swallowed with `return nil`. Exit 1. Failure: `configure_session_test.go:294: runConfigure error = <nil>, want io.EOF`.
+
+Session-host package test, after the change was copied here:
+
+* `go test -count=1 -tags magictoolstestseam ./cmd/mcp-server-magictools` exit 0. `ok` for `./cmd/mcp-server-magictools`.
+* `gofmt -l` on `config.go` and `configure_session_test.go` printed nothing, exit 0.
+* `golangci-lint run -c .golangci.yml ./cmd/mcp-server-magictools/...` exit 0, 0 issues.
+* `run-on-host --need linux --race --max-wait 1800 -- go test -count=1 -race -tags magictoolstestseam ./cmd/mcp-server-magictools` exit 0. `ok` for `./cmd/mcp-server-magictools`. linux/amd64.
+
+Docs. Searched `README.md` and `docs/guides/` for a configure menu interrupt or stdin ending.
+
+* `README.md`. No such sentence. Not edited.
+* `docs/guides/getting-started.md`. Stages until Save and Exit; exiting without saving discards the session; the wizard must run in a terminal. None of that describes a main-menu prompt error. Still true. Not edited.
+* `docs/guides/cli-reference.md`. The wizard writes only on Save and Exit. Still true. Not edited.
+* `docs/guides/configuration.md`. Writes when Save and Exit is selected. Still true. Not edited.
+* Other "interrupt" sentences in `docs/guides/` are about the live service or test cleanup, not the configure menu. Not edited.
+
+* `make check-records` exit 0.
+* `make markdownlint` exit 0.
