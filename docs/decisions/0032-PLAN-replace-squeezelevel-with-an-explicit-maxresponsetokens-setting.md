@@ -292,7 +292,8 @@ below when it runs.
 ### 2026-12-10 — Phase 4
 
 Owner approved Phase 4 on 2026-12-10. Started at HEAD `791acff`. This PLAN
-stays `implemented`. CI: pending the coordinator's push.
+stays `implemented`. CI: confirmed on run 48649544613 (`324ab59`); see the
+CI confirmation below.
 
 Red, before `go mod tidy` wrote the tree:
 
@@ -357,3 +358,13 @@ Plant, on a scratch clone only: the tidied `go.mod` was applied, then
 `github.com/go-viper/mapstructure/v2 v2.4.0` was put back in the indirect
 block. `go mod tidy -diff` exited 1 and printed the same one-line move. The
 clone was deleted afterwards.
+
+CI confirmation (2026-12-10, step 5). Run 48649544613 on `324ab59`, read with
+bounded `gh run view` calls. The Linux `go` job passed, including its
+"Go mod tidy is clean" step. The `Go race detector (linux/amd64)` job passed.
+The Windows job failed only on `TestConfigureEACCESWritesNothing`
+(`cmd/mcp-server-magictools/init_test.go:333`, the YAML unmarshal error),
+the known row A3 gap owned by WP1a of
+[0001-PLAN-make-configure-updates-lossless.md](0001-PLAN-make-configure-updates-lossless.md);
+no other test failed there. The darwin job was still queued at read time;
+Phase 4's exit criterion does not depend on it. Phase 4 is complete.
