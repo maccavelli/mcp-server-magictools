@@ -1660,7 +1660,7 @@ Confirmation-bullet mapping (the exit gate's "every bullet maps to a named test"
 
 Manual smoke tests 1-9: owner-run, pending. This session never runs a built binary of this module (a live service runs on the session host), and several smokes need an interactive terminal. Not claimed as results.
 
-CI: run 48658240284 on `04a8f19` completed `success` (all jobs). The CI run on this WP's own commit is appended below after the push.
+CI: run 48658240284 on `04a8f19` completed `success` (all jobs). Run 48667343735 on this WP's commit `ea2d5cc` also completed `success` (all jobs), read with bounded `gh run view` calls.
 
 Gates: `make check-records` exit 0; `make markdownlint` exit 0 (101 files, 0 issues); `gofmt -l` empty; `golangci-lint` 0 issues on the touched package in all four combinations.
 
