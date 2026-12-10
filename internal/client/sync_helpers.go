@@ -19,19 +19,21 @@ import (
 )
 
 // hashSchema returns a stable SHA256 hash of a tool's semantically meaningful fields.
-// 🛡️ STABILITY: Only name, description, and inputSchema are hashed. Transient fields
-// (_meta, annotations, outputSchema, title, icons) are excluded to prevent hash drift
+// 🛡️ STABILITY: Name, description, inputSchema, and outputSchema are hashed. Transient fields
+// (_meta, annotations, title, icons) are excluded to prevent hash drift
 // caused by SDK upgrades, struct tag changes, or server-side metadata mutations.
 func (m *WarmRegistry) hashSchema(t *mcp.Tool) string {
 	// Build a canonical struct with only the fields that define tool identity.
 	canonical := struct {
-		Name        string `json:"name"`
-		Description string `json:"description"`
-		InputSchema any    `json:"inputSchema"`
+		Name         string `json:"name"`
+		Description  string `json:"description"`
+		InputSchema  any    `json:"inputSchema"`
+		OutputSchema any    `json:"outputSchema,omitempty"`
 	}{
-		Name:        t.Name,
-		Description: t.Description,
-		InputSchema: t.InputSchema,
+		Name:         t.Name,
+		Description:  t.Description,
+		InputSchema:  t.InputSchema,
+		OutputSchema: t.OutputSchema,
 	}
 
 	data, _ := json.Marshal(canonical) //nolint:errcheck // safe: canonical is always marshallable

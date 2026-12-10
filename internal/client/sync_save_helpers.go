@@ -210,6 +210,7 @@ func (m *WarmRegistry) buildToolRecord(sc config.ServerConfig, t *mcp.Tool) (*db
 	}
 	hydrateRoleAndPhase(record)
 	schemaMap := m.toSchemaMap(st.InputSchema)
+	record.OutputSchema = m.toSchemaMap(st.OutputSchema)
 	record.ParameterNames = parameterNamesFromSchema(schemaMap)
 	record.EnumValues = enumValuesFromSchema(schemaMap)
 	if schemaMap != nil {

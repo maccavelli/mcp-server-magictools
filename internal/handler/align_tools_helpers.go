@@ -253,7 +253,12 @@ func alignToolEntry(r *db.ToolRecord, schema map[string]any, showFullSchema bool
 func alignWriteToolDescription(text *strings.Builder, r *db.ToolRecord, schema map[string]any, showFullSchema bool) {
 	if showFullSchema {
 		schemaJSON := marshalIndentOrEmpty(schema)
-		fmt.Fprintf(text, "**[%s]**\nDescription: %s\nInputSchema:\n```json\n%s\n```\n\n", r.URN, r.Description, string(schemaJSON))
+		fmt.Fprintf(text, "**[%s]**\nDescription: %s\nInputSchema:\n```json\n%s\n```\n", r.URN, r.Description, string(schemaJSON))
+		if len(r.OutputSchema) > 0 {
+			outJSON := marshalIndentOrEmpty(r.OutputSchema)
+			fmt.Fprintf(text, "OutputSchema:\n```json\n%s\n```\n", string(outJSON))
+		}
+		text.WriteString("\n")
 		return
 	}
 	fmt.Fprintf(text, "**[%s]**\nDescription: %s\n", r.URN, r.Description)

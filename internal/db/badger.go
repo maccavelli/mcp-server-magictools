@@ -92,16 +92,17 @@ type ToolMetrics struct {
 
 // ToolRecord is undocumented but satisfies standard structural requirements.
 type ToolRecord struct {
-	URN         string         `json:"urn"`
-	Name        string         `json:"name"`
-	Server      string         `json:"server"`
-	Description string         `json:"description"` // Full description
-	InputSchema map[string]any `json:"input_schema"`
-	LiteSummary string         `json:"lite_summary"`
-	Category    string         `json:"category"`
-	DependsOn   []string       `json:"depends_on"` // Required URNs for topological DAG sorting
-	Requires    []string       `json:"requires,omitempty,omitzero"`
-	Triggers    []string       `json:"triggers,omitempty,omitzero"`
+	URN          string         `json:"urn"`
+	Name         string         `json:"name"`
+	Server       string         `json:"server"`
+	Description  string         `json:"description"` // Full description
+	InputSchema  map[string]any `json:"input_schema"`
+	OutputSchema map[string]any `json:"output_schema,omitempty"`
+	LiteSummary  string         `json:"lite_summary"`
+	Category     string         `json:"category"`
+	DependsOn    []string       `json:"depends_on"` // Required URNs for topological DAG sorting
+	Requires     []string       `json:"requires,omitempty,omitzero"`
+	Triggers     []string       `json:"triggers,omitempty,omitzero"`
 
 	// 🛡️ PIPELINE TAXONOMY: Role and Phase classification for compose_pipeline DAG intelligence.
 	// Role: ANALYZER, MUTATOR, CRITIC, SYNTHESIZER, DIAGNOSTIC

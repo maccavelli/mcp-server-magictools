@@ -1,6 +1,6 @@
 ---
-status: proposed
-date: 2026-12-05
+status: in-progress
+date: 2026-12-09
 associated-madr: "0033-MADR-standardize-the-sub-server-contract-on-declared-schemas-from-go-types.md"
 ---
 
@@ -104,4 +104,49 @@ causes one re-index on the next sync, the same as any schema change.
 
 ## Execution Record
 
-Not started.
+### 2026-12-09 — Phase 1 pass 1, store, hash, serve
+
+Started at clean `8f9d476`, then level with `origin/main`. Before commit, HEAD
+was `6f1c59f` (docs only). `git diff 8f9d476 6f1c59f` on the files this phase
+edits is empty, so the red run still matches the parent. Owner approved this
+PLAN for this session. Phase 2 and Phase 3 were not started. No presentation
+(0030), refresh (0031), duckduckgo, or go-mcp-lib file was edited.
+
+Re-ground at that HEAD: `ToolRecord.InputSchema` is `internal/db/badger.go:99`
+(struct at `:94`). `ResolveToolSchema` is `:1356-1371`. `buildToolRecord` is
+`internal/client/sync_save_helpers.go:196-219`. `hashSchema` excludes
+`outputSchema` at `internal/client/sync_helpers.go:21-35`. `alignWriteToolDescription`
+prints only `InputSchema` at `internal/handler/align_tools_helpers.go:253-256`.
+`call_proxy` is `internal/handler/inventory.go:215-249` and has no `outputSchema`.
+The cited ranges still name those symbols.
+
+Tests were written on scratch clone `/tmp/mt-0033-phase1-scratch` (that HEAD)
+before any production edit there.
+
+Red, before the implementation:
+
+* U1 and U2: `go test -count=1 -timeout=180s -run 'TestSyncStoresOutputSchema|TestSyncWithoutOutputSchema|TestHashCoversOutputSchema' ./internal/client` exited 1, build failed. `rec.OutputSchema undefined (type *db.ToolRecord has no field or method OutputSchema)` at `output_schema_phase1_test.go:79`.
+* U4 alone, store tests moved aside so the package compiled: the same `-run '^TestHashCoversOutputSchema$'` exited 1. `output_schema_phase1_test.go:52: hash ignores outputSchema`.
+* U3: `go test -count=1 -timeout=60s -run '^TestAlignServesOutputSchema$' ./internal/handler` exited 1, build failed. `unknown field OutputSchema in struct literal of type db.ToolRecord` at `output_schema_align_test.go:37`.
+* U7 and U10, run before U3 was in the package: `go test -count=1 -timeout=180s -run 'TestCallProxyDeclaresNoOutputSchema|TestPresentationDeclarationRule' ./internal/handler` exited 0 in 1.524s. Both outcomes already held (inventory declares none; 0030's `toolOwnsPresentation` already requires `format`, type string, with an enum). Their red is the plant below, not a pre-change failure.
+
+Green, after `OutputSchema` on `ToolRecord` (`json:"output_schema,omitempty"`), set in `buildToolRecord` from `toSchemaMap(st.OutputSchema)`, included on the `hashSchema` canonical struct as `outputSchema,omitempty` (a nil schema stays omitted, so a tool that declares none keeps its previous hash), and printed after `InputSchema` when `full_schema` text is written and the map is non-empty:
+
+* The three client tests exited 0 in 1.122s.
+* The three handler tests exited 0 in 1.146s.
+* Scratch package tests `go test -count=1 -timeout=180s ./internal/client ./internal/db ./internal/handler` exited 0 (client 25.733s, db 33.892s, handler 12.247s).
+* `golangci-lint run -c .golangci.yml ./internal/db ./internal/client ./internal/handler` on the scratch tree reported `0 issues.`
+
+The same package command on the real tree after the copy exited 0 (client 26.317s, db 34.664s, handler 16.235s). The same lint command reported `0 issues.` `gofmt -l` on the seven copied files printed nothing.
+
+Plants ran only on the scratch copy. Each source file was restored to its pre-plant bytes before the next case. Logs: `/tmp/mt-0033-plant-logs/U1.txt`, `U3.txt`, `U4.txt`, `U7.txt`, `U10.txt`. U2 has no plant.
+
+| Row | Deliberate defect and observed catch |
+| :--- | :--- |
+| U1 | Dropped the `buildToolRecord` assignment. `TestSyncStoresOutputSchema` exited 1: `OutputSchema = map[string]interface {}(nil)` |
+| U3 | Omitted the full-schema print. `TestAlignServesOutputSchema` exited 1: `output schema not printed after input schema` |
+| U4 | Removed `OutputSchema` from the canonical struct. `TestHashCoversOutputSchema` exited 1: `hash ignores outputSchema` |
+| U7 | Set `call_proxy`'s registered `OutputSchema` to `{"type":"object"}`. `TestCallProxyDeclaresNoOutputSchema` exited 1: `call_proxy declares outputSchema` |
+| U10 | Renamed the detector property from `format` to `presentation`. `TestPresentationDeclarationRule` exited 1: `format string with an enum does not declare presentation` |
+
+U5, U6, docs, and the full-module suite are Phase 2 and Phase 3. None is claimed here. The PLAN stays `in-progress`.
