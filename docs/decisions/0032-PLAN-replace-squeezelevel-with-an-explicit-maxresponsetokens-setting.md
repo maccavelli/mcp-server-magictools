@@ -1,6 +1,6 @@
 ---
-status: in-progress
-date: 2026-12-05
+status: implemented
+date: 2026-12-09
 associated-madr: "0032-MADR-replace-squeezelevel-with-an-explicit-maxresponsetokens-setting.md"
 ---
 
@@ -215,3 +215,38 @@ Plants ran only on a scratch copy, restoring each file after the case:
 
 Phase 3 (full suite and repo gates) is not claimed here. This PLAN stays
 `in-progress`.
+
+### 2026-12-09 — Phase 3
+
+Owner approved Phase 3 in the same turn, including commit and push to `main`.
+No production code was edited. `docs/guides/configuration.md` already stated
+the setting, the unknown-key warning, and `config.unknown_keys`; nothing
+there was left unfinished. `docs/guides/mcp-tools.md` was not edited.
+
+Session-host package tests:
+
+```text
+go test -count=1 -timeout=240s ./internal/config ./internal/handler
+```
+
+Exit 0 (config 1.525s, handler 11.595s).
+
+Full suite, pinned to Windows so it did not share a Linux heavy run:
+
+```text
+run-on-host --need windows -- sh -c 'CGO_ENABLED=0 go test ./...'
+```
+
+Remote status 0, elapsed 52s, queue wait 0s. Every package printed `ok` or
+`[no test files]` (`internal/prompt_registry`, `internal/serviceidentity`).
+No `FAIL` line.
+
+`make check-records` exited 0. `make markdownlint` exited 0 (94 files, 0
+issues). `gofmt -l internal cmd` exited 0 with no files listed.
+`golangci-lint` v2.15.0 (`run -c .golangci.yml ./...`) reported 0 issues.
+The same binary over `./internal/config`, `./internal/handler`, and
+`./internal/client` had already reported 0 issues.
+
+T2–T10 and U1–U4 stayed green under those package tests. Their red runs and
+plants stay the Phase 1 and Phase 2 entries; this phase added no plant.
+Completion criteria are met. This PLAN is `implemented`.

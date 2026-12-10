@@ -79,7 +79,7 @@ This tree holds three kinds of document:
 | 0031 | MADR | [0031-MADR-refresh-tool-schemas-whenever-a-sub-server-reconnects.md](decisions/0031-MADR-refresh-tool-schemas-whenever-a-sub-server-reconnects.md) | accepted |
 | 0031 | PLAN | [0031-PLAN-refresh-tool-schemas-whenever-a-sub-server-reconnects.md](decisions/0031-PLAN-refresh-tool-schemas-whenever-a-sub-server-reconnects.md) | in-progress |
 | 0032 | MADR | [0032-MADR-replace-squeezelevel-with-an-explicit-maxresponsetokens-setting.md](decisions/0032-MADR-replace-squeezelevel-with-an-explicit-maxresponsetokens-setting.md) | accepted |
-| 0032 | PLAN | [0032-PLAN-replace-squeezelevel-with-an-explicit-maxresponsetokens-setting.md](decisions/0032-PLAN-replace-squeezelevel-with-an-explicit-maxresponsetokens-setting.md) | in-progress |
+| 0032 | PLAN | [0032-PLAN-replace-squeezelevel-with-an-explicit-maxresponsetokens-setting.md](decisions/0032-PLAN-replace-squeezelevel-with-an-explicit-maxresponsetokens-setting.md) | implemented |
 | 0033 | MADR | [0033-MADR-standardize-the-sub-server-contract-on-declared-schemas-from-go-types.md](decisions/0033-MADR-standardize-the-sub-server-contract-on-declared-schemas-from-go-types.md) | accepted |
 | 0033 | PLAN | [0033-PLAN-standardize-the-sub-server-contract-on-declared-schemas-from-go-types.md](decisions/0033-PLAN-standardize-the-sub-server-contract-on-declared-schemas-from-go-types.md) | implemented |
 
