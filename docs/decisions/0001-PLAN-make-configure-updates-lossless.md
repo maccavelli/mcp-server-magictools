@@ -1175,3 +1175,48 @@ Docs. None edited.
 
 * `make check-records` exit 0.
 * `make markdownlint` exit 0.
+
+### WP4, pass 1 (2026-12-10)
+
+Started at HEAD `6c1156f`. Cited lines re-read before the edit. At that HEAD, Save and Exit called `store.Apply` at `cmd/mcp-server-magictools/config.go:141` (the plan's `:110` had moved). Exit without saving returned at `config.go:152-154`. The draft was `var stagedPatch` at `config.go:102`. `init --force` read `[y/N]` from stdin at `init.go:43-59` after `term.IsTerminal` at `init.go:40`. No built binary of this module was run. 0024 `llm setup` was not changed.
+
+Product change is the smallest seam that can drive the menu and the init confirmation:
+
+* `wizardPrompter` (`config.go:33`) is a `wizard.Prompter`. Production value is `configureMenuPrompter` (`pterm_prompter.go:27`), whose `Select` (`pterm_prompter.go:31`) shows each choice label as written. The configure menu, the thinking-tier confirm (`config.go:294`), the backplane menu (`config.go:528`), and `init --force` confirmation (`init.go:45`) use it.
+* `stdinIsTerminal` (`config.go:37`) is the terminal check for configure (`config.go:120`) and for `init --force` (`init.go:38`).
+* `applyStagedPatch` (`config.go:41`) is the one `store.Apply`. Save and Exit calls it once (`config.go:161`). Exit without saving returns at `config.go:172-174` without calling it. A cancelled main-menu prompt continues (`config.go:141-143`). A cancelled backplane prompt returns without staging (`config.go:529-530`). The draft stays `config.go:124`.
+* A declined `init --force` confirm returns nil and does not write (`init.go:50-52`). A prompter error returns a wrapped error and does not write (`init.go:46-48`). `--yes` still skips the prompt. A non-terminal stdin without `--yes` still returns the `pass --yes` error before the prompt.
+
+Tests added:
+
+* `TestSaveAndExitCommitsOnce` (`configure_session_test.go:158`). Two accepted changes (clear thinking, disable the backplane), then Save and Exit. One `store.Apply`, and the file contains both results. The file is unchanged at every prompt before that call.
+* `TestCancelledPromptKeepsDraft` (`configure_session_test.go:203`). After thinking is cleared, the backplane prompt returns an error. The draft still holds the thinking change. Nothing is written until the later Save and Exit, which does not include the cancelled backplane change.
+* `TestExitWithoutSavingWritesNothing` (`configure_session_test.go:248`). After a staged backplane change, Exit without saving leaves bytes and mtime unchanged and calls `store.Apply` zero times.
+* `TestInitForceRequiresConfirmation` subtest `interactive decline writes nothing` (`init_test.go:151`, body `init_test.go:156`). The terminal check is true and the prompter answers no. All three files stay byte-identical and `runInit` returns nil. The existing `--yes` and non-terminal subtests still pass.
+
+Red, scratch clone of this HEAD, product code unchanged. `go test -count=1 -tags magictoolstestseam -run 'TestSaveAndExitCommitsOnce|TestCancelledPromptKeepsDraft|TestExitWithoutSavingWritesNothing|TestInitForceRequiresConfirmation' ./cmd/mcp-server-magictools` exit 1, build failed. `configure_session_test.go:96:18: undefined: wizardPrompter`, `:97:14: undefined: stdinIsTerminal`, `:98:15: undefined: applyStagedPatch`.
+
+Plants ran only in that scratch clone, one at a time, and the clone was discarded. This tree was not planted.
+
+* S1. Save and Exit applied after each accepted menu change. Same test, exit 1. Failure: `configure_session_test.go:164: config.yaml changed before the session committed`. The partial file still had `shared_llm_enabled: true`.
+* S2. A cancelled backplane prompt cleared the draft. Save then had nothing to commit. Exit 1. Failure: `configure_session_test.go:224: store.Apply calls = 0, want 1`.
+* S3. Exit without saving called `applyStagedPatch`. Exit 1. Failure: `configure_session_test.go:266: store.Apply calls = 1, want 0`.
+* CL6. Interactive "n" still fell through to `ensureInitialized`. Exit 1. Failure: `init_test.go:202: config.yaml changed under interactive decline of init --force`.
+
+Session-host package test, after the change was copied here:
+
+* `go test -count=1 -tags magictoolstestseam ./cmd/mcp-server-magictools` exit 0. `ok` for `./cmd/mcp-server-magictools`.
+* `gofmt -l` on `config.go`, `init.go`, `init_test.go`, `pterm_prompter.go`, and `configure_session_test.go` printed nothing, exit 0.
+* `golangci-lint run -c .golangci.yml ./cmd/mcp-server-magictools/...` exit 0, 0 issues.
+* `run-on-host --need linux --race --max-wait 1800 -- go test -count=1 -race -tags magictoolstestseam ./cmd/mcp-server-magictools` exit 0. `ok` for `./cmd/mcp-server-magictools`. linux/amd64. WSL was not selected.
+
+Docs. Searched `README.md` and `docs/guides/` for configure save, exit, or cancel, and for `init --force` confirmation.
+
+* `README.md`. No sentence about save, exit, cancel, or the force prompt. Not edited.
+* `docs/guides/getting-started.md`. "Changes are staged until Save and Exit. Exiting without saving discards the session." Matches S1 and S3. It does not say a cancelled prompt drops the draft. Not edited.
+* `docs/guides/cli-reference.md`. The wizard writes only on Save and Exit. `init --force` requires terminal confirmation unless `--yes`. Both still true. Not edited.
+* `docs/guides/configuration.md`. Stages in memory and writes when Save and Exit is selected. Still true. Not edited.
+* `docs/guides/repository-assessment.md` and `docs/guides/operations-and-security.md`. They say forced reset has a confirmation gate. Still true. Not edited.
+
+* `make check-records` exit 0.
+* `make markdownlint` exit 0.

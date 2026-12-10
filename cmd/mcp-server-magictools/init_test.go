@@ -147,6 +147,61 @@ func TestInitForceRequiresConfirmation(t *testing.T) {
 			}
 		}
 	})
+
+	t.Run("interactive decline writes nothing", func(t *testing.T) {
+		assertInteractiveDeclineWritesNothing(t)
+	})
+}
+
+func assertInteractiveDeclineWritesNothing(t *testing.T) {
+	dir := t.TempDir()
+	configPath := filepath.Join(dir, "config.yaml")
+	serversPath := filepath.Join(dir, "servers.yaml")
+	overridesPath := filepath.Join(dir, "tool_overrides.yaml")
+	sentinel := []byte("SENTINEL-INIT-FORCE\n")
+	for _, p := range []string{configPath, serversPath, overridesPath} {
+		if err := os.WriteFile(p, sentinel, 0600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	before := map[string]string{}
+	for _, p := range []string{configPath, serversPath, overridesPath} {
+		data, err := os.ReadFile(p)
+		if err != nil {
+			t.Fatal(err)
+		}
+		before[p] = string(data)
+	}
+
+	prevCfg := CfgPath
+	t.Cleanup(func() {
+		CfgPath = prevCfg
+		forceReset = false
+		yesPrompt = false
+	})
+	CfgPath = configPath
+	forceReset = true
+	yesPrompt = false
+
+	prompter := &scriptedPrompter{t: t, steps: []promptStep{{kind: promptConfirm, yes: false}}}
+	installWizardSeam(t, prompter, nil)
+
+	err := runInit(initCmd, nil)
+	if err != nil {
+		t.Fatalf("interactive decline: %v", err)
+	}
+	if prompter.used != 1 {
+		t.Fatalf("interactive confirm calls = %d, want 1", prompter.used)
+	}
+	for _, p := range []string{configPath, serversPath, overridesPath} {
+		data, err := os.ReadFile(p)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if string(data) != before[p] {
+			t.Fatalf("%s changed under interactive decline of init --force", filepath.Base(p))
+		}
+	}
 }
 
 func TestConfigureRejectsLegacyJSON(t *testing.T) {

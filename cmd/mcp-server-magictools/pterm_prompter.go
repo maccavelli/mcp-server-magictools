@@ -21,6 +21,41 @@ type ptermPrompter struct{}
 
 var _ wizard.Prompter = ptermPrompter{}
 
+// configureMenuPrompter renders a menu from the choice label as written.
+// The configure menu labels already carry their numbers; ptermPrompter.Select
+// would number them again.
+type configureMenuPrompter struct{ ptermPrompter }
+
+var _ wizard.Prompter = configureMenuPrompter{}
+
+func (configureMenuPrompter) Select(title string, choices []wizard.Choice, defaultIdx int) (int, error) {
+	opts := make([]string, len(choices))
+	for i, c := range choices {
+		opts[i] = c.Label
+		if c.Detail != "" {
+			opts[i] = c.Label + " — " + c.Detail
+		}
+	}
+	def := ""
+	if defaultIdx >= 0 && defaultIdx < len(opts) {
+		def = opts[defaultIdx]
+	}
+	selected, err := pterm.DefaultInteractiveSelect.
+		WithDefaultText(title).
+		WithOptions(opts).
+		WithDefaultOption(def).
+		Show()
+	if err != nil {
+		return 0, err
+	}
+	for i, opt := range opts {
+		if opt == selected {
+			return i, nil
+		}
+	}
+	return 0, fmt.Errorf("unrecognised selection %q", selected)
+}
+
 // promptMenuHeight bounds a scrolling menu. Nine providers plus a manual-entry
 // option fit without scrolling; a live model listing does not, and pterm
 // scrolls it.

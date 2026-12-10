@@ -28,6 +28,28 @@ import (
 // cannot stall the wizard.
 const discoveryTimeout = 20 * time.Second
 
+// wizardPrompter is the interactive surface for the configure menu and for
+// init --force confirmation. Tests replace it.
+var wizardPrompter wizard.Prompter = configureMenuPrompter{}
+
+// stdinIsTerminal reports whether fd is a terminal. Tests replace it so a
+// declined init --force can be answered without a real terminal.
+var stdinIsTerminal = term.IsTerminal
+
+// applyStagedPatch commits the configure draft. Tests replace it to count
+// store.Apply calls. Production calls the store once, on Save and Exit.
+var applyStagedPatch = func(ctx context.Context, paths config.Paths, patch config.ConfigurationPatch) (config.ApplyResult, error) {
+	return config.NewStore(paths).Apply(ctx, patch)
+}
+
+func promptIndex(title string, options []string) (int, error) {
+	choices := make([]wizard.Choice, len(options))
+	for i, opt := range options {
+		choices[i] = wizard.Choice{Label: opt}
+	}
+	return wizardPrompter.Select(title, choices, 0)
+}
+
 // requireConfigureTarget refuses creation, symlinks, and unreadable paths.
 // init owns creation. serve keeps creating a missing file in config.New.
 func requireConfigureTarget(path string) error {
@@ -95,7 +117,7 @@ func runConfigure(cmd *cobra.Command, args []string) error {
 		return fmt.Errorf("failed to load config: %w", err)
 	}
 
-	if !term.IsTerminal(int(os.Stdin.Fd())) {
+	if !stdinIsTerminal(int(os.Stdin.Fd())) {
 		return fmt.Errorf("interactive terminal required for configure wizard")
 	}
 
@@ -115,44 +137,41 @@ func runConfigure(cmd *cobra.Command, args []string) error {
 			"0) Exit without saving  — Discard staged changes",
 		}
 
-		choice, _ := pterm.DefaultInteractiveSelect.
-			WithDefaultText("Select option").
-			WithOptions(options).
-			Show()
-
-		if len(choice) > 0 {
-			switch choice[:1] {
-			case "1":
-				configureFastTier(cmd.Context(), cfg, &stagedPatch.Fast)
-			case "2":
-				configureThinkingTier(cmd.Context(), cfg, &stagedPatch.Thinking)
-			case "3":
-				configureEmbeddingEngine(cfg, &stagedPatch.Embedding)
-			case "4":
-				configureBackplane(cfg, &stagedPatch.Backplane)
-			case "5":
-				showCurrentConfig(cfg)
-			case "6":
-				if stagedPatch.IsEmpty() {
-					pterm.Info.Println("No changes to save.")
-					return nil
-				}
-				store := config.NewStore(paths)
-				res, err := store.Apply(cmd.Context(), stagedPatch)
-				if err != nil {
-					pterm.Error.Printf("Failed to save configuration: %v\nYour changes were NOT saved.\n", err)
-					return err
-				}
-				if res.Changed {
-					pterm.Success.Println("Configuration saved successfully!")
-				} else {
-					pterm.Info.Println("No configuration changes were detected.")
-				}
-				return nil
-			case "0":
-				pterm.Info.Println("Exited wizard. No changes were written to config.yaml")
+		choice, err := promptIndex("Select option", options)
+		if err != nil {
+			// A cancelled menu prompt keeps the draft and writes nothing.
+			continue
+		}
+		switch choice {
+		case 0:
+			configureFastTier(cmd.Context(), cfg, &stagedPatch.Fast)
+		case 1:
+			configureThinkingTier(cmd.Context(), cfg, &stagedPatch.Thinking)
+		case 2:
+			configureEmbeddingEngine(cfg, &stagedPatch.Embedding)
+		case 3:
+			configureBackplane(cfg, &stagedPatch.Backplane)
+		case 4:
+			showCurrentConfig(cfg)
+		case 5:
+			if stagedPatch.IsEmpty() {
+				pterm.Info.Println("No changes to save.")
 				return nil
 			}
+			res, err := applyStagedPatch(cmd.Context(), paths, stagedPatch)
+			if err != nil {
+				pterm.Error.Printf("Failed to save configuration: %v\nYour changes were NOT saved.\n", err)
+				return err
+			}
+			if res.Changed {
+				pterm.Success.Println("Configuration saved successfully!")
+			} else {
+				pterm.Info.Println("No configuration changes were detected.")
+			}
+			return nil
+		case 6:
+			pterm.Info.Println("Exited wizard. No changes were written to config.yaml")
+			return nil
 		}
 	}
 }
@@ -272,7 +291,7 @@ func configureThinkingTier(ctx context.Context, cfg *config.Config, patch *confi
 
 	// "Disable" is a MagicTools concept with no equivalent in the shared
 	// wizard, so it is asked before handing over.
-	keep, err := ptermPrompter{}.Confirm("Configure a thinking tier? (No clears it)", true)
+	keep, err := wizardPrompter.Confirm("Configure a thinking tier? (No clears it)", true)
 	if err != nil {
 		pterm.Warning.Printf("Thinking Tier not configured: %v\n", err)
 		return
@@ -506,13 +525,16 @@ func configureBackplane(cfg *config.Config, patch *config.BackplanePatch) {
 		"Disable shared LLM backplane",
 	}
 
-	toggle, _ := pterm.DefaultInteractiveSelect.WithOptions(options).Show()
+	toggle, err := promptIndex("Shared LLM backplane", options)
+	if err != nil {
+		return
+	}
 
 	switch toggle {
-	case "Enable shared LLM backplane":
+	case 1:
 		cfg.Intelligence.SharedLLMEnabled = true
 		patch.SharedLLMEnabled = config.Set(true)
-	case "Disable shared LLM backplane":
+	case 2:
 		cfg.Intelligence.SharedLLMEnabled = false
 		patch.SharedLLMEnabled = config.Set(false)
 		pterm.Success.Println("Shared LLM Backplane staged as disabled.")
