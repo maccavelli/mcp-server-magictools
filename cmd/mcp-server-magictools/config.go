@@ -90,7 +90,7 @@ var nonInteractive bool
 var configureCmd = &cobra.Command{
 	Use:   "configure",
 	Short: "Interactive setup wizard for the MagicTools orchestrator",
-	Long:  "Refuses a missing config path, a symlink, or a path it cannot read, and writes nothing. Run 'init' to create missing configuration files.",
+	Long:  "Refuses a missing config path, a symlink, or a path it cannot read, and writes nothing. Run 'init' to create missing configuration files. --force and --non-interactive are rejected. A .json primary path is rejected; JSON is accepted only by serve.",
 	RunE:  runConfigure,
 }
 
@@ -799,8 +799,8 @@ func valOrDefault(val, defaultVal int) int {
 }
 
 func init() {
-	configureCmd.Flags().BoolVarP(&nonInteractive, "non-interactive", "n", false, "Bypass interactive prompts")
-	configureCmd.Flags().BoolVarP(&forceInit, "force", "f", false, "Overwrite existing configuration files (resets to defaults)")
+	configureCmd.Flags().BoolVarP(&nonInteractive, "non-interactive", "n", false, "Rejected. configure requires a terminal; use init to create missing files")
+	configureCmd.Flags().BoolVarP(&forceInit, "force", "f", false, "Rejected. Reset existing files with init --force")
 	rootCmd.AddCommand(configureCmd)
 }
 

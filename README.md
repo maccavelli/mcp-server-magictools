@@ -94,7 +94,16 @@ mcp-server-magictools configure
 
 `configure` does not create files. It refuses a missing path, a symlink, or a
 path it cannot read, and the error names that path. A missing path tells you
-to run `init`.
+to run `init`. `--force` and `--non-interactive` are rejected.
+
+`init` creates missing `config.yaml`, `servers.yaml`, and `tool_overrides.yaml`
+and leaves files that already exist. `init --force` asks before replacing
+those three files, or takes `--yes` when stdin is not a terminal. A confirmed
+reset writes a timestamped owner-only backup of each existing file in the
+config directory, does not overwrite an earlier backup, restores any file it
+already replaced if a later replacement fails, and refuses a symlink or a
+directory. `init` and `configure` reject a `.json` primary path. `serve` is
+the command that still accepts one.
 
 Then point an MCP client at the binary:
 

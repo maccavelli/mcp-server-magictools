@@ -48,7 +48,7 @@ reset writes a timestamped owner-only backup of each existing file in that
 config directory and never overwrites an earlier backup. If a later
 replacement fails, the files already replaced are restored and the command
 exits non-zero. A symlink or directory target is refused. JSON targets are
-rejected.
+rejected. `serve` still accepts a legacy JSON primary path.
 
 ## `configure`
 
@@ -61,7 +61,8 @@ on **Save and Exit**. Although help still displays `--force` and
 `--non-interactive`, both flags are rejected at runtime. Use `init --force` or
 plain `init` respectively. `configure` does not create files. A missing path,
 a symlink, or a path it cannot read is refused, the error names that path, and
-nothing is written. A missing path tells you to run `init`.
+nothing is written. A missing path tells you to run `init`. A `.json`
+primary path is rejected.
 
 ## `serve`
 

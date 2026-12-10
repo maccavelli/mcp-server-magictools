@@ -110,7 +110,9 @@ const defaultConfigTemplate = `configuration:
 
   # logFormat determines how logs are emitted to the console and log files.
   # Options: 'json' (structured, machine-readable) or 'text' (human-readable).
-  # NOTE: Requires orchestrator restart to take effect.
+  # The running configuration takes the new value on reload. The slog handler
+  # is built once at process start and is not rebuilt, so emitted lines keep
+  # that handler's format until the process restarts.
   logFormat: json
 
 
@@ -223,7 +225,8 @@ const defaultConfigTemplate = `configuration:
     # The primary LLM used for parsing tasks, composing DAG pipelines,
     # hydrating tool intelligence, and servicing sub-server requests via
     # the shared LLM backplane.
-    # Supported providers: gemini, openai, claude
+    # Fast-tier providers: gemini, claude, openai, grok, opencode-zen,
+    # opencode-go, huggingface, kilo, together, ollama.
     provider: ""
     model: ""
     api_key: ""
@@ -243,7 +246,8 @@ const defaultConfigTemplate = `configuration:
     # from the fast tier. When configured, requests to /llm/generate-thinking
     # run this model with extended thinking enabled. If NOT configured, the
     # thinking endpoint returns HTTP 404 and callers degrade to the fast tier.
-    # Supported providers: gemini, openai, claude
+    # Thinking-tier providers: gemini, claude, openai, grok, opencode-zen,
+    # opencode-go, huggingface, kilo, together, ollama.
     thinking_provider: ""
     thinking_model: ""
     thinking_api_key: ""
@@ -274,8 +278,10 @@ const defaultConfigTemplate = `configuration:
     max_concurrent_requests: 4
 
     # Maximum requests per minute (RPM) to the upstream LLM API.
-    # Enforced via token-bucket rate limiting. Set to 0 for unlimited.
-    # Default: 30.
+    # Enforced via token-bucket rate limiting when the process starts.
+    # An explicit 0 is unlimited. A negative value runs at 60 per minute.
+    # When this key is absent, the process loads 60 per minute.
+    # This template writes 30, which is the limit this file runs at.
     max_rpm: 30
 
     # Maximum burst capacity for short request spikes.
@@ -299,7 +305,8 @@ const defaultConfigTemplate = `configuration:
     # Must be true to utilize embedding-based search.
     vector_enabled: false
 
-    # Supported embedding providers: ollama, gemini, openai, voyage
+    # Embedding providers: gemini, openai, ollama, voyage.
+    # voyage is embedding-only. ollama is also a fast and thinking provider.
     embedding_provider: ""
     embedding_model: ""
     embedding_api_key: ""

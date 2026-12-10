@@ -82,7 +82,20 @@ mcp-server-magictools configure
 ```
 
 `configure` refuses a missing config, a symlink, or a path it cannot read, and
-it writes nothing. Create the files with `init` first.
+it writes nothing. `--force` and `--non-interactive` are rejected. Create the
+files with `init` first. `init` creates missing files and does not replace
+existing ones. `init --force` prompts first, or takes `--yes` when stdin is
+not a terminal. A confirmed reset writes a timestamped owner-only backup in
+the config directory, does not overwrite an earlier backup, restores files
+already replaced when a later replacement fails, and refuses a symlink or a
+directory. Both `init` and `configure` reject a `.json` primary path before
+they write. `serve` still accepts a legacy JSON primary path.
+
+`intelligence.max_rpm` caps shared-backplane requests per minute. An explicit
+`0` is unlimited. The generated template writes `30`. When the key is absent
+the process loads 60 requests per minute, and a negative value also runs at
+60 per minute. The running limiter stays at the value from process start
+until that process restarts.
 
 The wizard can fetch live model lists, falling back to a built-in catalog when
 discovery fails. It stages changes in memory and atomically writes only when

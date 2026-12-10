@@ -47,7 +47,12 @@ landing page and code-grounded guides.
   index. `internal/vector` adds optional HNSW persistence.
 - `internal/handler` exposes 18 native tools, a `pipeline-start` prompt, and a
   raw-output resource template.
-- `internal/config` embeds and hot-reloads three YAML documents.
+- `internal/config` embeds three YAML documents. Log and search fields the
+  watcher copies, including `logFormat` on the running configuration, apply on
+  reload. The slog handler is built once at process start. Fast and thinking
+  providers, the backplane listener, port, and limiters, and the vector engine
+  stay as they were at process start until that process restarts.
+  `servers.yaml` and `tool_overrides.yaml` are reconciled from their watches.
 - Service mode provides OS-native IPC, authenticated loopback fallbacks, a
   separate IDE Streamable HTTP listener, and an optional scoped LLM backplane.
 

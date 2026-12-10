@@ -326,7 +326,7 @@ func (h *OrchestratorHandler) UpdateConfig(ctx context.Context, req *mcp.CallToo
 		msg = fmt.Sprintf("Configuration updated: %s changed from '%s' to '%s'. Restart required before the vector engine uses it.", input.Key, oldValue, input.Value)
 	}
 	if input.Key == "logFormat" {
-		msg += "\n\n[!] NOTE: logFormat requires an orchestrator process restart (`mcp_magictools_reload_servers magictools`) to rebuild the root slog handler tree."
+		msg += "\n\n[!] NOTE: the running configuration's logFormat is updated now. The slog handler is built once at process start and is not rebuilt on reload, so emitted log lines keep that format until the process restarts."
 	}
 	return &mcp.CallToolResult{Content: []mcp.Content{&mcp.TextContent{Text: msg}}}, nil
 }

@@ -1527,3 +1527,32 @@ Docs. Searched `README.md` and `docs/guides/` for `init --force`.
 
 * `make check-records` exit 0.
 * `make markdownlint` exit 0.
+
+### WP9, pass 1 (2026-12-10)
+
+HEAD `cd0a7c3`. Cited lines re-read before the edit. No built binary of this module was run. The re-scope Remaining list is the scope. MADR front matter was not edited and stays `accepted`. No new test. No `*_api_key_env` sentence was added. No task-number-only comment was removed: the numbered comments in the edited Go files still describe the code beside them.
+
+L3 is the watcher assignment, not a restart. `handleChange` copies `LogFormat` onto the live config (`internal/config/watcher.go:203`). `GetLogFormat` returns that value (`internal/config/config.go:424-431`). `TestLive_logFormat` already pins it. `OnConfigReloaded` applies `logLevel` through the level variable (`internal/handler/handlers.go:161-168`) and does not rebuild the handler. `SetupGlobalLogger` runs once (`cmd/mcp-server-magictools/main.go:247-248`, `internal/logging/logging.go:30`). The code does not contradict row L3. The stale text was the blanket restart claim.
+
+Product text. The fast and thinking template comments now name the catalog ids in menu order: gemini, claude, openai, grok, opencode-zen, opencode-go, huggingface, kilo, together, ollama (`internal/config/templates.go:228-229`, `:249-250`). Those flags are `internal/provider/catalog.go:93-134`, including Ollama at `:131-134`. Embedding is gemini, openai, ollama, voyage, and the comment says voyage is embedding-only (`templates.go:308-309`; Voyage at `catalog.go:146-156`). `logFormat`'s field comment says the running configuration updates on reload and the slog handler does not (`templates.go:113-115`), matching the header at `:46-55`. `max_rpm`'s comment says an explicit 0 is unlimited, a negative value and an absent key are 60 per minute, and this template writes 30 (`templates.go:280-285`). That is `NewPool` (`internal/llm/pool.go:148-156`) and `registerMaxRPMDefault` (`internal/config/config.go:1267-1271`). `update_config` for `logFormat` now says the running configuration is updated and that emitted lines keep the handler built at process start (`internal/handler/diagnostic_handlers.go:328-329`). The generic success sentence above it (`:321`) stays. `init` and `configure` help state the separate commands, the reset backup and symlink refusal, JSON rejection, and that `--force` and `--non-interactive` are rejected (`cmd/mcp-server-magictools/init.go:23`, `:61`; `config.go:93`, `:802-803`).
+
+Docs. Searched `README.md`, `docs/guides/`, `docs/architecture.md`, `internal/config/templates.go`, and the CLI command text for init, configure, JSON, hot reload, `logFormat`, provider names, and `max_rpm`.
+
+* `README.md`. The quick start now states separate `init` and `configure`, reset confirmation, the backup, the restore, the symlink and directory refusal, and `.json` rejection (`README.md:97-106`).
+* `docs/guides/configuration.md`. The provider paragraph already named the HEAD tiers, including generative Ollama and embedding-only Voyage (`:73-76`). Not rewritten. The configure section now states init versus configure, the reset backup behavior, JSON rejection, and `max_rpm` (`:84-98`). The reload list already matched L1-L17 and L18-L20, including the `logFormat` split (`:173-174`). Not rewritten.
+* `docs/guides/getting-started.md`. The reset paragraph already described the backup, the restore, and the refusal. This pass adds JSON rejection (`:47-48`).
+* `docs/guides/cli-reference.md`. The `init` section already described the backup and the refusal. This pass says `serve` still accepts JSON (`:50-51`) and that `configure` rejects a `.json` path (`:64-65`).
+* `docs/guides/operations-and-security.md`. The `init --force` sentence already includes the backup, the restore, and the refusal (`:120-124`). Not edited.
+* `docs/guides/repository-assessment.md`. The sentence that the config package hot-reloads three YAML documents now states the live log and search fields, the one-time slog handler, and restart for fast/thinking, the backplane, and the vector engine (`:50-55`).
+* `docs/architecture.md`. No sentence about configure, the catalog, `logFormat`, or `max_rpm`. Not edited.
+* `docs/README.md`. Not edited. This package does not change the index.
+
+Follow-up. `SaveConfiguration` (`internal/config/config.go:681`) has no production caller. Callers are tests. Removing or deprecating it is not in the re-scope Remaining list, so it stays.
+
+Checks, after this entry:
+
+* `gofmt -l` on `templates.go`, `diagnostic_handlers.go`, `init.go`, and `config.go` printed nothing, exit 0.
+* `golangci-lint run -c .golangci.yml ./internal/config/... ./internal/handler/... ./cmd/mcp-server-magictools/...` exit 0, 0 issues.
+* `go test -count=1 -tags magictoolstestseam ./internal/config ./internal/handler ./cmd/mcp-server-magictools` exit 0. `ok` for all three. No race run. This pass did not need one.
+* `make check-records` exit 0.
+* `make markdownlint` exit 0.

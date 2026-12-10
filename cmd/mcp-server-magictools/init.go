@@ -19,7 +19,7 @@ var (
 var initCmd = &cobra.Command{
 	Use:   "init",
 	Short: "Initialize missing MagicTools configuration files",
-	Long:  `Creates missing configuration files (config.yaml, servers.yaml, tool_overrides.yaml) with default templates. Use --force to reset existing files after confirmation.`,
+	Long:  `Creates missing configuration files (config.yaml, servers.yaml, tool_overrides.yaml) and leaves existing files unchanged. --force replaces those three files after a terminal confirmation, or with --yes when stdin is not a terminal. A confirmed reset writes a timestamped owner-only backup of each existing file in the config directory, never overwrites an earlier backup, restores files already replaced if a later replacement fails, and refuses a symlink or directory. A .json primary path is rejected; JSON is accepted only by serve.`,
 	RunE:  runInit,
 }
 
@@ -58,7 +58,7 @@ func runInit(cmd *cobra.Command, args []string) error {
 }
 
 func init() {
-	initCmd.Flags().BoolVarP(&forceReset, "force", "f", false, "Overwrite existing configuration files (requires confirmation or --yes)")
+	initCmd.Flags().BoolVarP(&forceReset, "force", "f", false, "Replace the three configuration files after confirmation or --yes; writes owner-only backups and refuses a symlink or directory")
 	initCmd.Flags().BoolVarP(&yesPrompt, "yes", "y", false, "Confirm reset without interactive prompt")
 	rootCmd.AddCommand(initCmd)
 }
