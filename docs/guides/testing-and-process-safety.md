@@ -62,7 +62,8 @@ An old binary therefore still matches a new binary's children, and can reap them
 ## What is safe
 
 On a machine with the live service, every test of the module may run: `go test ./...`, `make test`, `make race`,
-one package or all of them. By the guard's showing:
+one package or all of them. `make race` runs `CGO_ENABLED=1 go test -race -count=1 -tags magictoolstestseam ./...`;
+it needs cgo and a C compiler, and CI runs that target on Linux. By the guard's showing:
 
 - No test of the module can enumerate or signal a real process. A registry built without a table does nothing at the
   reaper's or the enforcer's entry points. The real table is built only by `ServeFunc`, and its constructor panics in

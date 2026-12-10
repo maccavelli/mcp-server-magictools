@@ -289,3 +289,30 @@ K1: no purge of existing `proxy:call:*` keys was written. They expire by their e
 0009: the `FlushProxyCall` site was removed from the store-close gate list and its comment because the site no longer exists. No other write site in that list changed. See [0009-MADR-stop-store-close-racing-background-writes.md](0009-MADR-stop-store-close-racing-background-writes.md).
 
 `make check-records` exited 0. `make markdownlint` exited 0. Logs of these runs stay outside the repository and are not committed.
+
+### Phase 2, pass 1 (2026-12-10)
+
+Started from HEAD `b38e39b`. Files: `Makefile`, `.github/workflows/ci.yml`, `cmd/mcp-server-magictools/ci_release_gate_test.go`, `README.md`, `docs/guides/testing-and-process-safety.md`, and this plan.
+
+`cmd/mcp-server-magictools` is package `main`. Its tests are untagged except the OS-specific files and the `magictoolstestseam` files. `TestCIReleaseNeedsRace` is neither, so it has no build tag and both plain `go test` and the seam-tagged race job compile it. `gopkg.in/yaml.v3` was already a direct requirement. No dependency was added.
+
+Red, on a scratch clone of `b38e39b` outside this working tree, with only `cmd/mcp-server-magictools/ci_release_gate_test.go` added. `go test -count=1 -run TestCIReleaseNeedsRace ./cmd/mcp-server-magictools` exited 1. Failure lines: `ci_release_gate_test.go:32: jobs.release.needs: [go go-native smoke-native] does not contain race` and `ci_release_gate_test.go:37: jobs.race: absent`. The scratch clone was deleted.
+
+The same test on this working tree, after product steps 1-5, exited 0.
+
+Plants, each on a fresh scratch clone of the green tree, outside this working tree, one at a time, discarded after the run. Each `go test -count=1 -run TestCIReleaseNeedsRace ./cmd/mcp-server-magictools` exited 1.
+
+* Drop `race` from `release.needs`: `ci_release_gate_test.go:32: jobs.release.needs: [go go-native smoke-native] does not contain race`.
+* Set the race job's `CGO_ENABLED` to `0`: `ci_release_gate_test.go:47: jobs.race.env.CGO_ENABLED: got 0, want 1`.
+* Add `if: github.ref_type == 'tag'` to the race job: `ci_release_gate_test.go:43: jobs.race.if: got "github.ref_type == 'tag'", want the key absent`.
+* Replace `make race` with `go test ./...`: `ci_release_gate_test.go:50: jobs.race.steps: none runs "make race"`.
+
+G1, on a linux/amd64 host, from this working tree. `run-on-host --need linux --race --max-wait 1800 -- make race` exited 0. Packages, all ok: `./cmd/mcp-server-magictools`, `./internal/backplane`, `./internal/client`, `./internal/config`, `./internal/dag`, `./internal/db`, `./internal/handler`, `./internal/hfsc`, `./internal/intelligence`, `./internal/ipc`, `./internal/llm`, `./internal/logging`, `./internal/proctable`, `./internal/provider`, `./internal/redact`, `./internal/telemetry`, `./internal/testsafety`, `./internal/ui`, `./internal/util`, `./internal/util/hfsc`, `./internal/util/logutil`, `./internal/vector`. No test files: `./internal/prompt_registry`, `./internal/serviceidentity`.
+
+G1 plant, on a fresh scratch clone of the green tree with Phase 1 product step 1 reverted: `internal/client/manager.go` and `internal/db/historical.go` restored whole from `5206012`. The same `make race` command exited 2. `make` reported `Makefile:63: race` Error 1. The log holds 40 `WARNING: DATA RACE` reports, and each names `db.FlushProxyCall`. Failing packages: `./internal/client`, `./internal/db`, `./internal/handler`. `./internal/db` also failed `TestProxyCallHistoryWriterRetired`, which follows from restoring the writer whole. The scratch clone was deleted. The log is local and is not committed.
+
+`actionlint .github/workflows/ci.yml` exited 0 with no findings.
+
+`gofmt -l` on `cmd/mcp-server-magictools/ci_release_gate_test.go` printed nothing. `golangci-lint run -c .golangci.yml ./cmd/mcp-server-magictools/...` exited 0, and the same command with `--build-tags magictoolstestseam` exited 0. `go test -count=1 -tags magictoolstestseam ./cmd/mcp-server-magictools` on the session host, without `-race`, exited 0. `make check-records` exited 0. `make markdownlint` exited 0.
+
+G2: pending the coordinator's push.

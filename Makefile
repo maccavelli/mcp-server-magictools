@@ -31,7 +31,7 @@ GOPATH_BIN     := $(shell go env GOPATH)/bin
 GOLANGCI_LINT  ?= $(GOPATH_BIN)/golangci-lint
 FLEET_LINT_CFG := .golangci.yml
 
-.PHONY: all build clean test run install version build-all linux darwin-arm64 windows-amd64 help fmt vet lint
+.PHONY: all build clean test race run install version build-all linux darwin-arm64 windows-amd64 help fmt vet lint
 
 all: help build-all
 
@@ -58,6 +58,9 @@ clean: ## Removes all build artifacts
 
 test: ## Runs all tests with verbose output (magictoolstestseam enables the pipeline test seams)
 	go test -v -tags magictoolstestseam ./...
+
+race: ## Runs every test under the race detector (needs cgo and a C compiler; heavy: run through run-on-host or run-heavy)
+	CGO_ENABLED=1 go test -race -count=1 -tags magictoolstestseam ./...
 
 fmt: ## Formats all Go source files
 	go fmt ./...

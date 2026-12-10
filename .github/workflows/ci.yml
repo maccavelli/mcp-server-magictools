@@ -177,6 +177,27 @@ jobs:
           path: dist/
           if-no-files-found: error
 
+  # The race detector needs cgo. It runs on every push, pull request, tag, and
+  # manual dispatch, beside the cgo-free go job, and it uploads nothing.
+  race:
+    name: Go race detector (linux/amd64)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    env:
+      CGO_ENABLED: "1"
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Set up Go
+        uses: actions/setup-go@b7ad1dad31e06c5925ef5d2fc7ad053ef454303e # v7.0.0
+        with:
+          go-version-file: go.mod
+          cache: true
+
+      - name: Race
+        run: make race
+
   # Cross-compiling proves a target links; native execution proves it works.
   go-native:
     name: Go (${{ matrix.label }})
@@ -262,7 +283,7 @@ jobs:
   release:
     name: Publish Release assets
     if: github.ref_type == 'tag'
-    needs: [go, go-native, smoke-native]
+    needs: [go, go-native, smoke-native, race]
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     permissions:

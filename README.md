@@ -200,10 +200,12 @@ issues.
 ## Project verification
 
 The CI workflow runs on every branch push and pull request. Linux owns format,
-module-tidiness, vet, cgo-free tests, lint, and installer tests; macOS arm64 and
-Windows amd64 also build, vet, and execute the complete Go test suite natively.
-Semver tags (`vX.Y.Z`) build, checksum, smoke-test, and publish all three release
-targets.
+module-tidiness, vet, cgo-free tests, lint, and installer tests. A Linux race
+job runs the full suite under the race detector on every push, pull request,
+tag, and manual dispatch. macOS arm64 and Windows amd64 also build, vet, and
+execute the complete Go test suite natively. Semver tags (`vX.Y.Z`) build,
+checksum, smoke-test, and publish all three release targets only after that
+race job passes.
 
 Local verification:
 
@@ -213,7 +215,12 @@ go vet ./...
 CGO_ENABLED=0 go test ./...
 make lint
 make build-all
+make race
 ```
+
+`make race` is heavy. It needs cgo and a C compiler, and it runs the full suite
+under the race detector. Run it through `run-on-host` or `run-heavy`, one heavy
+run at a time.
 
 The tests are safe beside a live magictools service; a built binary is not. See
 [Testing and process safety](docs/guides/testing-and-process-safety.md).
