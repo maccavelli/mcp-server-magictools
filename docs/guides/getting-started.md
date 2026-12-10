@@ -40,7 +40,11 @@ This creates missing files without overwriting existing ones:
 - `tool_overrides.yaml` overrides indexed tool metadata.
 
 Use `init --force` only to reset all three files. It prompts before overwriting;
-non-interactive automation must add `--yes`.
+non-interactive automation must add `--yes`. Before replacing an existing file,
+it writes a timestamped owner-only backup in that same config directory and
+does not overwrite an earlier backup. If a later replacement fails, it restores
+the files it already replaced and exits non-zero. A symlink or a directory is
+refused and left unchanged.
 
 ## 3. Configure a real server
 

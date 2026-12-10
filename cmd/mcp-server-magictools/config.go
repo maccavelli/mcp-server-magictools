@@ -808,6 +808,9 @@ func ensureInitialized(configDir, configPath, serversPath, overridesPath string,
 	if err := os.MkdirAll(configDir, 0700); err != nil {
 		return fmt.Errorf("failed to create config directory %s: %w", configDir, err)
 	}
+	if force {
+		return resetInitialized(configDir, configPath, serversPath, overridesPath)
+	}
 
 	configExists := fileExists(configPath)
 	serversExists := fileExists(serversPath)
@@ -815,21 +818,21 @@ func ensureInitialized(configDir, configPath, serversPath, overridesPath string,
 
 	var createdFiles []string
 
-	if !configExists || force {
+	if !configExists {
 		if err := os.WriteFile(configPath, []byte(config.DefaultConfigTemplate()), 0600); err != nil {
 			return fmt.Errorf("failed to write %s: %w", configPath, err)
 		}
 		createdFiles = append(createdFiles, filepath.Base(configPath))
 	}
 
-	if !serversExists || force {
+	if !serversExists {
 		if err := os.WriteFile(serversPath, []byte(config.DefaultServersTemplate()), 0600); err != nil {
 			return fmt.Errorf("failed to write %s: %w", serversPath, err)
 		}
 		createdFiles = append(createdFiles, filepath.Base(serversPath))
 	}
 
-	if !overridesExists || force {
+	if !overridesExists {
 		if err := os.WriteFile(overridesPath, []byte(config.DefaultToolOverridesTemplate()), 0600); err != nil {
 			return fmt.Errorf("failed to write %s: %w", overridesPath, err)
 		}
@@ -845,6 +848,24 @@ func ensureInitialized(configDir, configPath, serversPath, overridesPath string,
 		fmt.Println()
 	}
 
+	return nil
+}
+
+func resetInitialized(configDir, configPath, serversPath, overridesPath string) error {
+	targets := []config.ResetTarget{
+		{Path: configPath, Data: []byte(config.DefaultConfigTemplate())},
+		{Path: serversPath, Data: []byte(config.DefaultServersTemplate())},
+		{Path: overridesPath, Data: []byte(config.DefaultToolOverridesTemplate())},
+	}
+	if err := config.ForceReset(configDir, targets); err != nil {
+		return err
+	}
+	fmt.Printf("\n✓ Configuration initialized at %s\n", configDir)
+	fmt.Println("  Files created:")
+	for _, targetPath := range []string{configPath, serversPath, overridesPath} {
+		fmt.Printf("    - %s\n", filepath.Base(targetPath))
+	}
+	fmt.Println()
 	return nil
 }
 

@@ -43,8 +43,12 @@ mcp-server-magictools init --force --yes
 
 Normal initialization writes missing files and preserves existing ones.
 `--force` resets `config.yaml`, `servers.yaml`, and `tool_overrides.yaml`; it
-requires terminal confirmation unless `--yes` is also supplied. JSON targets
-are rejected.
+requires terminal confirmation unless `--yes` is also supplied. A confirmed
+reset writes a timestamped owner-only backup of each existing file in that
+config directory and never overwrites an earlier backup. If a later
+replacement fails, the files already replaced are restored and the command
+exits non-zero. A symlink or directory target is refused. JSON targets are
+rejected.
 
 ## `configure`
 

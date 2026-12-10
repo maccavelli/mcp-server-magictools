@@ -118,7 +118,10 @@ gate. Always stop the service, back up, and provide an explicit path. Vector
 artifacts inside the selected data tree can also be lost.
 
 `init --force` is separately destructive to configuration, but it prompts or
-requires `--yes` in automation.
+requires `--yes` in automation. It writes a timestamped owner-only backup of
+each existing file in the config directory before replacing it, restores any
+file it already replaced if a later replacement fails, and refuses a symlink
+or directory target.
 
 ## Managed-server trust
 

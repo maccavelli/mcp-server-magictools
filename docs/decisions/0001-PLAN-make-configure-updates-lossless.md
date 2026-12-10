@@ -1474,3 +1474,56 @@ Docs. Searched `README.md`, `docs/guides/`, `docs/architecture.md`, `internal/co
 
 * `make check-records` exit 0.
 * `make markdownlint` exit 0.
+
+### WP8, pass 1 (2026-12-10)
+
+HEAD `ee31549`. Cited lines re-read before the edit. `runInit` (`cmd/mcp-server-magictools/init.go:36`) still confirms `init --force`, or takes `--yes`, and then calls `ensureInitialized` (`init.go:57`). The force write was `os.WriteFile` in order config, servers, overrides (`config.go` before this pass). `fileExists` uses `os.Stat`, so a symlink was followed. `atomicWriteFile` (`internal/config/atomic_write.go:15`) renames through `renamePath` (`atomic_write.go:11`). `ConfigStore.Apply` locks only `Paths.Config + ".lock"` (`internal/config/store.go:39`) with `lockFile`. No built binary of this module was run. Tasks 1, 3, 6, and 7 stay unscheduled. Task 7 `--yes` already exists and was not changed. The terminal warning in `runInit` was not extended into task 1. The success text still says the files were created and does not print backup paths (task 6). No staged validation of the three templates was added (task 3).
+
+Product change. A force reset calls `ForceReset` (`internal/config/reset.go:35`) from `resetInitialized` (`cmd/mcp-server-magictools/config.go:854`). `ensureInitialized` (`config.go:811`) takes that branch only when `force` is set. The non-force path still creates missing files with `os.WriteFile` and does not replace existing ones. Backup names are `{base}.{UTC second}.{seq}.bak`, stamp layout `20060102T150405Z`, `seq` starting at 0. The backup is created with `O_EXCL` and then `Chmod` `0600`, so a name that already exists gets the next `seq` and an earlier backup is never overwritten. Two resets in the same second therefore differ by `seq`. The original base name is the prefix of the backup name. Backups are owner-only `0600`, not a copy of a looser source mode. The reset holds `lockFile` on `reset.lock` in the config directory (`reset.go:15`, `reset.go:43`) from the re-check through backup and replacement. That is the config package's existing flock, not a new lock primitive. `ConfigStore`'s lock covers only the primary file, and a reset replaces three files, so the directory lock is a different lock file. Symlinks and directories are refused with `os.Lstat` (`reset.go:74`) before any backup or replacement, and again under the lock. Replacement order is config, servers, overrides (`config.go:855`). A failed later replace restores the targets already replaced, in reverse order (`reset.go:176`), and returns the error. `runInit` returns that error, which is the command's non-zero path. An absent target has nothing to back up and is created. A backup that cannot be written returns before any replace. A non-regular target that is neither a symlink nor a directory fails the backup read and returns before any replace.
+
+Tests, build tag `magictoolstestseam`. One test, `TestInitResetBackupsRollbackRefusesSymlink` (`cmd/mcp-server-magictools/init_reset_test.go:22`). The clock seam freezes backup names at `20261210T193405Z`. The rename seam fails one `renamePath` call. Replacement order is config, then servers, then overrides, so call 2 is the servers replace and call 3 is the overrides replace.
+
+* `one backup per file` (`rb1OneBackup`, `:35`). A confirmed reset replaces each sentinel with that file's default template (`:42`). One backup per file (`:45`), the original name is recoverable from the backup name, the bytes match the sentinel, and the mode is `0600` (`assertRB1Backup`, `:300`). `reset.lock` is present (`:50`).
+* `second reset keeps earlier backups` (`rb1SecondResetKeepsBackups`, `:54`). Two backups per file (`:72`). Both names contain the frozen same-second stamp (`:80`). One backup is the original sentinel and the other is the template written by the first reset (`:94`).
+* `second replace failure restores` (`rb1SecondReplaceRestores`, `:98`). The command returns a non-nil error (`:104`). All three files match their original sentinels (`:108`). Each has one backup of that sentinel.
+* `third replace failure restores` (`rb1ThirdReplaceRestores`, `:118`). The command returns a non-nil error (`:124`). All three files match their original sentinels (`:128`).
+* `symlink refused` (`rb1SymlinkRefused`, `:133`). `tool_overrides.yaml` is a symlink. The destination bytes are unchanged (`:150`). The path is still a symlink (`:157`). `config.yaml` and `servers.yaml` are unchanged (`:160`, `:163`). The error contains `symlink` (`:166`). No `.bak` file is written in the config directory or beside the destination.
+* `directory refused` (`rb1DirectoryRefused`, `:172`). `tool_overrides.yaml` is a directory. `config.yaml` and `servers.yaml` are unchanged (`:183`, `:186`). The path is still a directory (`:193`). The error contains `directory` (`:196`). No `.bak` file is written.
+
+Red, scratch clone of this HEAD, product files unchanged. The test file was added, plus a test-only seam so the test could compile: it assigns `renamePath`, and the clock setter is a no-op because this HEAD has no reset clock. `go test -count=1 -timeout 60s -tags magictoolstestseam -run TestInitResetBackupsRollbackRefusesSymlink ./cmd/mcp-server-magictools` exit 1. The committed test was later split into the functions above, and the second-reset count message now says `2 distinct backups`. These failure lines are from that scratch file.
+
+* `init_reset_test.go:37` `config.yaml backups = 0, want 1`.
+* `init_reset_test.go:58` `config.yaml same-second backups = 0, want 2`.
+* `init_reset_test.go:88` `second replace failure returned nil`.
+* `init_reset_test.go:108` `third replace failure returned nil`.
+* `init_reset_test.go:134` `symlink destination changed (1710 bytes)`.
+* `init_reset_test.go:167` `config.yaml changed under a directory reset target`.
+
+After the product change, the same test on this tree exited 0. All six subtests passed.
+
+Plants ran only in a scratch clone that had these pass-1 files, one at a time, then the clone was restored and discarded. This tree was not planted. Each plant ran `go test -count=1 -timeout 60s -tags magictoolstestseam -run ^TestInitResetBackupsRollbackRefusesSymlink$ ./cmd/mcp-server-magictools`. Every plant exited 1. None hit the timeout.
+
+* Skip the backup. `writeResetBackup` returned without writing. `init_reset_test.go:45` `config.yaml backups = 0, want 1`.
+* Skip the rollback after a failed second replace. The replace error returned without `restoreResetTargets`. `init_reset_test.go:108` `config.yaml does not match the original sentinel after a failed second replace`.
+* Follow a symlink. `os.Lstat` became `os.Stat`. `init_reset_test.go:157` `tool_overrides.yaml is no longer a symlink`.
+* Overwrite a prior backup. The backup name was fixed to `{base}.bak` and `WriteFile` truncated it. `init_reset_test.go:64` `config.yaml backups = 1, want 2 distinct backups`. That line is the call; the count assertion is written at `:72`.
+
+Session-host package tests, after the change, `go test -count=1 -timeout 180s -tags magictoolstestseam`, no race:
+
+* `./cmd/mcp-server-magictools` exit 0. `ok`, 1.276s. Includes `TestInitForceRequiresConfirmation`, `TestConfigureAbsentPathWritesNothing`, `TestConfigureSymlinkWritesNothing`, `TestConfigureEACCESWritesNothing`, and `TestConfigureNonInteractiveErrors`.
+* `./internal/config` exit 0. `ok`, 1.509s.
+
+`gofmt -l` on `init_reset_test.go`, `config.go`, `reset.go`, and `reset_seam.go` printed nothing, exit 0. `golangci-lint run -c .golangci.yml ./cmd/mcp-server-magictools/... ./internal/config/...` exit 0. The same command with `--build-tags magictoolstestseam` exit 0.
+
+`run-on-host --need linux --race --max-wait 1800 -- go test -count=1 -race -tags magictoolstestseam ./cmd/mcp-server-magictools ./internal/config` exit 0. linux/amd64. WSL was not selected. `ok` for both packages.
+
+Docs. Searched `README.md` and `docs/guides/` for `init --force`.
+
+* `README.md`. No such sentence. Not edited.
+* `docs/guides/configuration.md`. No such sentence. Not edited.
+* `docs/guides/getting-started.md`. The reset sentence now says a confirmed reset writes a timestamped owner-only backup in the config directory, does not overwrite an earlier backup, restores files already replaced when a later replacement fails, and refuses a symlink or directory.
+* `docs/guides/cli-reference.md`. The `init` section says the same, and still rejects JSON targets.
+* `docs/guides/operations-and-security.md`. The destructive-maintenance sentence for `init --force` now includes the backup, the restore, and the symlink and directory refusal.
+
+* `make check-records` exit 0.
+* `make markdownlint` exit 0.
