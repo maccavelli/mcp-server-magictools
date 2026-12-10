@@ -1,5 +1,5 @@
 ---
-status: in-progress
+status: implemented
 date: 2026-12-09
 associated-madr: "0033-MADR-standardize-the-sub-server-contract-on-declared-schemas-from-go-types.md"
 ---
@@ -176,3 +176,20 @@ The plant ran only on the scratch copy. The call was restored before the next co
 | U5 | Replaced the check with an empty violation. `TestPassThroughOutputViolationReported` exited 1: `output_schema_violation=<nil>` |
 
 Docs and the full-module suite remain Phase 3. The PLAN stays `in-progress`.
+
+### 2026-12-09 — Phase 3 pass 1, docs, suite, gates
+
+Started at clean `1bbd2bf` (`0033` Phase 2 is `ce12823`). The owner authorized this phase only, including commit and push to `main`. No `0032` file was edited.
+
+`docs/guides/mcp-tools.md` now states the contract: Go types on the sub-server declare the schemas; the gateway stores, refreshes, and checks them and does not import those types; `call_proxy` declares no output schema of its own. With `full_schema: true`, `align_tools` prints `OutputSchema` after `InputSchema` when the stored record has one. The stored hash covers the output schema. On a presentation pass-through, `structuredContent` is checked against that schema; a violation is forwarded, a warning is logged, and `_diagnostics.output_schema_violation` names the first failing location.
+
+`docs/architecture.md` records `ToolRecord.OutputSchema` (`output_schema`) on the sync path, the hash coverage (a nil output schema stays omitted), and the same pass-through check (`output-schema:` plus the SHA-256 of the schema JSON).
+
+Gates, all exit 0:
+
+* `gofmt -l .` printed nothing.
+* `golangci-lint` v2.15.0 `run -c .golangci.yml ./...` reported `0 issues.`
+* `make check-records` and `make markdownlint` (94 files, 0 issues) after these doc edits.
+* Full suite `CGO_ENABLED=0 go test ./...` through `run-on-host --need linux` exited 0. `run-heavy` status 0, elapsed 52s. Every package with tests reported `ok`, including `internal/client` 22.591s, `internal/db` 20.314s, and `internal/handler` 5.221s.
+
+U1–U7 and U10 were seen red and then green in Phases 1 and 2, and the plants named there were caught. U2 and U6 have no plant. U9 is met by those tests (this module imports no sub-server types). U11 is met by 0030's presentation tests. U8 stays out of scope, referenced to this repository's go-mcp-lib migration record in the MADR. The MADR is `accepted`. Every completion criterion is met, so this PLAN is `implemented`. `docs/README.md` lists the pair with that status.

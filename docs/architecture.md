@@ -73,6 +73,14 @@ JSON text block only when that does not increase its size. On non-bypass
 pass-through calls, oversize structured content is stored through the
 raw-resource store and removed from the inline result.
 
+On a pass-through whose stored record has an `OutputSchema`, and whose result
+carries `structuredContent`, that content is validated against the stored
+schema. The compiled schema is cached under `output-schema:` plus the SHA-256
+of the schema JSON. A violation does not reject the call. The payload is
+forwarded, `_diagnostics.output_schema_violation` names the first failing
+location, and a warning is logged. Conforming content adds no such field. A
+record with no output schema is not checked.
+
 Cacheable calls store a copy of the raw downstream result under the existing
 response-cache key. Every hit is post-processed again, so changing the explicit
 bypass flag, configuration bypass list, or presentation policy does not reuse a
@@ -85,6 +93,12 @@ The operator-facing contract is in
 ## When tool schemas refresh
 
 `align_tools`, `list_tools`, and argument validation read the stored tool records.
+Each record is a `ToolRecord`. Sync copies the tool's declared input schema
+into `InputSchema` and, when the tool declares one, its output schema into
+`OutputSchema` (`json:"output_schema,omitempty"`). A tool that declares no
+output schema leaves that field empty. `buildToolRecord` fills it from the
+listed tool; the gateway does not import the sub-server's Go types.
+
 `indexServer` writes those records at boot and when `sync_servers` or
 `reload_servers` runs. A successful public connect also refreshes them: lazy
 boot through `EnsureServerReady`, and a health-monitor restart, call
@@ -94,9 +108,12 @@ opens itself does not refresh again, so that path lists once.
 
 `notifications/tools/list_changed` runs the same refresh. Refreshes for one
 server share one in-flight call. An unchanged list writes nothing; the
-composite hash covers name, description, and input schema. A failed
-`tools/list` keeps the existing records and logs a warning. A tool missing
-from the new list is removed.
+composite hash covers name, description, input schema, and output schema. A
+nil output schema is omitted from the hash, so a tool that declares none keeps
+the hash it had before that field existed. A change to only the output schema
+changes the hash and rewrites the record. A failed `tools/list` keeps the
+existing records and logs a warning. A tool missing from the new list is
+removed.
 
 A proxied call that spends measurable time booting the server
 (`bootLatency > 0`) resolves the URN again and validates the arguments, or

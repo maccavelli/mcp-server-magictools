@@ -21,15 +21,26 @@ Set `validateProxyCalls: false` only for diagnosing incompatible schemas.
 
 ### Schemas `align_tools` returns
 
+Each downstream tool's contract is the schemas it declares. The sub-server's
+Go types define those schemas. This gateway stores, refreshes, and checks them
+without importing the server's types. `call_proxy` is one generic tool, so its
+own entry declares no output schema. The target tool's schemas are what
+`align_tools` serves. The decision is
+[0033-MADR-standardize-the-sub-server-contract-on-declared-schemas-from-go-types.md](../decisions/0033-MADR-standardize-the-sub-server-contract-on-declared-schemas-from-go-types.md).
+
 `align_tools` returns the input schema stored for each matched URN. Pass
 `full_schema: true` before the first `call_proxy` for that URN, and build
-arguments from the schema it returns.
+arguments from the schema it returns. With that flag set, and when the stored
+record has an output schema, the description prints `OutputSchema` after
+`InputSchema`. A tool that declares none omits that block.
 
 Those records refresh when the sub-server connects and when it sends
 `notifications/tools/list_changed`, as well as at boot and on `sync_servers`
-or `reload_servers`. After a respawn, the schema `align_tools` serves is the
-one written by that refresh. A separate `sync_servers` call is not required
-for the refresh to run.
+or `reload_servers`. The stored hash covers the tool name, description, input
+schema, and output schema, so a change to only the output schema rewrites the
+record on the next refresh. After a respawn, the schema `align_tools` serves
+is the one written by that refresh. A separate `sync_servers` call is not
+required for the refresh to run.
 
 When `call_proxy` itself boots the server and that boot takes a millisecond or
 more, it resolves the URN again and validates against the record written
@@ -117,6 +128,14 @@ orchestrator-signal removal and the response safety caps. This applies whether
 the call supplies `format` or lets the downstream tool use its default. A
 property without a string type or enum does not claim presentation ownership.
 
+On that pass-through, `structuredContent` is checked against the stored output
+schema when the record has one. The compiled schema is cached by a hash of the
+schema. A violation is still forwarded: the sub-server owns the data, and
+rejecting the call would hide the result. The gateway logs a warning and sets
+`_diagnostics.output_schema_violation` to the first failing location. Content
+that conforms, a tool that declares no output schema, and a result with no
+`structuredContent` leave that field unset.
+
 For other successful tools with structured content, the gateway renders the
 content once. A rendering
 replaces one text block whose JSON is semantically equal to the structured
@@ -147,6 +166,7 @@ The result's `_diagnostics` metadata reports:
 | `squeeze_ratio` | `post_bytes / raw_bytes`, or 1 when the raw size is zero |
 | `minified` | Whether gateway minification ran; false for bypass and sub-server-owned presentation |
 | `presentation` | `"sub-server"` for a declaring tool, otherwise `"gateway"` |
+| `output_schema_violation` | On a pass-through that violates the stored output schema, the first failing location. Absent when the content conforms, no output schema is stored, or there is no `structuredContent` |
 
 On non-bypass calls, oversize structured content on the presentation
 pass-through path is saved raw, removed from the response, and identified by a
