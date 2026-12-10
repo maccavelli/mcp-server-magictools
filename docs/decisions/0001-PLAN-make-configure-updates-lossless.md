@@ -1607,4 +1607,4 @@ Task 3, plant. On a scratch clone only, the Windows `denyRead` was made a no-op 
 
 Task 4, gates. `gofmt -l cmd/mcp-server-magictools` printed nothing. `golangci-lint` v2.15.0 over `./cmd/mcp-server-magictools/...` reported 0 issues in all four combinations: native and `GOOS=windows`, with and without `--build-tags magictoolstestseam`. One errorlint finding (`err != windows.ERROR_INSUFFICIENT_BUFFER`) was fixed with `errors.Is` before the final runs. `make check-records` and `make markdownlint` exited 0.
 
-Task 5, CI: pending the push; the result is appended below.
+Task 5, CI. Run 48656726926 on `6d1e247`, read with bounded `gh run view` calls: the Windows job passed this test, and the whole run completed `success` — Linux, Windows, darwin, and the race job all green. First fully green run on `main` since `ce12823`. Exit criterion met: A3 green on Windows, macOS, and Linux; the plant caught; the Windows CI job no longer fails on this test. WP1a is done.
