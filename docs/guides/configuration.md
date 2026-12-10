@@ -30,7 +30,7 @@ search configuration is:
 
 ```yaml
 configuration:
-  squeezeLevel: 3
+  maxResponseTokens: 5000
   tokenSpendThresh: 1500000
   lruLimit: 2048
   validateProxyCalls: true
@@ -57,6 +57,13 @@ configuration:
 
 The generated template is the authoritative field catalog, but read the
 [known drift](#known-configuration-drift) before tuning synthesis weights.
+
+`maxResponseTokens` is the inline `json:data` budget for tools the gateway
+renders. The default is 5000 tokens when the key is absent. `0` means
+optimisation off. Integers from 1 to 6000 are that budget, at four characters
+per token, and the cap is 6000 tokens (24,000 bytes). Any other value is
+rejected. An unknown key is warned once and listed in `self_check`. Tools that
+declare a format enum are exempt.
 
 ### LLM and embedding providers
 
@@ -151,7 +158,7 @@ Important exceptions and side effects:
 - `update_config` exposes only the keys declared in its MCP schema, even though
   the internal updater accepts a few additional names.
 
-The MCP-exposed keys are `logLevel`, `mcpLogLevel`, `squeezeLevel`, `logFormat`,
+The MCP-exposed keys are `logLevel`, `mcpLogLevel`, `maxResponseTokens`, `logFormat`,
 `scoreThreshold`, `confidenceGap`, `validateProxyCalls`, `pinnedServers`,
 `trustServers`, and `squeezeBypass`.
 

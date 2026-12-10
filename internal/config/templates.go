@@ -59,11 +59,11 @@ const defaultConfigTemplate = `configuration:
   # Core Orchestrator Constraints & System Limits
   # -------------------------------------------------------------------------
 
-  # squeezeLevel controls the maximum concurrent sub-server requests made
-  # during Socratic DAG pipeline generation. Higher levels increase
-  # parallelism but heavily consume your LLM's context window.
-  # Valid: 0-5. Recommended: 3 (balance of speed and token efficiency).
-  squeezeLevel: 3
+  # maxResponseTokens is the inline json:data budget, in tokens, for tools the gateway renders.
+  # The default is 5000 tokens when the key is absent. 0 means optimisation off.
+  # The cap is 6000 tokens (24,000 bytes). An unknown key is warned once and listed in self_check.
+  # Tools that declare a format enum are exempt.
+  maxResponseTokens: 5000
 
   # tokenSpendThresh is the maximum allowed token budget per operation cycle.
   # If an operation exceeds this threshold, a circuit-breaker will throttle
@@ -174,8 +174,8 @@ const defaultConfigTemplate = `configuration:
   # -------------------------------------------------------------------------
 
   # squeezeBypass: A list of specific server:tool targets that are completely
-  # exempt from the squeezeLevel concurrency/minification limits. Use this
-  # for tools that produce large outputs that must not be truncated.
+  # exempt from response minification. Use this for tools that produce large
+  # outputs that must not be truncated.
   # Format: ["server:tool", "server:tool"] or ["server"] for all tools.
   squeezeBypass: []
 

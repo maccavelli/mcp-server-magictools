@@ -119,18 +119,24 @@ func DecodeConfiguration(data []byte) (*Config, error) {
 		return nil, fmt.Errorf("invalid YAML syntax: %w", err)
 	}
 
+	tokenSetting, tokenErr := maxResponseTokensFromViper(v)
+	if tokenErr != nil {
+		return nil, tokenErr
+	}
+
 	var ide IDEConfig
 	if err := v.Unmarshal(&ide); err != nil {
 		return nil, fmt.Errorf("failed to unmarshal candidate configuration: %w", err)
 	}
 
 	cfg := &Config{
-		MaxResponseTokens: ide.Configuration.MaxResponseTokens,
-		SqueezeLevelState: ide.Configuration.SqueezeLevel,
-		LogFormat:         ide.Configuration.LogFormat,
-		LogLevel:          ide.Configuration.LogLevel,
-		MCPLogLevel:       ide.Configuration.MCPLogLevel,
-		Intelligence:      ide.Configuration.Intelligence,
+		LogFormat:    ide.Configuration.LogFormat,
+		LogLevel:     ide.Configuration.LogLevel,
+		MCPLogLevel:  ide.Configuration.MCPLogLevel,
+		Intelligence: ide.Configuration.Intelligence,
+	}
+	if err := applyResolvedMaxResponseTokens(cfg, tokenSetting); err != nil {
+		return nil, err
 	}
 
 	return cfg, nil

@@ -119,6 +119,9 @@ func (ps *ProxyService) applyMinificationStage(
 	truncateLimit int,
 	structBytes []byte,
 ) (*mcp.CallToolResult, int64) {
+	if ps.Handler != nil && ps.Handler.Config != nil && ps.Handler.Config.MaxResponseTokens == 0 {
+		bypassMinification = true
+	}
 	if bypassMinification {
 		if res.Meta == nil {
 			res.Meta = make(map[string]any)

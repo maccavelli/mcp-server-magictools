@@ -80,7 +80,7 @@ type RuntimeConfigPatch struct {
 	LogLevel           Field[string]
 	MCPLogLevel        Field[string]
 	LogFormat          Field[string]
-	SqueezeLevel       Field[int]
+	MaxResponseTokens  Field[int]
 	ScoreThreshold     Field[float64]
 	ConfidenceGap      Field[float64]
 	ValidateProxyCalls Field[bool]
@@ -160,7 +160,7 @@ func isRuntimeEmpty(p RuntimeConfigPatch) bool {
 	return p.LogLevel.State == PatchUnchanged &&
 		p.MCPLogLevel.State == PatchUnchanged &&
 		p.LogFormat.State == PatchUnchanged &&
-		p.SqueezeLevel.State == PatchUnchanged &&
+		p.MaxResponseTokens.State == PatchUnchanged &&
 		p.ScoreThreshold.State == PatchUnchanged &&
 		p.ConfidenceGap.State == PatchUnchanged &&
 		p.ValidateProxyCalls.State == PatchUnchanged &&

@@ -500,9 +500,9 @@ func transformToHybrid(rawJSON []byte, tokenLimit int) string {
 	}
 
 	if len(m) > 0 {
-		maxTokens := 1000
-		if tokenLimit > 0 {
-			maxTokens = tokenLimit
+		maxTokens := tokenLimit
+		if maxTokens < 0 {
+			maxTokens = 0
 		}
 		charLimit := maxTokens * 4
 		dataJSON, dataErr := util.MarshalIndent(m)

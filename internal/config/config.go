@@ -285,8 +285,7 @@ type IntelligenceEngine struct {
 
 // ConfigurationBlock is undocumented but satisfies standard structural requirements.
 type ConfigurationBlock struct {
-	MaxResponseTokens     int                `json:"maxResponseTokens,omitempty,omitzero" mapstructure:"maxResponseTokens" yaml:"maxResponseTokens,omitempty"`
-	SqueezeLevel          *int               `json:"squeezeLevel,omitempty,omitzero" mapstructure:"squeezeLevel" yaml:"squeezeLevel,omitempty"`
+	MaxResponseTokens     *int               `json:"maxResponseTokens,omitempty" mapstructure:"maxResponseTokens" yaml:"maxResponseTokens,omitempty"`
 	LogFormat             string             `json:"logFormat,omitempty,omitzero" mapstructure:"logFormat" yaml:"logFormat,omitempty"`
 	LogLevel              string             `json:"logLevel,omitempty,omitzero" mapstructure:"logLevel" yaml:"logLevel,omitempty"`
 	MCPLogLevel           string             `json:"mcpLogLevel,omitempty,omitzero" mapstructure:"mcpLogLevel" yaml:"mcpLogLevel,omitempty"`
@@ -344,11 +343,6 @@ type ServerConfig struct {
 	Disabled      bool
 }
 
-// Configuration options shared with SaveInternalTools
-type PersistentConfig struct {
-	SqueezeLevel *int
-}
-
 // Hash returns a stable hash of the server configuration
 func (s ServerConfig) Hash() string {
 	data, err := json.Marshal(s)
@@ -387,7 +381,6 @@ type Config struct {
 	Debug                 bool   // Flag for high-frequency trace logging and foreground mode
 	LogLevel              string // Configured log level (ERROR, WARN, INFO, DEBUG, TRACE)
 	MCPLogLevel           string // Configured sub-server log level
-	SqueezeLevelState     *int   // Retained so SaveInternalTools doesn't wipe it
 	ScoreThreshold        float64
 	StrictGates           bool
 	VectorMinCosine       float64
@@ -569,7 +562,6 @@ func New(version, flagPath string) (*Config, error) {
 			slog.Warn("config: failed to create config directory", "path", configPath, "error", err)
 		}
 
-		v.SetDefault("configuration.squeezeLevel", 3)
 		v.SetDefault("configuration.logLevel", "DEBUG")
 		v.SetDefault("configuration.mcpLogLevel", "INFO")
 		v.SetDefault("configuration.logFormat", "json")
@@ -615,11 +607,6 @@ func New(version, flagPath string) (*Config, error) {
 	cfg.Version = version
 	cfg.DBPath = dbPath
 	cfg.LogPath = DefaultLogPath()
-
-	// Default minification is Level 3 (800 tokens)
-	if cfg.MaxResponseTokens == 0 {
-		cfg.MaxResponseTokens = 800
-	}
 
 	// Phase 6 defaults: Proxy hardening configurability
 	if cfg.SessionLRUSize == 0 {
@@ -720,11 +707,7 @@ func (c *Config) SaveConfiguration() error {
 	setNodeValue(cfgNode, "logFormat", c.LogFormat)
 	setNodeValue(cfgNode, "logLevel", c.LogLevel)
 	setNodeValue(cfgNode, "mcpLogLevel", c.MCPLogLevel)
-	if c.SqueezeLevelState != nil {
-		setNodeValue(cfgNode, "squeezeLevel", *c.SqueezeLevelState)
-	} else {
-		removeNodeKey(cfgNode, "squeezeLevel")
-	}
+	setNodeValue(cfgNode, "maxResponseTokens", c.MaxResponseTokens)
 	setNodeValue(cfgNode, "validateProxyCalls", c.ValidateProxyCalls)
 	setNodeValue(cfgNode, "tokenSpendThresh", c.TokenSpendThresh)
 	setNodeValue(cfgNode, "lruLimit", c.LRULimit)
@@ -929,7 +912,7 @@ func setNodeSequence(mapping *yaml.Node, key string, values []string) {
 }
 
 // UpdateConfigValue updates a single configuration value in a thread-safe manner.
-// Supported keys: logLevel, mcpLogLevel, squeezeLevel, scoreThreshold, confidenceGap, validateProxyCalls, pinnedServers, trustServers, squeezeBypass, ringBufferTargets, lruLimit.
+// Supported keys: logLevel, mcpLogLevel, maxResponseTokens, scoreThreshold, confidenceGap, validateProxyCalls, pinnedServers, trustServers, squeezeBypass, ringBufferTargets, lruLimit.
 // Returns the old value (for logging) and any validation error.
 func (c *Config) UpdateConfigValue(key, value string) (oldValue string, err error) {
 	c.mu.Lock()
@@ -949,37 +932,18 @@ func (c *Config) UpdateConfigValue(key, value string) (oldValue string, err erro
 	case "mcpLogLevel":
 		oldValue = c.MCPLogLevel
 		c.MCPLogLevel = strings.ToUpper(value)
-	case "squeezeLevel":
-		lvl, parseErr := strconv.Atoi(value)
-		if parseErr != nil || lvl < 0 || lvl > 5 {
-			return "", fmt.Errorf("squeezeLevel must be an integer 0-5, got: %s", value)
+	case "maxResponseTokens":
+		oldValue = strconv.Itoa(c.MaxResponseTokens)
+		setting, parseErr := parseMaxResponseTokensString(value)
+		if parseErr != nil {
+			return "", parseErr
 		}
-		if c.SqueezeLevelState != nil {
-			oldValue = strconv.Itoa(*c.SqueezeLevelState)
+		applied, resolveErr := ResolveMaxResponseTokens(setting)
+		if resolveErr != nil {
+			return "", resolveErr
 		}
-		c.SqueezeLevelState = &lvl
-
-		// Apply Preset Override System at runtime (mirrors LoadFromViper boot logic)
-		switch lvl {
-		case 0:
-			c.NoOptimize = true
-			c.MaxResponseTokens = 0
-		case 1:
-			c.NoOptimize = false
-			c.MaxResponseTokens = 600
-		case 2:
-			c.NoOptimize = false
-			c.MaxResponseTokens = 1000
-		case 3:
-			c.NoOptimize = false
-			c.MaxResponseTokens = 1400
-		case 4:
-			c.NoOptimize = false
-			c.MaxResponseTokens = 1800
-		case 5:
-			c.NoOptimize = false
-			c.MaxResponseTokens = 2400
-		}
+		c.MaxResponseTokens = applied
+		c.NoOptimize = applied == 0
 	case "scoreThreshold":
 		val, parseErr := strconv.ParseFloat(value, 64)
 		if parseErr != nil || val < 0 || val > 1 {
@@ -1061,7 +1025,7 @@ func (c *Config) UpdateConfigValue(key, value string) (oldValue string, err erro
 		oldValue = strconv.Itoa(c.LRULimit)
 		c.LRULimit = val
 	default:
-		return "", fmt.Errorf("unsupported config key: %s (supported: logLevel, squeezeLevel, scoreThreshold, confidenceGap, vector_enabled, validateProxyCalls, pinnedServers, trustServers, squeezeBypass, ringBufferTargets, tokenSpendThresh, lruLimit)", key)
+		return "", fmt.Errorf("unsupported config key: %s (supported: logLevel, maxResponseTokens, scoreThreshold, confidenceGap, vector_enabled, validateProxyCalls, pinnedServers, trustServers, squeezeBypass, ringBufferTargets, tokenSpendThresh, lruLimit)", key)
 	}
 	return oldValue, nil
 }
@@ -1071,10 +1035,16 @@ func (c *Config) UpdateConfigValue(key, value string) (oldValue string, err erro
 func LoadFromViper(v *viper.Viper) (*Config, error) {
 	var ide IDEConfig
 
+	tokenSetting, tokenErr := maxResponseTokensFromViper(v)
+	if tokenErr != nil {
+		return nil, tokenErr
+	}
+
 	// First, let viper load whatever it has
 	if err := v.Unmarshal(&ide); err != nil {
 		return nil, fmt.Errorf("failed to unmarshal config: %w", err)
 	}
+	ide.Configuration.MaxResponseTokens = tokenSetting
 
 	// Dynamic Discovery: Look for actual IDE mcp_config.json for configuration block only.
 	var ideConfigPath string
@@ -1085,14 +1055,15 @@ func LoadFromViper(v *viper.Viper) (*Config, error) {
 	}
 
 	if data, err := os.ReadFile(ideConfigPath); err == nil {
+		overlayTokens, overlayPresent, overlayErr := jsonMaxResponseTokens(data)
+		if overlayErr != nil {
+			return nil, overlayErr
+		}
 		var raw IDEConfig
 		if err := json.Unmarshal(data, &raw); err == nil {
 			ide.McpServers = raw.McpServers
-			if raw.Configuration.MaxResponseTokens != 0 {
-				ide.Configuration.MaxResponseTokens = raw.Configuration.MaxResponseTokens
-			}
-			if raw.Configuration.SqueezeLevel != nil {
-				ide.Configuration.SqueezeLevel = raw.Configuration.SqueezeLevel
+			if overlayPresent {
+				ide.Configuration.MaxResponseTokens = overlayTokens
 			}
 			if len(raw.Configuration.SqueezeBypass) > 0 {
 				ide.Configuration.SqueezeBypass = append([]string{}, raw.Configuration.SqueezeBypass...)
@@ -1143,8 +1114,6 @@ func LoadFromViper(v *viper.Viper) (*Config, error) {
 	cfg := &Config{
 		ManagedServers:        managed,
 		ideConfig:             &ide,
-		MaxResponseTokens:     ide.Configuration.MaxResponseTokens,
-		SqueezeLevelState:     ide.Configuration.SqueezeLevel,
 		ScoreThreshold:        ide.Configuration.ScoreThreshold,
 		StrictGates:           ide.Configuration.StrictGates,
 		VectorMinCosine:       ide.Configuration.VectorMinCosine,
@@ -1281,28 +1250,8 @@ func LoadFromViper(v *viper.Viper) (*Config, error) {
 		cfg.ScoreThreshold = 0.3
 	}
 
-	// Preset Override System
-	if ide.Configuration.SqueezeLevel != nil {
-		switch *ide.Configuration.SqueezeLevel {
-		case 1:
-			cfg.MaxResponseTokens = 600
-		case 2:
-			cfg.MaxResponseTokens = 1000
-		case 3:
-			cfg.MaxResponseTokens = 1400
-		case 4:
-			cfg.MaxResponseTokens = 1800
-		case 5:
-			cfg.MaxResponseTokens = 2400
-		case 0:
-			cfg.NoOptimize = true
-			cfg.MaxResponseTokens = 0
-		default:
-			cfg.MaxResponseTokens = 1400
-		}
-	} else {
-		// If explicitly omitted, respect viper default level 3 (which was set in SetDefault) or default to 800
-		cfg.MaxResponseTokens = 800
+	if err := applyResolvedMaxResponseTokens(cfg, ide.Configuration.MaxResponseTokens); err != nil {
+		return nil, err
 	}
 
 	return cfg, nil

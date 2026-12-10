@@ -281,12 +281,8 @@ func (h *OrchestratorHandler) UpdateConfig(ctx context.Context, req *mcp.CallToo
 		runtimePatch.MCPLogLevel = config.Set(h.Config.MCPLogLevel)
 	case "logFormat":
 		runtimePatch.LogFormat = config.Set(h.Config.LogFormat)
-	case "squeezeLevel":
-		if h.Config.SqueezeLevelState != nil {
-			runtimePatch.SqueezeLevel = config.Set(*h.Config.SqueezeLevelState)
-		} else {
-			runtimePatch.SqueezeLevel = config.Remove[int]()
-		}
+	case "maxResponseTokens":
+		runtimePatch.MaxResponseTokens = config.Set(h.Config.MaxResponseTokens)
 	case "scoreThreshold":
 		runtimePatch.ScoreThreshold = config.Set(h.Config.ScoreThreshold)
 	case "confidenceGap":

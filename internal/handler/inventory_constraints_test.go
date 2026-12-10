@@ -100,7 +100,7 @@ func TestInventoryConstraints(t *testing.T) {
 			got = append(got, s)
 		}
 		want := []string{
-			"logLevel", "mcpLogLevel", "squeezeLevel", "logFormat", "scoreThreshold",
+			"logLevel", "mcpLogLevel", "maxResponseTokens", "logFormat", "scoreThreshold",
 			"confidenceGap", "vector_enabled", "validateProxyCalls", "pinnedServers",
 			"trustServers", "squeezeBypass", "ringBufferTargets", "tokenSpendThresh", "lruLimit",
 		}
@@ -119,7 +119,7 @@ func TestInventoryConstraints(t *testing.T) {
 	t.Run("update_config.value per-key rules", func(t *testing.T) {
 		p := constraintProp(t, constraintToolSchema(t, "update_config"), "value")
 		d, _ := p["description"].(string)
-		for _, want := range []string{"squeezeLevel", "0-5", "scoreThreshold", "confidenceGap", "0.0-1.0", "logFormat", "json", "text", "tokenSpendThresh", "lruLimit"} {
+		for _, want := range []string{"maxResponseTokens", "6000", "scoreThreshold", "confidenceGap", "0.0-1.0", "logFormat", "json", "text", "tokenSpendThresh", "lruLimit"} {
 			if !strings.Contains(d, want) {
 				t.Errorf("value description missing per-key rule %q; got: %s", want, d)
 			}

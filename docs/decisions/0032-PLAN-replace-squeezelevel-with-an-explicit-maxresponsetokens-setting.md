@@ -1,5 +1,5 @@
 ---
-status: proposed
+status: in-progress
 date: 2026-12-05
 associated-madr: "0032-MADR-replace-squeezelevel-with-an-explicit-maxresponsetokens-setting.md"
 ---
@@ -128,4 +128,46 @@ reads `maxResponseTokens` as a plain integer, so a saved `0` would fall back to
 
 ## Execution Record
 
-Not started.
+### 2026-12-09 — Phase 1
+
+Owner approved execution of this PLAN in the same turn. Phase 2 and Phase 3
+were not started. No 0033 file was edited. `Config.MaxResponseTokens` stays
+the resolved `int` so `internal/handler/proxy_service.go` did not need a
+change. The optional setting is `ConfigurationBlock.MaxResponseTokens *int`.
+
+Re-grounded at HEAD `8f9d476`. The zero-to-1000 fallback is
+`transformToHybrid` in `internal/handler/proxy_handlers.go` (the citation
+`proxy_handlers.go:435-438` has drifted). The absent-key measurement on that
+HEAD was 800.
+
+Scratch red, before any production edit, was:
+
+```text
+go test -count=1 -timeout=180s -run '^(TestUpdateConfigRejectsSqueezeLevel|TestMaxResponseTokensDefault|TestAbsentDiffersFromZero|TestMaxResponseTokensBootEqualsRuntime|TestMaxResponseTokensSaved|TestMaxResponseTokensInvalid|TestOptimisationOffSameAtBootAndRuntime|TestMaxResponseTokensAboveCapRejected|TestTemplateDescribesMaxResponseTokens|TestUpdateConfigSchemaHasNoSqueezeLevel|TestUpdateConfigMaxResponseTokens|TestOptimisationOffBypassesEveryResponse|TestMaxResponseTokensBootBudgetReachesHybrid)$' ./internal/config ./internal/handler
+```
+
+Exit 1. Absent viper and JSON overlay both resolved to 800.
+`squeezeLevel` was still an accepted key and an enum entry. Runtime rejected
+`maxResponseTokens` as unsupported. Boot accepted -1, 2.5 and 6001. A token
+limit of 0 still inlined `json:data`.
+
+Final package tests on the fixed tree: `go test -count=1 -timeout=180s
+./internal/config ./internal/handler` exited 0 (config 2.085s, handler
+12.295s). `golangci-lint run -c .golangci.yml ./internal/config
+./internal/handler ./internal/client` reported 0 issues.
+
+Plants ran only on a scratch copy, restoring each file after the case:
+
+| Row | Deliberate defect and observed catch |
+| :--- | :--- |
+| T2 | Put `squeezeLevel` back in the enum; `TestUpdateConfigSchemaHasNoSqueezeLevel` failed |
+| T4 | Absent key resolved to 1400; both default subtests failed |
+| T5 | Runtime update did not store the budget; boot 1234, runtime 0 |
+| T6 | Negative clamped to 0 and non-integers accepted; invalid cases failed |
+| T7 | Explicit 0 read as absent; `TestAbsentDiffersFromZero` failed. Restoring the 1000 fallback inlined `json:data`. Removing the response-stage bypass left the call minified |
+| T8 | 6001 accepted at boot and runtime |
+| T9 | `update_config` case omitted; `TestUpdateConfigMaxResponseTokens` failed |
+| T10 | Concurrency sentence restored; `TestTemplateDescribesMaxResponseTokens` failed |
+
+Phase 2 (unknown keys, `self_check`) and Phase 3 (full suite and repo gates)
+are not claimed here. This PLAN stays `in-progress`.

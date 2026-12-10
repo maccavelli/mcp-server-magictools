@@ -268,7 +268,7 @@ var InternalToolsInventoryJSON = []byte(`
           "enum": [
             "logLevel",
             "mcpLogLevel",
-            "squeezeLevel",
+            "maxResponseTokens",
             "logFormat",
             "scoreThreshold",
             "confidenceGap",
@@ -284,7 +284,9 @@ var InternalToolsInventoryJSON = []byte(`
         },
         "value": {
           "type": "string",
-          "description": "String payload value to write to configuration. Per-key rules: squeezeLevel integer 0-5; scoreThreshold and confidenceGap float 0.0-1.0; logFormat json or text; tokenSpendThresh integer >= 0; lruLimit integer >= 1; boolean keys (vector_enabled, validateProxyCalls, squeezeBypass) accept true/1/yes/on or false/0/no/off; logLevel and mcpLogLevel accept ERROR, WARN, INFO, DEBUG, TRACE; pinnedServers, trustServers and ringBufferTargets take space-separated names."
+          "minimum": 0,
+          "maximum": 6000,
+          "description": "String payload value to write to configuration. Per-key rules: maxResponseTokens integer 0-6000 (the default is 5000 tokens; 0 means optimisation off; inline json:data budget; 6000-token cap; an unknown key is warned; tools that declare a format enum are exempt); scoreThreshold and confidenceGap float 0.0-1.0; logFormat json or text; tokenSpendThresh integer >= 0; lruLimit integer >= 1; boolean keys (vector_enabled, validateProxyCalls, squeezeBypass) accept true/1/yes/on or false/0/no/off; logLevel and mcpLogLevel accept ERROR, WARN, INFO, DEBUG, TRACE; pinnedServers, trustServers and ringBufferTargets take space-separated names."
         }
       },
       "required": [

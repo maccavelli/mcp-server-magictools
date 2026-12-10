@@ -200,15 +200,12 @@ func TestUpdateConfigValue(t *testing.T) {
 		t.Errorf("expected DEBUG, got %s", cfg.LogLevel)
 	}
 
-	_, err = cfg.UpdateConfigValue("squeezeLevel", "4")
+	_, err = cfg.UpdateConfigValue("maxResponseTokens", "1800")
 	if err != nil {
 		t.Errorf("expected no error, got %v", err)
 	}
-	if cfg.SqueezeLevelState == nil || *cfg.SqueezeLevelState != 4 {
-		t.Errorf("expected 4, got %v", cfg.SqueezeLevelState)
-	}
 	if cfg.MaxResponseTokens != 1800 {
-		t.Errorf("expected 1800 based on level 4, got %v", cfg.MaxResponseTokens)
+		t.Errorf("expected 1800, got %v", cfg.MaxResponseTokens)
 	}
 
 	_, err = cfg.UpdateConfigValue("scoreThreshold", "0.5")
@@ -279,11 +276,10 @@ func TestSaveConfiguration(t *testing.T) {
 	// Create an initial empty config
 	os.WriteFile(path, []byte(""), 0644)
 
-	val := 2
 	cfg := &Config{
 		ConfigPath:         path,
 		LogLevel:           "WARN",
-		SqueezeLevelState:  &val,
+		MaxResponseTokens:  2,
 		ValidateProxyCalls: true,
 		Intelligence: IntelligenceEngine{
 			Provider:       "test_prov",

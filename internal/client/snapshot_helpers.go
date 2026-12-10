@@ -131,13 +131,8 @@ func attachConfigSnapshot(snapshot map[string]any, m *WarmRegistry, managedServe
 	if m.Config == nil {
 		return
 	}
-	squeezeLevel := 0
-	if m.Config.SqueezeLevelState != nil {
-		squeezeLevel = *m.Config.SqueezeLevelState
-	}
 	snapshot["config"] = map[string]any{
 		"score_threshold":       m.Config.ScoreThreshold,
-		"squeeze_level":         squeezeLevel,
 		"max_response_tokens":   m.Config.MaxResponseTokens,
 		"log_level":             m.Config.GetLogLevel(),
 		"mcp_log_level":         m.Config.GetMCPLogLevel(),

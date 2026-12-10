@@ -197,10 +197,10 @@ func (w *Watcher) handleChange() {
 	w.liveConfig.mu.Lock()
 	oldMCPLogLevel := w.liveConfig.MCPLogLevel
 	w.liveConfig.MaxResponseTokens = cfg.MaxResponseTokens
+	w.liveConfig.NoOptimize = cfg.NoOptimize
 	w.liveConfig.LogLevel = cfg.LogLevel
 	w.liveConfig.MCPLogLevel = cfg.MCPLogLevel
 	w.liveConfig.LogFormat = cfg.LogFormat
-	w.liveConfig.SqueezeLevelState = cfg.SqueezeLevelState
 	w.liveConfig.ScoreThreshold = cfg.ScoreThreshold
 	w.liveConfig.StrictGates = cfg.StrictGates
 	w.liveConfig.VectorMinCosine = cfg.VectorMinCosine

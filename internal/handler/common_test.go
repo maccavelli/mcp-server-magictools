@@ -30,6 +30,7 @@ func newTestHandler(t *testing.T) (*OrchestratorHandler, *db.Store, *client.Warm
 		ManagedServers: []config.ServerConfig{
 			{Name: "test-server", Command: "true"},
 		},
+		MaxResponseTokens:    1000,
 		SynthesisBiasVector:  0.4,
 		SynthesisBiasSynergy: 0.3,
 		SynthesisBiasRole:    0.3,
