@@ -368,8 +368,8 @@ func (p *Pool) Metrics() PoolMetrics {
 	}
 }
 
-// Reload atomically swaps providers from updated config.
-// Implements hot-reload support via config.ChangeHandler.
+// Reload swaps providers from a config value. The running service does not
+// call it. Fast and thinking stay as they were at process start until restart.
 func (p *Pool) Reload(cfg *config.Config) {
 	ie := cfg.Intelligence
 

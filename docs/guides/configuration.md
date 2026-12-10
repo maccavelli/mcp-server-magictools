@@ -157,10 +157,18 @@ are reconciled at runtime.
 
 Important exceptions and side effects:
 
-- `logFormat` requires an orchestrator restart.
+- The in-memory `logFormat` value updates on reload. Rebuilding the slog
+  handler still needs an orchestrator restart.
 - Changing `mcpLogLevel` restarts the managed fleet.
-- Provider/model/vector changes can require rebuilding or rehydrating the
-  vector graph.
+- Fast and thinking provider settings stay as they were at process start
+  until the process is restarted.
+- The shared LLM backplane listener, port, and limiters stay as they were
+  at process start until the process is restarted.
+- The vector engine (embedding provider, model, URL, dimensions, and
+  `vector_enabled`) stays as it was at process start until the process is
+  restarted. `vectorMinCosine` is a search gate and does apply at runtime.
+- `update_config` accepts `vector_enabled` but does not rebuild the running
+  engine. That key's result says restart required.
 - `update_config` exposes only the keys declared in its MCP schema, even though
   the internal updater accepts a few additional names.
 

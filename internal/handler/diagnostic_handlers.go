@@ -319,6 +319,12 @@ func (h *OrchestratorHandler) UpdateConfig(ctx context.Context, req *mcp.CallToo
 	}
 
 	msg := fmt.Sprintf("Configuration updated: %s changed from '%s' to '%s'. Change persisted to config.yaml and applied at runtime.", input.Key, oldValue, input.Value)
+	if input.Key == "vector_enabled" {
+		// The key is accepted in memory. The running embedder is the one built
+		// at process start, and this handler does not write the embedding patch,
+		// so the sentence must not say the engine applied the value.
+		msg = fmt.Sprintf("Configuration updated: %s changed from '%s' to '%s'. Restart required before the vector engine uses it.", input.Key, oldValue, input.Value)
+	}
 	if input.Key == "logFormat" {
 		msg += "\n\n[!] NOTE: logFormat requires an orchestrator process restart (`mcp_magictools_reload_servers magictools`) to rebuild the root slog handler tree."
 	}

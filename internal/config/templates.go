@@ -43,11 +43,19 @@ const defaultConfigTemplate = `configuration:
   # This file controls the core limits, logging, search weights, AI providers,
   # and shared LLM backplane settings for the magictools MCP orchestrator.
   #
-  # Hot-reload: This file is monitored via fsnotify. Changes are applied at
-  # runtime without restarting the orchestrator (except logFormat which
-  # requires a restart). Comments are preserved — Viper never writes to this
-  # file; only the update_config tool and configure wizard modify it via the
-  # native YAML library.
+  # Hot-reload: fsnotify watches this file. These fields apply at runtime:
+  # logLevel, mcpLogLevel (the managed fleet is recycled), scoreThreshold,
+  # strictGates, vectorMinCosine, bm25MinNormalized, disableSearchFallback,
+  # the synthesis biases, scoreFusionAlpha, the fusion weights, and
+  # confidenceGap. logFormat is stored on reload; rebuilding the slog handler
+  # still needs a process restart.
+  # Fast and thinking providers, the shared LLM backplane (listener, port,
+  # and limiters), and the vector engine (embedding provider, model, URL,
+  # dimensions, and vector_enabled) stay as they were when the process
+  # started until that process is restarted.
+  # Comments are preserved — Viper never writes to this file; only the
+  # update_config tool and configure wizard modify it via the native YAML
+  # library.
   #
   # Line endings: This file MUST use Unix-style (LF) line endings on all
   # platforms (Windows, macOS, Linux).

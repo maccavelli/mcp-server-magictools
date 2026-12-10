@@ -1389,3 +1389,88 @@ Docs. Searched `README.md`, `docs/guides/`, `docs/architecture.md`, and `interna
 
 * `make check-records` exit 0.
 * `make markdownlint` exit 0.
+
+### WP7, pass 1 (2026-12-10)
+
+HEAD `eecf800`. Cited lines re-read before the edit. `handleChange` (`internal/config/watcher.go:190`) copies the live fields onto `liveConfig` and then calls `OnConfigReloaded` (`internal/handler/handlers.go:147`) and, when both MCP log levels are set and differ, `OnMCPLogLevelChanged` (`handlers.go:180`). `syncSearchGates` (`handlers.go:111`) writes `Store.SearchGates` and `Store.Fusion` from `h.Config`. `NewPool` (`internal/llm/pool.go:95`) builds the pool and its limiter at boot. `Pool.Reload` (`pool.go:373`) is still called only from `internal/llm/pool_test.go:307`. `InitGlobalEngine` (`internal/vector/store.go:91`) is `sync.Once` into `vectorBootEngine` (`internal/vector/init_helpers.go:142`). `NewEmbedderFromConfig` (`internal/vector/client.go:29`) builds an embedder. `startHTTPMode` (`cmd/mcp-server-magictools/main.go:520`) binds the backplane listener from `Intelligence.LLMPort` (`main.go:573`) at boot. No built binary of this module was run. Tasks 1, 2, 3, and 7 from the 2026-07-31 list stay unscheduled: no decided row covers structural validation, provider-construction validation, discovery status, or show-current output.
+
+Product change. `handleChange` no longer assigns `liveConfig.Intelligence`. It keeps the booted value and calls `noteRestartRequired` (`internal/config/restart_notice.go:8`) with the booted engine and the engine just loaded. That logs a separate warning when the generative fields differ, when the backplane fields differ (enabled, port, limiters), and when the vector-engine fields differ (embedding provider, model, URL, dimensions, `vector_enabled`). The three warnings say restart required. L1-L17 stay the assignments at `watcher.go:201-224`. `Pool.Reload` is unchanged and still has no production caller; its comment says the running service does not call it. `update_config` for `vector_enabled` (`internal/handler/diagnostic_handlers.go:322`) now says restart required before the vector engine uses the value. The in-memory `VectorEnabled` write stays. The embedding patch is still not written for that key; that persistence gap was already there and is outside this pass. No existing test asserted that Intelligence hot-reloads, and no assertion was weakened.
+
+Runtime readers of `Config.Intelligence` keep the booted value, which is the L18-L20 outcome. The hydrator reads provider, model, key, retry, and timeout on a call. Client snapshots and the sync-save helper read provider, model, and whether a fast tier is configured. `startHTTPMode` reads the port when it binds, and does not rebind on reload. The vector engine reads embedding fields only inside `vectorBootEngine`. `NewPool` reads them at boot. `UpdateConfigValue` still sets `VectorEnabled` in memory for that one key and does not rebuild the embedder. L1-L17 are sibling fields of `Config`, not fields of `IntelligenceEngine`, and the watcher still copies them.
+
+Tests, all in `internal/handler/live_activation_test.go`, build tag `magictoolstestseam`. Each drives `ReadInConfig` and `Watcher.Reload` on a temp YAML config. The L2 recorder stores `OnMCPLogLevelChanged` and does not call the fleet recycle. L18-L20 do not bind a listener.
+
+* L1 `TestLive_logLevel` (`:145`). After reload, `h.LogLevel` is DEBUG (`:149`).
+* L2 `TestLive_mcpLogLevel` (`:154`). One `OnMCPLogLevelChanged` INFO to WARN (`:158`) and `GetMCPLogLevel` is WARN.
+* L3 `TestLive_logFormat` (`:166`). `GetLogFormat` is json (`:170`).
+* L4 `TestLive_scoreThreshold` (`:175`). `ScoreThreshold` is 0.5 (`:179`).
+* L5 `TestLive_strictGates` (`:184`). `Store.SearchGates.StrictGates` (`:188`).
+* L6 `TestLive_vectorMinCosine` (`:193`). `Store.SearchGates.VectorMinCosine` is 0.875 (`:197`).
+* L7 `TestLive_bm25MinNormalized` (`:202`). `Store.SearchGates.BM25MinNormalized` is 0.5 (`:206`).
+* L8 `TestLive_disableSearchFallback` (`:211`). `Store.SearchGates.DisableSearchFallback` (`:215`).
+* L9 `TestLive_synthesisBiasVector` (`:220`). `SynthesisBiasVector` is 0.25 (`:228`). The three biases in the file sum to 1.
+* L10 `TestLive_synthesisBiasSynergy` (`:233`). `SynthesisBiasSynergy` is 0.5 (`:241`).
+* L11 `TestLive_synthesisBiasRole` (`:246`). `SynthesisBiasRole` is 0.5 (`:254`).
+* L12 `TestLive_scoreFusionAlpha` (`:259`). `ScoreFusionAlpha` is 0.25 (`:263`).
+* L13 `TestLive_corroborationBonus` (`:268`). `Store.Fusion.CorroborationBonus` is 0.5 (`:272`).
+* L14 `TestLive_reliabilityBoost` (`:277`). `Store.Fusion.ReliabilityBoostWeight` is 0.5 (`:281`).
+* L15 `TestLive_usageBoost` (`:286`). `Store.Fusion.UsageBoostWeight` is 0.5 (`:290`).
+* L16 `TestLive_nativeBoost` (`:295`). `Store.Fusion.NativeBoost` is 0.5 (`:299`).
+* L17 `TestLive_confidenceGap` (`:304`). `ConfidenceGap` is 0.5 (`:308`).
+* L18 `TestIntelligenceRestartRequired` (`:313`). Fast and thinking models on `cfg.Intelligence` and on `pool.Metrics` stay `llama3.2` (`:321`, `:324`, `:328`). The reload log contains the intelligence restart warning (`:330`).
+* L19 `TestBackplaneRestartRequired` (`:333`). Enabled, port 48081, and max rpm 30 stay (`:343`). The pool limiter stays `rate.Limit(0.5)` (`:346`). The log does not say the backplane applied live (`:349`) and contains the backplane restart warning (`:351`). No socket is bound.
+* L20 `TestVectorEngineRestartRequired` (`:354`). Embedding provider, model, URL, dimensions, and `vector_enabled` stay at the booted ollama engine (`:375`). `vector.GetEngine` stays the sentinel (`:379`). The reload log does not contain embedder-construction lines (`:382`) and contains the vector-engine restart warning (`:384`).
+
+Red, scratch clone of this HEAD, product files unchanged, test file only. `go test -count=1 -timeout 60s -tags magictoolstestseam -run '^(TestLive_|TestIntelligenceRestartRequired|TestBackplaneRestartRequired|TestVectorEngineRestartRequired)$' ./internal/handler` exit 1. L1-L17 were not in the failure list. A separate run of the seventeen `TestLive_*` names on that clone exited 0 (`ok` for `./internal/handler`, 0.500s).
+
+* L18. `live_activation_test.go:321` running fast model `llama3.2-next`, want `llama3.2`. `:324` the same for the thinking model. `:330` reload log missing the intelligence restart warning. The pool-model line (`:328`) did not fail: `Pool.Reload` was already uncalled.
+* L19. `:343` running backplane enabled false, port 9091, max rpm 120. `:351` reload log missing the backplane restart warning. The limiter line did not fail.
+* L20. `:375` running vector engine was the reloaded openai values. `:384` reload log missing the vector-engine restart warning. The engine-pointer line did not fail.
+
+After the product change, the same twenty-test command on this tree exited 0 (`ok` for `./internal/handler`, 0.774s).
+
+Plants ran only in a scratch clone that had these pass-1 files, one row at a time, then the clone was restored and discarded. This tree was not planted. Each plant ran `go test -count=1 -timeout 60s -tags magictoolstestseam -run ^Name$ ./internal/handler`. Every plant exited 1. None hit the timeout.
+
+* L1 dropped the `LogLevel` assignment. `:149` running log level INFO, want DEBUG.
+* L2 dropped the `OnMCPLogLevelChanged` call. `:158` calls=0.
+* L3 dropped the `LogFormat` assignment. `:170` format `text`, want json.
+* L4 dropped the `ScoreThreshold` assignment. `:179` 0.25, want 0.5.
+* L5 dropped the `StrictGates` assignment. `:188` false, want true.
+* L6 dropped the `VectorMinCosine` assignment. `:197` 0.75, want 0.875.
+* L7 dropped the `BM25MinNormalized` assignment. `:206` 0.25, want 0.5.
+* L8 dropped the `DisableSearchFallback` assignment. `:215` false, want true.
+* L9 dropped the `SynthesisBiasVector` assignment. `:228` 0.5, want 0.25.
+* L10 dropped the `SynthesisBiasSynergy` assignment. `:241` 0.25, want 0.5.
+* L11 dropped the `SynthesisBiasRole` assignment. `:254` 0.25, want 0.5.
+* L12 dropped the `ScoreFusionAlpha` assignment. `:263` 0.5, want 0.25.
+* L13 dropped the `CorroborationBonus` assignment. `:272` 0.25, want 0.5.
+* L14 dropped the `ReliabilityBoost` assignment. `:281` 0.25, want 0.5.
+* L15 dropped the `UsageBoost` assignment. `:290` 0.25, want 0.5.
+* L16 dropped the `NativeBoost` assignment. `:299` 0.25, want 0.5.
+* L17 dropped the `ConfidenceGap` assignment. `:308` 0.25, want 0.5.
+* L18 restored `liveConfig.Intelligence = cfg.Intelligence` and called `Pool.Reload` from `OnConfigReloaded`. `:321` and `:324` models `llama3.2-next`. `:328` pool models `llama3.2-next` / `llama3.2-next`. `:330` missing the intelligence restart warning.
+* L19 changed the backplane warning to say applied live. `:349` backplane reported as applied live. `:351` missing the backplane restart warning.
+* L20 rebuilt the global engine from `NewEmbedderFromConfig` inside `OnConfigReloaded`. `:379` vector engine pointer changed. `:382` vector engine was rebuilt on reload.
+
+Session-host package tests, after the change, each `go test -count=1 -timeout 180s -tags magictoolstestseam`, no race:
+
+* `./internal/config` exit 0. `ok`, 1.691s.
+* `./internal/handler` exit 0. `ok`, 10.905s.
+* `./internal/llm` exit 0. `ok`, 0.607s.
+* `./cmd/mcp-server-magictools` exit 0. `ok`, 1.285s. This pass did not change that package.
+
+`gofmt -l` on `live_activation_test.go`, `watcher.go`, `restart_notice.go`, `templates.go`, `pool.go`, and `diagnostic_handlers.go` printed nothing, exit 0. `golangci-lint run -c .golangci.yml ./internal/config/... ./internal/handler/... ./internal/llm/...` exit 0, 0 issues.
+
+`run-on-host --need linux --race --max-wait 1800 -- go test -count=1 -race -tags magictoolstestseam ./internal/config ./internal/handler ./internal/llm` exit 1. linux/amd64. WSL was not selected. `./internal/config` and `./internal/llm` printed `ok`. `./internal/handler` failed. The failures are data races in `PostProcessResponse` (`internal/handler/proxy_service.go:435`) and `applyMinificationStage` (`internal/handler/proxy_postprocess_helpers.go:127`) against `FlushProxyCall` (`internal/db/historical.go:117`), reported by `TestCallProxyBypassReachesPostProcess`, `TestAlignInlineBypassReachesPostProcess`, `TestInnerArgumentDoesNotBypass`, `TestNamespacedPathSameRules`, `TestAcceptanceDuckDuckGoShapedPayload`, `TestRawCacheReappliesPolicy`, and `TestPresentationWinsRingBuffer`. None of those tests, and none of those files, are in this pass. The twenty WP7 tests are not in the failure list, so they passed under `-race`. The races are pre-existing. Fixing them is outside L1-L20 and was not done.
+
+Docs. Searched `README.md`, `docs/guides/`, `docs/architecture.md`, `internal/config/templates.go`, and the `update_config` success text for hot-reload and applied-at-runtime claims about fast/thinking, the backplane, and the vector engine.
+
+* `README.md`. No such sentence. Not edited.
+* `docs/architecture.md`. No such sentence. Not edited.
+* `docs/guides/repository-assessment.md`. Says the config package hot-reloads three YAML documents. It does not name L18-L20. Not edited.
+* `docs/guides/configuration.md`. The reload exceptions now say fast/thinking, the backplane listener, port, and limiters, and the vector engine including `vector_enabled` stay as booted until process restart, and that `update_config` for `vector_enabled` says restart required. `vectorMinCosine` stays a runtime search gate. `logFormat` stays an in-memory update whose slog handler still needs a process restart.
+* `internal/config/templates.go`. The header comment lists the same split.
+* `update_config`. The generic success sentence still says applied at runtime. The `vector_enabled` key replaces that sentence with restart required.
+
+* `make check-records` exit 0.
+* `make markdownlint` exit 0.

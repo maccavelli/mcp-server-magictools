@@ -222,8 +222,14 @@ func (w *Watcher) handleChange() {
 	w.liveConfig.UsageBoost = cfg.UsageBoost
 	w.liveConfig.NativeBoost = cfg.NativeBoost
 	w.liveConfig.ConfidenceGap = cfg.ConfidenceGap
-	w.liveConfig.Intelligence = cfg.Intelligence
+	// Intelligence, the backplane, and the vector engine stay as they were
+	// when the process started. Copying the struct here would make the
+	// running service follow a file it cannot apply (L18-L20).
+	runningIntel := w.liveConfig.Intelligence
+	desiredIntel := cfg.Intelligence
 	w.liveConfig.mu.Unlock()
+
+	noteRestartRequired(runningIntel, desiredIntel)
 
 	if cfg.StrictGates && cfg.DisableSearchFallback && cfg.ScoreThreshold >= 0.5 {
 		slog.Warn("search config may block natural-language align_tools queries",
