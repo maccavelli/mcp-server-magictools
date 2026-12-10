@@ -42,6 +42,10 @@ var applyStagedPatch = func(ctx context.Context, paths config.Paths, patch confi
 	return config.NewStore(paths).Apply(ctx, patch)
 }
 
+// configureLLM runs the canonical SDK wizard for one generative tier. Tests
+// replace it so a session can commit a wizard.Result without a live listing.
+var configureLLM = wizard.ConfigureLLM
+
 func promptIndex(title string, options []string) (int, error) {
 	choices := make([]wizard.Choice, len(options))
 	for i, opt := range options {
@@ -650,7 +654,7 @@ func configureTier(ctx context.Context, tier provider.Tier, existing wizard.Resu
 	if tier == provider.TierThinking {
 		profile = catalog.ProfileCapable
 	}
-	return wizard.ConfigureLLM(ctx, ptermPrompter{}, wizard.Options{
+	return configureLLM(ctx, ptermPrompter{}, wizard.Options{
 		Registry:      provider.Registry(),
 		Providers:     ids,
 		Existing:      existing,

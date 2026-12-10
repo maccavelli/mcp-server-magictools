@@ -1258,3 +1258,48 @@ Docs. Searched `README.md` and `docs/guides/` for a configure menu interrupt or 
 
 * `make check-records` exit 0.
 * `make markdownlint` exit 0.
+
+### WP5, pass 1 (2026-12-10)
+
+HEAD `8f52463`. Cited lines re-read before the edit. The plan's K3 cite `cmd/mcp-server-magictools/config.go:212-215` and K4 cite `:216-219` are the fast-tier assignments that run before the kind switch. The kind switch is `patchFastCredential` (`config.go:265-278`): oauth removes `api_key` and `vendor_auth_path` and sets `auth_kind` (`:267-270`); vendor-cli stores `vendor_auth_path` and removes `api_key` (`:271-274`); a literal removes `auth_kind` and `vendor_auth_path` and leaves the key set at `:217`. Thinking does the same in `configureThinkingTier` (`config.go:345-365`). Embedding (`configureEmbeddingEngine`, `config.go:373`) has no auth kind and no vendor path. It stores one `embedding_api_key` (`:493` and `:502`). `promptTierAPIKey` (`config.go:688-706`) still returns the resolved `os.Getenv` value when the user keeps it. That gap stays with 0002. No built binary of this module was run.
+
+Tiers that offer each kind. Fast and thinking offer a literal key for every generative provider. They offer oauth for OpenAI, Grok, and Kilo's device sign-in, and vendor-cli for OpenAI and Grok. Embedding offers a literal key only, through `pterm.DefaultInteractiveSelect` and `promptTierAPIKey`, not through `wizard.Result`. The four tests drive fast and thinking. Embedding's menu is not the scripted prompter, and driving it would change that menu.
+
+Product change is the `configureLLM` seam (`config.go:45-47`). `configureTier` calls it (`config.go:657`) with the same `ptermPrompter` and the same options, including `Discover: true`. Production still runs `wizard.ConfigureLLM`. The credential branches were not edited. The menu prompter does not reach the SDK wizard, and a fake key is refused by the live listing, so the tests replace `configureLLM` and let Save and Exit write the result through `store.Apply`.
+
+Tests added in `configure_credential_session_test.go`. Each one scripts Fast, then Thinking (confirm yes), then Save and Exit, and reads `config.yaml`.
+
+* `TestLiteralCredentialPersistsKey` (`:128`). K2. Fast Gemini and thinking Claude replace the stale keys with `literal-fast-k2` and `literal-think-k2` (`:135-136`) and remove `auth_kind` and both vendor paths (`:137-140`).
+* `TestOAuthPersistsNoSecret` (`:146`). K3. Fast OpenAI and thinking Grok write `auth_kind: oauth` and `thinking_auth_kind: oauth` (`:153-154`) and remove both keys and both vendor paths (`:155-158`). A sentinel on `APIKey` and `VendorAuthPath` must not appear (`:152`).
+* `TestVendorCLIPersistsPathOnly` (`:164`). K4. Fast OpenAI and thinking Grok write the two paths and `vendor_cli` (`:173-177`) and remove both keys (`:178-179`). A sentinel standing in for file contents must not appear (`:172`).
+* `TestCredentialClearSwitchRemovesOtherKind` (`:185`). K5. Fast switches from a literal key plus a vendor path to oauth, which removes both (`:196-203`). Thinking switches from those fields to a literal key (`:204-206`). One save writes both. The oauth sentinel must not appear (`:196`).
+
+Red, scratch clone of this HEAD, product code unchanged. `go test -count=1 -timeout 30s -tags magictoolstestseam -run 'TestLiteralCredentialPersistsKey|TestOAuthPersistsNoSecret|TestVendorCLIPersistsPathOnly|TestCredentialClearSwitchRemovesOtherKind' ./cmd/mcp-server-magictools` exit 1, build failed. `configure_credential_session_test.go:66:10: undefined: configureLLM`, and the same name at `:67` and `:68`. No assertion ran.
+
+The same command, after the seam and with the credential branches unchanged, exit 0. `ok` in 0.817s. The four rows were already implemented.
+
+Plants ran only in that scratch clone, one at a time, and the clone was discarded. This tree was not planted. Each plant ran `go test -count=1 -timeout 30s -tags magictoolstestseam -run <TestName> ./cmd/mcp-server-magictools`. None hit the timeout.
+
+* K2, fast. `patch.APIKey` was `Remove` instead of `Set`. Exit 1. Failure: `configure_credential_session_test.go:135: api_key = "" (present false), want "literal-fast-k2"`.
+* K2, thinking. `patch.ThinkingAPIKey` was `Remove` instead of `Set`. Exit 1. Failure: `configure_credential_session_test.go:136: thinking_api_key = "" (present false), want "literal-think-k2"`.
+* K3. The oauth branch of `patchFastCredential` no longer removed `api_key`, so the sentinel set earlier was written. Exit 1. Failure: `configure_credential_session_test.go:152: config.yaml contains SENTINEL-OAUTH-TOKEN-k3:`.
+* K4. The vendor-cli branch no longer removed `api_key`, so the sentinel standing in for file contents was written. Exit 1. Failure: `configure_credential_session_test.go:172: config.yaml contains SENTINEL-VENDOR-FILE-k4:`.
+* K5, fast. The oauth branch no longer removed `vendor_auth_path`. Exit 1. Failure: `configure_credential_session_test.go:199: config.yaml contains /tmp/stale-fast-vendor.json:`.
+* K5, thinking. The literal branch no longer removed `thinking_vendor_auth_path`. Exit 1. Failure: `configure_credential_session_test.go:200: config.yaml contains /tmp/stale-think-vendor.json:`.
+
+Session-host package test, after the seam:
+
+* `go test -count=1 -tags magictoolstestseam ./cmd/mcp-server-magictools` exit 0. `ok` for `./cmd/mcp-server-magictools`.
+* `gofmt -l` on `config.go` and `configure_credential_session_test.go` printed nothing, exit 0.
+* `golangci-lint run -c .golangci.yml ./cmd/mcp-server-magictools/...` exit 0, 0 issues.
+* `run-on-host --need linux --race --max-wait 1800 -- go test -count=1 -race -tags magictoolstestseam ./cmd/mcp-server-magictools` exit 0. `ok` for `./cmd/mcp-server-magictools`. linux/amd64. WSL was not selected.
+
+Docs. Searched `README.md` and `docs/guides/` for credential kinds, oauth, vendor-cli, and API keys. No product behavior changed, so nothing was edited.
+
+* `README.md`. No sentence about a credential kind. Not edited.
+* `docs/guides/configuration.md`. A literal key stays in YAML, oauth writes no token, and vendor-cli records the path. Still true. Not edited.
+* `docs/guides/operations-and-security.md` and `docs/guides/repository-assessment.md`. They say a wizard API key is plaintext in YAML. Still true for a literal key. Not edited.
+* `docs/guides/cli-reference.md` and `docs/guides/mcp-tools.md`. Their credential sentences are about log redaction and proxied tools, not configure persistence. Not edited.
+
+* `make check-records` exit 0.
+* `make markdownlint` exit 0.
