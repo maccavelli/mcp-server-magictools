@@ -1,5 +1,5 @@
 ---
-status: proposed
+status: accepted
 date: 2026-12-10
 decision-makers: repository owner (seven batches ruled 2026-12-10; remaining rows ruled 2026-12-10, owner batch; status proposed until accepted)
 consulted: "static trace of the repository at 2ee96e7: internal/telemetry, internal/db,

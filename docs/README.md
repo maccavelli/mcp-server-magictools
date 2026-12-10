@@ -15,9 +15,9 @@ This tree holds three kinds of document:
 
 | Number | Kind | Record | Status |
 | :--- | :--- | :--- | :--- |
-| 0001 | MADR | [0001-MADR-make-configure-updates-lossless.md](decisions/0001-MADR-make-configure-updates-lossless.md) | proposed |
+| 0001 | MADR | [0001-MADR-make-configure-updates-lossless.md](decisions/0001-MADR-make-configure-updates-lossless.md) | accepted |
 | 0001 | PLAN | [0001-PLAN-make-configure-updates-lossless.md](decisions/0001-PLAN-make-configure-updates-lossless.md) | proposed |
-| 0002 | MADR | [0002-MADR-make-configure-truthful-secret-safe-and-testable.md](decisions/0002-MADR-make-configure-truthful-secret-safe-and-testable.md) | proposed |
+| 0002 | MADR | [0002-MADR-make-configure-truthful-secret-safe-and-testable.md](decisions/0002-MADR-make-configure-truthful-secret-safe-and-testable.md) | accepted |
 | 0002 | PLAN | [0002-PLAN-make-configure-truthful-secret-safe-and-testable.md](decisions/0002-PLAN-make-configure-truthful-secret-safe-and-testable.md) | proposed |
 | 0003 | MADR | [0003-MADR-bound-the-orphan-reaper-process-walk.md](decisions/0003-MADR-bound-the-orphan-reaper-process-walk.md) | accepted |
 | 0003 | PLAN | [0003-PLAN-bound-the-orphan-reaper-process-walk.md](decisions/0003-PLAN-bound-the-orphan-reaper-process-walk.md) | implemented |
@@ -63,9 +63,10 @@ This tree holds three kinds of document:
 | 0022 | PLAN | [0022-PLAN-bubble-the-delegated-lifecycle-conformance-test.md](decisions/0022-PLAN-bubble-the-delegated-lifecycle-conformance-test.md) | implemented |
 | 0023 | MADR | [0023-MADR-adopt-encoding-json-v2-and-jsontext-withindent.md](decisions/0023-MADR-adopt-encoding-json-v2-and-jsontext-withindent.md) | accepted |
 | 0023 | PLAN | [0023-PLAN-adopt-encoding-json-v2-and-jsontext-withindent.md](decisions/0023-PLAN-adopt-encoding-json-v2-and-jsontext-withindent.md) | implemented |
-| 0024 | MADR | [0024-MADR-add-llm-setup-and-rename-thinking-keys-to-reasoning.md](decisions/0024-MADR-add-llm-setup-and-rename-thinking-keys-to-reasoning.md) | proposed |
+| 0024 | MADR | [0024-MADR-add-llm-setup-and-rename-thinking-keys-to-reasoning.md](decisions/0024-MADR-add-llm-setup-and-rename-thinking-keys-to-reasoning.md) | accepted |
 | 0024 | PLAN | [0024-PLAN-add-llm-setup-and-rename-thinking-keys-to-reasoning.md](decisions/0024-PLAN-add-llm-setup-and-rename-thinking-keys-to-reasoning.md) | proposed |
-| 0025 | MADR | [0025-MADR-make-observability-truthful-and-wire-or-retire-dead-metrics.md](decisions/0025-MADR-make-observability-truthful-and-wire-or-retire-dead-metrics.md) | proposed |
+| 0025 | MADR | [0025-MADR-make-observability-truthful-and-wire-or-retire-dead-metrics.md](decisions/0025-MADR-make-observability-truthful-and-wire-or-retire-dead-metrics.md) | accepted |
+| 0025 | PLAN | [0025-PLAN-make-observability-truthful-and-wire-or-retire-dead-metrics.md](decisions/0025-PLAN-make-observability-truthful-and-wire-or-retire-dead-metrics.md) | proposed |
 | 0026 | MADR | [0026-MADR-run-the-windows-service-as-the-logged-in-user.md](decisions/0026-MADR-run-the-windows-service-as-the-logged-in-user.md) | accepted |
 | 0026 | PLAN | [0026-PLAN-run-the-windows-service-as-the-logged-in-user.md](decisions/0026-PLAN-run-the-windows-service-as-the-logged-in-user.md) | implemented |
 | 0027 | MADR | [0027-MADR-make-the-installers-honour-the-canonical-release-contract.md](decisions/0027-MADR-make-the-installers-honour-the-canonical-release-contract.md) | accepted |
