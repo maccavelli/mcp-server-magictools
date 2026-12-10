@@ -596,6 +596,8 @@ Remaining:
 
 Exit criterion: no blocker, row R1 tested, plants caught. Follow the work-package rules.
 
+Deviation 2026-12-10 (owner), after WP6 pass 1. Pass 1 left an absent `max_rpm` key unlimited, because no default is registered for it (`internal/config/config.go:565-588`) and it reads as 0. Owner: "Keep 60/min: add a viper default of 60 for configuration.intelligence.max_rpm so only an explicit 0 is unlimited." Row R2, test `TestBackplaneAbsentRPMDefaults60`. Owner, on negative values: "Keep 60/min and record it as a row with a test." Row R3, test `TestBackplaneNegativeRPMDefaults60`. Pass 2 registers the default in `config.New` and adds both tests. Pass 2 exit criterion: no blocker, rows R2 and R3 tested, row R1 still green, plants caught.
+
 **Fast Tier tasks:**
 
 1. Offer Gemini, Claude, OpenAI, and `Clear Fast Tier`.
@@ -863,6 +865,8 @@ The 2026-07-31 inventory above is not this pin table. A test named there that is
 | CL8 | `TestConfigureNonInteractiveErrors` | WP1 |
 | X1 | `TestSaveConfigurationCorruptFileRefused` | WP2 |
 | R1 | `TestBackplaneZeroRPMUnlimited` | WP6 |
+| R2 | `TestBackplaneAbsentRPMDefaults60` | WP6 (pass 2) |
+| R3 | `TestBackplaneNegativeRPMDefaults60` | WP6 (pass 2) |
 | RB1 | `TestInitResetBackupsRollbackRefusesSymlink` | WP8 |
 
 ## Sequencing and Change Isolation
