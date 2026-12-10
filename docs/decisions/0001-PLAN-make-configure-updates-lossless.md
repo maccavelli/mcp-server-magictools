@@ -1578,3 +1578,7 @@ Checks, after this entry:
 * `go test -count=1 -tags magictoolstestseam ./internal/config ./internal/handler ./cmd/mcp-server-magictools` exit 0. `ok` for all three. No race run. This pass did not need one.
 * `make check-records` exit 0.
 * `make markdownlint` exit 0.
+
+### WP10 race command unblocked (2026-12-10)
+
+WP10's race command `go test -race -count=1 ./internal/config ./cmd/mcp-server-magictools ./internal/handler` passed in Phase 1 pass 2 of [0037-PLAN-retire-the-proxy-call-history-writer-and-gate-data-races-in-ci.md](0037-PLAN-retire-the-proxy-call-history-writer-and-gate-data-races-in-ci.md). Exit status 0, on linux/amd64, with and without `-tags magictoolstestseam`. The decision is [0037-MADR-retire-the-proxy-call-history-writer-and-gate-data-races-in-ci.md](0037-MADR-retire-the-proxy-call-history-writer-and-gate-data-races-in-ci.md). WP10's own gate is still WP10's to run. A green CI for that gate also depends on WP1a in this plan and on Phase 4 of [0032-PLAN-replace-squeezelevel-with-an-explicit-maxresponsetokens-setting.md](0032-PLAN-replace-squeezelevel-with-an-explicit-maxresponsetokens-setting.md).

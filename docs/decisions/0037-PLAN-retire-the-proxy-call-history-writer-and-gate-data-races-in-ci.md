@@ -1,5 +1,5 @@
 ---
-status: in-progress
+status: implemented
 date: 2026-12-10
 associated-madr: "0037-MADR-retire-the-proxy-call-history-writer-and-gate-data-races-in-ci.md"
 ---
@@ -322,3 +322,33 @@ G1 plant, on a fresh scratch clone of the green tree with Phase 1 product step 1
 `gofmt -l` on `cmd/mcp-server-magictools/ci_release_gate_test.go` printed nothing. `golangci-lint run -c .golangci.yml ./cmd/mcp-server-magictools/...` exited 0, and the same command with `--build-tags magictoolstestseam` exited 0. `go test -count=1 -tags magictoolstestseam ./cmd/mcp-server-magictools` on the session host, without `-race`, exited 0. `make check-records` exited 0. `make markdownlint` exited 0.
 
 G2: pending the coordinator's push.
+
+### Phase 2, G2 (2026-12-10)
+
+The result Phase 2 pass 1 left pending. The first push with the race job is `0e80014`. CI run: <https://github.com/maccavelli/mcp-server-magictools/actions/runs/48645614356>. Job "Go race detector (linux/amd64)" succeeded, from 20:56:17Z to 20:58:22Z (about 2 minutes). Row G2 holds: that job on the first push is green.
+
+The run's overall conclusion was failure. Both causes predate this plan and stay outside its scope. They are follow-ups, owned by the records named below. This pass does not fix either.
+
+* The Linux `go` job's go.mod tidiness step. `go mod tidy` moves `github.com/go-viper/mapstructure/v2 v2.4.0` from the indirect block to the direct block, because `internal/config/unknown_keys.go` imports it directly since `1bbd2bf` (0032 work). CI on `main` has been red since that commit. The last green run is `ce12823`. Owned by Phase 4 of [0032-PLAN-replace-squeezelevel-with-an-explicit-maxresponsetokens-setting.md](0032-PLAN-replace-squeezelevel-with-an-explicit-maxresponsetokens-setting.md), added 2026-12-10.
+* The Windows job failed `TestConfigureEACCESWritesNothing` (`cmd/mcp-server-magictools/init_test.go:333`). `chmod 0` does not deny reads on Windows, so the test does not get a permission error. The failure comes from 0001 WP1 (`e51e092`, row A3). Owned by WP1a of [0001-PLAN-make-configure-updates-lossless.md](0001-PLAN-make-configure-updates-lossless.md), added 2026-12-10.
+
+### Phase 3, pass 1 (2026-12-10)
+
+Stopped on the finished status word, before any edit. Step 2 named this plan's status `complete`. `scripts/check_records.py` does not accept that word. Its PLAN statuses are `proposed`, `accepted`, `in-progress`, `deferred`, `implemented`, `rejected`, `withdrawn`, and `superseded by …`, so `make check-records` would have failed. The deviation "the finished status word" records the resolution: the finished status is `implemented`. No file was written and no commit was made.
+
+### Phase 3, pass 2 (2026-12-10)
+
+Docs and records only. Started from HEAD `791acff`. No production code and no test. No built binary of this module was run.
+
+This plan's front matter is `implemented`. The MADR front matter stays `accepted`. The `docs/README.md` index cell for this PLAN changed from `in-progress` to `implemented`. The MADR index cell was already `accepted` and was left as it stood. The staged blob is the committed `docs/README.md` with that one cell changed, so the owner's uncommitted index rows stay out of the commit. The working tree has the same one-cell edit.
+
+WP10 of [0001-PLAN-make-configure-updates-lossless.md](0001-PLAN-make-configure-updates-lossless.md) now carries the dated entry that its race command passed in Phase 1 pass 2 of this plan.
+
+Follow-up, row X2. CI's plain test steps run without `-tags magictoolstestseam`. The race job runs those tagged tests on Linux. Running them on the native macOS and Windows CI jobs needs its own record.
+
+The two pre-existing CI failures on the first race-job push, and the records that own them, are the Phase 2, G2 entry above.
+
+Gates for this pass:
+
+* `make check-records` exit 0.
+* `make markdownlint` exit 0.
