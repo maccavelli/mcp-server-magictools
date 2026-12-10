@@ -387,12 +387,12 @@ Exit criterion: no blocker, rows A1, A2, A3, CL7, and CL8 tested, plants caught.
 Remaining:
 
 1. X1. Turn `TestSaveConfigurationCorruptFileRefused` from the WP0 red into a pass: `SaveConfiguration` returns a parse error naming the file and line and writes nothing, or the function is deleted in the change that removes its last caller. Plant: the empty-node fallback.
-2. CL1. `TestPatch_UnknownKeysAndCommentsPreserved` and `TestPatch_NoOpDoesNotWrite`.
+2. CL1a `TestPatch_UnknownKeysAndCommentsPreserved` and CL1b `TestPatch_NoOpDoesNotWrite`.
 3. CL2. `TestStore_RenameFailurePreservesTarget`.
 
 Any sentence below that says the malformed-file clause is already implemented is withdrawn. Windows replace-existing, mode `0600`, watcher-once, and multi-document YAML have no decided row and get no new test.
 
-Exit criterion: no blocker, rows X1, CL1, and CL2 tested, plants caught. Follow the work-package rules.
+Exit criterion: no blocker, rows X1, CL1a, CL1b, and CL2 tested, plants caught. Follow the work-package rules.
 
 **Files:**
 
@@ -539,9 +539,9 @@ Remaining tests:
 3. K4. `TestVendorCLIPersistsPathOnly`.
 4. K5. `TestCredentialClearSwitchRemovesOtherKind`.
 
-CL4 is these four tests and no fifth. The 2026-07-31 tasks that add env fields are dropped. Other tasks below that are not these four tests are not scheduled.
+CL4 owns no test; rows K2-K5 pin it. The 2026-07-31 tasks that add env fields are dropped. Other tasks below that are not these four tests are not scheduled.
 
-Exit criterion: no blocker, rows K2, K3, K4, K5, and CL4 tested, plants caught. Follow the work-package rules.
+Exit criterion: no blocker, rows K2, K3, K4, and K5 tested (which closes CL4), plants caught. Follow the work-package rules.
 
 **Files:**
 
@@ -645,7 +645,7 @@ Exit criterion: no blocker, row R1 tested, plants caught. Follow the work-packag
 
 Remaining tests, one per row: L1 `TestLive_logLevel`, L2 `TestLive_mcpLogLevel`, L3 `TestLive_logFormat`, L4 `TestLive_scoreThreshold`, L5 `TestLive_strictGates`, L6 `TestLive_vectorMinCosine`, L7 `TestLive_bm25MinNormalized`, L8 `TestLive_disableSearchFallback`, L9 `TestLive_synthesisBiasVector`, L10 `TestLive_synthesisBiasSynergy`, L11 `TestLive_synthesisBiasRole`, L12 `TestLive_scoreFusionAlpha`, L13 `TestLive_corroborationBonus`, L14 `TestLive_reliabilityBoost`, L15 `TestLive_usageBoost`, L16 `TestLive_nativeBoost`, L17 `TestLive_confidenceGap`, L18 `TestIntelligenceRestartRequired`, L19 `TestBackplaneRestartRequired`, L20 `TestVectorEngineRestartRequired`. CL5 is L18-L20 and adds no test. L1-L17 stay live. L18-L20 stay restart-required. The 2026-07-31 tasks below stay where they do not contradict that split.
 
-Exit criterion: no blocker, rows L1-L20 and CL5 tested, plants caught. Follow the work-package rules.
+Exit criterion: no blocker, rows L1-L20 tested (which closes CL5), plants caught. Follow the work-package rules.
 
 **Files:**
 
@@ -684,9 +684,9 @@ Exit criterion: no blocker, rows L1-L20 and CL5 tested, plants caught. Follow th
 
 **Re-scope (2026-12-10).** Done at HEAD `33017e4`: `init --force` asks, or takes `--yes`, before it writes. No timestamped backups, no rollback, no symlink rejection on the reset path.
 
-CL6 is WP0. A2 and A3 are WP1. This package owns no decided row. Backup, rollback, and reset-symlink tasks below have no row, so they are not scheduled and get no new test. See the deviation question.
+CL6 is WP0. A2 and A3 are WP1. Amended 2026-12-10 (owner): this package owns row RB1. Tasks 2, 4, and 5 below (backups, the reset lock, rollback) and refusing a symlink or directory as a reset target are scheduled, pinned by `TestInitResetBackupsRollbackRefusesSymlink`.
 
-Exit criterion: no decided row is owned here, so there is nothing to turn green. Do not commit a backup implementation under this package until a row names it. Follow the work-package rules for any later row the owner adds.
+Exit criterion: no blocker, row RB1 tested, plants caught (a reset with no backup; a failed second replace that leaves the first replaced; a symlink target followed). Follow the work-package rules.
 
 **Files:**
 
@@ -847,16 +847,18 @@ The 2026-07-31 inventory above is not this pin table. A test named there that is
 | S1 | `TestSaveAndExitCommitsOnce` | WP4 |
 | S2 | `TestCancelledPromptKeepsDraft` | WP4 |
 | S3 | `TestExitWithoutSavingWritesNothing` | WP4 |
-| CL1 | `TestPatch_UnknownKeysAndCommentsPreserved`, `TestPatch_NoOpDoesNotWrite` | WP2 |
+| CL1a | `TestPatch_UnknownKeysAndCommentsPreserved` | WP2 |
+| CL1b | `TestPatch_NoOpDoesNotWrite` | WP2 |
 | CL2 | `TestStore_RenameFailurePreservesTarget` | WP2 |
 | CL3 | `TestAdvertisedGenerativeProvidersConstruct` | WP3 |
-| CL4 | `TestLiteralCredentialPersistsKey`, `TestOAuthPersistsNoSecret`, `TestVendorCLIPersistsPathOnly`, `TestCredentialClearSwitchRemovesOtherKind` | WP5 |
-| CL5 | `TestIntelligenceRestartRequired`, `TestBackplaneRestartRequired`, `TestVectorEngineRestartRequired` | WP7 |
+| CL4 | none of its own: pinned by rows K2-K5 | WP5 |
+| CL5 | none of its own: pinned by rows L18-L20 | WP7 |
 | CL6 | `TestInitForceRequiresConfirmation` | WP0 |
 | CL7 | `TestConfigureRejectsLegacyJSON` | WP1 |
 | CL8 | `TestConfigureNonInteractiveErrors` | WP1 |
 | X1 | `TestSaveConfigurationCorruptFileRefused` | WP2 |
 | R1 | `TestBackplaneZeroRPMUnlimited` | WP6 |
+| RB1 | `TestInitResetBackupsRollbackRefusesSymlink` | WP8 |
 
 ## Sequencing and Change Isolation
 
@@ -991,11 +993,11 @@ Files added to a package's scope: none beyond the packages already named. `inter
 
 The 2026-07-31 test inventory names tests that are not a decided row's pin. Those tests are not scheduled.
 
-WP8's backup, rollback, and reset-symlink tasks have no decided row. They are not scheduled. Question for the owner: add a row for recoverable reset backups, or leave WP8 closed with confirmation only (CL6)?
+Deviation entry, 2026-12-10, owner rulings on the three questions this amendment raised:
 
-CL1's test cell names two tests. CL4's cell names K2-K5's four tests. CL5's cell names L18-L20's three tests. The pin table repeats those cells so no pin is dropped. That is not one test per row. Question for the owner: which single test should CL1, CL4, and CL5 keep, if each row must name exactly one?
-
-K1's pin in this table is `TestGuidedEnvKeyPersistsVarName`. 0002 row E also pins `TestGuidedTypedKeyRefused`. Question for the owner: should that second test be a 0001 row, or does naming it on K1's outcome as 0002's pin stand?
+1. WP8: "Add a decided row for backups, rollback and refusing symlinks in WP8". Row RB1, pinned by `TestInitResetBackupsRollbackRefusesSymlink`. WP8 is scheduled.
+2. One test per row: "CL4 and CL5 point to the rows they summarise and own no test; split CL1 into CL1a (unknown keys and comments kept) and CL1b (a no-op writes nothing)".
+3. Typed-key refusal: "naming it in K1's outcome is enough; 0002 owns it". No 0001 row for `TestGuidedTypedKeyRefused`.
 
 ## Execution record
 
