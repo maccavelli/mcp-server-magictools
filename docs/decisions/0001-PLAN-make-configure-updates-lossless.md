@@ -1092,3 +1092,50 @@ Docs. None of these files said that configure creates a missing config. Each con
 
 * `make check-records` exit 0.
 * `make markdownlint` exit 0.
+
+### WP2, pass 1 (2026-12-10)
+
+HEAD `e51e092`. Cited lines re-read before the edit: `SaveConfiguration` replaced a corrupt file at `internal/config/config.go:684-686` by assigning an empty `yaml.Node`. `ConfigStore.Apply`, typed patches, the lock, `atomicWriteFile`, and `DecodeConfiguration` were already in `internal/config`. No built binary of this module was run. Tests use `t.TempDir` only. No caller outside this package's tests calls `SaveConfiguration`, so no other package was tested.
+
+Product change:
+
+* `SaveConfiguration` (`internal/config/config.go:684-686`) returns `parse <path>: <yaml error>` when the existing file fails to unmarshal, and writes nothing. The yaml error carries the line (`line 3` for the fixture). A missing file still starts a fresh mapping.
+* `renamePath` (`internal/config/atomic_write.go:11`) is `os.Rename`. `atomicWriteFile` calls it at `atomic_write.go:52`. A failed rename still removes the temp file and does not open the target for a truncating write.
+
+`TestCFG_X1_SaveConfigurationReplacesCorruptFile` is deleted. Tests added:
+
+* `TestSaveConfigurationCorruptFileRefused` in `internal/config/config_test.go:429`.
+* `TestPatch_UnknownKeysAndCommentsPreserved` in `internal/config/store_test.go:147`. Golden comparison: comments, the double-quoted scalar, the flow sequence, and unknown keys outside `logLevel` survive. yaml re-encodes the indent to four spaces.
+* `TestPatch_NoOpDoesNotWrite` in `internal/config/store_test.go:193`. An all-unchanged patch reports `Changed=false` and leaves bytes and mtime untouched.
+* `TestStore_RenameFailurePreservesTarget` in `internal/config/store_test.go:239`.
+
+Red, scratch clone of this HEAD. Product code was unchanged for X1, CL1a, and CL1b. CL2 could not compile until the seam existed. That clone was discarded. This tree was not planted.
+
+* X1. `go test -count=1 -tags magictoolstestseam -run TestSaveConfigurationCorruptFileRefused ./internal/config` exit 1. Failure: `config_test.go:447: SaveConfiguration wrote over a corrupt file`.
+* CL1a. Already passed on unchanged product code. `TestPatch_UnknownKeysAndCommentsPreserved` PASS in the same run (exit 1 only because X1 failed).
+* CL1b. Already passed. `TestPatch_NoOpDoesNotWrite` PASS in that run. The empty patch left bytes and mtime unchanged and reported `Changed=false`.
+* CL2. `go test -count=1 -tags magictoolstestseam -run TestStore_RenameFailurePreservesTarget ./internal/config` exit 1, build failed. `store_test.go:247:10: undefined: renamePath` (also `:248` and `:251`).
+
+Plants ran only in that scratch clone, one at a time, and the clone was restored after each.
+
+* X1. The empty-node fallback was restored. Same test, exit 1. Failure: `config_test.go:447: SaveConfiguration wrote over a corrupt file`.
+* CL1a. `Apply` called `forceBlockStyle` before marshal. `go test -count=1 -tags magictoolstestseam -run TestPatch_UnknownKeysAndCommentsPreserved ./internal/config` exit 1. Failure: `store_test.go:187: patched config:` — `pinnedServers: [alpha, beta]` had become a block sequence.
+* CL1b. The empty-patch branch wrote the same bytes. `go test -count=1 -tags magictoolstestseam -run TestPatch_NoOpDoesNotWrite ./internal/config` exit 1. Failure: `store_test.go:233: mtime changed`.
+* CL2. A failed rename truncated the target in place. `go test -count=1 -tags magictoolstestseam -run TestStore_RenameFailurePreservesTarget ./internal/config` exit 1. Failure: `store_test.go:269: target changed:`.
+
+Session-host suite after the change was copied here:
+
+* `go test -count=1 -tags magictoolstestseam ./internal/config` exit 0.
+* `gofmt -l` on `internal/config/config.go`, `config_test.go`, `atomic_write.go`, and `store_test.go` printed nothing, exit 0.
+* `golangci-lint run -c .golangci.yml ./internal/config/...` exit 0, 0 issues.
+* A session-host `run-heavy` race was cancelled while still queued. The waiter exited 130 and recorded that nothing ran. The race was not repeated there.
+* `run-on-host --need linux --race --max-wait 1800 -- go test -count=1 -race -tags magictoolstestseam ./internal/config` exit 0. `ok` for `./internal/config`. WSL was not selected.
+
+Docs. Searched `README.md`, `docs/architecture.md`, and `docs/guides/` for a corrupt or malformed config being replaced or silently reset.
+
+* `README.md`. False claim: none found. Not edited.
+* `docs/architecture.md`. False claim: none found. Not edited.
+* `docs/guides/`. False claim: none found. Not edited. The only "malformed" sentence is a release-manifest error in `docs/guides/platform-installation.md`, which does not describe a config reset.
+
+* `make check-records` exit 0.
+* `make markdownlint` exit 0.

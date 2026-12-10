@@ -682,8 +682,7 @@ func (c *Config) SaveConfiguration() error {
 	existingData, readErr := os.ReadFile(path)
 	if readErr == nil {
 		if err := yaml.Unmarshal(existingData, &doc); err != nil {
-			// If the existing file is corrupt, start fresh
-			doc = yaml.Node{}
+			return fmt.Errorf("parse %s: %w", path, err)
 		}
 	}
 

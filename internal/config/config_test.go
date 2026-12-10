@@ -1,6 +1,7 @@
 package config
 
 import (
+	"bytes"
 	"encoding/json"
 	"os"
 	"path/filepath"
@@ -422,14 +423,18 @@ search:
 	}
 }
 
-// TestCFG_X1_SaveConfigurationReplacesCorruptFile documents row X1 at HEAD:
-// a file that fails to parse is replaced with a fresh document and SaveConfiguration returns no error.
-// WP2 replaces this characterization with TestSaveConfigurationCorruptFileRefused.
-func TestCFG_X1_SaveConfigurationReplacesCorruptFile(t *testing.T) {
+// TestSaveConfigurationCorruptFileRefused pins MADR row X1: a file that fails
+// to parse is left byte-for-byte unchanged, and the error names that file and
+// the line yaml reported.
+func TestSaveConfigurationCorruptFileRefused(t *testing.T) {
 	tmpDir := t.TempDir()
 	path := filepath.Join(tmpDir, "config.yaml")
-	corrupt := []byte("{]\n")
-	if err := os.WriteFile(path, corrupt, 0644); err != nil {
+	corrupt := []byte("configuration:\n  logLevel: INFO\n  bad: [A,\n")
+	if err := os.WriteFile(path, corrupt, 0600); err != nil {
+		t.Fatal(err)
+	}
+	before, err := os.Stat(path)
+	if err != nil {
 		t.Fatal(err)
 	}
 
@@ -437,23 +442,31 @@ func TestCFG_X1_SaveConfigurationReplacesCorruptFile(t *testing.T) {
 		ConfigPath: path,
 		LogLevel:   "WARN",
 	}
-	if err := cfg.SaveConfiguration(); err != nil {
-		t.Fatalf("SaveConfiguration over a corrupt file returned %v; HEAD replaces the file and returns no error", err)
+	err = cfg.SaveConfiguration()
+	if err == nil {
+		t.Fatal("SaveConfiguration wrote over a corrupt file")
+	}
+	msg := err.Error()
+	if !strings.Contains(msg, path) {
+		t.Fatalf("error %q does not name the file", msg)
+	}
+	if !strings.Contains(msg, "line 3") {
+		t.Fatalf("error %q does not name the line", msg)
 	}
 
 	data, err := os.ReadFile(path)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if string(data) == string(corrupt) {
-		t.Fatal("corrupt bytes were kept; HEAD writes a fresh document")
+	if !bytes.Equal(data, corrupt) {
+		t.Fatalf("corrupt file was replaced:\n%s", data)
 	}
-	if !strings.Contains(string(data), "logLevel: WARN") {
-		t.Fatalf("fresh document missing saved field:\n%s", data)
+	after, err := os.Stat(path)
+	if err != nil {
+		t.Fatal(err)
 	}
-	var doc yaml.Node
-	if err := yaml.Unmarshal(data, &doc); err != nil {
-		t.Fatalf("replacement is not a fresh document: %v\n%s", err, data)
+	if !after.ModTime().Equal(before.ModTime()) {
+		t.Fatalf("mtime changed: %s -> %s", before.ModTime(), after.ModTime())
 	}
 }
 

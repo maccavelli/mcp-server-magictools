@@ -6,6 +6,10 @@ import (
 	"path/filepath"
 )
 
+// renamePath commits a temp file onto the target. Tests replace it to
+// simulate a failed replace.
+var renamePath = os.Rename
+
 // atomicWriteFile writes data to a temporary file in targetPath's directory,
 // calls fsync, and atomically renames it to targetPath.
 func atomicWriteFile(targetPath string, data []byte) error {
@@ -45,7 +49,7 @@ func atomicWriteFile(targetPath string, data []byte) error {
 		return fmt.Errorf("failed to close %s: %w", tmpName, err)
 	}
 
-	if err := os.Rename(tmpName, targetPath); err != nil {
+	if err := renamePath(tmpName, targetPath); err != nil {
 		return fmt.Errorf("failed to replace %s with %s: %w", targetPath, tmpName, err)
 	}
 
