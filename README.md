@@ -92,6 +92,10 @@ Optionally configure LLM and embedding providers in an interactive terminal:
 mcp-server-magictools configure
 ```
 
+`configure` does not create files. It refuses a missing path, a symlink, or a
+path it cannot read, and the error names that path. A missing path tells you
+to run `init`.
+
 Then point an MCP client at the binary:
 
 ```json

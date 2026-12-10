@@ -55,7 +55,9 @@ mcp-server-magictools configure
 The wizard requires a terminal, stages all changes, and writes atomically only
 on **Save and Exit**. Although help still displays `--force` and
 `--non-interactive`, both flags are rejected at runtime. Use `init --force` or
-plain `init` respectively.
+plain `init` respectively. `configure` does not create files. A missing path,
+a symlink, or a path it cannot read is refused, the error names that path, and
+nothing is written. A missing path tells you to run `init`.
 
 ## `serve`
 

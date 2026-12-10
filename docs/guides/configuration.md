@@ -81,6 +81,9 @@ Run:
 mcp-server-magictools configure
 ```
 
+`configure` refuses a missing config, a symlink, or a path it cannot read, and
+it writes nothing. Create the files with `init` first.
+
 The wizard can fetch live model lists, falling back to a built-in catalog when
 discovery fails. It stages changes in memory and atomically writes only when
 **Save and Exit** is selected. API keys written by the wizard are plaintext in

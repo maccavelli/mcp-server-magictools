@@ -1049,3 +1049,46 @@ Session-host suite, after the tests were added:
 * `golangci-lint run -c .golangci.yml ./internal/config/... ./cmd/mcp-server-magictools/...` exit 0, 0 issues.
 * `make check-records` exit 0.
 * `make markdownlint` exit 0.
+
+### WP1, pass 1 (2026-12-10)
+
+HEAD `ddf958e`. Cited lines re-read before the edit: `runConfigure` called `ensureInitialized` at `cmd/mcp-server-magictools/config.go:58`; `config.New` still creates a missing file at `internal/config/config.go:590`; the non-interactive error was `config.go:45-47`; `fileExists` followed symlinks with `os.Stat` at `config.go:784-786`. `internal/config/config.go:590` is unchanged. No built binary of this module was run.
+
+Product change is only in `runConfigure`. The `ensureInitialized` call is gone. `requireConfigureTarget` (`cmd/mcp-server-magictools/config.go:33`) uses `Lstat`, refuses a missing path with an error that names the path and tells the caller to run `init`, refuses a symlink by name, and returns a wrapped permission error for `EACCES` before `config.New`. The call is `config.go:89`. `init` still creates files. `serve` still reaches `config.New`.
+
+Tests added in `cmd/mcp-server-magictools/init_test.go`: `TestConfigureAbsentPathWritesNothing` (`:205`), `TestConfigureSymlinkWritesNothing` (`:219`), `TestConfigureEACCESWritesNothing` (`:255`), `TestConfigureNonInteractiveErrors` (`:294`). CL7 stays `TestConfigureRejectsLegacyJSON` (`:152`). The EACCES test chmods the file to `0` and restores it in `t.Cleanup`. It skips only when the effective uid is 0, because that uid is not denied by mode `0`. This run was not uid 0, so it did not skip. `os.IsPermission` does not unwrap `fmt.Errorf`, so the pin is `errors.Is(err, os.ErrPermission)` plus the path in the message.
+
+Red, scratch clone of this HEAD, product code unchanged. `go test -count=1 -tags magictoolstestseam -run 'TestConfigureAbsentPathWritesNothing|TestConfigureSymlinkWritesNothing|TestConfigureEACCESWritesNothing|TestConfigureNonInteractiveErrors' ./cmd/mcp-server-magictools` exit 1. Those assertion lines are from that scratch file, before `errors` was imported; the committed file is one line later.
+
+* A1. `init_test.go:210: directory entries = ["config.yaml" "servers.yaml" "tool_overrides.yaml"], want []`. `ensureInitialized` created the three files, then configure reported that a terminal is required.
+* A2. `init_test.go:232: directory entries = ["config.yaml" "real.yaml" "servers.yaml" "tool_overrides.yaml"], want ["config.yaml" "real.yaml"]`. `os.Stat` followed the symlink and the companions were created. The target bytes were not the assertion that failed.
+* A3. `init_test.go:275: directory entries = ["config.yaml" "servers.yaml" "tool_overrides.yaml"], want ["config.yaml"]`. The mode-`0` file stayed unreadable and the companions were created.
+* CL8. No FAIL line. The error at `config.go:45-47` already returns before any write. The plant below shows the test can fail.
+* CL7. Already pinned. It passed with the package after the fix. The plant below shows that test can fail.
+
+Plants ran only in that scratch clone, one at a time, and the clone was restored after each. This tree was not planted.
+
+* A1. `requireConfigureTarget` was replaced with `ensureInitialized`. `go test -count=1 -tags magictoolstestseam -run TestConfigureAbsentPathWritesNothing ./cmd/mcp-server-magictools` exit 1. Failure: `init_test.go:211: directory entries = ["config.yaml" "servers.yaml" "tool_overrides.yaml"], want []`.
+* A2. The symlink branch wrote through the link (`followed`) and returned nil. `go test -count=1 -tags magictoolstestseam -run TestConfigureSymlinkWritesNothing ./cmd/mcp-server-magictools` exit 1. Failure: `init_test.go:239: symlink target changed: "followed\n"`.
+* A3. On a permission error the branch wrote `servers.yaml` and then returned the access error. `go test -count=1 -tags magictoolstestseam -run TestConfigureEACCESWritesNothing ./cmd/mcp-server-magictools` exit 1. Failure: `init_test.go:276: directory entries = ["config.yaml" "servers.yaml"], want ["config.yaml"]`.
+* CL8. The non-interactive branch returned nil. `go test -count=1 -tags magictoolstestseam -run TestConfigureNonInteractiveErrors ./cmd/mcp-server-magictools` exit 1. Failure: `init_test.go:302: non-interactive configure: <nil>`.
+* CL7. The JSON branch returned nil and wrote nothing. `go test -count=1 -tags magictoolstestseam -run TestConfigureRejectsLegacyJSON ./cmd/mcp-server-magictools` exit 1. Failure: `init_test.go:160: expected runConfigure to reject .json target, got nil`.
+
+Session-host suite after the change was copied here:
+
+* `go test -count=1 -tags magictoolstestseam ./cmd/mcp-server-magictools` exit 0.
+* `go test -count=1 -tags magictoolstestseam ./internal/config` exit 0. That package was not edited.
+* `gofmt -l` on `cmd/mcp-server-magictools/config.go` and `init_test.go` printed nothing, exit 0.
+* `golangci-lint run -c .golangci.yml ./cmd/mcp-server-magictools/...` exit 0, 0 issues.
+
+Docs. None of these files said that configure creates a missing config. Each configure section now says configure refuses and points a missing path at `init`.
+
+* `README.md` quick start. False claim: none. Fixed: added the refusal after the `configure` example.
+* `docs/guides/cli-reference.md` `configure` section. False claim: none. Fixed: added the refusal.
+* `docs/guides/getting-started.md` section 4. False claim: none. Fixed: added the refusal.
+* `docs/guides/configuration.md` wizard section. False claim: none (`init` creating the three files is still true). Fixed: added the refusal.
+* `docs/guides/repository-assessment.md`. False claim: none. Not edited.
+* `configure` command `Long` (`cmd/mcp-server-magictools/config.go:67`). False claim: none (there was no `Long`). Fixed: help text states the refusal and points at `init`.
+
+* `make check-records` exit 0.
+* `make markdownlint` exit 0.

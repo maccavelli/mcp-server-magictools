@@ -77,6 +77,9 @@ the shared LLM backplane:
 mcp-server-magictools configure
 ```
 
+`configure` refuses when `config.yaml` is missing, is a symlink, or cannot be
+read. It writes nothing and, for a missing path, tells you to run `init`.
+
 Changes are staged until **Save and Exit**. Exiting without saving discards the
 session. The wizard must run in a terminal.
 

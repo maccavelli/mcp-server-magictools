@@ -28,12 +28,43 @@ import (
 // cannot stall the wizard.
 const discoveryTimeout = 20 * time.Second
 
+// requireConfigureTarget refuses creation, symlinks, and unreadable paths.
+// init owns creation. serve keeps creating a missing file in config.New.
+func requireConfigureTarget(path string) error {
+	info, err := os.Lstat(path)
+	if err != nil {
+		if os.IsNotExist(err) {
+			return fmt.Errorf("configure refuses to create %s; run 'init' to create missing configuration files", path)
+		}
+		return configureAccessErr(path, err)
+	}
+	if info.Mode()&os.ModeSymlink != 0 {
+		return fmt.Errorf("configure refuses symlink %s", path)
+	}
+	if !info.Mode().IsRegular() {
+		return fmt.Errorf("configure refuses %s; expected a regular file", path)
+	}
+	f, err := os.Open(path)
+	if err != nil {
+		return configureAccessErr(path, err)
+	}
+	if err := f.Close(); err != nil {
+		return configureAccessErr(path, err)
+	}
+	return nil
+}
+
+func configureAccessErr(path string, err error) error {
+	return fmt.Errorf("configure cannot access %s: %w", path, err)
+}
+
 var forceInit bool
 var nonInteractive bool
 
 var configureCmd = &cobra.Command{
 	Use:   "configure",
 	Short: "Interactive setup wizard for the MagicTools orchestrator",
+	Long:  "Refuses a missing config path, a symlink, or a path it cannot read, and writes nothing. Run 'init' to create missing configuration files.",
 	RunE:  runConfigure,
 }
 
@@ -55,7 +86,7 @@ func runConfigure(cmd *cobra.Command, args []string) error {
 		return fmt.Errorf("configure targets must be YAML config files; .json is supported only for serve")
 	}
 
-	if err := ensureInitialized(paths.Dir, paths.Config, paths.Servers, paths.Overrides, false); err != nil {
+	if err := requireConfigureTarget(paths.Config); err != nil {
 		return err
 	}
 

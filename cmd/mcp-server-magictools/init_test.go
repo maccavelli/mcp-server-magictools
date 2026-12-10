@@ -1,6 +1,7 @@
 package main
 
 import (
+	"errors"
 	"os"
 	"path/filepath"
 	"strings"
@@ -161,4 +162,144 @@ func TestConfigureRejectsLegacyJSON(t *testing.T) {
 	if !strings.Contains(err.Error(), ".json") {
 		t.Errorf("unexpected error message: %v", err)
 	}
+}
+
+func restoreConfigureGlobals(cfg string, force, nonInteractiveFlag bool) {
+	CfgPath = cfg
+	forceInit = force
+	nonInteractive = nonInteractiveFlag
+}
+
+func configureGlobals(t *testing.T, cfg string) {
+	t.Helper()
+	prevCfg, prevForce, prevNon := CfgPath, forceInit, nonInteractive
+	t.Cleanup(func() { restoreConfigureGlobals(prevCfg, prevForce, prevNon) })
+	CfgPath = cfg
+	forceInit = false
+	nonInteractive = false
+}
+
+func dirNames(t *testing.T, dir string) []string {
+	t.Helper()
+	entries, err := os.ReadDir(dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	names := make([]string, 0, len(entries))
+	for _, entry := range entries {
+		names = append(names, entry.Name())
+	}
+	return names
+}
+
+func assertDirNames(t *testing.T, dir string, want []string) {
+	t.Helper()
+	got := dirNames(t, dir)
+	if strings.Join(got, "\n") != strings.Join(want, "\n") {
+		t.Fatalf("directory entries = %q, want %q", got, want)
+	}
+}
+
+// TestConfigureAbsentPathWritesNothing pins row A1: an absent target returns
+// an error naming the path and init, and creates no file beside it.
+func TestConfigureAbsentPathWritesNothing(t *testing.T) {
+	dir := t.TempDir()
+	configPath := filepath.Join(dir, "config.yaml")
+	configureGlobals(t, configPath)
+
+	err := runConfigure(configureCmd, nil)
+	assertDirNames(t, dir, nil)
+	if err == nil || !strings.Contains(err.Error(), configPath) || !strings.Contains(err.Error(), "init") {
+		t.Fatalf("absent configure: %v", err)
+	}
+}
+
+// TestConfigureSymlinkWritesNothing pins row A2: a symlink is refused and
+// neither the link nor its target is written.
+func TestConfigureSymlinkWritesNothing(t *testing.T) {
+	dir := t.TempDir()
+	target := filepath.Join(dir, "real.yaml")
+	const sentinel = "configuration: {}\n"
+	if err := os.WriteFile(target, []byte(sentinel), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	link := filepath.Join(dir, "config.yaml")
+	if err := os.Symlink(target, link); err != nil {
+		t.Fatal(err)
+	}
+	configureGlobals(t, link)
+
+	err := runConfigure(configureCmd, nil)
+	assertDirNames(t, dir, []string{"config.yaml", "real.yaml"})
+	data, readErr := os.ReadFile(target)
+	if readErr != nil {
+		t.Fatal(readErr)
+	}
+	if string(data) != sentinel {
+		t.Fatalf("symlink target changed: %q", data)
+	}
+	info, statErr := os.Lstat(link)
+	if statErr != nil {
+		t.Fatal(statErr)
+	}
+	if info.Mode()&os.ModeSymlink == 0 {
+		t.Fatal("config path is no longer a symlink")
+	}
+	if err == nil || !strings.Contains(err.Error(), "symlink") || !strings.Contains(err.Error(), link) {
+		t.Fatalf("symlink configure: %v", err)
+	}
+}
+
+// TestConfigureEACCESWritesNothing pins row A3: a permission error returns
+// and leaves the sentinel and the directory unchanged.
+func TestConfigureEACCESWritesNothing(t *testing.T) {
+	if os.Geteuid() == 0 {
+		t.Skip("EACCES is not enforced for uid 0")
+	}
+	dir := t.TempDir()
+	configPath := filepath.Join(dir, "config.yaml")
+	const sentinel = "SENTINEL-EACCES\n"
+	if err := os.WriteFile(configPath, []byte(sentinel), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Chmod(configPath, 0); err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() {
+		if err := os.Chmod(configPath, 0o600); err != nil {
+			t.Errorf("restore mode: %v", err)
+		}
+	})
+	configureGlobals(t, configPath)
+
+	err := runConfigure(configureCmd, nil)
+	assertDirNames(t, dir, []string{"config.yaml"})
+	if err == nil || !errors.Is(err, os.ErrPermission) || !strings.Contains(err.Error(), configPath) {
+		t.Fatalf("eacces configure: %v", err)
+	}
+	if err := os.Chmod(configPath, 0o600); err != nil {
+		t.Fatal(err)
+	}
+	data, readErr := os.ReadFile(configPath)
+	if readErr != nil {
+		t.Fatal(readErr)
+	}
+	if string(data) != sentinel {
+		t.Fatalf("config bytes changed under EACCES: %q", data)
+	}
+}
+
+// TestConfigureNonInteractiveErrors pins row CL8: the flag returns the
+// existing actionable error and writes nothing.
+func TestConfigureNonInteractiveErrors(t *testing.T) {
+	dir := t.TempDir()
+	configPath := filepath.Join(dir, "config.yaml")
+	configureGlobals(t, configPath)
+	nonInteractive = true
+
+	err := runConfigure(configureCmd, nil)
+	if err == nil || !strings.Contains(err.Error(), "--non-interactive") {
+		t.Fatalf("non-interactive configure: %v", err)
+	}
+	assertDirNames(t, dir, nil)
 }
