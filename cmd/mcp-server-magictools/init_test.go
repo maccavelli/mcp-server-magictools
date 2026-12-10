@@ -317,14 +317,7 @@ func TestConfigureEACCESWritesNothing(t *testing.T) {
 	if err := os.WriteFile(configPath, []byte(sentinel), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	if err := os.Chmod(configPath, 0); err != nil {
-		t.Fatal(err)
-	}
-	t.Cleanup(func() {
-		if err := os.Chmod(configPath, 0o600); err != nil {
-			t.Errorf("restore mode: %v", err)
-		}
-	})
+	denyRead(t, configPath)
 	configureGlobals(t, configPath)
 
 	err := runConfigure(configureCmd, nil)
@@ -332,9 +325,7 @@ func TestConfigureEACCESWritesNothing(t *testing.T) {
 	if err == nil || !errors.Is(err, os.ErrPermission) || !strings.Contains(err.Error(), configPath) {
 		t.Fatalf("eacces configure: %v", err)
 	}
-	if err := os.Chmod(configPath, 0o600); err != nil {
-		t.Fatal(err)
-	}
+	restoreRead(t, configPath)
 	data, readErr := os.ReadFile(configPath)
 	if readErr != nil {
 		t.Fatal(readErr)

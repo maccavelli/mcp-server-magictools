@@ -766,11 +766,13 @@ Exit criterion: no blocker, no new row. The text must not contradict a decided r
 
 **Deviation (2026-12-10).** Evidence: CI run 48645614356 (the first with the 0037 race job) failed the Windows job at `cmd/mcp-server-magictools/init_test.go:333`. `configure` read the sentinel and returned `failed to read config: While parsing config: yaml: unmarshal errors`, not a permission error. On Windows, `os.Chmod(path, 0)` sets only the read-only attribute and does not deny reading. The test has failed there since WP1 (`e51e092`); WP1 ran it on macOS and Linux only. Resolution chosen by the owner on 2026-12-10, recorded on the MADR's row A3 and in its Amendments: on Windows, the setup denies read access with a deny-read access-control entry. The decision, the test name, and the assertion are unchanged.
 
+**Deviation (2026-12-10, execution).** The deny-read entry alone did not deny reading on the Windows fleet host. Probes on a scratch copy there showed two causes. First, the temp directory's DACL carries inherited allow entries, so the deny must be written in a protected DACL (`PROTECTED_DACL_SECURITY_INFORMATION`). Second, the fleet host's SSH user is an elevated administrator with `SeBackupPrivilege` enabled; Go's `os.Open` passes `FILE_FLAG_BACKUP_SEMANTICS`, and that privilege bypasses the DACL, so `os.ReadFile` succeeded while a raw `CreateFile(GENERIC_READ)` was denied. Resolution chosen by the owner (option 1 of three presented): the Windows setup also disables `SeBackupPrivilege` and `SeRestorePrivilege` in the process token when they are enabled, and restores exactly those it disabled with the same `t.Cleanup`. A non-elevated token (the CI runner) holds neither privilege enabled, so the toggle is a no-op there. Tests in this package run sequentially and this test does not call `t.Parallel`, so no other test observes the disabled privileges. The decision, the test name, and the assertion are unchanged.
+
 **Files:**
 
 * modify `cmd/mcp-server-magictools/init_test.go`: replace the inline `os.Chmod(path, 0)` and its restore with a call to a helper, `denyRead(t, path)`, that registers its own restore with `t.Cleanup`.
 * new `cmd/mcp-server-magictools/deny_read_unix_test.go` (`//go:build !windows`): `denyRead` is the existing mode-`0` setup and restore, unchanged in effect. The uid-0 skip stays in the test.
-* new `cmd/mcp-server-magictools/deny_read_windows_test.go` (`//go:build windows`): `denyRead` reads the file's DACL, prepends a deny `GENERIC_READ` (and `FILE_READ_DATA`) entry for the current user's SID, and writes it back, using `golang.org/x/sys/windows` (already a direct requirement, `go.mod:27`). Cleanup restores the original security descriptor. No dependency is added.
+* new `cmd/mcp-server-magictools/deny_read_windows_test.go` (`//go:build windows`): `denyRead` reads the file's DACL, prepends a deny `GENERIC_READ` (and `FILE_READ_DATA`) entry for the current user's SID, and writes it back as a protected DACL, using `golang.org/x/sys/windows` (already a direct requirement, `go.mod:28`). When `SeBackupPrivilege` or `SeRestorePrivilege` is enabled in the process token, it disables them (execution deviation above). Cleanup restores the original security descriptor and re-enables exactly the privileges it disabled. No dependency is added.
 
 **Tasks:**
 
@@ -1582,3 +1584,27 @@ Checks, after this entry:
 ### WP10 race command unblocked (2026-12-10)
 
 WP10's race command `go test -race -count=1 ./internal/config ./cmd/mcp-server-magictools ./internal/handler` passed in Phase 1 pass 2 of [0037-PLAN-retire-the-proxy-call-history-writer-and-gate-data-races-in-ci.md](0037-PLAN-retire-the-proxy-call-history-writer-and-gate-data-races-in-ci.md). Exit status 0, on linux/amd64, with and without `-tags magictoolstestseam`. The decision is [0037-MADR-retire-the-proxy-call-history-writer-and-gate-data-races-in-ci.md](0037-MADR-retire-the-proxy-call-history-writer-and-gate-data-races-in-ci.md). WP10's own gate is still WP10's to run. A green CI for that gate also depends on WP1a in this plan and on Phase 4 of [0032-PLAN-replace-squeezelevel-with-an-explicit-maxresponsetokens-setting.md](0032-PLAN-replace-squeezelevel-with-an-explicit-maxresponsetokens-setting.md).
+
+### 2026-12-10 — WP1a
+
+Owner approved WP1a execution and chose option 1 for the execution deviation (protected DACL plus the privilege toggle) in the same session. Started at HEAD `b95d8dc`. Files changed: `cmd/mcp-server-magictools/init_test.go`, new `deny_read_unix_test.go` and `deny_read_windows_test.go`, this PLAN, and the MADR's row A3 and Amendments. No production code was edited. No dependency was added.
+
+Task 1, red. On a scratch copy on the Windows fleet host through `run-on-host --need windows`, at HEAD:
+
+```text
+go test -count=1 -tags magictoolstestseam -run TestConfigureEACCESWritesNothing ./cmd/mcp-server-magictools
+```
+
+Exit 1: `init_test.go:333: eacces configure: failed to load config: failed to read config: While parsing config: yaml: unmarshal errors: line 1: cannot unmarshal !!str `SENTINE...` into map[string]interface {}`. The `run-on-host` copy is the scratch clone; it prepares a fresh work root on the target (owner-approved reading of the task's wording).
+
+Execution deviation. The first implementation (deny entry merged into the existing DACL, no privilege handling) stayed red on the fleet host with the same YAML error. Probes on a scratch copy there established: the deny entry was present and first in the DACL, but inherited allow entries from the temp directory still granted access until the DACL was protected; and with a protected DACL, `os.ReadFile` still succeeded while raw `CreateFile(GENERIC_READ)` was denied, because the host's elevated SSH user holds `SeBackupPrivilege` enabled and Go's `os.Open` passes `FILE_FLAG_BACKUP_SEMANTICS`. Disabling only `SeBackupPrivilege` in the process token made the read fail with `Access is denied` and `os.IsPermission` true. The owner chose option 1: protected DACL plus disabling `SeBackupPrivilege`/`SeRestorePrivilege` when enabled, restored by cleanup. Recorded on this WP and on the MADR.
+
+Task 2, green. The same command exited 0 on the Windows fleet host (`ok ... 0.074s`). On the session host (macOS), `go test -count=1 -tags magictoolstestseam ./cmd/mcp-server-magictools` exited 0. On a Linux fleet host, the single test with the same tags exited 0. The full untagged package on the Windows fleet host exited 0 (`ok ... 1.275s`), which is what the CI Windows job runs.
+
+Known pre-existing failure, not this WP's: with `-tags magictoolstestseam`, the full package on the Windows fleet host fails `TestInitResetBackupsRollbackRefusesSymlink` (backup mode 666, want 0600). Reproduced on a scratch clone at HEAD without this WP's changes. CI does not run that tag (0037 row X2); the seam-tagged suite gap stays a follow-up.
+
+Task 3, plant. On a scratch clone only, the Windows `denyRead` was made a no-op (it records the original DACL and returns). The Windows run failed again with the same YAML error at `init_test.go:326` (the line moved with the helper call). The clone was deleted afterwards.
+
+Task 4, gates. `gofmt -l cmd/mcp-server-magictools` printed nothing. `golangci-lint` v2.15.0 over `./cmd/mcp-server-magictools/...` reported 0 issues in all four combinations: native and `GOOS=windows`, with and without `--build-tags magictoolstestseam`. One errorlint finding (`err != windows.ERROR_INSUFFICIENT_BUFFER`) was fixed with `errors.Is` before the final runs. `make check-records` and `make markdownlint` exited 0.
+
+Task 5, CI: pending the push; the result is appended below.
