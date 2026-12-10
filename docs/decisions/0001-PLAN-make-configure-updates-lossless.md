@@ -1,5 +1,5 @@
 ---
-status: in-progress
+status: implemented
 date: 2026-12-10
 implements: 0001-MADR-make-configure-updates-lossless.md
 owners: MagicTools maintainers
@@ -53,7 +53,7 @@ After maintainers approve the eight clarifications above, change MADR 0001 from 
 
 Amendment (2026-12-10). The eight clarifications are MADR rows CL1-CL8. Owner rulings L, K, A, and S are rows in the same table and win where they differ. Status stays `proposed` until the owner accepts the MADR. Row X1 (corrupt existing file) is decided (refuse, write nothing). The malformed-file clause is now implemented per X1. Do not mark the MADR `accepted` from these clarifications alone.
 
-Amendment (2026-12-10, later). The owner accepted the MADR on 2026-12-10. Front matter `status` is `accepted`. This plan's `status` is `in-progress`. The sentences above that say the MADR stays `proposed`, and that the malformed-file clause is implemented, are the earlier text of this same day. The re-ground withdrew the implemented claim: `SaveConfiguration` still replaces a corrupt file (`internal/config/config.go:684-686`). `TestSaveConfigurationCorruptFileRefused` is expected red first.
+Amendment (2026-12-10, later). The owner accepted the MADR on 2026-12-10. Front matter `status` is `accepted`. This plan's `status` is `in-progress`. The sentences above that say the MADR stays `proposed`, and that the malformed-file clause is implemented, are the earlier text of this same day. The re-ground withdrew the implemented claim: `SaveConfiguration` still replaces a corrupt file (`internal/config/config.go:684-686`). `TestSaveConfigurationCorruptFileRefused` is expected red first. Amendment (2026-12-10, WP10): X1 was implemented in WP2 pass 1 and is green; this plan's front matter is now `implemented` (see the WP10 execution record). The `in-progress` sentences here and below are that day's history.
 
 ## Outcomes and Non-Goals
 
@@ -692,6 +692,8 @@ Exit criterion: no blocker, rows L1-L20 tested (which closes CL5), plants caught
 
 CL6 is WP0. A2 and A3 are WP1. Amended 2026-12-10 (owner): this package owns row RB1. Tasks 2, 4, and 5 below (backups, the reset lock, rollback) and refusing a symlink or directory as a reset target are scheduled, pinned by `TestInitResetBackupsRollbackRefusesSymlink`.
 
+Amendment (2026-12-10, WP10 execution, owner-chosen option 1 of three). Pass 1 ran macOS and Linux only. On the Windows fleet host `assertOwnerOnly` failed three subtests (`mode 666, want 0600`): `Chmod(0600)` cannot express owner-only POSIX modes on Windows. The test's POSIX mode assertion is now skipped on Windows, the pattern `service_definition_test.go:110` already uses; the regular-file, bytes, and backup-name assertions stay on every platform. Recorded on the MADR's row RB1 and Amendments. Enforcing owner-only backups on Windows via an ACL is a follow-up, not scheduled.
+
 Exit criterion: no blocker, row RB1 tested, plants caught (a reset with no backup; a failed second replace that leaves the first replaced; a symlink target followed). Follow the work-package rules.
 
 **Files:**
@@ -791,6 +793,8 @@ Exit criterion: no blocker; A3 green on Windows, macOS, and Linux; the plant cau
 
 **Re-scope (2026-12-10).** Not started. The pin-table tests are not all present, so the gate cannot pass. Heavy commands in the list below go through `pick-host` and `scripts/run-on-host`, or `run-heavy` on the session host. Never run a built binary of this module. Cross-platform notes are not a result.
 
+Amendment (2026-12-10, WP10 execution). The re-scope's "not all present" is stale: at HEAD `04a8f19` all 43 pins of this repo's rows exist (K1 is 0002 row E, not a package here). Two owner rulings apply to this gate: the MADR Confirmation's PTY clause is withdrawn by WP4's re-scope (see the MADR Amendments), so the matrix's "PTY test" entries below are history and not a result owed; and the nine manual smoke tests below are owner-run — this session never runs a built binary of this module, and several smokes need an interactive terminal. They are recorded as pending-owner, not claimed. RB1's Windows mode assertion is skipped per the row RB1 amendment.
+
 Exit criterion: no blocker, every decided row in the pin table tested, plants caught, and the commands below green under those rules.
 
 **Required commands:**
@@ -821,7 +825,7 @@ git diff --check
 8. Accept reset, verify backups, and restore one manually.
 9. Run the service during an intelligence edit and verify output/logs say restart required rather than hot-applied.
 
-**Exit gate:** All automated commands pass, cross-platform CI is green, and every MADR Confirmation bullet maps to at least one named test.
+**Exit gate:** All automated commands pass, cross-platform CI is green, and every MADR Confirmation bullet maps to at least one named test. Amendment (2026-12-10, WP10 execution, owner): the PTY clause of the CLI bullet is withdrawn (WP4 re-scope; MADR Amendments); the mapping is in the execution record. The manual smokes are owner-run and pending.
 
 ## Test Inventory to Add
 
@@ -1608,3 +1612,56 @@ Task 3, plant. On a scratch clone only, the Windows `denyRead` was made a no-op 
 Task 4, gates. `gofmt -l cmd/mcp-server-magictools` printed nothing. `golangci-lint` v2.15.0 over `./cmd/mcp-server-magictools/...` reported 0 issues in all four combinations: native and `GOOS=windows`, with and without `--build-tags magictoolstestseam`. One errorlint finding (`err != windows.ERROR_INSUFFICIENT_BUFFER`) was fixed with `errors.Is` before the final runs. `make check-records` and `make markdownlint` exited 0.
 
 Task 5, CI. Run 48656726926 on `6d1e247`, read with bounded `gh run view` calls: the Windows job passed this test, and the whole run completed `success` — Linux, Windows, darwin, and the race job all green. First fully green run on `main` since `ce12823`. Exit criterion met: A3 green on Windows, macOS, and Linux; the plant caught; the Windows CI job no longer fails on this test. WP1a is done.
+
+### 2026-12-10 — WP8 pass 2 (RB1 on Windows)
+
+Owner-chosen during WP10, option 1 of three presented. HEAD `04a8f19`. One test file changed: `cmd/mcp-server-magictools/init_reset_test.go`. `assertOwnerOnly` skips the POSIX mode assertion on Windows (`runtime.GOOS != "windows"` guard, the pattern `service_definition_test.go:110` already uses) and keeps the regular-file check; bytes and backup-name assertions are unchanged on every platform. No product code changed. Recorded on the MADR's row RB1, its Amendments, and WP8's amendment note.
+
+Red, scratch clone at HEAD, Windows fleet host through `run-on-host --need windows`: `go test -count=1 -tags magictoolstestseam -run TestInitResetBackupsRollbackRefusesSymlink ./cmd/mcp-server-magictools` exit 1. Three subtests failed (`one_backup_per_file`, `second_reset_keeps_earlier_backups`, `second_replace_failure_restores`), each `mode 666, want 0600`. The other three subtests passed.
+
+Green, same command on the fixed tree: exit 0 on the Windows fleet host, on macOS (session host), and on a Linux fleet host. The full seam-tagged `./cmd/mcp-server-magictools` package exited 0 on the Windows fleet host and on macOS.
+
+Plant, scratch clone only: the product's backup write was loosened (`writeExclusiveOwnerFile` created `0666` and the `Chmod(0600)` was removed) with the amended test in place. On macOS the same test failed with `mode 644, want 0600` in the same three subtests — the surviving POSIX assertion catches a loosened backup. The clone was deleted afterwards.
+
+Gates: `gofmt -l` empty; `golangci-lint` v2.15.0 over `./cmd/mcp-server-magictools/...` 0 issues (native, `GOOS=windows`, and seam-tagged); `make check-records` and `make markdownlint` exit 0.
+
+### 2026-12-10 — WP10
+
+Owner approved proceeding after WP1a, then chose option 1 on both blockers presented (RB1 Windows mode skip; PTY clause withdrawn and manual smokes owner-run). Started at HEAD `04a8f19`; the RB1 fix (WP8 pass 2 above) landed in the tree before the final runs. No built binary of this module was run. Heavy runs went through `run-on-host`/`run-heavy`; race runs on a linux/amd64 fleet host, never the session host.
+
+Pin-table audit. 44 rows; 43 pins exist in the tree. K1 (`TestGuidedEnvKeyPersistsVarName`) is 0002 row E, not a package here. The re-scope's "not all present" was stale. X1 is implemented and green (WP2 pass 1); older sentences saying otherwise are that day's history.
+
+Required commands, all at the fixed tree:
+
+| Command | Host | Result |
+| :--- | :--- | :--- |
+| focused 7-package suite (`cmd`, config, provider, llm, vector, intelligence, handler) | linux fleet host | exit 0, all `ok` |
+| `go test -race -count=1 ./internal/config ./cmd/mcp-server-magictools ./internal/handler` | linux fleet host | exit 0, untagged and seam-tagged |
+| `go vet` (7 packages) | session (macOS) | exit 0 |
+| `go test -count=1 ./...` (CGO_ENABLED=0 on linux/macOS) | linux (WSL distro), Windows fleet host, macOS (`run-heavy`) | exit 0 each; 24 packages `ok`/no-test-files; no FAIL |
+| `git diff --check` | session | exit 0 |
+
+All 43 pins, one named `-run` list, seam-tagged, over `./cmd/mcp-server-magictools ./internal/config ./internal/provider ./internal/handler`: 43/43 PASS on macOS and Linux; 42/43 on Windows before the RB1 fix, 43/43 after (WP8 pass 2). The seam-tagged config and handler packages also exited 0 on Windows.
+
+Cross-platform matrix, as results not notes: atomic replace and the store lock ran on all three platforms in the full suites (`TestStore_*`, `TestPatch_*`); the reset rollback and refusal ran on all three (RB1, seam-tagged); A1-A3 and CL6-CL8 ran on all three in the named-pin runs. Default-path resolution is exercised by `TestResolvePaths_Precedence` and the config suite on each platform. The matrix's "PTY test" entries are withdrawn (WP4 re-scope; MADR Amendments). The Windows non-terminal secret fallback is exercised by the credential-session tests in the full Windows suite.
+
+Confirmation-bullet mapping (the exit gate's "every bullet maps to a named test"):
+
+| Confirmation bullet | Pins |
+| :--- | :--- |
+| golden-file matrix, intended keys only, comments/unknown keys preserved | CL1a `TestPatch_UnknownKeysAndCommentsPreserved`, CL1b `TestPatch_NoOpDoesNotWrite` |
+| set/switch/clear/disable per tier, incl. no Fast Tier | K2-K5 (`TestLiteralCredentialPersistsKey`, `TestOAuthPersistsNoSecret`, `TestVendorCLIPersistsPathOnly`, `TestCredentialClearSwitchRemovesOtherKind`), R1-R3 (`TestBackplaneZeroRPMUnlimited`, `TestBackplaneAbsentRPMDefaults60`, `TestBackplaneNegativeRPMDefaults60`) |
+| path-resolution cases | `TestResolvePaths_Precedence`, `TestResolvePaths_DirectoryInputError`, CL7 `TestConfigureRejectsLegacyJSON` |
+| provider contracts for displayed options | CL3 `TestAdvertisedGenerativeProvidersConstruct` (+ `TestAdvertisedEmbeddersConstruct`) |
+| injectable prompter, exit codes; PTY clause withdrawn | S1-S4 (`TestSaveAndExitCommitsOnce`, `TestCancelledPromptKeepsDraft`, `TestExitWithoutSavingWritesNothing`, `TestMenuPromptErrorExitsWithoutWriting`), CL8 `TestConfigureNonInteractiveErrors` |
+| reset confirmation, declined reset byte-identical | CL6 `TestInitForceRequiresConfirmation`, RB1 `TestInitResetBackupsRollbackRefusesSymlink` |
+| atomicity/conflict, interrupted writes, concurrent writers | CL2 `TestStore_RenameFailurePreservesTarget` (+ `TestStore_ConcurrentWriters`) |
+| live vs restart-required activation (owner ruling L) | L1-L17 `TestLive_*`, L18-L20 `TestIntelligenceRestartRequired`, `TestBackplaneRestartRequired`, `TestVectorEngineRestartRequired` |
+
+Manual smoke tests 1-9: owner-run, pending. This session never runs a built binary of this module (a live service runs on the session host), and several smokes need an interactive terminal. Not claimed as results.
+
+CI: run 48658240284 on `04a8f19` completed `success` (all jobs). The CI run on this WP's own commit is appended below after the push.
+
+Gates: `make check-records` exit 0; `make markdownlint` exit 0 (101 files, 0 issues); `gofmt -l` empty; `golangci-lint` 0 issues on the touched package in all four combinations.
+
+Exit criterion: no blocker; every decided row of this repo pinned and tested on macOS, Linux, and Windows (RB1's Windows mode assertion skipped per its amendment); plants caught (WP8 pass 2); the required commands green under the placement rules; cross-platform CI green. The manual smokes stay pending-owner. WP10's automated gate is met; this PLAN is `implemented`.

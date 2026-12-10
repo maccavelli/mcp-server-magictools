@@ -7,6 +7,7 @@ import (
 	"errors"
 	"os"
 	"path/filepath"
+	"runtime"
 	"strings"
 	"testing"
 	"time"
@@ -318,7 +319,10 @@ func assertOwnerOnly(t *testing.T, path string) {
 	if !info.Mode().IsRegular() {
 		t.Fatalf("%s is not a regular file", filepath.Base(path))
 	}
-	if info.Mode().Perm() != 0o600 {
+	// Row RB1 amendment (2026-12-10): Chmod cannot express owner-only POSIX
+	// modes on Windows; Go reports 666 for a writable file. The mode
+	// assertion is skipped there, as service_definition_test.go does.
+	if runtime.GOOS != "windows" && info.Mode().Perm() != 0o600 {
 		t.Fatalf("%s mode %o, want 0600", filepath.Base(path), info.Mode().Perm())
 	}
 }

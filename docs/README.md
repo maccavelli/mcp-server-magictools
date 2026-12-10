@@ -16,7 +16,7 @@ This tree holds three kinds of document:
 | Number | Kind | Record | Status |
 | :--- | :--- | :--- | :--- |
 | 0001 | MADR | [0001-MADR-make-configure-updates-lossless.md](decisions/0001-MADR-make-configure-updates-lossless.md) | accepted |
-| 0001 | PLAN | [0001-PLAN-make-configure-updates-lossless.md](decisions/0001-PLAN-make-configure-updates-lossless.md) | in-progress |
+| 0001 | PLAN | [0001-PLAN-make-configure-updates-lossless.md](decisions/0001-PLAN-make-configure-updates-lossless.md) | implemented |
 | 0002 | MADR | [0002-MADR-make-configure-truthful-secret-safe-and-testable.md](decisions/0002-MADR-make-configure-truthful-secret-safe-and-testable.md) | accepted |
 | 0002 | PLAN | [0002-PLAN-make-configure-truthful-secret-safe-and-testable.md](decisions/0002-PLAN-make-configure-truthful-secret-safe-and-testable.md) | proposed |
 | 0003 | MADR | [0003-MADR-bound-the-orphan-reaper-process-walk.md](decisions/0003-MADR-bound-the-orphan-reaper-process-walk.md) | accepted |
