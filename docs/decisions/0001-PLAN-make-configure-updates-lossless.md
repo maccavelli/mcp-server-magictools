@@ -1348,3 +1348,44 @@ Docs. Searched `README.md`, `docs/guides/`, `docs/architecture.md`, and `interna
 
 * `make check-records` exit 0.
 * `make markdownlint` exit 0.
+
+### WP6, pass 2 (2026-12-10)
+
+HEAD `86bac4a`. Cited lines re-read before the edit. The `SetDefault` block in `config.New` runs only when the file is missing (`internal/config/config.go`, the block pass 1 cited at 565-588). An existing file with no `max_rpm` unmarshals as 0, and after pass 1 that 0 is unlimited. The YAML path is `configuration` / `intelligence` / `max_rpm`. The viper key is `configuration.intelligence.max_rpm`. `Reload` reuses `c.v` when it is set and otherwise calls `Load`, which builds its own viper. The watcher does not build a viper. `NewWatcher` receives the viper from `config.New`, and `handleChange` calls `LoadFromViper` on that same instance. `DecodeConfiguration` builds a viper to validate a candidate and does not build the pool. No built binary of this module was run.
+
+Product change. `registerMaxRPMDefault` (`internal/config/config.go:1270`) sets that key to 60. `config.New` calls it before `ReadInConfig` (`:554`), so an existing file, a later `Reload` on that viper, and the watcher share it. `Load` calls it too (`:1278`), which is the nil-viper reload fallback. An explicit 0 stays 0. The template still writes `max_rpm: 30`, and that explicit value overrides the default. `NewPool` is unchanged: 0 is `rate.Inf`, and a negative value is 60 per minute.
+
+Side effects, probed in a scratch clone and not committed. `config.New` and `Reload` left the file bytes unchanged. An empty patch, and a patch that only set `logLevel`, did not add `max_rpm`. `SaveConfiguration` on a loaded config that has a provider did write `max_rpm: 60` (`config.go:781`), in the same block that already writes the other load-filled values (retry, timeout, embedding). `SaveConfiguration` has no production caller. The configure wizard and `update_config` use the patch store. Entering the backplane step prefills 60, because `promptInt` keeps a positive current value, and that step stages `patch.MaxRPM`. A session that does not enter the step does not stage it. This pass stopped on that `SaveConfiguration` write.
+
+Coordinator ruling, 2026-12-10, after that stop: proceed. The stop condition targeted production writers. `SaveConfiguration` has no production caller, and it already writes other load-filled values (retry, timeout, embedding) from the same block, so writing the loaded `max_rpm` default there matches its existing behaviour. The patch store (configure wizard, `update_config`) adds no key for an empty or unrelated patch. The backplane-step prefill of 60 for an absent key is the value row R2 says the file runs at, and it is staged only when the user enters the backplane step to edit it. No row covers either. Nothing to change in product code for them.
+
+Tests. `TestBackplaneAbsentRPMDefaults60` (`cmd/mcp-server-magictools/backplane_rpm_test.go:96`). An absent key loads as `MaxRPM == 60` (`:100`) and the pool limit is 1 token per second (`:102`). An explicit `max_rpm: 0` loads as 0 (`:110`) and the pool limit is `rate.Inf` (`:112`). `config.New` must not rewrite the file. `TestBackplaneNegativeRPMDefaults60` (`:120`). A pool with `MaxRPM` -1 and -5 has limit `rate.Limit(1)` (`:135`).
+
+Red, scratch clone of this HEAD, product files unchanged. `go test -count=1 -timeout 30s -tags magictoolstestseam -run 'TestBackplaneAbsentRPMDefaults60|TestBackplaneNegativeRPMDefaults60' ./cmd/mcp-server-magictools` exit 1. Failure: `backplane_rpm_test.go:100: MaxRPM = 0, want 60`. The explicit-zero subtest passed. On that same clone, `go test -count=1 -timeout 30s -tags magictoolstestseam -run 'TestBackplaneNegativeRPMDefaults60|TestBackplaneZeroRPMUnlimited' ./cmd/mcp-server-magictools` exit 0. R3 was already green. R1 stayed green.
+
+After the default, those three tests on this tree exited 0.
+
+Plants ran only in a fresh scratch clone of the local repo, with these pass-2 files copied in, one at a time. The clone was discarded. This tree was not planted. None hit the timeout.
+
+* Removed the `SetDefault`. `go test -count=1 -timeout 30s -tags magictoolstestseam -run TestBackplaneAbsentRPMDefaults60 ./cmd/mcp-server-magictools` exit 1. Failure: `backplane_rpm_test.go:100: MaxRPM = 0, want 60`.
+* Default set to 0. Same command. Exit 1. Failure: `backplane_rpm_test.go:100: MaxRPM = 0, want 60`.
+* Negatives mapped to `rate.Inf`. `go test -count=1 -timeout 30s -tags magictoolstestseam -run TestBackplaneNegativeRPMDefaults60 ./cmd/mcp-server-magictools` exit 1. Failure: `backplane_rpm_test.go:135: limiter limit = 1.7976931348623157e+308, want 1 token/sec`.
+* Negatives mapped to `rate.Limit` of the negative value. Same command. Exit 1. Failure: `backplane_rpm_test.go:135: limiter limit = -1, want 1 token/sec`.
+* Explicit 0 swallowed, by `v.Set` in place of `SetDefault`. `go test -count=1 -timeout 30s -tags magictoolstestseam -run TestBackplaneAbsentRPMDefaults60 ./cmd/mcp-server-magictools` exit 1. Failure: `backplane_rpm_test.go:110: MaxRPM = 60, want 0`.
+
+Session-host package test, after the change was copied here:
+
+* `go test -count=1 -tags magictoolstestseam ./internal/config ./internal/llm ./cmd/mcp-server-magictools` exit 0. `ok` for all three packages.
+* `gofmt -l` on `internal/config/config.go` and `cmd/mcp-server-magictools/backplane_rpm_test.go` printed nothing, exit 0.
+* `golangci-lint run -c .golangci.yml ./internal/config/... ./cmd/mcp-server-magictools/...` exit 0, 0 issues.
+* `run-on-host --need linux --race --max-wait 1800 -- go test -count=1 -race -tags magictoolstestseam ./internal/config ./internal/llm ./cmd/mcp-server-magictools` exit 0. `ok` for all three packages. linux/amd64. WSL was not selected.
+
+Docs. Searched `README.md`, `docs/guides/`, `docs/architecture.md`, and `internal/config/templates.go` for `max_rpm`, RPM, and unlimited.
+
+* `README.md`. No sentence. Not edited.
+* `docs/guides/`. No sentence about what an absent `max_rpm` means. Not edited.
+* `docs/architecture.md`. No sentence. Not edited.
+* `internal/config/templates.go:269`. Says set to 0 for unlimited, and the template writes `max_rpm: 30` (`:271`). That is the value the template writes, not what an absent key means. Not edited.
+
+* `make check-records` exit 0.
+* `make markdownlint` exit 0.

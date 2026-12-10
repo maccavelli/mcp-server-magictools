@@ -548,6 +548,10 @@ func New(version, flagPath string) (*Config, error) {
 	v.SetEnvPrefix("MAGIC_TOOLS")
 	v.AutomaticEnv()
 	v.SetEnvKeyReplacer(strings.NewReplacer(".", "_"))
+	// Absent max_rpm loads as 60/min. An explicit 0 stays 0 (unlimited).
+	// Defaults live beside the file, so this covers an existing file, a
+	// later Reload on this viper, and the watcher that reuses it.
+	registerMaxRPMDefault(v)
 
 	if err := v.ReadInConfig(); err != nil {
 		var configFileNotFoundError viper.ConfigFileNotFoundError
@@ -1261,10 +1265,17 @@ func LoadFromViper(v *viper.Viper) (*Config, error) {
 	return cfg, nil
 }
 
+// registerMaxRPMDefault makes an absent configuration.intelligence.max_rpm
+// load as 60. Viper does not let that default replace an explicit 0.
+func registerMaxRPMDefault(v *viper.Viper) {
+	v.SetDefault("configuration.intelligence.max_rpm", 60)
+}
+
 // Load parses the IDE config file and extracts managed servers (Legacy/CLI wrapper)
 func Load(path string) (*Config, error) {
 	v := viper.New()
 	v.SetConfigFile(path)
+	registerMaxRPMDefault(v)
 	if err := v.ReadInConfig(); err != nil {
 		return nil, err
 	}
