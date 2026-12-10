@@ -302,10 +302,10 @@ Dropped: a label-parser test; an assertion that the store drops a thinking-only 
 
 Remaining tasks:
 
-1. Add `TestSaveConfigurationCorruptFileRefused` against `SaveConfiguration`. Expected red: the unmarshal error replaces the document (`internal/config/config.go:684-686`). Row X1. WP0 does not make it pass. WP2 does.
+1. ~~Add `TestSaveConfigurationCorruptFileRefused` against `SaveConfiguration`. Expected red: the unmarshal error replaces the document (`internal/config/config.go:684-686`). Row X1. WP0 does not make it pass. WP2 does.~~ Deviation 2026-12-10 (owner): "Follow the repo's CFG pattern: WP0 adds a passing test that pins today's behaviour (a corrupt file is replaced); WP2 flips it to the refusal, sees it fail, then makes it pass. Every commit stays green." WP0 adds `TestCFG_X1_SaveConfigurationReplacesCorruptFile` in `internal/config/config_test.go`, beside `TestCFG02_`, `TestCFG03_`, and `TestCFG07_`. It asserts that `SaveConfiguration` over a corrupt file today writes a fresh document and returns no error. It passes at HEAD. WP2 replaces it with the row X1 pin `TestSaveConfigurationCorruptFileRefused`.
 2. Add `TestInitForceRequiresConfirmation` (row CL6) aimed at `ensureInitialized` with force, or `init --yes`: sentinel bytes are replaced. A declined force writes nothing. Not `configure --force`.
 
-Exit criterion: no blocker, rows X1 (red, for the empty-node fallback) and CL6 tested, plants caught. Follow the work-package rules.
+Exit criterion: no blocker, row CL6 tested, X1's current behaviour pinned by the characterization test, plants caught, and the committed suite green. Follow the work-package rules.
 
 **Files:**
 
@@ -386,7 +386,7 @@ Exit criterion: no blocker, rows A1, A2, A3, CL7, and CL8 tested, plants caught.
 
 Remaining:
 
-1. X1. Turn `TestSaveConfigurationCorruptFileRefused` from the WP0 red into a pass: `SaveConfiguration` returns a parse error naming the file and line and writes nothing, or the function is deleted in the change that removes its last caller. Plant: the empty-node fallback.
+1. X1. Deviation 2026-12-10 (owner, see WP0): replace the WP0 characterization `TestCFG_X1_SaveConfigurationReplacesCorruptFile` with `TestSaveConfigurationCorruptFileRefused`, see it fail in a scratch clone, then make it pass: `SaveConfiguration` returns a parse error naming the file and line and writes nothing. ~~Or the function is deleted in the change that removes its last caller.~~ The owner ruled X1 is pinned against `SaveConfiguration` itself, so deletion does not close the row. Plant: the empty-node fallback.
 2. CL1a `TestPatch_UnknownKeysAndCommentsPreserved` and CL1b `TestPatch_NoOpDoesNotWrite`.
 3. CL2. `TestStore_RenameFailurePreservesTarget`.
 
