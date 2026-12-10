@@ -422,6 +422,41 @@ search:
 	}
 }
 
+// TestCFG_X1_SaveConfigurationReplacesCorruptFile documents row X1 at HEAD:
+// a file that fails to parse is replaced with a fresh document and SaveConfiguration returns no error.
+// WP2 replaces this characterization with TestSaveConfigurationCorruptFileRefused.
+func TestCFG_X1_SaveConfigurationReplacesCorruptFile(t *testing.T) {
+	tmpDir := t.TempDir()
+	path := filepath.Join(tmpDir, "config.yaml")
+	corrupt := []byte("{]\n")
+	if err := os.WriteFile(path, corrupt, 0644); err != nil {
+		t.Fatal(err)
+	}
+
+	cfg := &Config{
+		ConfigPath: path,
+		LogLevel:   "WARN",
+	}
+	if err := cfg.SaveConfiguration(); err != nil {
+		t.Fatalf("SaveConfiguration over a corrupt file returned %v; HEAD replaces the file and returns no error", err)
+	}
+
+	data, err := os.ReadFile(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if string(data) == string(corrupt) {
+		t.Fatal("corrupt bytes were kept; HEAD writes a fresh document")
+	}
+	if !strings.Contains(string(data), "logLevel: WARN") {
+		t.Fatalf("fresh document missing saved field:\n%s", data)
+	}
+	var doc yaml.Node
+	if err := yaml.Unmarshal(data, &doc); err != nil {
+		t.Fatalf("replacement is not a fresh document: %v\n%s", err, data)
+	}
+}
+
 func TestMigrateDataDir(t *testing.T) {
 	tmpDir := t.TempDir()
 	oldDir := filepath.Join(tmpDir, "old")

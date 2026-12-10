@@ -1023,3 +1023,27 @@ Cites that would send an implementer to the wrong code, and that this plan does 
 X1: `SaveConfiguration` still replaces a corrupt file (`internal/config/config.go:684-686`). The store refusing a bad parse does not satisfy the row.
 
 This pass did not edit code. The row and work-package changes from the rulings are the same-day amendment, not a second pass.
+
+### WP0, pass 1 (2026-12-10)
+
+HEAD `9549733`. Tests only. No product code in this tree. No built binary of this module was run.
+
+Tests added:
+
+* `TestCFG_X1_SaveConfigurationReplacesCorruptFile` in `internal/config/config_test.go`, after `TestCFG07_UnrelatedSaveMutatesRRFBiases`. A file that fails to parse is replaced with a fresh document, and `SaveConfiguration` returns no error.
+* `TestInitForceRequiresConfirmation` in `cmd/mcp-server-magictools/init_test.go`. `init --force --yes` replaces sentinel bytes with the default templates. `init --force` without `--yes`, with stdin replaced by a pipe, returns the non-terminal error (`pass --yes`) and leaves those bytes unchanged. The interactive `[y/N]` prompt is not reached, because `term.IsTerminal` is false for a pipe. No product seam was added.
+
+Plants ran only in a scratch clone of this HEAD, one at a time. That clone was discarded. This tree was not planted.
+
+* X1. `SaveConfiguration` returns an error when unmarshal of the existing file fails. `go test -count=1 -tags magictoolstestseam -run TestCFG_X1_SaveConfigurationReplacesCorruptFile ./internal/config` exit 1. Failure: `config_test.go:441: SaveConfiguration over a corrupt file returned plant: corrupt config: yaml: did not find expected node content; HEAD replaces the file and returns no error`.
+* CL6 declined. The non-terminal branch writes the three files, then returns the confirmation error. `go test -count=1 -tags magictoolstestseam -run TestInitForceRequiresConfirmation/declined ./cmd/mcp-server-magictools` exit 1. Failure: `init_test.go:145: config.yaml changed under declined init --force`.
+* CL6 confirmed. `ensureInitialized` ignores `force` and leaves existing files in place. `go test -count=1 -tags magictoolstestseam -run TestInitForceRequiresConfirmation/yes ./cmd/mcp-server-magictools` exit 1. Failure: `init_test.go:90: config.yaml still holds sentinel bytes after init --force --yes`.
+
+Session-host suite, after the tests were added:
+
+* `go test -count=1 -tags magictoolstestseam ./internal/config` exit 0.
+* `go test -count=1 -tags magictoolstestseam ./cmd/mcp-server-magictools` exit 0.
+* `gofmt -l` on the two test files printed nothing, exit 0.
+* `golangci-lint run -c .golangci.yml ./internal/config/... ./cmd/mcp-server-magictools/...` exit 0, 0 issues.
+* `make check-records` exit 0.
+* `make markdownlint` exit 0.
