@@ -203,4 +203,49 @@ Rollback is reverting the phase commits in reverse order. Reverting Phase 2 remo
 
 ## Execution record
 
-(Empty until the phases run.)
+### Phase 0, pass 1 (2026-12-10)
+
+HEAD `cd0a7c3`. No production file and no test file was edited. No stopping condition was hit.
+
+#### Drift
+
+Every Grounding Reference citation was re-read at this HEAD. Behaviour matches the citation, and none of it contradicts a decided row.
+
+* `WarmRegistry.CallProxy` is `internal/client/manager.go:269`. `stripReservedWireKeys(arguments)` is `:302`. `sess.CallTool` is `:305-308`. The "Time Travel Debugging (Phase 2)" comment is `:311`. The goroutine is `:312-325`. `db.FlushProxyCall` is `:317`.
+* `ProxyCallRecord` is `internal/db/historical.go:101-109`. `FlushProxyCall` is `:111-124`. The key is `:116`, the marshal is `:117`, and the 7-day TTL is `:120`.
+* `ExecuteProxy` is `internal/handler/proxy_service.go:399-407`. `PostProcessResponse` starts at `:421` and writes `res.Content` at `:435`.
+* `call_proxy` post-processes at `internal/handler/proxy_handlers.go:436`. The cache-hit clone is `:347`. The cache-write clone is `:414-421`.
+* The namespaced path calls `Registry.CallProxy` at `internal/handler/list_tools_handler.go:238` and post-processes at `:247`.
+* `cloneProxyResult` is `internal/handler/proxy_pipeline_helpers.go:55-68`.
+* `internal/db/store_close_gate_test.go:137` calls `FlushProxyCall`. `:167` expects `proxy:call:srv:tool:1`. `internal/db/historical_extra_test.go:17-18` calls `FlushProxyCall`. `internal/db/store_close_recover_test.go:171` names it in the comment.
+* `.github/workflows/ci.yml:83-84` is `CGO_ENABLED=0 go test ./...`. `release.needs` at `:265` is `[go, go-native, smoke-native]`. The workflow has no race step and no `-race` flag.
+* `Makefile:59-60` is the `test` target. The `.PHONY` list at `:34` has no `race` target, and no `race` target exists.
+
+#### Goroutine capture search
+
+`go/parser` walked every non-test `.go` file under `cmd/` and `internal/` (274 files) and listed every `go` statement and every `submitBackground` / `goBackground` call (69 sites). A site is a capture when its closure or its call arguments take a `*mcp.CallToolResult` or the arguments map of a proxied call. The sites whose enclosing function mentions `CallToolResult` or an arguments map, and the handler-pipeline goroutines named in the grounding text, are:
+
+* `internal/client/manager.go:312-325`. The goroutine is called with `res`, `err`, and `arguments`, and `res` is `*mcp.CallToolResult`. The body passes both the result and the arguments map to `db.FlushProxyCall`. Verdict: this is the one capture.
+* `internal/db/cache.go:235`. `ResponseCache.Set` holds a `*mcp.CallToolResult`. `goBackground` receives the bytes already marshaled on the caller, plus the cache key and TTL. Verdict: the pointer is not captured.
+* `internal/handler/proxy_handlers.go:241`. `submitBackground` in `CallProxy` runs `UpdateToolUsage(urn)` before dispatch. Verdict: no result exists yet, and the arguments map is not captured.
+* `internal/handler/proxy_handlers.go:412`. `submitBackground` in `executeProxyPipeline` runs `IncrementToolCalls`. `res` and `arguments` are in scope and are not used by the closure. Verdict: not a capture.
+* `internal/handler/proxy_handlers.go:76`. `triggerAutoHeal` reindexes tools. Verdict: not a capture.
+* `internal/handler/proxy_pipeline_helpers.go:152`. `proxyHandleMutationMandate` has `res` in scope. The goroutine receives a session id and a DAG snapshot, and builds a new map inside the goroutine for `ExecuteProxy`. Verdict: it does not capture `res` or the caller's arguments map.
+* `internal/handler/proxy_pipeline_helpers.go:188`. `proxyRecordDispatchFailure` records the urn and the error string. `req.Params.Arguments` is read for its length on the caller goroutine only. Verdict: not a capture.
+* `internal/handler/proxy_postprocess_helpers.go:48`. `stripOrchestratorSignals` passes the urn and a bool into the goroutine. Verdict: the content value and the result are not captured.
+* `internal/handler/proxy_service.go:571`. `cacheRawResponse` passes `rawBytes` to `submitBackground`. Verdict: not the result pointer.
+* `internal/handler/execute_pipeline_run_helpers.go:178`. The goroutine receives context, strings, and the previous output text. Verdict: not a `*mcp.CallToolResult` and not a proxied arguments map.
+* `internal/handler/execute_pipeline_run_helpers.go:288`. The goroutine receives an intent string and a `[]stepResult`. Verdict: not a capture.
+* `internal/util/hfsc/dispatch.go:91`. `StreamHeavyPayload` builds a `*mcp.CallToolResult` and returns it on the caller goroutine. `executeContinuousStream` receives the session, the session id, and the reader. Verdict: the result is not captured.
+* `internal/handler/generate_audit_report.go:75`. The goroutine receives the report string and the session id. The `*mcp.CallToolResult` is built on the caller after that start. Verdict: not a capture.
+* `cmd/mcp-server-magictools/main.go:1587`. The goroutine waits for boot tasks. The only `CallToolResult` in the function is the type of an `AddTool` callback that returns nil. Verdict: not a capture.
+* `internal/handler/sync_handlers.go:112`, `:190`, and `:278`. Sync, wake, and reload goroutines receive a server name or a server config. Each handler returns a `*mcp.CallToolResult` built on the caller. Verdict: not a capture.
+* `internal/client/connector.go:117`. The goroutine receives a `*mcp.ClientSession`, not a `*mcp.CallToolResult`. Verdict: not a capture.
+
+The other sites in the 69 do not take a `*mcp.CallToolResult` or a proxied arguments map. No capture besides `internal/client/manager.go:312-325` exists, so the single-cause finding stands.
+
+#### Red baseline
+
+Command, on a linux/amd64 host: `run-on-host --need linux --race --max-wait 1800 -- go test -count=1 -race -tags magictoolstestseam ./internal/handler`.
+
+Exit status 1. The package `./internal/handler` failed. Seven tests failed: `TestCallProxyBypassReachesPostProcess`, `TestAlignInlineBypassReachesPostProcess`, `TestInnerArgumentDoesNotBypass`, `TestNamespacedPathSameRules`, `TestAcceptanceDuckDuckGoShapedPayload`, `TestRawCacheReappliesPolicy`, `TestPresentationWinsRingBuffer`. The log holds 15 `WARNING: DATA RACE` reports. Each of the 15 has `db.FlushProxyCall` (`internal/db/historical.go:117`), called from `WarmRegistry.CallProxy.func1` (`internal/client/manager.go:317`), on one side. The grounding text expected 16 reports. The measured count is 15.
