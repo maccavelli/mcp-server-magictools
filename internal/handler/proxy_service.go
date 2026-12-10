@@ -411,6 +411,9 @@ func (ps *ProxyService) ExecuteProxy(ctx context.Context, server, tool string, a
 // via the CallToolMiddleware namespaced path. This ensures consistent
 // minification, size caps, and telemetry across both execution paths.
 //
+// It may mutate and return its argument. A caller that must keep the original
+// passes a clone, as the cache paths do.
+//
 // Stages included:
 //  1. Orchestrator signal telemetry stripping (__orchestrator_signal)
 //  2. Token aggregation (token_spend)

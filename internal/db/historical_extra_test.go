@@ -14,9 +14,6 @@ func TestHistoricalExtraCoverage(t *testing.T) {
 	// FlushHFSCTrace
 	FlushHFSCTrace(store, HFSCTraceDocument{})
 
-	// FlushProxyCall
-	FlushProxyCall(store, ProxyCallRecord{})
-
 	// FlushTokenQuotas
 	FlushTokenQuotas(store, 100, map[string]int64{"prompt": 100})
 

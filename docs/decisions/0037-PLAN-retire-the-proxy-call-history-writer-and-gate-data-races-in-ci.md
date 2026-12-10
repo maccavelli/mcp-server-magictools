@@ -257,3 +257,35 @@ The other sites in the 69 do not take a `*mcp.CallToolResult` or a proxied argum
 Command, on a linux/amd64 host: `run-on-host --need linux --race --max-wait 1800 -- go test -count=1 -race -tags magictoolstestseam ./internal/handler`.
 
 Exit status 1. The package `./internal/handler` failed. Seven tests failed: `TestCallProxyBypassReachesPostProcess`, `TestAlignInlineBypassReachesPostProcess`, `TestInnerArgumentDoesNotBypass`, `TestNamespacedPathSameRules`, `TestAcceptanceDuckDuckGoShapedPayload`, `TestRawCacheReappliesPolicy`, `TestPresentationWinsRingBuffer`. The log holds 15 `WARNING: DATA RACE` reports. Each of the 15 has `db.FlushProxyCall` (`internal/db/historical.go:117`), called from `WarmRegistry.CallProxy.func1` (`internal/client/manager.go:317`), on one side. The grounding text expected 16 reports. The measured count is 15.
+
+### Phase 1, pass 1 (2026-12-10)
+
+Stopped on row O2. The product edits stayed uncommitted for pass 2. No commit.
+
+Red, on a scratch clone of `5206012`, tests only. `go test -count=1 -run TestProxyCallHistoryWriterRetired ./internal/db` exited 1, naming `internal/db/historical.go` and `internal/client/manager.go`. `run-on-host --need linux --race --max-wait 1800 -- go test -count=1 -race -run TestCallProxyResultIsCallerOwned ./internal/client` exited 1 on linux/amd64, with `testing.go:1867: race detected during execution of test` and reports naming `db.FlushProxyCall`.
+
+Plants. W1a exited 1 (`manager.go:319` names `FlushProxyCall` and `ProxyCallRecord`; `historical.go:102`, `:112`, and `:116` are named). W1b exited 1 (`historical.go:151`, string literal contains `proxy:call:`). O1 exited 1 under `-race`, with reports naming `db.FlushProxyCall`. Restoring the goroutine required restoring `FlushProxyCall` and `ProxyCallRecord`. O2, dropping the clone at `internal/handler/proxy_handlers.go:347` and running `TestRawCacheReappliesPolicy`, exited 0. That is the deviation recorded above. These runs were logged locally. The logs are not committed.
+
+### Phase 1, pass 2 (2026-12-10)
+
+HEAD `f734e51`. Pass 1's uncommitted diff was reviewed against product steps 1-6 and the Phase 9 record edit. It matches. No pass 1 edit was redone.
+
+`TestCacheHitDoesNotMutateCachedEntry` is in `internal/handler/cache_hit_ownership_test.go`. It reuses `newPhase2Fixture`, `phase2Schema(false)`, `phase2ResultFactory`, `phase2Call`, `phase2RawResult`, and `phase2AssertRaw`. `internal/handler/phase2_contract_test.go` has no build tag, and neither does the new file. The test was green on the working tree before the plant: `go test -count=1 -run TestCacheHitDoesNotMutateCachedEntry ./internal/handler` exited 0.
+
+O2 plant, on a fresh scratch clone of this working tree, outside the repository. The clone of the cached result at `internal/handler/proxy_handlers.go:347` was removed, so post-processing received the cached pointer. `go test -count=1 -run TestCacheHitDoesNotMutateCachedEntry ./internal/handler` exited 1. Failure line: `cache_hit_ownership_test.go:24: structured content changed: <nil>`. The working tree was not changed. The scratch clone was deleted. The log is local and is not committed.
+
+H1, on a linux/amd64 host, from this working tree. `run-on-host --need linux --race --max-wait 1800 -- go test -count=1 -race ./internal/config ./cmd/mcp-server-magictools ./internal/handler` exited 0. Packages: `./internal/config` ok, `./cmd/mcp-server-magictools` ok, `./internal/handler` ok. The same command with `-tags magictoolstestseam` exited 0, and the same three packages were ok.
+
+H1 plant, on a fresh scratch clone with product step 1 reverted: the goroutine in `WarmRegistry.CallProxy`, `FlushProxyCall`, and `ProxyCallRecord` restored. The WP10 command, without the seam tag, exited 1. `./internal/config` and `./cmd/mcp-server-magictools` passed. `./internal/handler` failed. The log holds 19 `WARNING: DATA RACE` reports, and each names `db.FlushProxyCall`. Failing tests, each with `testing.go:1867: race detected during execution of test`: `TestCacheHitDoesNotMutateCachedEntry`, `TestCallProxyBypassReachesPostProcess`, `TestAlignInlineBypassReachesPostProcess`, `TestInnerArgumentDoesNotBypass`, `TestNamespacedPathSameRules`, `TestAcceptanceDuckDuckGoShapedPayload`, `TestRawCacheReappliesPolicy`, `TestPresentationWinsRingBuffer`. The scratch clone was deleted. The log is local and is not committed.
+
+Phase race check, on a linux/amd64 host: `run-on-host --need linux --race --max-wait 1800 -- go test -count=1 -race -tags magictoolstestseam ./internal/client ./internal/db ./internal/handler` exited 0. Packages: `./internal/client` ok, `./internal/db` ok, `./internal/handler` ok.
+
+Session host, no `-race`: `go test -count=1 -tags magictoolstestseam ./internal/client ./internal/db ./internal/handler` exited 0. The same three packages were ok.
+
+`gofmt -l` on the phase's Go files printed nothing. `golangci-lint run -c .golangci.yml` over `./internal/client/...`, `./internal/db/...`, and `./internal/handler/...` exited 0, and the same command with `--build-tags magictoolstestseam` exited 0.
+
+K1: no purge of existing `proxy:call:*` keys was written. They expire by their existing TTL.
+
+0009: the `FlushProxyCall` site was removed from the store-close gate list and its comment because the site no longer exists. No other write site in that list changed. See [0009-MADR-stop-store-close-racing-background-writes.md](0009-MADR-stop-store-close-racing-background-writes.md).
+
+`make check-records` exited 0. `make markdownlint` exited 0. Logs of these runs stay outside the repository and are not committed.

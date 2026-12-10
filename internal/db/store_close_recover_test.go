@@ -168,7 +168,7 @@ func TestStore_PastBound_PurgeServerIntelligenceReturnsErrStoreClosing(t *testin
 	wantConverted(t, pastBound(t, s, func() error { return s.PurgeServerIntelligence("srv") }), logs)
 }
 
-// A write site with no error result (updateOrWarn: FlushProxyCall, FlushHFSCTrace, FlushTokenQuotas, the L2 cache
+// A write site with no error result (updateOrWarn: FlushHFSCTrace, FlushTokenQuotas, the L2 cache
 // write): past the bound the closed database's panic is logged and swallowed; nothing propagates.
 func TestStore_PastBound_SiteWithoutErrorResultLogsAndCarriesOn(t *testing.T) {
 	logs := captureLogs(t)

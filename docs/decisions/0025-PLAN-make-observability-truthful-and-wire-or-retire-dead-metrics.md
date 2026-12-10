@@ -305,12 +305,16 @@ Rows D1/D7. Production code writes no `proxy_metrics`, `proxy:call`, or `telemet
 #### Files
 
 * `internal/telemetry/proxy_metrics.go`
-* `internal/db/historical.go` (`FlushProxyCall`, `FlushHFSCTrace`)
-* `internal/client/manager.go`, `internal/client/lifecycle.go`
+* ~~`internal/db/historical.go` (`FlushProxyCall`, `FlushHFSCTrace`)~~ Amended 2026-12-10 by [0037-MADR-retire-the-proxy-call-history-writer-and-gate-data-races-in-ci.md](0037-MADR-retire-the-proxy-call-history-writer-and-gate-data-races-in-ci.md) Phase 1: `internal/db/historical.go` (`FlushHFSCTrace` only).
+* ~~`internal/client/manager.go`, `internal/client/lifecycle.go`~~ Amended 2026-12-10 by the same Phase 1: `internal/client/lifecycle.go` only. `internal/client/manager.go` is dropped.
 
 #### Tests and plants
 
-* `TestWriteOnlyMetricWritersRetired` (`internal/telemetry`): no production function writes a key with prefix `proxy_metrics`, `proxy:call`, or `telemetry:trace`. Plant: call `FlushProxyCall`, write a `proxy_metrics:` key, or call `FlushHFSCTrace` from a production path.
+* `TestWriteOnlyMetricWritersRetired` (`internal/telemetry`): no production function writes a key with prefix `proxy_metrics`, `proxy:call`, or `telemetry:trace`. ~~Plant: call `FlushProxyCall`, write a `proxy_metrics:` key, or call `FlushHFSCTrace` from a production path.~~ Amended 2026-12-10: write a `proxy:call:` key from a production path, write a `proxy_metrics:` key, or call `FlushHFSCTrace` from a production path. The test still asserts all three prefixes.
+
+#### Amendment (2026-12-10)
+
+[0037-MADR-retire-the-proxy-call-history-writer-and-gate-data-races-in-ci.md](0037-MADR-retire-the-proxy-call-history-writer-and-gate-data-races-in-ci.md) Phase 1 retired the `proxy:call` writer. The struck lines above keep their original wording. Phase 9's file list keeps `internal/db/historical.go` for `FlushHFSCTrace` only and drops `internal/client/manager.go`. `TestWriteOnlyMetricWritersRetired` still asserts all three prefixes. Its plant "call `FlushProxyCall`" is now "write a `proxy:call:` key from a production path".
 
 Run the phase recipe.
 

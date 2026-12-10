@@ -131,10 +131,9 @@ func TestStore_EveryWriteSiteIsRefusedWhileClosing(t *testing.T) {
 	// badger.go:2476 and :2522, the two DropAll sites.
 	withErr["WipeAll"] = s.WipeAll()
 	withErr["WipeDatabase"] = s.WipeDatabase()
-	// historical.go:28, :93, :119, :142 (no error results).
+	// historical.go:28, :93, :117 (no error results).
 	FlushMetricBucket(s, map[string]any{"x": 1})
 	FlushHFSCTrace(s, HFSCTraceDocument{ID: "trace1"})
-	FlushProxyCall(s, ProxyCallRecord{URN: "srv:tool", Timestamp: 1})
 	FlushTokenQuotas(s, 5, map[string]int64{"srv": 5})
 	// cache.go:242, the L2 response-cache write (a store goroutine; no error result).
 	rc := NewResponseCache()
@@ -164,7 +163,7 @@ func TestStore_EveryWriteSiteIsRefusedWhileClosing(t *testing.T) {
 	defer reopened.Close()
 	for _, key := range []string{
 		"synergy:success:recorded", "w:retry", "tool:batchsrv:t", "schema:h1", "raw:raw1", "trigger:kw", "w:ttl",
-		"trigger:github", "telemetry:trace:trace1", "proxy:call:srv:tool:1", "llm:quota:global", "cache:l2:rc1",
+		"trigger:github", "telemetry:trace:trace1", "llm:quota:global", "cache:l2:rc1",
 	} {
 		if keyPresent(t, reopened, key) {
 			t.Errorf("%s was written while the store was closing", key)

@@ -98,31 +98,6 @@ func FlushHFSCTrace(store *Store, doc HFSCTraceDocument) {
 	indexHFSCTraceOrWarn(store.Index, doc)
 }
 
-// ProxyCallRecord represents a captured JSON-RPC CallTool invocation natively
-type ProxyCallRecord struct {
-	URN       string         `json:"urn"`
-	Arguments map[string]any `json:"arguments"`
-	Response  any            `json:"response,omitempty,omitzero"`
-	Error     string         `json:"error,omitempty,omitzero"`
-	LatencyMs int64          `json:"latency_ms"`
-	Timestamp int64          `json:"timestamp"`
-}
-
-// FlushProxyCall stores raw tool request/response payloads for Time Travel Debugging (Phase 2).
-func FlushProxyCall(store *Store, record ProxyCallRecord) {
-	if store == nil || store.DB == nil {
-		return
-	}
-	key := fmt.Sprintf("proxy:call:%s:%d", record.URN, record.Timestamp)
-	b, err := json.Marshal(record)
-	if err == nil {
-		store.updateOrWarn(func(txn *badger.Txn) error {
-			e := badger.NewEntry([]byte(key), b).WithTTL(7 * 24 * time.Hour)
-			return txn.SetEntry(e)
-		})
-	}
-}
-
 // TokenQuotaRecord represents long-term usage tracking for the LLM backplane
 type TokenQuotaRecord struct {
 	TotalTokens int64            `json:"total_tokens"`

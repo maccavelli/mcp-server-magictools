@@ -266,6 +266,8 @@ func stripReservedWireKeys(arguments map[string]any) {
 }
 
 // CallProxy calls toolName on the sub-server serverName with arguments, within timeout, and returns its result.
+// The returned result and the passed arguments belong to the caller. The registry keeps no reference to
+// either once it returns.
 func (m *WarmRegistry) CallProxy(ctx context.Context, serverName, toolName string, arguments map[string]any, timeout time.Duration) (*mcp.CallToolResult, error) {
 	// 🛡️ ACTIVE-CALL TRACKING: PROXY-L2 — increment the counter on the server
 	// snapshot BEFORE acquiring the session, so the health monitor / EvictLRU
@@ -307,22 +309,6 @@ func (m *WarmRegistry) CallProxy(ctx context.Context, serverName, toolName strin
 		Arguments: arguments,
 	})
 	latency := time.Since(start)
-
-	// Persist the request/response payload for Time Travel Debugging (Phase 2)
-	go func(r *mcp.CallToolResult, e error, args map[string]any) {
-		errStr := ""
-		if e != nil {
-			errStr = e.Error()
-		}
-		db.FlushProxyCall(m.Store, db.ProxyCallRecord{
-			URN:       fmt.Sprintf("%s:%s", serverName, toolName),
-			Arguments: args,
-			Response:  r,
-			Error:     errStr,
-			LatencyMs: latency.Milliseconds(),
-			Timestamp: time.Now().Unix(),
-		})
-	}(res, err, arguments)
 
 	if err == nil {
 		m.mu.Lock()
