@@ -1,0 +1,206 @@
+---
+status: proposed
+date: 2026-12-10
+associated-madr: "0037-MADR-retire-the-proxy-call-history-writer-and-gate-data-races-in-ci.md"
+---
+
+# Implement retiring the proxy-call history writer and gating data races in CI
+
+Associated MADR: [0037-MADR-retire-the-proxy-call-history-writer-and-gate-data-races-in-ci.md](0037-MADR-retire-the-proxy-call-history-writer-and-gate-data-races-in-ci.md)
+
+## Goal
+
+`./internal/handler` passes under the race detector, so WP10 of [0001-PLAN-make-configure-updates-lossless.md](0001-PLAN-make-configure-updates-lossless.md) can run its race command. The cause is removed at its source: the per-call `proxy:call` history goroutine in `WarmRegistry.CallProxy` is deleted, as 0025 row D1 already ruled. The result a caller gets from `CallProxy` is pinned as caller-owned. A `make race` target and a CI `race` job make the next race fail on the commit that introduces it, and a tag cannot publish past a failing race job.
+
+## Scope
+
+In:
+
+* `internal/client/manager.go`: delete the history goroutine and document the ownership contract on `WarmRegistry.CallProxy`.
+* `internal/db/historical.go`: delete `ProxyCallRecord` and `FlushProxyCall`.
+* `internal/db/historical_extra_test.go`, `internal/db/store_close_gate_test.go`, `internal/db/store_close_recover_test.go`: drop the deleted write site from their call lists and comments.
+* `internal/handler/proxy_service.go`: document the in-place contract on `PostProcessResponse`.
+* New tests: `TestProxyCallHistoryWriterRetired` (`internal/db`), `TestCallProxyResultIsCallerOwned` (`internal/client`), and `TestCIReleaseNeedsRace` (`cmd/mcp-server-magictools`).
+* `Makefile` (`race` target), `.github/workflows/ci.yml` (`race` job, and `release.needs`).
+* Docs: `README.md` (Project verification), `docs/guides/testing-and-process-safety.md` (its existing `make race` sentence becomes true), and `docs/README.md` index rows.
+* Record edits: dated amendments to `0025-PLAN-make-observability-truthful-and-wire-or-retire-dead-metrics.md` (Phase 9) and `0001-PLAN-make-configure-updates-lossless.md` (WP10).
+
+Out, matching the MADR state table:
+
+* The `proxy_metrics` and `telemetry:trace` writers (row X1). 0025 Phase 9 keeps them.
+* Running `magictoolstestseam` tests on the native macOS and Windows CI jobs (row X2). A follow-up record.
+* `stripReservedWireKeys` mutating the caller's map (row X3).
+* Any purge of existing `proxy:call:*` keys (row K1, recommended: they expire by TTL).
+* No new dependency. `gopkg.in/yaml.v3` is already a direct dependency (`go.mod:31`) and is the only library `TestCIReleaseNeedsRace` uses.
+
+## Grounding Reference
+
+Authoring read at `ee31549`. Phase 0 confirms or replaces these at the HEAD execution starts from:
+
+* `WarmRegistry.CallProxy` is `internal/client/manager.go:269`. `stripReservedWireKeys(arguments)` is `:302`. `sess.CallTool` is `:305-308`. The comment naming "Time Travel Debugging (Phase 2)" is `:311`. The goroutine is `:312-325`, and its `db.FlushProxyCall` call is `:317`.
+* `ProxyCallRecord` is `internal/db/historical.go:101-109`. `FlushProxyCall` is `:111-124`, with the key at `:116`, the marshal at `:117`, and the 7-day TTL at `:120`.
+* `ExecuteProxy` is `internal/handler/proxy_service.go:399-407`. `PostProcessResponse` starts at `:421` and writes `res.Content` at `:435`.
+* `call_proxy` post-processes at `internal/handler/proxy_handlers.go:436`. The cache hit clones at `:347`. The cache write clones at `:414-421`.
+* The namespaced path calls `Registry.CallProxy` at `internal/handler/list_tools_handler.go:238` and post-processes at `:247`.
+* `cloneProxyResult` is `internal/handler/proxy_pipeline_helpers.go:55-68`.
+* Test references to the writer: `internal/db/store_close_gate_test.go:137` (the call) and `:167` (the key `proxy:call:srv:tool:1` in the expected list); `internal/db/historical_extra_test.go:17-18`; the comment at `internal/db/store_close_recover_test.go:171`.
+* CI: the Linux job's test step is `.github/workflows/ci.yml:83-84` (`CGO_ENABLED=0 go test ./...`). The `release` job's `needs` is `:265`. No race step exists. The Makefile `test` target is `Makefile:59-60`. No `race` target exists.
+* The race signature: 16 reports in the seven tests the MADR names, each with `db.FlushProxyCall` under `WarmRegistry.CallProxy.func1` on one side.
+
+## Prerequisites
+
+* The MADR's open rows (O1, O2, H1, G1, G2, G3, K1) are ruled, and the MADR is `accepted`.
+* The owner approves this plan. Until then it stays `proposed`.
+* 0001 WP8 is committed, so this work does not interleave with uncommitted edits in `cmd/mcp-server-magictools` and `internal/config`.
+* No built binary of this module is run (`make run`, `serve`, `go run`, or a bare binary), per [0010-MADR-make-tests-unable-to-signal-real-processes.md](0010-MADR-make-tests-unable-to-signal-real-processes.md). Every test uses temp stores and in-memory transports.
+
+## Implementation Steps
+
+### Row to test to phase
+
+| Row | Test | Phase |
+| --- | --- | --- |
+| W1 | `TestProxyCallHistoryWriterRetired` | 1 |
+| O1 | `TestCallProxyResultIsCallerOwned` | 1 |
+| O2 | `TestRawCacheReappliesPolicy` (existing; plant added) | 1 |
+| H1 | the WP10 race command | 1 |
+| G1 | `make race` exit status | 2 |
+| G2 | the CI `race` job | 2 |
+| G3 | `TestCIReleaseNeedsRace` | 2 |
+| K1 | none (no code); recorded in the execution record | 1 |
+
+### Phase recipe
+
+Every code phase follows this recipe. Phase 0 and Phase 3 say where they differ.
+
+1. Re-read this phase's citations against the Phase 0 record.
+2. On a scratch clone made from the local repository (outside this working tree), add only this phase's new tests and run them against unchanged production code. Record the command, the exit status, and the failing test names. A new test that passes before the change does not pin the defect: stop and report. Do not weaken it.
+3. Add those tests to the working tree and make the product change until they pass.
+4. On a fresh scratch clone of that green tree, apply each plant below one at a time. Run the targeted test, record the failure line, and discard the change before the next plant. Plants never touch the working tree.
+5. `gofmt -l` on the phase's Go files prints nothing. `golangci-lint run -c .golangci.yml` over the packages that contain them exits 0.
+6. `make check-records` and `make markdownlint` exit 0.
+7. Stage only this phase's files by explicit path, and commit with `git commit --no-edit`. No `-m`, `-F`, `-c`, `-C`, or `--amend`.
+
+A single-package `go test` without `-race` may run on the session host. Every `-race` run, `go test ./...`, and `make race` goes through `~/.agents/skills/available-dev-hosts/scripts/run-on-host --need linux --race`, or `~/.agents/skills/available-dev-hosts/scripts/run-heavy` when it must stay on the session host. One heavy run at a time per host. WSL hosts are excluded from race runs. Committed records name a host only by its OS and architecture.
+
+Exit criterion for every code phase: no blocker, every row in the phase tested, plants caught.
+
+### Phase 0 — Re-ground citations and record the red baseline
+
+Read-only, plus one docs commit of the execution record. No production code and no test.
+
+1. Re-read every file and line in the Grounding Reference at the HEAD this phase starts from. Record drift. A citation whose behaviour is gone, or now contradicts a row, stops the plan for a MADR amendment.
+2. Search `cmd/` and `internal/` (non-test Go files) for every `go` statement and every `submitBackground`/`goBackground` call that captures a `*mcp.CallToolResult` or the `arguments` map of a proxied call. Record the list. Any capture besides `manager.go:312-325` stops the plan: the MADR's single-cause finding must be amended first.
+3. Run the red baseline: `run-on-host --need linux --race --max-wait 1800 -- go test -count=1 -race -tags magictoolstestseam ./internal/handler`. Record the exit status, the failing test names, the number of `WARNING: DATA RACE` reports, and that each has `db.FlushProxyCall` on one side. Expected: exit 1, the seven tests, 16 reports. A different count is recorded, not explained away.
+4. `make check-records`, `make markdownlint`, then `git commit --no-edit` for the execution-record edit.
+
+Exit criterion: the execution record lists drift, the capture search, and the red baseline. No stopping condition was hit.
+
+### Phase 1 — Retire the writer and pin result ownership
+
+Rows W1, O1, O2, H1, K1.
+
+#### Files
+
+* `internal/client/manager.go`
+* `internal/db/historical.go`
+* `internal/db/historical_extra_test.go`, `internal/db/store_close_gate_test.go`, `internal/db/store_close_recover_test.go`
+* `internal/handler/proxy_service.go` (doc comment only)
+* new `internal/db/proxy_call_retired_test.go`
+* new `internal/client/call_proxy_ownership_test.go`
+* `docs/decisions/0025-PLAN-make-observability-truthful-and-wire-or-retire-dead-metrics.md` (dated amendment to Phase 9)
+
+#### Product change
+
+1. In `WarmRegistry.CallProxy`, delete the comment at `:311` and the goroutine at `:312-325`. Keep everything else: active-call tracking, the timeout and cancellation wiring, `stripReservedWireKeys`, the latency measure, and the success and failure bookkeeping.
+2. Extend the `CallProxy` doc comment with the contract from row O1: the returned result and the passed `arguments` belong to the caller, and the registry keeps no reference to either once it returns.
+3. In `internal/db/historical.go`, delete `ProxyCallRecord` and `FlushProxyCall` (`:101-124`). Keep the imports the remaining functions use. `encoding/json` stays for `FlushMetricBucket` and the others.
+4. In the store-close tests, remove the `FlushProxyCall` call (`store_close_gate_test.go:137`) and the `proxy:call:srv:tool:1` key from its expected list (`:167`). Remove the `FlushProxyCall` call from `historical_extra_test.go:17-18`, and the name from the comment at `store_close_recover_test.go:171`. Every other write site in those lists stays, and their assertions are unchanged. The execution record states that the site was removed because it no longer exists, citing 0009.
+5. Extend the `PostProcessResponse` doc comment with the contract from row O2: it may mutate and return its argument, and a caller that must keep the original passes a clone (as the cache paths do).
+6. Write no purge of existing `proxy:call:*` keys (row K1). Say so in the execution record.
+
+#### Tests and plants
+
+* `TestProxyCallHistoryWriterRetired` (`internal/db/proxy_call_retired_test.go`). It walks every non-test `.go` file under the module's `cmd/` and `internal/` directories, located from the test's package directory, and parses each with `go/parser`. It fails, naming file and line, on any string literal containing `proxy:call:`, or any identifier `FlushProxyCall` or `ProxyCallRecord`. It must find at least one file, so a wrong root fails instead of passing empty. Red at the pre-change HEAD: it names `internal/db/historical.go` and `internal/client/manager.go`. Plants: (a) restore `FlushProxyCall` and its call in `CallProxy`; (b) add `fmt.Sprintf("proxy:call:%s", urn)` used as a store key in any production file.
+* `TestCallProxyResultIsCallerOwned` (`internal/client/call_proxy_ownership_test.go`). Build a `WarmRegistry` with a temp `db.Store`, and a `SubServer` whose `Session` is the client side of `mcp.NewInMemoryTransports()` (the pattern in `internal/handler/phase2_contract_test.go:70-103`). The downstream tool returns a fresh result with two `TextContent` blocks, a non-nil `StructuredContent` map, and a `Meta` map. Call `CallProxy` 25 times. After each return, overwrite `Content`, every `TextContent.Text`, `Meta`, and `StructuredContent`, and add and delete keys in the `arguments` map passed in. After the loop, close the client and server sessions, then the store, so any store-gated background work drains before the test returns. The test has no correctness assertion beyond `CallProxy` returning no error. Its check is the race detector: under `-race`, any goroutine that still reads the result or the arguments reports a race inside this test. Red at the pre-change HEAD under `-race`: run it via `run-on-host --need linux --race` on the scratch clone and record the report naming `db.FlushProxyCall`. Plant, under `-race`: restore the goroutine at `manager.go:312-325`. The test must fail with `race detected during execution of test`. The test's doc comment says it is meaningful only under `-race`.
+* `TestRawCacheReappliesPolicy` (existing, `internal/handler/phase2_contract_test.go:434`). No edit. Plant for row O2: drop the clone of the cached result at `proxy_handlers.go:347` so the cached pointer itself is post-processed. The test must fail. If it does not, stop: O2's pin is wrong, and the MADR needs an amendment naming a test that does catch it.
+* Row H1: after the change, run `run-on-host --need linux --race --max-wait 1800 -- go test -count=1 -race ./internal/config ./cmd/mcp-server-magictools ./internal/handler`, which is WP10's command, without the seam tag, as WP10 writes it. Then run it again with `-tags magictoolstestseam`. Both must exit 0. Record the package lines. H1's plant: on a scratch clone, revert step 1 of the product change and run the same command. It must exit non-zero, with reports naming `db.FlushProxyCall`.
+
+#### Record edit
+
+Append a dated amendment to Phase 9 of `0025-PLAN-make-observability-truthful-and-wire-or-retire-dead-metrics.md`. The `proxy:call` writer was retired by this plan's Phase 1, citing this MADR by full filename. Phase 9's file list keeps `internal/db/historical.go` for `FlushHFSCTrace` only, and drops `internal/client/manager.go`. Its test still asserts all three prefixes. Its plant "call `FlushProxyCall`" becomes "write a `proxy:call:` key from a production path". Strike or annotate the original lines; do not rewrite them.
+
+Run the phase recipe. Session-host checks: `go test -count=1 -tags magictoolstestseam ./internal/client ./internal/db ./internal/handler`. Race check: `run-on-host --need linux --race --max-wait 1800 -- go test -count=1 -race -tags magictoolstestseam ./internal/client ./internal/db ./internal/handler`, which must exit 0.
+
+Exit criterion: no blocker; rows W1, O1, O2, and H1 tested; plants caught; K1 recorded.
+
+### Phase 2 — Gate races in make and CI
+
+Rows G1, G2, G3.
+
+#### Files
+
+* `Makefile`
+* `.github/workflows/ci.yml`
+* new `cmd/mcp-server-magictools/ci_release_gate_test.go`
+* `README.md` (Project verification)
+* `docs/guides/testing-and-process-safety.md`
+
+#### Product change
+
+1. `Makefile`: add `race` to the `.PHONY` list beside `test`, and a target `race: ## Runs every test under the race detector (needs cgo and a C compiler; heavy: run through run-on-host or run-heavy)` whose recipe is `CGO_ENABLED=1 go test -race -count=1 -tags magictoolstestseam ./...`. Match the `test` target's style.
+2. `.github/workflows/ci.yml`: add a job `race` named `Go race detector (linux/amd64)`, `runs-on: ubuntu-24.04`, `timeout-minutes: 25`. Steps: checkout and setup-go, pinned to the same action SHAs the `go` job uses, with `go-version-file: go.mod` and `cache: true`; then `make race`. The job sets `CGO_ENABLED: "1"` in its `env`. It has no `if:`, so it runs on every push, pull request, tag, and manual dispatch. It does not upload artifacts.
+3. `.github/workflows/ci.yml`: change `release.needs` from `[go, go-native, smoke-native]` to `[go, go-native, smoke-native, race]`.
+4. `docs/guides/testing-and-process-safety.md`: its sentence listing `make race` among the safe commands becomes true. Add one sentence saying what `make race` runs, that it needs cgo and a C compiler, and that CI runs it on Linux.
+5. `README.md`, Project verification: add the race job to the description of what CI runs, and add `make race` to the local verification block, noting it is heavy.
+
+#### Tests and plants
+
+* `TestCIReleaseNeedsRace` (`cmd/mcp-server-magictools/ci_release_gate_test.go`). It reads `.github/workflows/ci.yml` from the module root, located from the test's package directory, and decodes it with `gopkg.in/yaml.v3` into a minimal struct. It asserts: a job `race` exists; it runs on `ubuntu-24.04`; its `env` sets `CGO_ENABLED` to `1`; one of its steps runs `make race`; it has no `if:`; and `jobs.release.needs` contains `race`. Each failure names the field. Red at the pre-change HEAD: no `race` job. Plants, one at a time on a scratch clone: drop `race` from `release.needs`; set the job's `CGO_ENABLED` to `0`; add `if: github.ref_type == 'tag'` to the job; replace `make race` with `go test ./...`.
+* Row G1: `run-on-host --need linux --race --max-wait 1800 -- make race` exits 0. Record the package lines. Plant: on a scratch clone with Phase 1's step 1 reverted, the same command exits non-zero with reports naming `db.FlushProxyCall`.
+* Row G2: after this phase is pushed (the owner's standing approval to push to `main` covers it), the CI `race` job on that push is green. Read its conclusion with one bounded `gh run view` or `gh run watch --exit-status` call that exits on its own. Do not leave a polling loop running. Record the run URL, the job conclusion, and its duration. If the job fails, stop and treat it as a deviation: evidence, then options, recommended first.
+
+Run the phase recipe.
+
+Exit criterion: no blocker; rows G1, G2, and G3 tested; plants caught; the first CI `race` job on `main` is green.
+
+### Phase 3 — Close out
+
+Docs and records only. No production code and no test.
+
+1. Append a dated entry to WP10 of `0001-PLAN-make-configure-updates-lossless.md`: its race command passed in this plan's Phase 1, citing this MADR and PLAN by full filename, with the command and the exit status. WP10's own gate is still WP10's to run.
+2. Set this plan's `status` to `complete`. Set the MADR's status to match the owner's acceptance if it has not already been set. Update both index rows in `docs/README.md` in the same commit. Stage `docs/README.md` so that only this plan's rows land; the owner's uncommitted rows in that file stay out of the commit.
+3. Execution record: one entry per phase pass, with the commands, exit statuses, and failure text, plus the follow-up for row X2.
+4. `make check-records`, `make markdownlint`, then `git commit --no-edit`.
+
+Exit criterion: no blocker; every decided row tested; both gates exit 0; the index matches the statuses.
+
+## Verification
+
+* Phase 0's red baseline shows the 16-report signature at the starting HEAD.
+* Each new test is seen red on a scratch clone before its change. The ownership test is seen red under `-race`. Each plant fails its test. The execution record holds the command, the exit status, and the failure text for each.
+* WP10's race command exits 0 with and without `-tags magictoolstestseam`.
+* `make race` exits 0 on a linux/amd64 fleet host, and exits non-zero on a scratch clone with the writer restored.
+* `go test ./...` exits 0 through `run-on-host` under the process-safety rule in [0010-MADR-make-tests-unable-to-signal-real-processes.md](0010-MADR-make-tests-unable-to-signal-real-processes.md).
+* The first CI `race` job on `main` after Phase 2 is green.
+* `gofmt -l` prints nothing for the touched Go files, `golangci-lint run` exits 0 over their packages, and `make check-records` and `make markdownlint` exit 0 before each commit.
+
+## Rollout
+
+Rollout is the phase commits in order, pushed to `main`. From Phase 1 on, an upgraded service writes no `proxy:call:*` keys. Keys already stored expire within 7 days by their TTL (row K1). Nothing reads them, so no user-visible surface changes. From Phase 2 on, every push runs the race job, and a tag cannot publish unless that job passes.
+
+## Rollback
+
+Rollback is reverting the phase commits in reverse order. Reverting Phase 2 removes the race job and the release dependency. Reverting Phase 1 restores the writer and the race with it: the seven handler tests fail under `-race` again, and WP10's race command is blocked again. A revert does not recreate `proxy:call` keys that were never written. Record any rollback in the execution record.
+
+## Completion Criteria
+
+* Rows W1, O1, O2, H1, G1, G2, and G3 have their named tests or commands green. Each was seen red before its change, and each plant was caught.
+* WP10's race command exits 0, and the 0001 PLAN's WP10 carries the dated entry.
+* `make race` exists and passes. The CI `race` job is green on `main`, and `release` needs it.
+* 0025's PLAN Phase 9 carries the dated amendment.
+* This plan's status is `complete` only when everything above holds.
+
+## Execution record
+
+(Empty until the phases run.)
