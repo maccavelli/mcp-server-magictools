@@ -24,17 +24,15 @@ Out, matching the MADR state table. These rows are not done:
 * `dash --find` (F6). The guide already documents the limitation. It is a feature, and this plan does not build the search.
 * Android ring-buffer stub cost (F7), the O(n²) selection sorts (G5), and `ErrorRing` ordering (G4). Recorded at L severity, with no work in this plan.
 
-Finding A7 (align-cache `items` versus lifetime hits and misses) is in the inventory and has no state-table row. This plan does not implement it and does not mark it out of scope.
+Where a decided row once named two mechanisms, the owner's 2026-12-10 amendment to the MADR kept the first clause, which is also what the test name describes:
 
-Where a decided row names two mechanisms, this plan takes the first clause, which is also what the test name describes:
+* A3/A4: O(1) `Len` and real cleaners, started in production.
+* B4: rename the last-value fields so the name matches the value.
+* C3: rename `TotalKeys` so the name matches a `tool:`-only count. Cache misses stay in the cache block.
+* D3: seek forward to the first bucket at or after the target.
+* F1/F2: JSON tags, real fields, strip the 2-byte prefix, and render the log lines.
 
-* A3/A4: O(1) `Len` and real cleaners. The lazy-eviction-docs alternative stays in the row and is unused here.
-* B4: rename the last-value fields so the name matches the value. Re-aggregation stays unused.
-* C3: rename `TotalKeys` so the name matches a `tool:`-only count. Counting every namespace stays unused. Cache misses stay in the cache block.
-* D3: seek forward to the first bucket at or after the target. Nearest-with-a-label stays unused.
-* F1/F2: JSON tags, real fields, strip the 2-byte prefix, and render the log lines. Removing the transport stays unused.
-
-The consequence sentence that the `self_check` payload must say it is last-tick state is not in the C1 row. C1's test pins the cached result, the absence of a live scan and Recall call, and `readOnlyHint: true`.
+The same amendment added row A7 (align-cache clocks) to Phase 5, and made C1's payload carry the as-of timestamp of the health tick it reports.
 
 ## Grounding Reference
 
@@ -52,7 +50,7 @@ The consequence sentence that the `self_check` payload must say it is last-tick 
 
 ### Row to test to phase
 
-Thirty-three decided rows, thirty-three tests, each row in exactly one phase.
+Thirty-four decided rows, thirty-four tests, each row in exactly one phase.
 
 | Row | Test | Phase |
 | --- | --- | --- |
@@ -69,6 +67,7 @@ Thirty-three decided rows, thirty-three tests, each row in exactly one phase.
 | C2 | `TestSyncParityOwnedByHealthTick` | 3 |
 | C7 | `TestEMATrackerMarshallingRace` | 3 |
 | C4 | `TestHealthReportKeepsFleetPing` | 4 |
+| A7 | `TestSelfCheckAlignCacheOneSnapshot` | 5 |
 | C3 | `TestTotalKeysMatchesItsName` | 5 |
 | C5, C6 | `TestSeverityEnrichmentMatches` | 5 |
 | E3 | `TestCSSAWorkerAndCssaSyncDeleted` | 6 |
@@ -192,7 +191,7 @@ Rows C1, C2, C7.
 
 #### Tests and plants
 
-* `TestSelfCheckServesCachedHealthTick` (`internal/handler`): the result is the last tick's diagnostics, the call performs no Badger scan and no Recall call, and `self_check` keeps `readOnlyHint: true` in `internal/handler/inventory.go`. Plant: a live `GetExtendedDiagnostics` scan, or a Recall call, inside `SelfCheck`.
+* `TestSelfCheckServesCachedHealthTick` (`internal/handler`): the result is the last tick's diagnostics and carries that tick's as-of timestamp, the call performs no Badger scan and no Recall call, and `self_check` keeps `readOnlyHint: true` in `internal/handler/inventory.go`. Plant: a live `GetExtendedDiagnostics` scan, or a Recall call, inside `SelfCheck`, or a payload without the as-of timestamp.
 * `TestSyncParityOwnedByHealthTick` (`internal/db`): the tick computes parity, and `SYNCED`, `OUT_OF_SYNC`, `INDEX_ERROR`, and `INDEX_UNAVAILABLE` each set an explicit state. Plant: leave the previous boolean in place on `INDEX_ERROR`.
 * `TestEMATrackerMarshallingRace` (`internal/telemetry`): the marshalled latency is a snapshot taken under the tracker lock. Plant: marshal the live struct. Run this plant with `-race` through `run-on-host` or `run-heavy`.
 
@@ -220,7 +219,7 @@ Exit criterion: no blocker, every row in this phase tested, plants caught.
 
 ### Phase 5 — Make diagnostic names and severity match
 
-Rows C3, C5/C6.
+Rows A7, C3, C5/C6.
 
 #### Files
 
@@ -231,6 +230,7 @@ Rows C3, C5/C6.
 
 #### Tests and plants
 
+* `TestSelfCheckAlignCacheOneSnapshot` (`internal/handler`): `self_check` reads the align-cache item count, hits and misses from one snapshot, and the payload labels `items` as the live entry count and hits and misses as lifetime totals. Plant: read `items` from a second, later `Len()` call, or drop the labels.
 * `TestTotalKeysMatchesItsName` (`internal/db`): the field's name matches a `tool:`-only count (rename; the count stays tool-scoped), and the cache block is still the only place cache misses appear. Plant: a name that says "total" on a `tool:`-only count.
 * `TestSeverityEnrichmentMatches` (`internal/handler`): enrichment follows the same case-normalised severity as the filter; `CRITICAL` maps to a level the slog pipeline emits, or the filter is removed; `total_matches` counts log matches and excludes appended enrichment lines; historical context is not a character count presented as data. Plant: gate enrichment on the exact string `ERROR`, or add the enrichment line to `total_matches`.
 
