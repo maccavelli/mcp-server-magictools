@@ -1,5 +1,5 @@
 ---
-status: proposed
+status: in-progress
 date: 2026-12-10
 associated-madr: "0037-MADR-retire-the-proxy-call-history-writer-and-gate-data-races-in-ci.md"
 ---
@@ -30,7 +30,7 @@ Out, matching the MADR state table:
 * The `proxy_metrics` and `telemetry:trace` writers (row X1). 0025 Phase 9 keeps them.
 * Running `magictoolstestseam` tests on the native macOS and Windows CI jobs (row X2). A follow-up record.
 * `stripReservedWireKeys` mutating the caller's map (row X3).
-* Any purge of existing `proxy:call:*` keys (row K1, recommended: they expire by TTL).
+* Any purge of existing `proxy:call:*` keys (row K1, decided: they expire by TTL).
 * No new dependency. `gopkg.in/yaml.v3` is already a direct dependency (`go.mod:31`) and is the only library `TestCIReleaseNeedsRace` uses.
 
 ## Grounding Reference
@@ -50,7 +50,7 @@ Authoring read at `ee31549`. Phase 0 confirms or replaces these at the HEAD exec
 ## Prerequisites
 
 * The MADR's open rows (O1, O2, H1, G1, G2, G3, K1) are ruled, and the MADR is `accepted`.
-* The owner approves this plan. Until then it stays `proposed`.
+* The owner approves this plan. Met 2026-12-10: the owner ruled every open row, the MADR is `accepted`, and the owner approved execution.
 * 0001 WP8 is committed, so this work does not interleave with uncommitted edits in `cmd/mcp-server-magictools` and `internal/config`.
 * No built binary of this module is run (`make run`, `serve`, `go run`, or a bare binary), per [0010-MADR-make-tests-unable-to-signal-real-processes.md](0010-MADR-make-tests-unable-to-signal-real-processes.md). Every test uses temp stores and in-memory transports.
 
