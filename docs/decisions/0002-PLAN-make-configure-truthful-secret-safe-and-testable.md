@@ -1,6 +1,6 @@
 ---
 status: proposed
-date: 2026-08-30
+date: 2026-12-10
 implements: 0002-MADR-make-configure-truthful-secret-safe-and-testable.md
 owners: MagicTools and mcplib maintainers
 scope: mcplib wizard result metadata; MagicTools configure service, credential persistence, validation, storage, activation reporting, reset recovery, tests, and documentation
@@ -10,7 +10,7 @@ scope: mcplib wizard result metadata; MagicTools configure service, credential p
 
 ## Associated MADR
 
-This plan implements [MADR 0002](./0002-MADR-make-configure-truthful-secret-safe-and-testable.md). The MADR remains `proposed`; no production implementation may begin until maintainers accept the MADR, approve this completed plan explicitly, and resolve the cross-repository `mcplib` release gate described below.
+This plan implements [MADR 0002](./0002-MADR-make-configure-truthful-secret-safe-and-testable.md). The MADR remains `proposed` until the owner accepts it. Row E is decided 2026-12-10 (owner): when the key the SDK wizard returns equals the provider's public `llmprovider.Descriptor.EnvVar`, persist that variable name; a typed key that does not match is refused. No SDK change or dependency bump. No production implementation may begin until maintainers accept the MADR and approve this plan explicitly. The `mcplib` v1.2.0 to v1.3.0 release gate below is stale; the first implementation step re-grounds it and does not add or bump dependencies.
 
 This is an implementation artifact, not a second decision record. If review changes an architectural choice—especially credential representation, active-state reporting, the declarative command contract, or the `mcplib` ownership boundary—update MADR 0002 first and then revise this plan to match.
 
@@ -18,7 +18,7 @@ This is an implementation artifact, not a second decision record. If review chan
 
 Deliver one typed MagicTools configure application service used by the Pterm wizard and script-safe commands so that:
 
-* an environment-selected credential is persisted as an environment-variable reference, never as the resolved secret;
+* an `api_key` persists the environment-variable name only, never the resolved secret; OAuth tokens stay in `tokens/`; vendor CLI persists the path; organization and workspace round-trip; `apply` rejects a pasted secret (MADR rows C and E);
 * every provider/tier offered by the CLI can be activated by the real MagicTools runtime path, including keyless Ollama and custom endpoints;
 * the complete candidate is validated under the same lock that protects persistence;
 * concurrent edits either merge safely on independent paths or fail with an explicit path conflict;
@@ -45,9 +45,9 @@ The existing code comments that say only `MADR 0004` or `PLAN 0004` refer to acc
 
 ### Shared `mcplib` API addition
 
-Release `mcplib` v1.3.0 with an additive wizard contract. The local tag inventory ends at v1.2.0; if v1.3.0 exists by execution time, stop and revise this plan rather than choosing another version implicitly.
+Superseded 2026-12-10 by MADR row C and the first implementation step. Do not release `mcplib` v1.3.0, do not add types to `mcplib/wizard`, and do not declare a `CredentialKind`. `wizard.CredentialKind` already exists on `github.com/maccavelli/go-llmprovider-sdk/wizard` at the v1.35.0 required by `go.mod` (`CredNone`, `CredAPIKey`, `CredOAuth`, `CredVendorCLI`). The sketch below is the 2026-08-30 proposal and is not the contract.
 
-Add these public types and a parallel detailed entry point in `../mcplib/wizard/configure.go`. Do not add fields to existing exported structs: preserving `Result`, `Options`, and `ConfigureLLM` exactly also preserves consumers that use positional composite literals.
+The 2026-08-30 sketch would have released `mcplib` v1.3.0 and added types in `../mcplib/wizard/configure.go`. Do not implement it.
 
 ```go
 type CredentialKind string
@@ -103,21 +103,26 @@ Behavior is exact:
 * existing `ConfigureLLM` delegates to the same internal flow and returns only `DetailedResult.Result`, so its signature and behavior remain compatible;
 * `Result`, `Options`, and `Prompter` remain structurally unchanged, making this a compatible minor release even for positional composite-literal consumers.
 
-MagicTools calls `ConfigureLLMWithMetadata` and maps the detailed metadata into its own persisted credential model. It must not serialize `DetailedResult.Result.APIKey` when `CredentialSource.Kind == environment`.
+Do not call `ConfigureLLMWithMetadata` and do not add `CredentialSource`. MagicTools maps `wizard.Result` from the SDK wizard into the persisted model in MADR row C. It must not serialize an OAuth token, a vendor-CLI file's contents, or a resolved `api_key`.
 
 ### MagicTools persisted and runtime credential model
 
-Keep existing literal fields for backward compatibility and add:
+Keep the fields [0019-MADR-adopt-go-llmprovider-sdk-for-the-provider-surface.md](0019-MADR-adopt-go-llmprovider-sdk-for-the-provider-surface.md) already persists, and persist an `api_key` as a variable name. Do not add a `CredentialKind`.
 
 ```yaml
 configuration:
   intelligence:
-    api_key_env: GEMINI_API_KEY
-    thinking_api_key_env: CLAUDE_API_KEY
+    auth_kind: api_key               # empty or api_key; oauth and vendor_cli are the other kinds
+    api_key_env: GEMINI_API_KEY      # api_key only: the name, never the secret
+    organization: example-org        # round-trip when set
+    workspace: example-ws            # round-trip when set
+    thinking_auth_kind: oauth        # tokens stay in tokens/, not in this document
     embedding_api_key_env: VOYAGE_API_KEY
 ```
 
-For each tier, exactly one of literal key or env reference may be set when the provider requires a key. A provider declared keyless by the canonical descriptor must have neither. Env names must match `^[A-Za-z_][A-Za-z0-9_]*$`.
+OAuth tokens stay in the existing token store (`tokens/` under the resolved config directory), not in this document. A remote generative tier that requires a credential has exactly one of: an `api_key` variable name, `oauth`, or `vendor_cli` plus `vendor_auth_path`. Keyless providers (`CredNone`) have none of these. `organization` and `workspace` round-trip when set. Embedding keeps an `api_key` name only; it does not gain OAuth, vendor CLI, organization, or workspace. Env names must match `^[A-Za-z_][A-Za-z0-9_]*$`.
+
+A guided flow learns that variable name by comparing the key the SDK wizard returns with the current value of the provider's public `llmprovider.Descriptor.EnvVar`. When they are equal, persist that variable name (`TestGuidedEnvKeyPersistsVarName`). A typed key that does not match is refused with a message telling the user to export the variable and re-run (`TestGuidedTypedKeyRefused`). No SDK change or dependency bump. `apply` still rejects a pasted secret.
 
 Add a runtime-only `ResolvedCredentials` value to `config.Config` with `yaml:"-"`, `json:"-"`, and no exported secret-bearing serialization. `config.New` resolves required references once through an injectable `LookupEnv(name) (string, bool)` dependency and returns a path-specific error when an enabled remote tier's referenced variable is absent or empty. Runtime consumers use accessors such as `FastAPIKey()`, `ThinkingAPIKey()`, and `EmbeddingAPIKey()`; they no longer read persisted fields directly.
 
@@ -145,8 +150,10 @@ fast:                         # omitted means unchanged
   provider: gemini
   model: gemini-2.5-flash
   credential:
-    kind: environment         # environment | local
-    env: GEMINI_API_KEY       # required only for environment
+    kind: api_key             # api_key | oauth | vendor_cli | none
+    env: GEMINI_API_KEY       # api_key: the variable name, never the secret
+  organization: example-org   # omit when unchanged; round-trips when set
+  workspace: example-ws       # omit when unchanged; round-trips when set
   base_url: ""
   fallback_models: []
 thinking:
@@ -157,7 +164,7 @@ embedding:
   model: nomic-embed-text
   dimensions: 768
   credential:
-    kind: local
+    kind: none                # keyless; embedding has no oauth or vendor_cli
   base_url: http://localhost:11434
   vector_enabled: true
 backplane:
@@ -175,7 +182,7 @@ Rules for the declarative adapter:
 * a present section requires `action`;
 * `clear`/`disable` rejects configuration fields in the same section;
 * `set` requires all fields needed for a complete enabled section; optional tuning fields use documented persisted defaults when omitted;
-* v1 accepts only `environment` and `local` credential kinds; it rejects literal secrets so keys cannot leak through process arguments, shell history, or automation files;
+* v1 credential kinds are `api_key`, `oauth`, `vendor_cli`, and `none`, the SDK `wizard.CredentialKind` values. `api_key` carries `env` (the variable name) and rejects a pasted secret. `oauth` carries no token; the session stays in `tokens/`. `vendor_cli` carries `vendor_auth_path`. `organization` and `workspace` round-trip. A pasted secret anywhere in the document is rejected;
 * clearing Fast while Backplane remains enabled is invalid unless the same request disables Backplane;
 * all requested sections form one candidate and one store transaction;
 * `--dry-run` loads, merges, validates, classifies, and renders the result without acquiring a write lock or changing mtime;
@@ -195,7 +202,7 @@ All adapters render the same internal `configure.Result`. JSON uses `schema_vers
 * ordered changes with fully qualified YAML path, secret-free before/after metadata, and activation class;
 * ordered next actions.
 
-Credential change metadata is limited to `not_configured`, `literal`, `env:NAME`, `local`, or `missing_reference`; it never includes masked fragments or values. Activation classes are `live`, `restart_required`, and `index_rebuild_required`. All configure-owned intelligence changes require restart in this implementation. An Embedding provider, model, base URL, dimensions, credential, or enabled-state change additionally requires index rebuild when an existing index fingerprint differs.
+Credential change metadata is limited to `not_configured`, `env:NAME`, `oauth`, `vendor_cli` plus the path, `organization`, `workspace`, `none`, or `missing_reference`; it never includes a secret, a token, or a masked fragment. A guided key equal to `llmprovider.Descriptor.EnvVar` is recorded as `env:NAME`; a typed key that does not match is refused and is not persisted (MADR row E). Activation classes are `live`, `restart_required`, and `index_rebuild_required`. All configure-owned intelligence changes require restart in this implementation. An Embedding provider, model, base URL, dimensions, credential, or enabled-state change additionally requires index rebuild when an existing index fingerprint differs.
 
 ### Validation rules
 
@@ -203,14 +210,14 @@ Pure validation reports every deterministic problem in stable path order rather 
 
 * A Fast or Thinking tier is either completely absent or has provider and non-empty model.
 * A generative provider must exist in `llmprovider.Descriptors()` and in the relevant MagicTools tier catalog.
-* Remote providers requiring credentials have exactly one literal or env source. Keyless providers have neither.
+* A remote generative tier that requires a credential has exactly one source aligned with MADR row C and `wizard.CredentialKind`: an `api_key` environment-variable name (the resolved secret is not written), `oauth` (tokens only in the token store), or `vendor_cli` (persisted path). Keyless providers (`CredNone`) have none of these. `organization` and `workspace` round-trip when set. Do not add a `CredentialKind` distinct from `wizard.CredentialKind`. Embedding does not gain OAuth, vendor CLI, organization, or workspace.
 * Primary and fallback model IDs are trimmed and non-empty; fallbacks are unique and cannot equal the primary.
 * Base URLs are absolute HTTP(S), contain a host, and contain no userinfo, fragment, or query. Plain HTTP is accepted only for a canonical local provider or loopback host; remote custom endpoints require HTTPS.
 * `retry_count` is `0..10`; `retry_delay_seconds` is `0..3600`; `timeout_seconds` is `0` for the runtime default or `1..3600`.
 * When `vector_enabled` is true, provider, exact model ID, and dimensions are required. A known embedding model/dimension pair must exist in structured catalog metadata. Custom dimensions are `1..65536`.
 * When vector search is false, an entirely empty embedding block or a complete dormant block is accepted for backward compatibility; partial dormant blocks are rejected. The guided clear action removes the whole block and writes `vector_enabled: false`.
-* Backplane enabled requires a complete valid Fast tier. Port is `0` for default 48081 or `1..65535`; concurrent requests is `0` for default 4 or `1..1024`; RPM is `0` for unlimited or `1..1000000`; burst is `0` for default 5 or `1..100000`; token threshold is `0` for default 500000 or `1..1000000000`; orphan TTL is `0` for default 5 or `1..1440` minutes.
-* Negative values are always invalid. Runtime defaulting must use exactly the same constants and zero semantics as validation and generated documentation.
+* Backplane enabled requires a complete valid Fast tier. Port is `0` for default 48081 or `1..65535`; concurrent requests is `0` for default 4 or `1..1024`; `max_rpm` `<= 0` means unlimited (not 60) and `1..1000000` is a finite limit; burst is `0` for default 5 or `1..100000`; token threshold is `0` for default 500000 or `1..1000000000`; orphan TTL is `0` for default 5 or `1..1440` minutes.
+* Negative values are invalid except `max_rpm`, where `<= 0` means unlimited (MADR row R). Runtime defaulting must use exactly the same constants and zero semantics as validation and generated documentation.
 
 Offline validation does not access the network or resolve env values. `validate --online` performs serial, cancellable checks with a 20-second per-tier timeout and a 60-second overall timeout: generative tiers call `llmprovider.ListAvailableModels`; Embedding creates the real MagicTools embedder, embeds the fixed text `magictools configuration validation`, and verifies returned dimensions. Document that the Embedding check can consume one provider request. Backplane validation remains structural and never binds a port.
 
@@ -231,9 +238,8 @@ The fingerprint is SHA-256 over a canonical representation of persisted intellig
 
 ### In scope
 
-* additive `mcplib` wizard metadata and fallback-default behavior;
-* dependency release and MagicTools upgrade to `mcplib` v1.3.0;
-* credential-reference schema, pure validation, and runtime resolution;
+* fallback-default behavior on the SDK wizard already required by `go.mod`;
+* credential-reference schema, pure validation, and runtime resolution, using `wizard.CredentialKind`;
 * real-consumer provider capability fixes, including keyless Ollama and base URLs;
 * transactional configure service, optimistic path preconditions, and structured results;
 * guided Fast/Thinking/Embedding/Backplane set/switch/clear flows;
@@ -254,11 +260,19 @@ The fingerprint is SHA-256 over a canonical representation of persisted intellig
 * hot-swapping providers, vector engines, rate limiters, or listener ports;
 * automatically migrating existing literal keys to env references;
 * promising byte-for-byte formatting preservation after a semantic YAML change;
-* publishing, pushing, or opening a PR without explicit authorization in the same execution turn.
+* publishing, pushing, or opening a PR without explicit authorization in the same execution turn;
+* adding or bumping dependencies, including an `mcplib` v1.2.0 to v1.3.0 release or a new `CredentialKind`;
+* JSON config targets for `configure`, `init`, `show`, `validate`, and `apply` (MADR row J).
 
 ## Implementation steps
 
-Each phase ends with a green verification gate and a commit. Do not commit a deliberately failing regression test. Write the named regression first, observe it fail locally, implement the phase, rerun it green, then commit. MagicTools and `mcplib` commits are separate because they are separate repositories.
+### First step — re-ground at HEAD
+
+Before any phase, re-read every file:line this plan and MADR 0002 cite and correct the citation to the execution HEAD. Do not treat the 2026-08-30 audit lines as current.
+
+The gates that say MagicTools requires `mcplib` v1.2.0 and that execution releases `mcplib` v1.3.0 are stale. At the 2026-12-10 reading (HEAD `33472f9`), `go.mod` requires `github.com/maccavelli/mcplib` v1.4.1 and `github.com/maccavelli/go-llmprovider-sdk` v1.35.0. Credential kinds live on the SDK's `wizard.CredentialKind`, not on a new mcplib type. Do not add or bump dependencies. Do not declare a new `CredentialKind`. Phases, the release gate, and acceptance text below that publish or `go get` `mcplib` v1.3.0, or that add `type CredentialKind`, are not executed as written.
+
+Each phase ends with a green verification gate and a commit. Do not commit a deliberately failing regression test. Write the named regression first, observe it fail locally, implement the phase, rerun it green, then commit. MagicTools commits stay in this repository. Do not open an `mcplib` change for this plan.
 
 ### Phase 0 — Approval, clean-room baseline, and release readiness
 
@@ -266,7 +280,7 @@ Each phase ends with a green verification gate and a commit. Do not commit a del
 
 1. Confirm MADR 0002 is `accepted`, this plan is explicitly approved, both repositories are on the intended branches, and unrelated user changes are identified and preserved.
 2. Record `git rev-parse HEAD`, `git status --short`, Go version, OS/architecture, and `golangci-lint` version in the execution log.
-3. Confirm MagicTools still requires `github.com/maccavelli/mcplib v1.2.0`, sibling `../mcplib` is the intended module, and v1.3.0 is unused locally and remotely.
+3. Perform the first-step re-ground. Confirm `go.mod` still requires `mcplib` v1.4.1 and `go-llmprovider-sdk` v1.35.0, or record the versions it does require. Do not add or bump a dependency, and do not treat a v1.3.0 release as this plan's gate.
 4. Run the baseline commands without changing files:
 
    ```bash
@@ -281,7 +295,7 @@ Each phase ends with a green verification gate and a commit. Do not commit a del
 
 5. Record any baseline failure and stop rather than normalizing it into this work.
 
-**Exit gate:** clean or understood worktrees, green baselines, exact mcplib release target confirmed, and explicit approval recorded.
+**Exit gate:** clean or understood worktrees, green baselines, cited lines re-grounded, no dependency added or bumped, and explicit approval recorded.
 
 ### Phase 1 — Add credential and discovery provenance to `mcplib`
 
@@ -295,7 +309,7 @@ Each phase ends with a green verification gate and a commit. Do not commit a del
 
 **Actions:**
 
-1. Add the exact `CredentialKind`, `CredentialSource`, `ModelSource`, `DetailedOptions`, `DetailedResult`, and `ConfigureLLMWithMetadata` API specified above without changing existing `Result`, `Options`, `Prompter`, or `ConfigureLLM` declarations.
+1. Do not add `CredentialKind`, `CredentialSource`, `DetailedOptions`, `DetailedResult`, or `ConfigureLLMWithMetadata`. This action is superseded by MADR row C. Skip the new types and use the SDK wizard's existing `wizard.CredentialKind`.
 2. Refactor the internal credential flow to return `(string, CredentialSource, error)` and cover env, existing explicit source, old existing literal, prompt literal, local, and no-key remote paths.
 3. Make discovery return models plus `ModelSource`; propagate manual selection in both empty-catalog and `Other` paths.
 4. Pass `Options.Existing.Fallbacks` to fallback selection and compute preselected indices by model ID, excluding primary/unknown/duplicate entries.
@@ -334,13 +348,15 @@ git diff --check
 
 ### Release gate R1 — Publish `mcplib` v1.3.0 before MagicTools source migration
 
+Superseded 2026-12-10 by the first step. Do not tag, publish, or `go get` `mcplib` v1.3.0. There is no mcplib API addition in this plan. The steps below are the 2026-08-30 gate and are not executed.
+
 1. Review the Phase 1 commit and release notes in `mcplib`.
 2. Obtain explicit authorization in the same turn before any push or published tag.
 3. Tag exactly v1.3.0 and publish it through the repository's normal release process.
 4. From a clean temporary module or MagicTools, verify `go list -m github.com/maccavelli/mcplib@v1.3.0` resolves to the intended commit and its checksum is available.
 5. If publication is not authorized or the version cannot resolve, stop here. Do not commit a `replace ../mcplib`, vendor a private snapshot, or begin MagicTools commits that require an unreleased API.
 
-**Exit gate:** immutable v1.3.0 resolves to the reviewed Phase 1 commit. This gate itself never grants permission to push.
+**Exit gate:** not used. This gate is superseded; do not publish a version.
 
 ### Phase 2 — Add persisted credential references and fix real runtime consumers
 
@@ -348,7 +364,7 @@ git diff --check
 
 **Files:**
 
-* modify `go.mod`, `go.sum`;
+* do not modify `go.mod` or `go.sum`;
 * modify `internal/config/config.go`;
 * add `internal/config/credentials.go`, `internal/config/credentials_test.go`;
 * modify `internal/intelligence/hydrator.go`; add `internal/intelligence/config_contract_test.go`;
@@ -360,7 +376,7 @@ git diff --check
 
 **Actions:**
 
-1. Upgrade with `go get github.com/maccavelli/mcplib@v1.3.0`; run `go mod tidy`; verify no local `replace` remains.
+1. Do not run `go get` and do not edit `go.mod` or `go.sum`. Keep the modules already required. Verify no local `replace` is added.
 2. Add the three env-reference fields to `IntelligenceEngine` with matching JSON/mapstructure/YAML tags.
 3. Implement pure source classification and injected runtime resolution. Store env-resolved values only in runtime-only state and expose read-only accessors.
 4. Replace every production direct credential read found by `rg 'Intelligence\.(APIKey|ThinkingAPIKey|EmbeddingAPIKey)' --glob '*.go'` with the correct accessor, except persistence/source-classification code and tests deliberately exercising raw schema fields.
@@ -372,6 +388,8 @@ git diff --check
 **Named tests:**
 
 * `TestCredentialReference_ClassificationMatrix`
+* `TestCredentialKinds_AlignWith0019`
+* `TestMaxRPMNonPositiveIsUnlimited`
 * `TestResolveCredentials_EnvironmentLiteralLocalAndMissing`
 * `TestResolvedEnvironmentSecretCannotMarshal`
 * `TestHydrator_KeylessOllamaIsAvailable`
@@ -394,7 +412,7 @@ git diff --check
 
 **Commit:** `feat(config): resolve credential references at runtime`
 
-**Exit gate:** v1.3.0 is the only mcplib source, keyless Ollama reaches all advertised generative consumers, endpoints reach every provider construction, and env sentinel bytes cannot be serialized.
+**Exit gate:** no dependency was added or bumped, keyless Ollama reaches all advertised generative consumers, endpoints reach every provider construction, and a resolved `api_key`, OAuth token, or vendor-CLI secret cannot be serialized.
 
 ### Phase 3 — Make decoding, validation, locking, and replacement authoritative
 
@@ -523,7 +541,7 @@ git diff --check
 3. Replace presentation-string parsing and first-character routing with stable internal action IDs.
 4. Pass `cmd.Context()` through every service, discovery, endpoint, prompt-controller, lock, and online operation. Remove configure-path `context.Background()`.
 5. Make every prompt/controller return a typed cancel or error. Cancel returns to the previous menu without staging partial input; prompt/system failures return to Cobra and exit non-zero.
-6. Fast supports set/switch/clear, current fallback preselection, exact custom model IDs, and source-aware credentials from `mcplib` v1.3.0.
+6. Fast supports set/switch/clear, current fallback preselection, exact custom model IDs, and the SDK `wizard.CredentialKind` values. When the key the SDK wizard returns equals the provider's public `llmprovider.Descriptor.EnvVar`, persist that variable name (`TestGuidedEnvKeyPersistsVarName`). A typed key that does not match is refused with a message telling the user to export the variable and re-run (`TestGuidedTypedKeyRefused`). No SDK change or dependency bump.
 7. Thinking supports set/switch/clear and source-aware credentials. Do not require a key for canonical keyless providers.
 8. Replace embedding label parsing with `EmbeddingModel{ID, Label, Dimensions}` catalog entries. Default provider/model/dimensions to the current compatible values. Prefer the same tier's valid current source before offering same-provider cross-tier reuse. Clear stale URLs on provider switches and preserve complete custom model text.
 9. Backplane `Keep current` returns immediately without staging. Numeric prompts show accepted ranges, reject invalid values in-place, and allow documented zero semantics. Enabling without valid staged/persisted Fast is blocked before save.
@@ -536,6 +554,8 @@ git diff --check
 * `TestConfigure_AllStableMenuActionsRouteCorrectly`
 * `TestConfigure_CancelAndErrorAtEveryPrompt`
 * `TestConfigure_FastThinkingEmbeddingBackplaneMatrix`
+* `TestGuidedEnvKeyPersistsVarName`
+* `TestGuidedTypedKeyRefused`
 * `TestConfigure_ExistingFallbacksAndDefaultsPreserved`
 * `TestConfigure_EmbeddingProviderSafeCredentialDefaults`
 * `TestConfigure_BackplaneKeepIsNoOpAndRangesReprompt`
@@ -575,7 +595,7 @@ git diff --check
 
 1. Register the exact commands/flags from the Public CLI Contract and delete `--force`/`--non-interactive` from configure help.
 2. Implement strict, size-limited, one-document spec decode with unknown-field rejection and ordered path-specific errors.
-3. Map all present spec sections into one service session. Reject literal credential kinds and cross-section dependency violations before store access.
+3. Map all present spec sections into one service session. Accept only `api_key` (variable name), `oauth` (no token), `vendor_cli` (path), and `none`. Reject a pasted secret and cross-section dependency violations before store access. Refuse a `.json` config target (MADR row J).
 4. Implement dry-run without write locking or mtime change. Regular apply uses one atomic service commit.
 5. Implement offline validate with no env lookup/network. Implement bounded online validation exactly as specified and propagate cancellation.
 6. Render one stable JSON document to stdout in JSON mode. Send progress and human diagnostics to stderr. Text mode uses concise persisted/active/actions sections.
@@ -586,6 +606,7 @@ git diff --check
 * `TestConfigureApply_StrictSchemaAndSizeLimit`
 * `TestConfigureApply_AtomicMultiSectionRequest`
 * `TestConfigureApply_RejectsLiteralSecretInput`
+* `TestYAMLOnlyRefusal_ConfigureInitShowValidateApply`
 * `TestConfigureApply_DryRunDoesNotLockOrWrite`
 * `TestConfigureValidate_OfflineHasNoEnvOrNetworkCalls`
 * `TestConfigureValidate_OnlineTimeoutCancellationAndEmbeddingDimensions`
@@ -679,6 +700,7 @@ git diff --check
 
 * `TestAlternateConfig_AllCompanionLoadSaveMigrateWatchPaths`
 * `TestReset_DeclineAndNonTTYWithoutYesDoNotWrite`
+* `TestInitForce_PreservesTokens`
 * `TestReset_RejectsSymlinkDirectoryAndEscapingTargets`
 * `TestReset_BackupsAreUniqueOwnerOnlyAndRestorable`
 * `TestReset_FailureAtEachReplacementRollsBack`
@@ -795,7 +817,10 @@ Manual smoke test in an isolated temporary config directory:
 
 | MADR confirmation / finding | Required evidence |
 |---|---|
-| CF2-01 env secret persistence | mcplib provenance tests; `TestResolvedEnvironmentSecretCannotMarshal`; guided/apply JSON sentinel scans. |
+| CF2-01 env secret persistence | `TestCredentialKinds_AlignWith0019`; `TestResolvedEnvironmentSecretCannotMarshal`; apply JSON sentinel scans. MADR row E: `TestGuidedEnvKeyPersistsVarName`, `TestGuidedTypedKeyRefused`. |
+| MADR row T `tokens/` | `TestInitForce_PreservesTokens` |
+| MADR row J JSON config targets | `TestYAMLOnlyRefusal_ConfigureInitShowValidateApply` |
+| MADR row R `max_rpm` <= 0 | `TestMaxRPMNonPositiveIsUnlimited` |
 | CF2-02 keyless Ollama | hydrator/pool real-consumer tests with empty key; guided no-secret-prompt test. |
 | CF2-03 Backplane without Fast | pure validation matrix; guided/apply dependency tests; unchanged-disk assertion. |
 | CF2-04 / CF2-17 desired vs active | active snapshot/fingerprint tests; watcher non-mutation test; running-service smoke test. |
@@ -828,8 +853,8 @@ Manual smoke test in an isolated temporary config directory:
 
 ## Rollout
 
-1. Release `mcplib` v1.3.0 first; verify proxy resolution and checksum.
-2. Merge MagicTools phases in dependency order. Do not ship an intermediate MagicTools build that imports unreleased shared APIs.
+1. Do not release `mcplib`. Ship MagicTools against the modules `go.mod` already requires.
+2. Merge MagicTools phases in dependency order. Do not import an unreleased API and do not add a dependency.
 3. Treat the MagicTools release as backward-compatible for existing literal YAML fields but behavior-changing for validation, rejected unsafe configurations, removed configure flags, restart reporting, and reset recovery.
 4. Release notes must include:
    * env references are now persisted by name;
@@ -845,7 +870,7 @@ Manual smoke test in an isolated temporary config directory:
 
 Rollback is phase-aware and must not destroy user configuration.
 
-* **Before a MagicTools release:** revert only the affected commits in reverse phase order. Keep v1.3.0 published; its API is additive and other consumers may already depend on it. Never retag or delete the released version.
+* **Before a MagicTools release:** revert only the affected commits in reverse phase order. This plan publishes no `mcplib` version.
 * **After a MagicTools release:** ship a forward revert binary that still reads the three `*_api_key_env` fields. Do not roll back to a binary that ignores env references without first warning operators that credentials may become unavailable.
 * **Configuration data:** do not restore an older `config.yaml` automatically. New env-reference keys are harmless unknown fields to many old paths but may not be resolved; instruct users to keep the new binary or explicitly choose a literal only if they accept plaintext persistence.
 * **Reset:** use the recorded backup generation and journal recovery command/path documented by Phase 8. Preserve failed journals and backups until recovery is verified.
@@ -858,7 +883,7 @@ Rollback acceptance requires a readable validated config, a booting service or a
 
 Implementation is complete only when all of these statements are true:
 
-* MagicTools uses released `mcplib` v1.3.0 with no committed local replace.
+* MagicTools keeps the modules `go.mod` already requires (`mcplib` v1.4.1 and `go-llmprovider-sdk` v1.35.0 at the 2026-12-10 reading) with no committed local replace and no added or bumped dependency.
 * An env-selected sentinel secret is absent from YAML, JSON, text output, logs, state, diffs, and test failure text.
 * Every advertised provider/tier passes its real consumer contract; Ollama works keylessly for Fast and Thinking.
 * Full candidate validation runs under lock immediately before commit and reports all issues deterministically.

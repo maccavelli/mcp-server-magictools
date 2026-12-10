@@ -1,6 +1,6 @@
 ---
 status: proposed
-date: 2026-11-29
+date: 2026-12-10
 associated-madr: "0024-MADR-add-llm-setup-and-rename-thinking-keys-to-reasoning.md"
 ---
 # Implement `llm setup` and the thinking→reasoning config rename
@@ -16,6 +16,10 @@ Associated MADR: [0024-MADR-add-llm-setup-and-rename-thinking-keys-to-reasoning.
   `../mcplib/backplane.go:225,236`, SDK embedding exclusion at
   sibling `models_catalog.go:186,195`. Read at HEAD `2ee96e7`,
   2026-11-29.
+* Re-grounded 2026-12-10: `POST /llm/generate-thinking` is
+  `cmd/mcp-server-magictools/main.go:581`. Unknown keys are warned
+  in `internal/config/unknown_keys.go` and recorded in
+  `LatestUnknownKeys`; they are not silently ignored.
 * Phase L0 re-grounds every cited line before the first mutation.
 
 ## Prerequisites
@@ -59,12 +63,20 @@ Files:
 * `internal/config/config.go`: struct fields `Thinking*` →
   `Reasoning*`, tags `thinking_*` → `reasoning_*`; loader maps a
   present `thinking_*` onto an absent `reasoning_*` (new wins when
-  both present); `setNodeValue` writers use the new keys.
+  both present); `setNodeValue` writers use the new keys. The six
+  legacy names (`thinking_provider`, `thinking_model`,
+  `thinking_api_key`, `thinking_api_url`, `thinking_auth_kind`,
+  `thinking_vendor_auth_path`) stay recognized for the unknown-key
+  scan (row warn): fallback applies, no unknown-key warning, and
+  they are omitted from `LatestUnknownKeys`.
 * `internal/config/patch.go` / `patch_yaml.go`: `ThinkingTierPatch`
   → `ReasoningTierPatch`, AST keys renamed; dead
-  `ThinkingAPIKeyEnv` field removed. When a renamed key is written
-  and its legacy counterpart exists in the AST, remove the legacy
-  key in the same transaction; never otherwise.
+  `ThinkingAPIKeyEnv` field removed. When a renamed key is written,
+  or `PatchRemove`d (row clear, including "No clears it" at
+  `cmd/mcp-server-magictools/config.go:244-262` and OAuth/vendor key
+  removal), and its legacy counterpart exists in the AST, remove
+  the legacy key in the same transaction. An unrelated save does
+  not.
 * `internal/config/templates.go`: block renamed, comments updated
   to the reasoning vocabulary (route name in the comment stays
   accurate: both routes documented).
@@ -75,6 +87,8 @@ Files:
   the same handler; old route untouched.
 * Tests: `TestReasoningRename_LegacyLoad`, `_NewWins`,
   `_LegacyMigratedOnSave`, `_UnrelatedSaveKeepsLegacy`,
+  `_ClearRemovesLegacy` (row clear),
+  `_LegacyRecognizedNotUnknown` (row warn),
   `TestReasoningAliasRoute`, `TestDashboardReasoningLabel`;
   existing tests updated to the new identifiers.
 
@@ -88,8 +102,9 @@ make lint
 git diff --check
 ```
 
-Exit gate: rename tests green; legacy fixture keeps comments
-byte-for-byte outside the renamed block; both routes serve.
+Exit gate: rename tests green, including rows clear and warn;
+legacy fixture keeps comments byte-for-byte outside the renamed
+block; both routes serve.
 
 ### Phase L2 — `llm setup` command
 
@@ -103,6 +118,14 @@ Files:
   reload the in-memory config, re-present the menu; wizard
   cancel/error → warning, no save; save failure → error, session
   continues; 4 → return.
+* A missing config file is not created. `configure` and
+  `llm setup` both refuse with an error telling the user to run
+  `init` first (row absent, `TestLLMSetup_AbsentRefusesRunInit`).
+  MADR row `absent-file conflict with 0001 ruling A` is decided:
+  init-only creation.
+* After a successful save, the success line says the running
+  gateway keeps the old tier until restart (row restart,
+  `TestLLMSetup_RestartRequiredLine`).
 * refactor the tier flows minimally so both `configure` (staged)
   and `llm setup` (immediate) drive them: the flows already take a
   `*patch` argument — `llm setup` passes a fresh patch per
@@ -112,7 +135,8 @@ Files:
   `_ReasoningSavesAndReturns`, `_EmbeddingSavesAndReturns`,
   `_ExitNoWrite`, `_CancelNoWrite`, `_SaveFailureKeepsSession`,
   `_RequiresTTY`, `_RejectsJSON`,
-  `_PreservesCommentsAndFormatting`.
+  `_PreservesCommentsAndFormatting`,
+  `_AbsentRefusesRunInit`, `_RestartRequiredLine`.
 
 Verification:
 
@@ -124,8 +148,8 @@ make lint
 git diff --check
 ```
 
-Exit gate: every menu state row tested; comment-preservation
-fixture green.
+Exit gate: every menu state row tested, plus rows absent and
+restart; comment-preservation fixture green.
 
 ### Phase L3 — Docs, full verification, close-out
 

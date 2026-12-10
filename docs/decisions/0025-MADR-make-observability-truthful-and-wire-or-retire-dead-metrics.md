@@ -1,7 +1,7 @@
 ---
 status: proposed
-date: 2026-11-29
-decision-makers: repository owner (pending review)
+date: 2026-12-10
+decision-makers: repository owner (seven batches ruled 2026-12-10; remaining rows ruled 2026-12-10, owner batch; status proposed until accepted)
 consulted: "static trace of the repository at 2ee96e7: internal/telemetry, internal/db,
 internal/client (health monitor, snapshot helpers, manager, lifecycle), internal/handler
 (diagnostic handlers, proxy pipeline, align pipeline), internal/logging, internal/llm,
@@ -161,6 +161,8 @@ hardening.
 * Behaviour changes to scoring/search must be zero: this record touches measurement, not ranking.
   (D2's windowed trending changes what the scoreboard *displays*; whether it may also feed
   ranking is an open row.)
+  **Amendment 2026-12-10 (owner):** that choice is decided. Windowed deltas are for display
+  only; ranking and fused scores stay unchanged.
 
 ## Considered Options
 
@@ -180,6 +182,14 @@ for the owner's review* — the audit is complete enough to decide against, the 
 root causes, and per-defect records (B) would repeat the same context thirty times. The decision
 is not accepted until the owner rules on the open rows below.
 
+**Amendment 2026-12-10 (owner).** Front matter date moves from 2026-11-29 to this date. Seven
+owner-choice batches are decided in the state table (C1, E3, D1/D7, B6, E7/E8, C4, D2). Status
+stays proposed while any row below is still open.
+
+**Amendment 2026-12-10 (owner, batch).** Every state-table row is now ruled. The rows the phase
+notes below left open take their proposed fix as the decided outcome, and B3, B4, and C3 have
+rows. None remain open. Status stays `proposed` until the owner accepts.
+
 ### Proposed remediation shape (one MADR, several PLANs, phasing to be confirmed by the owner)
 
 1. **Phase 1 — stop observer pollution (A1, A2, A6, B1, B2, B5, C1, C4).** Route internal probes
@@ -189,18 +199,36 @@ is not accepted until the owner rules on the open rows below.
    handle; move `GetExtendedDiagnostics`' scan behind the health tick (cache the result for
    `self_check`) and remove its global-state write, or re-annotate `self_check` per 0015's
    standing rule (amendment to that record, not a silent hint flip).
+   **Amendment 2026-12-10 (owner).** C1 is decided: serve the cached result from the last health
+   tick; `readOnlyHint` stays truthful; no live Scan or Recall inside `self_check`. The
+   re-annotate alternative above is closed. C4 is listed in this phase but is decided the other
+   way from the draft: keep the live fleet ping in `get_health_report`. Do not move that ping
+   onto last-tick state. The known cost is a consequence below.
 2. **Phase 2 — wire or retire dead surface (E1–E8, F1, F2, D1, D7).** Each counter gets a writer
    and a reader in the same commit, or is deleted with its snapshot/dashboard fields. The CSSA
    dispatcher is deleted unless the owner names a consumer. `proxy_metrics:*`/`proxy:call:*` get a
    read surface (a `query_metrics`-shaped tool or dashboard tab) or their writers are retired.
+   **Amendment 2026-12-10 (owner).** E7 and E8 are wired, not deleted: real boot spans in the
+   boot sequence, relay samples in the stdio proxy, and a real reconciler loop replacing the
+   log-only `StartReconciler` goroutine. Every wired counter needs a writer and a reader. The
+   "or is deleted" alternative in this phase does not apply to E7/E8. E3 is delete `cssaWorker`
+   and `cssa_sync`; no consumer was named, so the "unless" clause is closed. D1/D7 retire the
+   writers of `proxy_metrics`, `proxy:call`, and `telemetry:trace`; the read-surface alternative
+   is closed. E1, E2, F1, and F2 stay open.
 3. **Phase 3 — history correctness (D2, D3, D4, B3, B4).** Store per-window deltas (or compute
    deltas from consecutive cumulative snapshots) for trending; fix the reverse-seek direction;
    align bucket and tool-history timestamps; split search-latency accounting per leg; rename or
    re-aggregate the last-value fields.
+   **Amendment 2026-12-10 (owner).** D2's windowed deltas are for display only. Ranking and
+   fused scores stay unchanged. D3, D4, B3, and B4 stay open.
 4. **Phase 4 — hardening (A3, A4, A5, B6, B7, B8, C2, C3, C5, C6, D5, D6, F3, F4, F5, G1, G2, G3).**
    Cheap `Len()`; real cleaners or honest lazy-eviction docs; L2 TTL respect; one token ledger or
    an explicit reconciliation; flush-tick runtime capture; `debug.SetMemoryLimit(-1)` read;
    flusher shutdown drain and a shed counter; gauge-size trimming for the ring; races.
+   **Amendment 2026-12-10 (owner).** B6 is unify, so the breaker includes backplane spend. The
+   "or an explicit reconciliation" alternative is closed. The other rows in this phase stay open.
+   **Amendment 2026-12-10 (owner, batch).** Those rows, and B3, B4, and C3, are ruled in the
+   state table. The phase notes above that left a row open are superseded by that batch.
 
 Each phase's PLAN maps its tests one-to-one to the decided rows below, re-grounds the cited lines
 at HEAD as its first step, and records planted breaks (a re-introduced counted probe, a
@@ -210,35 +238,39 @@ re-zeroed counter) caught by the guard tests.
 
 | State or input | Disposition | Required outcome and proof |
 | --- | --- | --- |
-| Metrics-flush post-refresh probes the cache (A1) | open | Proposed: non-counting refresh (Peek + direct DB read or a counted-bypass GetTool variant); misses unchanged across a flush. Regression test: flush N tools, assert miss delta 0. |
-| Search/pipeline/hydrator internal GetTool probes (A2) | open | Proposed: internal callers use a non-counting path; hits/misses count user-facing lookups only. Test pins both populations separately. |
-| Inline-execution align request (A6) | open | Proposed: no miss increment when the cache was never probed. Test. |
-| Two readers of throughput in one tick (B1) | open | Proposed: health tick computes once; surfaces read the stored value. Test: two consecutive reads return identical throughput. |
-| Warm call with 1 ms overhead (B2) | open | Proposed: BootLatency recorded only on actual cold boot. Test. |
-| CPU sampling (B5) | open | Proposed: persistent handle, interval-based percent. Test with a controlled busy loop or a fake clock seam. |
-| self_check side effects (C1) | open | Owner must choose: cheap cached diagnostics + re-annotate, or keep the scan and amend 0015's hint. Either way the annotation and behaviour must agree. |
-| get_health_report fleet ping (C4) | open | Proposed: report reads last-tick state; ping stays in the health loop. Owner may prefer freshness over cost. |
-| Sync-state staleness and INDEX_ERROR asymmetry (C2) | open | Proposed: health tick owns the parity computation; all four outcomes map to explicit state. |
-| Dead lifecycle/HFSC/CSSA counters (E1, E2, E3) | open | Proposed: wire restarts/OOM/reconnect/config-reload/hfsc-fail/swept; delete CSSA dispatcher and cssa_sync unless a consumer is named. Owner ruling needed on CSSA. |
-| Unsurfaced ProxyOptimization/search counters (E4, E5) | open | Proposed: add to snapshot + self_check; guard test asserts every declared counter has a writer and a reader. |
-| Panic counter coverage (E6) | open | Proposed: all recovery paths increment; surfaced in snapshot. |
-| Boot/relay tracers (E7), StartReconciler (E8) | open | Proposed: wire boot spans into the boot sequence and relay samples into the stdio proxy, or delete. Owner ruling needed on scope. |
-| Write-only proxy_metrics/proxy:call/telemetry:trace namespaces (D1, D7) | open | Owner must choose: build the read surface, or retire the writers. Disk-cost evidence should inform this. |
-| Trending semantics (D2) | open | Proposed: windowed deltas from consecutive snapshots. Whether ranking may consume the corrected deltas is a separate owner ruling (default: display-only). |
-| Reverse-seek window selection (D3) | open | Proposed: seek forward to the first bucket ≥ target (or nearest with explicit labelling). Test with sparse buckets. |
-| Bucket/history timestamp alignment (D4) | open | Proposed: one timestamp source per flush. Test. |
-| Flusher shutdown and shed visibility (D5) | open | Proposed: ctx-aware drain + shed counter. Test. |
-| Flush retry idempotence (D6) | open | Proposed: make apply idempotent or collect-and-apply inside one retry-safe closure. Test with injected conflict. |
-| Cache items cost and cleaners (A3, A4) | open | Proposed: O(1) Len; implement cleaners or document lazy-only eviction and fix the misleading test. |
-| L2 TTL resurrection (A5) | open | Proposed: honour persisted ExpiresAt; promotion TTL = remaining TTL. Test. |
-| Token ledgers (B6) | open | Owner must choose: unify, or document the two ledgers and exclude backplane spend from the breaker explicitly. |
-| ReadMemStats cadence (B7), GOMEMLIMIT read (B8) | open | Proposed: flush-tick capture; read the effective limit. Tests. |
-| Severity/enrichment mismatches (C5, C6) | open | Proposed: case-normalised enrichment gate; CRITICAL mapped to real levels or removed; metadata counts real matches. |
-| EMATracker marshalling race (C7) | open | Proposed: snapshot method under RLock. Race test. |
-| Dashboard recent_errors fields (F1), ring log rendering (F2) | open | Proposed: json tags + real fields; strip the 2-byte prefix and render logs or remove the transport. |
-| Gauge overflow and UDP trim (F3, F4, F5) | open | Proposed: ring-side priority trim + visible overflow counter; UDP hard budget enforcement; reconnect semantics. |
-| Config-limit and Servers-map races (G1, G2) | open | Proposed: lock or snapshot the fields. Race test. |
-| Tracker fallback orphans (G3) | open | Proposed: store-back or panic-on-impossible; test. |
+| Metrics-flush post-refresh probes the cache (A1) | decided 2026-12-10 (owner, batch) | Non-counting refresh (Peek + direct DB read or a counted-bypass GetTool variant); misses unchanged across a flush. `TestFlushMissDeltaZero`: flush N tools, assert miss delta 0. |
+| Search/pipeline/hydrator internal GetTool probes (A2) | decided 2026-12-10 (owner, batch) | Internal callers use a non-counting path; hits/misses count user-facing lookups only. `TestCachePopulationsSeparate` pins both populations separately. |
+| Inline-execution align request (A6) | decided 2026-12-10 (owner, batch) | No miss increment when the cache was never probed. `TestInlineAlignSkipsMiss`. |
+| Two readers of throughput in one tick (B1) | decided 2026-12-10 (owner, batch) | Health tick computes once; surfaces read the stored value. `TestThroughputIdenticalAcrossReads`: two consecutive reads return identical throughput. |
+| Warm call with 1 ms overhead (B2) | decided 2026-12-10 (owner, batch) | BootLatency recorded only on actual cold boot. `TestBootLatencyColdBootOnly`. |
+| Average search latency populations (B3) | decided 2026-12-10 (owner, batch) | Split search-latency accounting per leg so `AvgSearchLatencyMs` divides a matching population (`TotalLatencyMs` from `Store.SearchTools` is not divided by align-plus-swarm `TotalSearches`). `TestSearchLatencySplitPerLeg`. |
+| Last-value confidence and BM25 fields (B4) | decided 2026-12-10 (owner, batch) | Rename or re-aggregate `total_confidence_score` and `BM25SquashDeltas` so the name matches the value; a last value is not rendered as an average or a total. `TestLastValueFieldsMatchName`. |
+| CPU sampling (B5) | decided 2026-12-10 (owner, batch) | Persistent handle, interval-based percent. `TestCPUPercentInterval` with a controlled busy loop or a fake clock seam. |
+| self_check side effects (C1) | decided 2026-12-10, decision-maker: owner — "serve the cached result from the last health tick; readOnlyHint stays truthful; no live Scan/Recall inside self_check" | `TestSelfCheckServesCachedHealthTick`: returns the last health-tick result, performs no live Scan or Recall, and `readOnlyHint` stays true. |
+| get_health_report fleet ping (C4) | decided 2026-12-10, decision-maker: owner — "keep the live fleet ping in the report" | `TestHealthReportKeepsFleetPing`: the report still pings the fleet, and its annotation and description state the known cost (up to 5 s per server; a server can restart after 3 consecutive failures). |
+| Sync-state staleness and INDEX_ERROR asymmetry (C2) | decided 2026-12-10 (owner, batch) | Health tick owns the parity computation; all four outcomes map to explicit state. `TestSyncParityOwnedByHealthTick`. |
+| DiagnosticStats.TotalKeys scope (C3) | decided 2026-12-10 (owner, batch) | `TotalKeys` counts only `tool:` keys under a total-sounding name; rename it or count every namespace so it matches the TTL totals, which count all namespaces. Cache misses stay in the cache block. `TestTotalKeysMatchesItsName`. |
+| Dead lifecycle/HFSC counters (E1, E2) | decided 2026-12-10 (owner, batch) | Wire restarts, OOM, reconnect, config-reload, hfsc-fail, and swept. `TestLifecycleAndHFSCCountersWired`. |
+| CSSA dispatcher and cssa_sync (E3) | decided 2026-12-10, decision-maker: owner — "delete cssaWorker and cssa_sync" | `TestCSSAWorkerAndCssaSyncDeleted`: no `cssaWorker` and no `cssa_sync` writer or surface remain. |
+| Unsurfaced ProxyOptimization/search counters (E4, E5) | decided 2026-12-10 (owner, batch) | Add to snapshot and `self_check`. `TestDeclaredCounterHasWriterAndReader` asserts every declared counter has a writer and a reader. |
+| Panic counter coverage (E6) | decided 2026-12-10 (owner, batch) | All recovery paths increment; surfaced in the snapshot. `TestPanicsRecoveredSurfaced`. |
+| Boot/relay tracers (E7), StartReconciler (E8) | decided 2026-12-10, decision-maker: owner — "wire real boot spans into the boot sequence, relay samples into the stdio proxy, and a real reconciler loop (replace the log-only StartReconciler goroutine). Every wired counter needs a writer and a reader" | `TestBootRelayAndReconcilerWired`: production boot spans, stdio-proxy relay samples, and a real reconciler loop each have a writer and a reader. |
+| Write-only proxy_metrics/proxy:call/telemetry:trace namespaces (D1, D7) | decided 2026-12-10, decision-maker: owner — "retire the writers of proxy_metrics, proxy:call, and telemetry:trace" | `TestWriteOnlyMetricWritersRetired`: no production writer remains for `proxy_metrics`, `proxy:call`, or `telemetry:trace`. |
+| Trending semantics (D2) | decided 2026-12-10, decision-maker: owner — "windowed deltas for display only; ranking/fused scores unchanged" | `TestTrendingDeltasDisplayOnly`: windowed deltas change the display only; ranking and fused scores stay unchanged. |
+| Reverse-seek window selection (D3) | decided 2026-12-10 (owner, batch) | Seek forward to the first bucket ≥ target (or nearest with explicit labelling). `TestTrendingWindowSparseBuckets` with sparse buckets. |
+| Bucket/history timestamp alignment (D4) | decided 2026-12-10 (owner, batch) | One timestamp source per flush. `TestFlushTimestampAligned`. |
+| Flusher shutdown and shed visibility (D5) | decided 2026-12-10 (owner, batch) | Ctx-aware drain and a shed counter. `TestFlusherDrainAndShedCounter`. |
+| Flush retry idempotence (D6) | decided 2026-12-10 (owner, batch) | Make apply idempotent or collect-and-apply inside one retry-safe closure. `TestFlushRetryIdempotent` with an injected conflict. |
+| Cache items cost and cleaners (A3, A4) | decided 2026-12-10 (owner, batch) | O(1) Len; implement cleaners or document lazy-only eviction and fix the misleading test. `TestCacheLenAndCleaners`. |
+| L2 TTL resurrection (A5) | decided 2026-12-10 (owner, batch) | Honour persisted ExpiresAt; promotion TTL equals the remaining TTL. `TestL2HonoursExpiresAt`. |
+| Token ledgers (B6) | decided 2026-12-10, decision-maker: owner — "unify so the breaker includes backplane spend" | `TestBreakerIncludesBackplaneSpend`: one ledger; the breaker counts backplane spend together with downstream token spend. |
+| ReadMemStats cadence (B7), GOMEMLIMIT read (B8) | decided 2026-12-10 (owner, batch) | Flush-tick capture; read the effective limit. `TestRuntimeFlushAndMemoryLimit`. |
+| Severity/enrichment mismatches (C5, C6) | decided 2026-12-10 (owner, batch) | Case-normalised enrichment gate; CRITICAL mapped to real levels or removed; metadata counts real matches. `TestSeverityEnrichmentMatches`. |
+| EMATracker marshalling race (C7) | decided 2026-12-10 (owner, batch) | Snapshot method under RLock. `TestEMATrackerMarshallingRace`. |
+| Dashboard recent_errors fields (F1), ring log rendering (F2) | decided 2026-12-10 (owner, batch) | JSON tags and real fields; strip the 2-byte prefix and render logs, or remove the transport. `TestDashboardLogFieldsAndRingPrefix`. |
+| Gauge overflow and UDP trim (F3, F4, F5) | decided 2026-12-10 (owner, batch) | Ring-side priority trim and a visible overflow counter; UDP hard budget enforcement; reconnect semantics. `TestGaugeOverflowAndUDPTrim`. |
+| Config-limit and Servers-map races (G1, G2) | decided 2026-12-10 (owner, batch) | Lock or snapshot the fields. `TestConfigLimitAndServersMapRace`. |
+| Tracker fallback orphans (G3) | decided 2026-12-10 (owner, batch) | Store-back or panic-on-impossible. `TestTrackerFallbackStored`. |
 | Ranking/search behaviour | out of scope | This record changes measurement only; D2's display fix must not alter fused scores. Existing search tests stay green. |
 | Store-close write gate | out of scope | Verified sound (0009); telemetry fixes ride the existing gate. |
 | mcplib-owned get_internal_logs schema | out of scope | Dependency-owned; tracked by 0015 S5. |
@@ -251,6 +283,8 @@ re-zeroed counter) caught by the guard tests.
   root: observation stops mutating measurement.
 * Good, because every rendered number either has a live writer or disappears; zeros stop
   masquerading as health.
+  **Amendment 2026-12-10 (owner):** E7 and E8 take the live-writer side (boot spans, relay
+  samples, a real reconciler). They are not deleted.
 * Good, because the guard-test shape (every counter has a writer and a reader; readers are pure)
   makes future telemetry drift a build failure instead of a dashboard mystery.
 * Good, because no new dependency and no ranking change; the blast radius is measurement code.
@@ -261,8 +295,18 @@ re-zeroed counter) caught by the guard tests.
 * Bad, because retiring write-only namespaces (if the owner chooses retirement) deletes the only
   copy of time-travel data; the ruling must be explicit, and the 30-day TTL means nothing older
   than 30 days is lost either way.
+  **Amendment 2026-12-10 (owner):** retirement is chosen. The writers of `proxy_metrics`,
+  `proxy:call`, and `telemetry:trace` go, and that time-travel copy is deleted.
 * Bad, because `self_check` becoming cheap means it reports last-tick state rather than
   live-scan state; the payload must say so, or the tool keeps a `deep` argument — an open row.
+  **Amendment 2026-12-10 (owner):** the deep-argument alternative is closed, and this is no
+  longer an open row. `self_check` serves the cached result from the last health tick;
+  `readOnlyHint` stays truthful; there is no live Scan or Recall inside `self_check`.
+* Bad, because `get_health_report` keeps its live fleet ping (C4, decided 2026-12-10,
+  decision-maker: owner — "keep the live fleet ping in the report"). Known cost: up to 5 s per
+  server, and the ping can restart a server after 3 consecutive failures. The annotation and
+  description must state that, and `TestHealthReportKeepsFleetPing` pins both the ping and the
+  statement.
 
 ### Confirmation
 
@@ -285,6 +329,9 @@ re-zeroed counter) caught by the guard tests.
   contract (one writer, one reader, pure readers) instead of thirty bespoke rulings.
 * Good, because the state table gives the owner a single surface to rule on the genuinely open
   choices (CSSA, write-only namespaces, token ledgers, self_check depth).
+  **Amendment 2026-12-10 (owner):** those four are ruled (E3 delete, D1/D7 retire the writers,
+  B6 unify, C1 cached `self_check`). E7/E8 are wired, C4 keeps the live ping, and D2 is
+  display-only. Rows still marked open were not part of this ruling.
 * Bad, because the record is large; a reviewer must read the whole inventory to rule on any row.
 
 ### B. REPORT only, decide later

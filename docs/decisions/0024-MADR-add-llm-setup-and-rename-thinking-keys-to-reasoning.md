@@ -1,6 +1,6 @@
 ---
 status: proposed
-date: 2026-11-29
+date: 2026-12-10
 decision-makers: MagicTools owner
 ---
 # Add `llm setup` with a fast/reasoning/embedding menu, and rename the thinking config keys to reasoning
@@ -51,11 +51,17 @@ The owner also wants the config keys renamed from `thinking_*` to
   backplane client posts to `/llm/generate-thinking`
   (`../mcplib/backplane.go:225,236`), and every deployed
   sub-server uses that client. The HTTP route
-  (`cmd/mcp-server-magictools/main.go:578`) therefore cannot be
-  renamed without breaking the fleet.
-* Config load is viper/mapstructure (`config.go:553,1071`); an
-  unknown `thinking_*` key in an old file is silently ignored, so
-  a rename without migration **loses the user's configured tier**.
+  (`cmd/mcp-server-magictools/main.go:581`, re-grounded 2026-12-10;
+  was `:578`) therefore cannot be renamed without breaking the
+  fleet.
+* Config load is viper/mapstructure (`LoadFromViper`,
+  `internal/config/config.go:1035`; unknown keys published at
+  `:1261`). An unknown key is warned
+  (`internal/config/unknown_keys.go`) and recorded in
+  `LatestUnknownKeys`; it is not applied. Re-grounded 2026-12-10:
+  unknown keys are warned, not silently ignored (was
+  `config.go:553,1071`). A rename that left a `thinking_*` key
+  unrecognized would still drop the configured tier.
 
 ## Decision Drivers
 
@@ -116,6 +122,20 @@ The decision, in parts:
    staged-save model is unchanged. The two commands share the tier
    flows, not the menu.
 
+Amendments 2026-12-10 (owner). The four rulings are the state-table
+rows `clear`, `warn`, `absent`, and `restart`. Row `clear` amends
+part 3: a `PatchRemove` of a renamed field deletes its legacy
+`thinking_*` key in the same transaction, as well as removal when
+the renamed counterpart is written. Amended 2026-12-10 (owner):
+row `absent` superseded the same-day "create like configure"
+ruling to match 0001 ruling A. Neither `configure` nor `llm setup`
+creates a missing config file; both refuse with an error telling
+the user to run `init` first. Row
+`absent-file conflict with 0001 ruling A` is decided: init-only
+creation, cross-linked to
+[0001-MADR-make-configure-updates-lossless.md](0001-MADR-make-configure-updates-lossless.md)
+row A1.
+
 ### State table
 
 | Input / state | Treatment |
@@ -138,6 +158,11 @@ The decision, in parts:
 | `configure` option 2 | decided — label "Reasoning", same renamed fields, staged model unchanged; existing configure tests updated |
 | Dead `thinking_api_key_env` patch field | decided — removed; `TestPatchSurface_NoDeadEnvField` (compile-level: field gone) |
 | Dashboard "Thinking Model" label | decided — becomes "Reasoning Model", reads `reasoning_model` with legacy fallback; `TestDashboardReasoningLabel` |
+| clear | decided 2026-12-10 (owner) — a PatchRemove of a renamed field deletes its legacy `thinking_*` key in the same transaction (covers "No clears it" at `cmd/mcp-server-magictools/config.go:244-262` and OAuth/vendor key removal); `TestReasoningRename_ClearRemovesLegacy` |
+| warn | decided 2026-12-10 (owner) — the six legacy `thinking_*` names are recognized: fallback applies, no unknown-key warning, omitted from `LatestUnknownKeys`; `TestReasoningRename_LegacyRecognizedNotUnknown` |
+| absent | decided 2026-12-10 (owner) — neither `configure` nor `llm setup` creates a missing config file; both refuse with an error telling the user to run `init` first; `TestLLMSetup_AbsentRefusesRunInit`. Amended 2026-12-10 (owner): superseded the same-day 'create like configure' ruling to match 0001 ruling A. |
+| restart | decided 2026-12-10 (owner) — after save, restart is required; the success line says the running gateway keeps the old tier until restart; `TestLLMSetup_RestartRequiredLine` |
+| absent-file conflict with 0001 ruling A | decided — resolved by owner 2026-12-10, init-only creation; cross-link [0001-MADR-make-configure-updates-lossless.md](0001-MADR-make-configure-updates-lossless.md) row A1; `TestLLMSetup_AbsentRefusesRunInit` |
 | Embedding wizard via SDK | out of scope — SDK is generative-only (catalog denies embeddings, no embedding API, no Voyage); option 3 keeps the local flow |
 | Renaming mcplib's client route | out of scope — sibling repository, deployed fleet; alias covers it |
 
@@ -148,8 +173,10 @@ The decision, in parts:
   comments and is already tested.
 * Good, because `reasoning` vocabulary lands in config, CLI, and
   docs without breaking old files or the deployed fleet.
-* Good, because the legacy fallback is read-time and the migration
-  is write-time-only-when-renamed: no surprise deletions.
+* Good, because the legacy fallback is read-time and an unrelated
+  save does not delete legacy keys. Amended 2026-12-10 (row
+  clear): a `PatchRemove` of a renamed field also deletes its
+  legacy key in the same transaction.
 * Bad, because two route names and two key spellings exist during
   the transition; the legacy fallback is a permanent read path
   until a future record retires it.

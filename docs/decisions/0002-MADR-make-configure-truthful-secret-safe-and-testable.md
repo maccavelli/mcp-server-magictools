@@ -1,6 +1,6 @@
 ---
 status: proposed
-date: 2026-08-30
+date: 2026-12-10
 decision-makers: MagicTools maintainers
 consulted: Codebase audit requested by project maintainer
 informed: MagicTools contributors and operators
@@ -46,15 +46,36 @@ Chosen option: "Introduce one typed configure application service with interacti
 The service boundary will own the following contract:
 
 1. Load one immutable persisted snapshot and create a typed draft. Keep persisted, staged, and runtime-effective views distinct rather than mutating the loaded `Config` in place.
-2. Represent credentials as a source (`environment reference`, `literal`, `local/no credential`, or future secret provider), never as only a resolved string. Resolve secrets only at runtime and during an explicit bounded online check.
+2. Represent credentials as a source (`environment reference`, `literal`, `local/no credential`, or future secret provider), never as only a resolved string. Resolve secrets only at runtime and during an explicit bounded online check. State-table row C amends this item; row E (decided 2026-12-10) is how a guided flow learns the `api_key` variable name.
 3. Build menus from capability contracts that cover the real consumer paths: hydrator, shared LLM pool, Thinking dispatch, fallback construction, vector embedder, endpoint handling, and credential requirements. Constructor success alone is insufficient.
 4. Validate the complete draft before commit. Validation includes required field groups, provider/tier compatibility, model and dimensionality rules, URL syntax and policy, port and resource ranges, Backplane prerequisites, credential-source conflicts, and documented zero-value semantics.
 5. Apply a typed patch to the latest on-disk YAML under the shared lock, then return a structured result containing actual changed paths, secret-free before/after metadata, and an activation classification for each change.
 6. Treat `saved`, `applied live`, `restart required`, `index rebuild required`, and `online validation not performed` as distinct outcomes. The terminal UI must show this result before exiting; machine-readable adapters expose the same result.
 7. Put every interaction behind injected interfaces. The Pterm wizard becomes an adapter over the service; prompt, environment, discovery, clock, filesystem/store, output, and service-state dependencies are replaceable in tests. Command context and cancellation flow through every operation.
 8. Keep plain `configure` as the guided workflow. Add script-safe inspection and offline validation over the same service, with stable structured output. A later implementation plan must select exact command spelling for declarative mutation rather than reviving the rejected `--non-interactive` boolean without a contract.
-9. Make initialization/reset use the same path, locking, atomic replacement, validation, and recovery primitives as configure. Forced multi-file reset must be confirmed, reject unsafe targets, create recoverable backups, and avoid partial mixed generations.
+9. Make initialization/reset use the same path, locking, atomic replacement, validation, and recovery primitives as configure. Forced multi-file reset must be confirmed, reject unsafe targets, create recoverable backups, and avoid partial mixed generations. State-table row T amends forced reset: `tokens/` is preserved.
 10. Retire or quarantine broad `SaveConfiguration` persistence after all production callers use the transactional store, and remove dead patch fields or finish their end-to-end schema/runtime support.
+
+The numbered list is the 2026-08-30 contract. The state table is normative as of 2026-12-10. Where a row amends a numbered item, the row governs. Status stays `proposed` until the owner accepts. No row is open.
+
+### State table
+
+| ID | Condition | Outcome | Test | Plant |
+|---|---|---|---|---|
+| K1 | contract item 1: load and draft | decided — one immutable persisted snapshot and a typed draft; persisted, staged, and runtime-effective views stay distinct | `TestServiceLoad_PersistedAndDraftAreIndependent` | mutate the loaded Config in place |
+| K3 | contract item 3: menus and capabilities | decided — menus come from capability contracts that cover hydrator, shared pool, Thinking dispatch, fallback construction, vector embedder, endpoint handling, and credential requirements; constructor success alone is not enough | `TestAdvertisedGenerativeProvidersReachRealConsumers` | treat constructor success as activation |
+| K4 | contract item 4: validate before commit | decided — the complete draft is validated before any file or in-memory runtime change, including required groups, provider/tier compatibility, model and dimensionality, URL syntax and policy, port and resource ranges, Backplane prerequisites, credential-source conflicts, and documented zero-value semantics | `TestStore_RejectsCandidateWithoutWrite` | commit, then validate |
+| K5 | contract item 5: commit | decided — a typed patch is applied to the latest on-disk YAML under the shared lock; the result reports actual changed paths, secret-free before/after metadata, and an activation class per change | `TestCommit_ValidatesLatestCandidateUnderLock` | write before the lock |
+| K6 | contract item 6: outcome classes | decided — `saved`, `applied live`, `restart required`, `index rebuild required`, and `online validation not performed` are distinct; the terminal UI shows the result before exit and machine-readable adapters expose the same result | `TestActivationClassification_AllOwnedPaths` | print only that the save succeeded |
+| K7 | contract item 7: injected dependencies | decided — prompt, environment, discovery, clock, filesystem/store, output, and service-state dependencies are replaceable; command context and cancellation flow through every operation | `TestConfigure_CancelAndErrorAtEveryPrompt` | call `context.Background` on a configure path |
+| K8 | contract item 8: command spelling | decided — plain `configure` stays the guided workflow; script-safe commands are `configure show`, `configure validate`, and `configure apply` as specified in the plan; JSON config targets are row J | `TestConfigureSubcommandHelpContract` | revive `--non-interactive` |
+| K9 | contract item 9: init and reset | decided — init and reset use the same locking, atomic replacement, validation, and recovery primitives as configure; forced reset is confirmed, rejects unsafe targets, creates recoverable backups, and does not leave a mixed generation; `tokens/` is row T | `TestReset_FailureAtEachReplacementRollsBack` | sequential `WriteFile` with no backup |
+| K10 | contract item 10: broad save | decided — broad `SaveConfiguration` is retired or quarantined once production callers use the transactional store; dead patch fields are removed or given end-to-end schema and runtime support | Phase 9 search shows no production `SaveConfiguration` caller | leave a production `SaveConfiguration` caller |
+| C | credential kinds (contract item 2; owner ruling) | decided 2026-12-10, decision-maker: owner — "align credential kinds with 0019-MADR-adopt-go-llmprovider-sdk-for-the-provider-surface.md (OAuth, vendor CLI, organization, workspace, token store). Env var name only persisted for api_key; apply rejects pasted secrets; OAuth tokens stay in the token store; vendor CLI persists path; org/workspace round-trip." Use `wizard.CredentialKind` on `github.com/maccavelli/go-llmprovider-sdk/wizard` (`CredNone`, `CredAPIKey`, `CredOAuth`, `CredVendorCLI`). Do not declare another `CredentialKind`. OAuth sessions stay in the token store (`internal/llm.TokenStoreDir`, directory `tokens/`). `vendor_cli` persists `vendor_auth_path`. `organization` and `workspace` round-trip. Embedding does not gain OAuth, vendor CLI, organization, or workspace. How an `api_key` name is learned is row E. | `TestCredentialKinds_AlignWith0019` | a new `CredentialKind`, an OAuth token in YAML, or apply accepting a pasted secret |
+| T | `init --force` and `tokens/` (owner ruling) | decided 2026-12-10, decision-maker: owner — "init --force preserves tokens/ and a test asserts it." The owner-only token-store directory is not deleted or replaced. | `TestInitForce_PreservesTokens` | delete `tokens/` |
+| J | JSON config target (owner ruling) | decided 2026-12-10, decision-maker: owner — "JSON targets out of scope; keep YAML-only refusal for configure/init/show/validate/apply." One refusal for all five. `--format json` is result output, not a JSON config target. | `TestYAMLOnlyRefusal_ConfigureInitShowValidateApply` | accept a `.json` config path |
+| R | `max_rpm` <= 0 (owner ruling) | decided 2026-12-10, decision-maker: owner — "max_rpm <= 0 means unlimited." The plan had already chosen unlimited. `llm.NewPool` still maps every non-positive `maxRPM` to 60 (`internal/llm/pool.go`). | `TestMaxRPMNonPositiveIsUnlimited` | map `<= 0` to 60 |
+| E | where an `api_key` variable name comes from | decided 2026-12-10 (owner) — "Infer the name: if the key returned by the SDK wizard equals the current value of the provider's public `llmprovider.Descriptor.EnvVar`, persist that variable name; a typed key that does not match is refused with a message telling the user to export the variable and re-run. No SDK change or dependency bump." Evidence: go-llmprovider-sdk v1.35.0 `wizard/configure.go:37-40` (`Result` has `Kind` and `APIKey` only; `keySource` unexported); `Descriptor.EnvVar` is public. Row C still persists only an environment-variable name for `api_key`, and `apply` still rejects a pasted secret. | `TestGuidedEnvKeyPersistsVarName`, `TestGuidedTypedKeyRefused` | persist a typed key that does not equal `Descriptor.EnvVar`, or change the SDK |
 
 ### Consequences
 
@@ -70,6 +91,8 @@ The service boundary will own the following contract:
 * Bad, because cross-platform reset recovery and replacement semantics require platform-specific tests and helpers.
 
 ### Confirmation
+
+Rows in the state table name the test that pins each decided case. The bullets below are the 2026-08-30 confirmation list; a row amends the bullet it cites.
 
 The decision is implemented only when all of the following are automated:
 
@@ -283,3 +306,7 @@ This ordering is advisory evidence for review, not an approved implementation pl
 6. Remove stale `SaveConfiguration`, dead env patch fields, nonexistent MADR references, and contradictory template/help text after the new paths are authoritative.
 
 No implementation plan or source change is authorized by this proposed record. Under the repository workflow, implementation must wait for a complete associated plan and explicit user approval.
+
+### Owner rulings, 2026-12-10
+
+Decision-maker: owner. The quotes are in rows C, T, J, R, and E. Row C aligns with [0019-MADR-adopt-go-llmprovider-sdk-for-the-provider-surface.md](0019-MADR-adopt-go-llmprovider-sdk-for-the-provider-surface.md). Row E is decided 2026-12-10: infer the variable name from `llmprovider.Descriptor.EnvVar`, and refuse a typed key that does not match. No SDK change or dependency bump. Status stays `proposed` until the owner accepts. Reading at HEAD `33472f9`: `go.mod` requires `github.com/maccavelli/mcplib` v1.4.1 and `github.com/maccavelli/go-llmprovider-sdk` v1.35.0. The plan's first step re-grounds cited lines and does not add or bump dependencies.

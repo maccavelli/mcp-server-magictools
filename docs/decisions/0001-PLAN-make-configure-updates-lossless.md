@@ -1,6 +1,6 @@
 ---
 status: proposed
-date: 2026-07-31
+date: 2026-12-10
 implements: 0001-MADR-make-configure-updates-lossless.md
 owners: MagicTools maintainers
 scope: configure CLI, configuration persistence, provider capability wiring, activation contract, tests, and documentation
@@ -30,15 +30,19 @@ The central decision is implementable without replacing YAML or Cobra/Pterm. Its
 * the watcher copies the new `Intelligence` block into live configuration but `OrchestratorHandler.OnConfigReloaded` does not call `Pool.Reload`; vector and listener construction are boot-time operations (`internal/config/watcher.go:190-231`; `internal/handler/handlers.go:136-166`; `cmd/mcp-server-magictools/main.go:533-610`).
 * existing tests do not drive the wizard: `TestConfigUIFunctions` is skipped, `TestEnsureInitialized` checks only forced file creation, and `TestSaveConfiguration` checks only the presence of two output values.
 
+Amendment (2026-12-10). The sentence "Its findings remain accurate against the current tree" and the bullets above are the 2026-07-31 assessment. They are not a re-ground. Before any work package edits code, the first step under Work Packages re-reads every cited line. Already known at HEAD: `choiceToProvider` has no matches in Go source; `internal/provider/catalog.go` advertises more providers than the matrix later in this plan; `SaveConfiguration` still replaces a corrupt file (`internal/config/config.go:685-686`); `Pool.Reload` (`internal/llm/pool.go:368`) is called from `internal/llm/pool_test.go:307` and not from production code; the watcher still assigns `liveConfig.Intelligence` (`internal/config/watcher.go:225`).
+
 ### Clarifications adopted by this plan
 
 The MADR intentionally leaves several choices open. This plan resolves them as follows so implementation does not stall:
 
+Amendment (2026-12-10). Items 1-8 are MADR rows CL1-CL8, in this order. Owner rulings of that date are rows L1-L20, K1-K5, A1-A3, and S1-S3, and they win where an item below disagrees. The numbered sentences stay the 2026-07-31 text.
+
 1. **YAML remains the public format.** Use `yaml.Node` patches against the latest file, preserve node styles/comments, remove the global `forceBlockStyle` rewrite from configuration saves, and skip the write entirely when no mutation is accepted.
 2. **Writes are atomic and cross-process serialized.** Use a same-directory temporary file plus atomic replacement under an advisory lock. The running `update_config` tool and standalone CLI must use the same store.
 3. **Unsupported generative providers are hidden, not partially implemented.** Fast and Thinking expose Gemini, Claude, and OpenAI. Ollama remains available for embeddings. Voyage remains embedding-only. Existing unsupported YAML values are preserved and diagnosed; the plan does not silently delete them.
-4. **Environment credentials are explicit references.** Add `api_key_env`, `thinking_api_key_env`, and `embedding_api_key_env`. Existing literal key fields remain backward-compatible.
-5. **Wizard-managed intelligence is restart-required for this implementation.** Fast, Thinking, Embedding, and Backplane changes are persisted but not claimed as live. Do not wire the current partial `Pool.Reload` until it can atomically reload providers, fallbacks, limits, listener state, and vector state with acknowledgement.
+4. **Environment credentials are explicit references.** Add `api_key_env`, `thinking_api_key_env`, and `embedding_api_key_env`. Existing literal key fields remain backward-compatible. Amendment (2026-12-10, owner ruling K): this sentence stands only as the env-reference and literal part. The credential contract is MADR rows K1-K5.
+5. **Wizard-managed intelligence is restart-required for this implementation.** Fast, Thinking, Embedding, and Backplane changes are persisted but not claimed as live. Do not wire the current partial `Pool.Reload` until it can atomically reload providers, fallbacks, limits, listener state, and vector state with acknowledgement. Amendment (2026-12-10, owner ruling L): Fast, Thinking, Embedding, and Backplane stay restart-required (MADR L18-L20). Log and search fields the watcher already applies stay live (L1-L17). Do not read this item as "nothing is live".
 6. **`init` and `configure` become separate commands.** Destructive reset remains on `init --force`, requires confirmation, and requires `--yes` when stdin is non-interactive.
 7. **`--config` means the MagicTools primary config.** `serve` may temporarily accept a legacy IDE JSON path with a deprecation warning; `configure` and `init` reject JSON targets and point users to `config.yaml`.
 8. **No new automation interface is invented.** The misleading configure `--non-interactive` flag is deprecated and changed to return an actionable error. A future flag/subcommand design requires a separate decision.
@@ -46,6 +50,8 @@ The MADR intentionally leaves several choices open. This plan resolves them as f
 ### Required MADR state transition
 
 After maintainers approve the eight clarifications above, change MADR 0001 from `proposed` to `accepted` before merging production changes. If any clarification is rejected, update the MADR decision outcome or consequences first, then revise this plan so the two artifacts do not conflict.
+
+Amendment (2026-12-10). The eight clarifications are MADR rows CL1-CL8. Owner rulings L, K, A, and S are rows in the same table and win where they differ. Status stays `proposed` until the owner accepts the MADR. Row X1 (corrupt existing file) is decided (refuse, write nothing). The malformed-file clause is now implemented per X1. Do not mark the MADR `accepted` from these clarifications alone.
 
 ## Outcomes and Non-Goals
 
@@ -62,6 +68,8 @@ After maintainers approve the eight clarifications above, change MADR 0001 from 
 * Validation or persistence failures propagate to Cobra and the process exits non-zero.
 * CLI output distinguishes `saved` from `active` and states when restart is required.
 * Path resolution is identical for initialization, loading, saving, companion registries, and watchers.
+
+Amendment (2026-12-10, owner ruling S). The outcome "an exit/cancel makes no file write" is the 2026-07-31 wording and stays as written. It is not the whole ruling. Exit-without-saving writes nothing (MADR S3). A cancelled prompt keeps the draft and also writes nothing (S2). The single write is Save and Exit (S1).
 
 ### Non-goals
 
@@ -83,7 +91,11 @@ root
 └── configure  load desired YAML, collect one typed change, validate, persist, report activation
 ```
 
+Amendment (2026-12-10, owner ruling S). The diagram's "collect one typed change, validate, persist" is the 2026-07-31 sketch and stays in the fence. The owner ruled one commit on Save and Exit. A cancelled prompt keeps the draft. Exit-without-saving writes nothing. See MADR rows S1-S3.
+
 `configure` must not call template generation with `force=true`. It may create genuinely missing files through the same non-destructive initializer used by `init`, but it never resets an existing file.
+
+Amendment (2026-12-10, owner ruling A). The sentence that configure may create genuinely missing files is the 2026-07-31 text and stays as written. It is not the contract. Configure never creates files. An absent path, a symlink, or EACCES returns the error and writes nothing. Init owns creation (MADR rows A1-A3). At HEAD, `runConfigure` still calls `ensureInitialized` (`cmd/mcp-server-magictools/config.go:58`), which creates missing files (`config.go:741-770`).
 
 ### Configuration write path
 
@@ -126,6 +138,8 @@ internal/provider catalog
         ├── vector constructor contract tests
         └── README/template support tables
 ```
+
+Amendment (2026-12-10). The matrix below is the 2026-07-31 text. At HEAD `internal/provider/catalog.go` advertises more providers. Constants at `catalog.go:46-55` are Gemini, Claude, OpenAI, Grok, OpencodeZen, OpencodeGo, HuggingFace, Kilo, Together, and Ollama. Voyage is `catalog.go:60`. Tier flags at `catalog.go:93-156` set fast and thinking on Gemini, Claude, OpenAI, Grok, OpencodeZen, OpencodeGo, HuggingFace, Kilo, Together, and Ollama (Ollama at `catalog.go:131-134` is fast, thinking, and embedding). Voyage at `catalog.go:146-156` is embedding-only. The matrix still says Ollama is embedding-only and omits Grok, OpencodeZen, OpencodeGo, HuggingFace, Kilo, and Together. Re-ground it in the first step. Do not treat this table as the catalog to implement. `choiceToProvider` is gone from Go source.
 
 Initial advertised support matrix:
 
@@ -228,6 +242,8 @@ Rules:
 * Cross-tier reuse copies the source reference when possible, not the resolved secret bytes.
 * Same-tier reuse is offered only when the old provider ID equals the newly selected provider ID.
 
+Amendment (2026-12-10, owner ruling K). The bullets above are the 2026-07-31 env-or-literal rules and stay as written. Where they exclude oauth and vendor-cli, or stop at removing only the other of those two fields, MADR rows K1-K5 win: an env-reference persists the variable name only, a literal persists the key, oauth persists no secret, vendor-cli persists the path only, and clear/switch removes the other kind's keys.
+
 Introduce a runtime-only credential source descriptor so display and validation do not infer source from the resolved secret:
 
 ```go
@@ -240,6 +256,15 @@ type CredentialSource struct {
 Never pass runtime-resolved `APIKey` fields to the configuration writer.
 
 ## Work Packages
+
+### First step — re-ground cited lines at HEAD
+
+Amendment (2026-12-10). Before WP0 changes code, re-read every line this plan and the MADR cite. Do not execute the 2026-07-31 assessment or the support matrix above as current.
+
+* Catalog drift. `internal/provider/catalog.go` advertises more providers than that matrix. Constants at `catalog.go:46-55` name Gemini, Claude, OpenAI, Grok, OpencodeZen, OpencodeGo, HuggingFace, Kilo, Together, and Ollama. Voyage is `catalog.go:60`. Tier flags at `catalog.go:93-156` set fast and thinking for those generative ids, and Ollama at `catalog.go:131-134` is fast, thinking, and embedding. Voyage at `catalog.go:146-156` is embedding-only. The matrix still marks generative Ollama unsupported and omits Grok, OpencodeZen, OpencodeGo, HuggingFace, Kilo, and Together.
+* `choiceToProvider` is absent from Go source. The assessment bullet that cites `cmd/mcp-server-magictools/config.go:194-221` and `607-622` for that function describes code that is not at HEAD. The name remains in older decision records.
+
+Re-ground a cited line before executing it. The MADR state table is the behaviour contract. Row X1 (corrupt file) is decided (refuse, write nothing). The malformed-file clause is now implemented per X1.
 
 ### WP0: Baseline characterization and safety net
 
@@ -322,7 +347,7 @@ Never pass runtime-resolved `APIKey` fields to the configuration writer.
 1. Implement the typed patch state and owned-path builders.
 2. Implement `ConfigStore.Apply(ctx, patch)` under an exclusive `<config>.lock` file using `golang.org/x/sys/unix.Flock` and `windows.LockFileEx`, following the repository's existing DB lock platform split.
 3. Read the latest config only after acquiring the lock.
-4. Parse exactly one YAML document whose root is a mapping. Treat unreadable, empty-existing, multi-document, or malformed files as errors; never fall back to a blank document during mutation.
+4. Parse exactly one YAML document whose root is a mapping. Treat unreadable, empty-existing, multi-document, or malformed files as errors; never fall back to a blank document during mutation. Amendment (2026-12-10): MADR row X1 is decided (refuse, write nothing). The malformed-file clause is now implemented per X1: return a parse error naming the file and line, and write nothing (`TestSaveConfigurationCorruptFileRefused`). At HEAD `SaveConfiguration` still replaces a corrupt file (`internal/config/config.go:684-686`).
 5. Apply only patch-owned scalar or sequence nodes. `PatchRemove` deletes the key/value pair. Remove an empty generated sub-map only if the map contains no unknown/user keys.
 6. Preserve existing node `Style`, comments, ordering, and unknown keys. Do not call `forceBlockStyle` from the primary config store. Replacing a changed sequence may replace comments inside that owned sequence, but must preserve comments and formatting outside it.
 7. Decode the candidate through a new pure `DecodeConfiguration` function that has no file generation, IDE discovery, environment migration, or managed-server side effects.
@@ -338,7 +363,7 @@ Never pass runtime-resolved `APIKey` fields to the configuration writer.
 * set/remove every owned scalar and sequence;
 * comments, unknown keys, quoting/flow styles, and key order outside changed paths survive golden comparisons;
 * no-op apply preserves byte content and mtime;
-* malformed YAML is unchanged and returns an error;
+* malformed YAML is unchanged and returns a parse error naming the file and line (`TestSaveConfigurationCorruptFileRefused`); the plant is falling back to a fresh document;
 * a simulated write/rename/sync failure leaves the old target readable and unchanged;
 * two concurrent store instances serialize and preserve both non-conflicting patches;
 * conflicting patches are last-committed under the lock and return both hashes for audit;
@@ -640,6 +665,35 @@ git diff --check
 | Activation | `TestWatcherLeavesRestartRequiredIntelligenceActiveState`, `TestConfigureReportsRestartRequired` |
 | CLI errors | `TestWizardPromptErrorExitsNonZero`, `TestWizardSaveErrorExitsNonZero`, PTY happy path |
 
+Amendment (2026-12-10). Each decided row in the MADR state table has a pin. Names below are the same strings as that table. They are not claimed to exist at HEAD. X1 is decided (refuse, write nothing); the malformed-file clause is now implemented per X1.
+
+| MADR row | Test |
+| :--- | :--- |
+| L1-L17 | `TestLive_<key>`, one test per row, the YAML key in the name |
+| L18 | `TestIntelligenceRestartRequired` |
+| L19 | `TestBackplaneRestartRequired` |
+| L20 | `TestVectorEngineRestartRequired` |
+| K1 | `TestEnvReferencePersistsNameOnly` |
+| K2 | `TestLiteralCredentialPersistsKey` |
+| K3 | `TestOAuthPersistsNoSecret` |
+| K4 | `TestVendorCLIPersistsPathOnly` |
+| K5 | `TestCredentialClearSwitchRemovesOtherKind` |
+| A1 | `TestConfigureAbsentPathWritesNothing` |
+| A2 | `TestConfigureSymlinkWritesNothing` |
+| A3 | `TestConfigureEACCESWritesNothing` |
+| S1 | `TestSaveAndExitCommitsOnce` |
+| S2 | `TestCancelledPromptKeepsDraft` |
+| S3 | `TestExitWithoutSavingWritesNothing` |
+| CL1 | `TestPatch_UnknownKeysAndCommentsPreserved`, `TestPatch_NoOpDoesNotWrite` |
+| CL2 | `TestStore_RenameFailurePreservesTarget` |
+| CL3 | `TestAdvertisedGenerativeProvidersConstruct` against the re-grounded catalog |
+| CL4 | K1-K5's tests |
+| CL5 | L18-L20's tests |
+| CL6 | `TestInitForceRequiresConfirmation` |
+| CL7 | `TestConfigureRejectsLegacyJSON` |
+| CL8 | `TestConfigureNonInteractiveErrors` |
+| X1 | `TestSaveConfigurationCorruptFileRefused` |
+
 ## Sequencing and Change Isolation
 
 Implement in the WP order. The critical dependency chain is:
@@ -692,8 +746,8 @@ Do not combine the atomic store and all wizard rewrites in one commit. Review mu
 * generative Ollama is no longer offered until runtime support is complete.
 * Voyage is documented and offered only for embeddings.
 * environment credential selection writes an env reference, not secret bytes.
-* wizard changes explicitly require restart.
-* a malformed existing file is an error and is never replaced with a fresh mapping.
+* wizard changes explicitly require restart. Amendment (2026-12-10, owner ruling L): this is the wizard's Intelligence, backplane, and vector-engine fields (MADR L18-L20). Log and search fields the watcher already applies stay live (L1-L17).
+* a malformed existing file is an error and is never replaced with a fresh mapping. Amendment (2026-12-10): MADR row X1 is decided (refuse, write nothing). The malformed-file clause is now implemented per X1: return a parse error naming the file and line, and write nothing. At HEAD `SaveConfiguration` replaces a corrupt file with a fresh document (`internal/config/config.go:684-686`).
 
 ### Legacy/unsupported values
 
@@ -751,3 +805,5 @@ The implementation is complete only when:
 * the live/restart contract is accurate in code, CLI output, template comments, and README;
 * focused, race, vet, full-suite, diff, and cross-platform checks pass;
 * MADR 0001 is marked `accepted`, and its Confirmation section links or maps to the completed tests.
+
+Amendment (2026-12-10). Acceptance is the owner's act. Row X1 is decided (refuse, write nothing); the malformed-file clause is now implemented per X1. Acceptance is not implied by recording the rulings. Status of both files stays `proposed`.
