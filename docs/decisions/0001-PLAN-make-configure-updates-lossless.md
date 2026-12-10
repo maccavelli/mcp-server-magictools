@@ -489,7 +489,9 @@ Remaining tests, and no others:
 
 Stable menu IDs, a local `Prompter` type, a PTY test, and a fake-prompter suite beyond these three rows have no decided row and are not scheduled. The 2026-07-31 tasks below stay as history.
 
-Exit criterion: no blocker, rows S1, S2, and S3 tested, plants caught. Follow the work-package rules.
+Deviation 2026-12-10 (owner), after WP0 pass 1: "In WP4: it already adds the injectable prompter, so add an interactive-decline case to `TestInitForceRequiresConfirmation` there; amend WP4's scope". WP0 covered row CL6 only for non-terminal stdin without `--yes`; an interactive "n" at the `init --force` prompt needs an injectable reader and terminal check. WP4 routes that prompt through its injectable prompter and adds the interactive-decline case (files byte-identical) to `TestInitForceRequiresConfirmation`. Files added to WP4's scope: `cmd/mcp-server-magictools/init.go`, `cmd/mcp-server-magictools/init_test.go`.
+
+Exit criterion: no blocker, rows S1, S2, and S3 tested, CL6's interactive-decline case tested, plants caught. Follow the work-package rules.
 
 **Files:**
 
