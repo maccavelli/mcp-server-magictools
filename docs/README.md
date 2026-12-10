@@ -16,7 +16,7 @@ This tree holds three kinds of document:
 | Number | Kind | Record | Status |
 | :--- | :--- | :--- | :--- |
 | 0001 | MADR | [0001-MADR-make-configure-updates-lossless.md](decisions/0001-MADR-make-configure-updates-lossless.md) | accepted |
-| 0001 | PLAN | [0001-PLAN-make-configure-updates-lossless.md](decisions/0001-PLAN-make-configure-updates-lossless.md) | implemented |
+| 0001 | PLAN | [0001-PLAN-make-configure-updates-lossless.md](decisions/0001-PLAN-make-configure-updates-lossless.md) | in-progress |
 | 0002 | MADR | [0002-MADR-make-configure-truthful-secret-safe-and-testable.md](decisions/0002-MADR-make-configure-truthful-secret-safe-and-testable.md) | accepted |
 | 0002 | PLAN | [0002-PLAN-make-configure-truthful-secret-safe-and-testable.md](decisions/0002-PLAN-make-configure-truthful-secret-safe-and-testable.md) | proposed |
 | 0003 | MADR | [0003-MADR-bound-the-orphan-reaper-process-walk.md](decisions/0003-MADR-bound-the-orphan-reaper-process-walk.md) | accepted |
@@ -83,6 +83,9 @@ This tree holds three kinds of document:
 | 0032 | PLAN | [0032-PLAN-replace-squeezelevel-with-an-explicit-maxresponsetokens-setting.md](decisions/0032-PLAN-replace-squeezelevel-with-an-explicit-maxresponsetokens-setting.md) | implemented |
 | 0033 | MADR | [0033-MADR-standardize-the-sub-server-contract-on-declared-schemas-from-go-types.md](decisions/0033-MADR-standardize-the-sub-server-contract-on-declared-schemas-from-go-types.md) | accepted |
 | 0033 | PLAN | [0033-PLAN-standardize-the-sub-server-contract-on-declared-schemas-from-go-types.md](decisions/0033-PLAN-standardize-the-sub-server-contract-on-declared-schemas-from-go-types.md) | implemented |
+| 0034 | MADR | [0034-MADR-make-hfsc-idempotent-and-return-a-resource-link.md](decisions/0034-MADR-make-hfsc-idempotent-and-return-a-resource-link.md) | superseded by 0035 |
+| 0035 | MADR | [0035-MADR-refactor-hfsc-for-idempotent-large-content-delivery.md](decisions/0035-MADR-refactor-hfsc-for-idempotent-large-content-delivery.md) | proposed |
+| 0036 | REPORT | [0036-REPORT-move-fleet-integration-into-magictools.md](reports/0036-REPORT-move-fleet-integration-into-magictools.md) | complete |
 | 0037 | MADR | [0037-MADR-retire-the-proxy-call-history-writer-and-gate-data-races-in-ci.md](decisions/0037-MADR-retire-the-proxy-call-history-writer-and-gate-data-races-in-ci.md) | accepted |
 | 0037 | PLAN | [0037-PLAN-retire-the-proxy-call-history-writer-and-gate-data-races-in-ci.md](decisions/0037-PLAN-retire-the-proxy-call-history-writer-and-gate-data-races-in-ci.md) | implemented |
 
@@ -108,3 +111,5 @@ This tree holds three kinds of document:
 | know how the gateway treats a sub-server's `format` and `bypass_minification` | [Presentation and bypass](guides/mcp-tools.md#presentation-and-bypass), with the state matrix in [0030-MADR-stop-the-proxy-duplicating-payloads-and-honour-the-sub-servers-presentation.md](decisions/0030-MADR-stop-the-proxy-duplicating-payloads-and-honour-the-sub-servers-presentation.md) |
 | know the fleet contract between the gateway and its sub-servers | [0033-MADR-standardize-the-sub-server-contract-on-declared-schemas-from-go-types.md](decisions/0033-MADR-standardize-the-sub-server-contract-on-declared-schemas-from-go-types.md) |
 | know when a sub-server's tool schema is refreshed | [When tool schemas refresh](architecture.md#when-tool-schemas-refresh) |
+| know why an HFSC image is a resource link and not a file path | [0035-MADR-refactor-hfsc-for-idempotent-large-content-delivery.md](decisions/0035-MADR-refactor-hfsc-for-idempotent-large-content-delivery.md) |
+| assess moving go-mcp-lib's fleet helpers into MagicTools | [0036-REPORT-move-fleet-integration-into-magictools.md](reports/0036-REPORT-move-fleet-integration-into-magictools.md) |
