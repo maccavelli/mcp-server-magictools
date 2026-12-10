@@ -171,7 +171,7 @@ Exit criterion: no blocker; rows G1, G2, and G3 tested; plants caught; the first
 Docs and records only. No production code and no test.
 
 1. Append a dated entry to WP10 of `0001-PLAN-make-configure-updates-lossless.md`: its race command passed in this plan's Phase 1, citing this MADR and PLAN by full filename, with the command and the exit status. WP10's own gate is still WP10's to run.
-2. Set this plan's `status` to `complete`. Set the MADR's status to match the owner's acceptance if it has not already been set. Update both index rows in `docs/README.md` in the same commit. Stage `docs/README.md` so that only this plan's rows land; the owner's uncommitted rows in that file stay out of the commit.
+2. Set this plan's `status` to `implemented` (amended 2026-12-10: was `complete`, which `scripts/check_records.py` does not accept). Set the MADR's status to match the owner's acceptance if it has not already been set. Update both index rows in `docs/README.md` in the same commit. Stage `docs/README.md` so that only this plan's rows land; the owner's uncommitted rows in that file stay out of the commit.
 3. Execution record: one entry per phase pass, with the commands, exit statuses, and failure text, plus the follow-up for row X2.
 4. `make check-records`, `make markdownlint`, then `git commit --no-edit`.
 
@@ -182,6 +182,12 @@ Exit criterion: no blocker; every decided row tested; both gates exit 0; the ind
 Evidence: Phase 1 pass 1 planted the O2 fault on a scratch clone (drop the clone at `internal/handler/proxy_handlers.go:347`). `TestRawCacheReappliesPolicy` passed, exit 0. The test's only hit is bypassed, which changes only `Meta` (`internal/handler/proxy_postprocess_helpers.go:125-129`), and `phase2AssertRaw` checks only `Content` and `StructuredContent`. The in-memory response cache returns its stored pointer (`internal/db/cache.go:174`), so the clone does protect the stored entry. Pre-existing gap in the record, not in the code.
 
 Resolution chosen by the owner on 2026-12-10: pin O2 with the new `TestCacheHitDoesNotMutateCachedEntry` described in Phase 1, with the same plant. The MADR's O2 row and Amendments section record it. Phase 1 resumes as pass 2 on a fresh agent from pass 1's uncommitted edits. Pass 1's red evidence and the W1 and O1 plants stand, and pass 2 does not repeat them.
+
+### Deviation, 2026-12-10: the finished status word
+
+Evidence: Phase 3 pass 1 stopped before any edit. Step 2 set this plan's status to `complete`, but `scripts/check_records.py:72` accepts only `proposed`, `accepted`, `in-progress`, `deferred`, `implemented`, `rejected`, `withdrawn`, or `superseded by …`, so `make check-records` would fail. Every finished PLAN in this tree uses `implemented`. The error was in this record, not in the checker.
+
+Resolution: the finished status is `implemented`, the repository's word for it. Step 2 and the completion criteria now say so. The checker is unchanged.
 
 ## Verification
 
@@ -207,7 +213,7 @@ Rollback is reverting the phase commits in reverse order. Reverting Phase 2 remo
 * WP10's race command exits 0, and the 0001 PLAN's WP10 carries the dated entry.
 * `make race` exists and passes. The CI `race` job is green on `main`, and `release` needs it.
 * 0025's PLAN Phase 9 carries the dated amendment.
-* This plan's status is `complete` only when everything above holds.
+* This plan's status is `implemented` only when everything above holds.
 
 ## Execution record
 

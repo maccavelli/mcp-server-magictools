@@ -760,6 +760,28 @@ Exit criterion: no blocker, no new row. The text must not contradict a decided r
 
 **Exit gate:** README, template comments, CLI help, catalog, and runtime contract tests describe the same support matrix and activation behavior.
 
+### WP1a: Row A3 on Windows (added 2026-12-10)
+
+**Purpose:** `TestConfigureEACCESWritesNothing` (row A3) produces a real permission error on Windows, so the Windows CI job tests A3 instead of failing.
+
+**Deviation (2026-12-10).** Evidence: CI run 48645614356 (the first with the 0037 race job) failed the Windows job at `cmd/mcp-server-magictools/init_test.go:333`. `configure` read the sentinel and returned `failed to read config: While parsing config: yaml: unmarshal errors`, not a permission error. On Windows, `os.Chmod(path, 0)` sets only the read-only attribute and does not deny reading. The test has failed there since WP1 (`e51e092`); WP1 ran it on macOS and Linux only. Resolution chosen by the owner on 2026-12-10, recorded on the MADR's row A3 and in its Amendments: on Windows, the setup denies read access with a deny-read access-control entry. The decision, the test name, and the assertion are unchanged.
+
+**Files:**
+
+* modify `cmd/mcp-server-magictools/init_test.go`: replace the inline `os.Chmod(path, 0)` and its restore with a call to a helper, `denyRead(t, path)`, that registers its own restore with `t.Cleanup`.
+* new `cmd/mcp-server-magictools/deny_read_unix_test.go` (`//go:build !windows`): `denyRead` is the existing mode-`0` setup and restore, unchanged in effect. The uid-0 skip stays in the test.
+* new `cmd/mcp-server-magictools/deny_read_windows_test.go` (`//go:build windows`): `denyRead` reads the file's DACL, prepends a deny `GENERIC_READ` (and `FILE_READ_DATA`) entry for the current user's SID, and writes it back, using `golang.org/x/sys/windows` (already a direct requirement, `go.mod:27`). Cleanup restores the original security descriptor. No dependency is added.
+
+**Tasks:**
+
+1. Red: on a scratch clone, run the test on a Windows fleet host through `~/.agents/skills/available-dev-hosts/scripts/run-on-host --need windows -- go test -count=1 -tags magictoolstestseam -run TestConfigureEACCESWritesNothing ./cmd/mcp-server-magictools` against HEAD. It must fail with the YAML error. If no Windows fleet host is available, stop and report; do not substitute CI for the red run.
+2. Make the change. The same command exits 0 on Windows. On the session host (macOS), `go test -count=1 -tags magictoolstestseam ./cmd/mcp-server-magictools` exits 0.
+3. Plant, on a scratch clone only: make the Windows `denyRead` a no-op. The Windows run must fail with the YAML error again.
+4. `gofmt -l`, `golangci-lint run -c .golangci.yml ./cmd/mcp-server-magictools/...` (also with `GOOS=windows` and with `--build-tags magictoolstestseam`), `make check-records`, `make markdownlint`.
+5. After the push, the CI Windows job passes this test. Read it with one bounded `gh run view` call.
+
+Exit criterion: no blocker; A3 green on Windows, macOS, and Linux; the plant caught; the Windows CI job no longer fails on this test.
+
 ### WP10: Full verification and release gate
 
 **Purpose:** Prove the change is safe across platforms and integration boundaries.

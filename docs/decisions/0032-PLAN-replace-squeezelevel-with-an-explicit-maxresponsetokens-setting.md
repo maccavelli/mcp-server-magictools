@@ -110,6 +110,26 @@ payload), config and handler tests, `docs/guides/mcp-tools.md` and
 2. `make check-records`, `make markdownlint`, `gofmt -l`, `golangci-lint` v2.15.0.
 3. Exit criterion: no blocker, every decided row tested, plants caught.
 
+## Phase 4 — record `mapstructure` as a direct requirement (added 2026-12-10)
+
+Added by the 2026-12-10 deviation in the execution record. Files: `go.mod`
+only. `go.sum` changes only if `go mod tidy` changes it; any other change
+stops the phase.
+
+1. Red: `go mod tidy -diff` exits 1, and its diff only moves
+   `github.com/go-viper/mapstructure/v2 v2.4.0` from the indirect block to the
+   direct block.
+2. Run `go mod tidy`. The diff of `go.mod` is that one line moved, with no
+   version change. `go.sum` is unchanged, or the phase stops.
+3. Green: `go mod tidy -diff` exits 0. `go build ./...` and
+   `go test -count=1 ./internal/config` exit 0 on the session host.
+4. Plant, on a scratch copy only: put the line back in the indirect block.
+   `go mod tidy -diff` exits 1.
+5. After the push, CI's tidiness step in the Linux `go` job passes. Read it
+   with one bounded `gh run view` call.
+6. Exit criterion: the steps above hold; no other `go.mod` or `go.sum` line
+   changed.
+
 ## Verification
 
 Red and green output per phase; suite exit 0; gates exit 0.
@@ -250,3 +270,21 @@ The same binary over `./internal/config`, `./internal/handler`, and
 T2–T10 and U1–U4 stayed green under those package tests. Their red runs and
 plants stay the Phase 1 and Phase 2 entries; this phase added no plant.
 Completion criteria are met. This PLAN is `implemented`.
+
+### 2026-12-10 — Deviation: `go.mod` was left untidy
+
+Evidence: Phase 2 (`1bbd2bf`) made `internal/config/unknown_keys.go:11`
+import `github.com/go-viper/mapstructure/v2` directly, and the Phase 2 entry
+above says `go.mod` was not changed, so the requirement stayed marked
+`// indirect` (`go.mod:77`). CI's tidiness step in the Linux `go` job runs
+`go mod tidy` and fails on any diff. It has failed on every push to `main`
+since `1bbd2bf`; the last green CI run is `ce12823`. The failing run checked
+was the first run with the 0037 race job (`0e80014`). The tidy diff moves
+only that one line from the indirect block to the direct block. The
+dependency is not new and its version does not change.
+
+Resolution chosen by the owner on 2026-12-10: amend this PLAN with Phase 4,
+which records the requirement as direct with `go mod tidy`, and run it as one
+pass. The MADR is unchanged: its decision did not depend on how `go.mod` marks
+the requirement. This PLAN stays `implemented`; Phase 4's result is appended
+below when it runs.
