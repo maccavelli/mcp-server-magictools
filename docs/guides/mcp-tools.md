@@ -19,6 +19,23 @@ separate.
 `call_proxy` validates arguments against the discovered input schema by default.
 Set `validateProxyCalls: false` only for diagnosing incompatible schemas.
 
+### Schemas `align_tools` returns
+
+`align_tools` returns the input schema stored for each matched URN. Pass
+`full_schema: true` before the first `call_proxy` for that URN, and build
+arguments from the schema it returns.
+
+Those records refresh when the sub-server connects and when it sends
+`notifications/tools/list_changed`, as well as at boot and on `sync_servers`
+or `reload_servers`. After a respawn, the schema `align_tools` serves is the
+one written by that refresh. A separate `sync_servers` call is not required
+for the refresh to run.
+
+When `call_proxy` itself boots the server and that boot takes a millisecond or
+more, it resolves the URN again and validates against the record written
+during the boot. A boot under one millisecond keeps the pre-boot record for
+that call.
+
 ## Fleet lifecycle tools
 
 | Tool | Behavior |

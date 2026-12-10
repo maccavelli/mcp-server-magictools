@@ -104,3 +104,4 @@ This tree holds three kinds of document:
 | read the code-grounded repository audit | [Repository assessment](guides/repository-assessment.md) |
 | know how the gateway treats a sub-server's `format` and `bypass_minification` | [Presentation and bypass](guides/mcp-tools.md#presentation-and-bypass), with the state matrix in [0030-MADR-stop-the-proxy-duplicating-payloads-and-honour-the-sub-servers-presentation.md](decisions/0030-MADR-stop-the-proxy-duplicating-payloads-and-honour-the-sub-servers-presentation.md) |
 | know the fleet contract between the gateway and its sub-servers | [0033-MADR-standardize-the-sub-server-contract-on-declared-schemas-from-go-types.md](decisions/0033-MADR-standardize-the-sub-server-contract-on-declared-schemas-from-go-types.md) |
+| know when a sub-server's tool schema is refreshed | [When tool schemas refresh](architecture.md#when-tool-schemas-refresh) |

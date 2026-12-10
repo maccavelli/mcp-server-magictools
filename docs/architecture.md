@@ -82,6 +82,27 @@ presentation-changing ring-buffer interception.
 The operator-facing contract is in
 [MCP tools and orchestration](guides/mcp-tools.md#presentation-and-bypass).
 
+## When tool schemas refresh
+
+`align_tools`, `list_tools`, and argument validation read the stored tool records.
+`indexServer` writes those records at boot and when `sync_servers` or
+`reload_servers` runs. A successful public connect also refreshes them: lazy
+boot through `EnsureServerReady`, and a health-monitor restart, call
+`RefreshServerTools` after the session is up. That re-lists the server's tools
+and saves the batch through `parseAndSaveTools`. The connection `indexServer`
+opens itself does not refresh again, so that path lists once.
+
+`notifications/tools/list_changed` runs the same refresh. Refreshes for one
+server share one in-flight call. An unchanged list writes nothing; the
+composite hash covers name, description, and input schema. A failed
+`tools/list` keeps the existing records and logs a warning. A tool missing
+from the new list is removed.
+
+A proxied call that spends measurable time booting the server
+(`bootLatency > 0`) resolves the URN again and validates the arguments, or
+coerces and strips them when validation is off, before dispatch. A boot under
+one millisecond reports zero and keeps the record resolved before the boot.
+
 ## What is not here
 
 - CI. The gates run by hand before each commit.

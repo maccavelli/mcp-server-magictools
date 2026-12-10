@@ -201,3 +201,32 @@ a fast already-running call can report 1ms and now re-resolves. A boot that
 finishes in under a millisecond does not. Product docs are Phase 3; this pass
 does not edit them. The PLAN stays `in-progress`.
 
+### 2026-12-09 — Phase 3 pass 1, report note, docs, suite; S10 pending
+
+Starting HEAD was clean `8f9d476`, level with `origin/main`. No Go file was
+edited. S1–S8 stay as recorded in the passes above. S9 is the dated note under
+report 0014 F6: the prose `,enum=` suffix was fixed in duckduckgo `738b253`;
+gateway staleness is this record.
+
+Docs now say when stored schemas refresh: `docs/architecture.md` (section
+"When tool schemas refresh") and `docs/guides/mcp-tools.md` (subsection
+"Schemas `align_tools` returns"). `docs/README.md` keeps this PLAN
+`in-progress` and points at that architecture section.
+
+The full suite was `run-on-host --need linux -- sh -c 'CGO_ENABLED=0 go test ./...'`.
+The wrapper exited 0. The remote command exited 0 in 80s (`run-heavy`
+status 0). Every package line was `ok` or `[no test files]`. The host's
+toolchain probe was `go1.27.4` and git 2.56.1. `make check-records` exited 0.
+`make markdownlint` exited 0 (0 issues in 94 files). `gofmt -l .` printed
+nothing and exited 0. `golangci-lint` v2.15.0 `run -c .golangci.yml ./...`
+reported `0 issues.` and exited 0.
+
+S10 is pending. `align_tools` with `query=search_web`, `full_schema=true`, and
+`server_name=ddg-search` returned `ddg-search:search_web`. Its `format`
+property is a string enum `hybrid`, `json`, `markdown`, description
+`Output format: 'hybrid', 'json', or 'markdown'.` The duckduckgo tree's
+`FormatValues` are `json`, `markdown`, and `structured`. No differing build
+was installed, no respawn was caused, and `sync_servers` was not called. No
+built binary of this module was run. The PLAN stays `in-progress` until S10
+is recorded as done.
+

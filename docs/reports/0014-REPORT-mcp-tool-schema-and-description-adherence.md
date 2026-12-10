@@ -148,6 +148,13 @@ the gateway**, and it is exactly the class of thing go-mcp-lib's schema-driven g
 end. Magictools' own two enums (`analyze_system_logs.severity`, `update_config.key`) are proper `enum`
 keywords — the house style is right; the proxied traffic is not.
 
+**Correction (2026-12-09).** The prose `,enum=` suffix was a duckduckgo struct-tag defect, fixed in
+duckduckgo `738b253`. What remained was this gateway serving the schema it had stored until
+`sync_servers` ran. Reconnect and `notifications/tools/list_changed` now refresh stored tool
+records. That behaviour is
+[0031-MADR-refresh-tool-schemas-whenever-a-sub-server-reconnects.md](../decisions/0031-MADR-refresh-tool-schemas-whenever-a-sub-server-reconnects.md).
+The paragraph above records the 2026-11-25 observation.
+
 **F7 — No `outputSchema` anywhere, though results are structured.** Handlers return JSON envelopes in
 `TextContent` (e.g. `get_health_report` marshals a status report, `diagnostic_handlers.go:160-164`;
 `execute_pipeline` builds a metadata envelope, `execute_pipeline.go:924-978`). The SDK's
