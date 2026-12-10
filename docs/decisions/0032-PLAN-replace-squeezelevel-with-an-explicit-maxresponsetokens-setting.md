@@ -288,3 +288,72 @@ which records the requirement as direct with `go mod tidy`, and run it as one
 pass. The MADR is unchanged: its decision did not depend on how `go.mod` marks
 the requirement. This PLAN stays `implemented`; Phase 4's result is appended
 below when it runs.
+
+### 2026-12-10 — Phase 4
+
+Owner approved Phase 4 on 2026-12-10. Started at HEAD `791acff`. This PLAN
+stays `implemented`. CI: pending the coordinator's push.
+
+Red, before `go mod tidy` wrote the tree:
+
+```text
+go mod tidy -diff
+```
+
+Exit 1. The diff only moves `github.com/go-viper/mapstructure/v2 v2.4.0`
+from the indirect block to the direct block. No version change, and `go.sum`
+is absent from the diff:
+
+```text
+diff --git a/go.mod b/go.mod
+index 59ec7fc..99362b0 100644
+--- a/go.mod
++++ b/go.mod
+@@ -11,6 +11,7 @@ require (
+  github.com/coder/hnsw v0.6.1
+  github.com/dgraph-io/badger/v4 v4.9.1
+  github.com/fsnotify/fsnotify v1.10.1
++ github.com/go-viper/mapstructure/v2 v2.4.0
+  github.com/google/uuid v1.6.0
+  github.com/hashicorp/golang-lru/v2 v2.0.7
+  github.com/klauspost/compress v1.20.2
+@@ -74,7 +75,6 @@ require (
+  github.com/go-logr/logr v1.4.4 // indirect
+  github.com/go-logr/stdr v1.2.2 // indirect
+  github.com/go-ole/go-ole v1.2.6 // indirect
+- github.com/go-viper/mapstructure/v2 v2.4.0 // indirect
+  github.com/golang/snappy v1.0.0 // indirect
+  github.com/google/flatbuffers v25.2.10+incompatible // indirect
+  github.com/google/jsonschema-go v0.4.3 // indirect
+```
+
+Each requirement line in that diff is indented by one tab in `go.mod`. The
+fence uses one space in that column, because record lint rejects a hard tab.
+
+`go mod tidy` exited 0. `git diff -- go.mod go.sum` then showed that same
+`go.mod` diff. `go.sum` was unchanged.
+
+Green:
+
+```text
+go mod tidy -diff
+```
+
+Exit 0. Empty output.
+
+```text
+go build ./...
+```
+
+Exit 0.
+
+```text
+go test -count=1 ./internal/config
+```
+
+Exit 0 (`ok github.com/maccavelli/mcp-server-magictools/internal/config 1.792s`).
+
+Plant, on a scratch clone only: the tidied `go.mod` was applied, then
+`github.com/go-viper/mapstructure/v2 v2.4.0` was put back in the indirect
+block. `go mod tidy -diff` exited 1 and printed the same one-line move. The
+clone was deleted afterwards.
