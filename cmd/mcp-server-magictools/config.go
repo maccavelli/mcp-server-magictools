@@ -759,16 +759,25 @@ func staticModelsForProvider(providerID string) []string {
 	return provider.GenerativeModels(providerID)
 }
 
+// promptLine reads one interactive text answer. Tests replace it so a typed
+// backplane integer can be saved without a terminal. Production uses pterm.
+var promptLine = func(text, preset string) (string, error) {
+	return pterm.DefaultInteractiveTextInput.
+		WithDefaultText(text).
+		WithDefaultValue(preset).
+		Show()
+}
+
 func promptInt(label string, current, defaultVal int) int {
 	effective := current
 	if effective <= 0 {
 		effective = defaultVal
 	}
 
-	input, _ := pterm.DefaultInteractiveTextInput.
-		WithDefaultText(fmt.Sprintf("%s (default: %d)", label, defaultVal)).
-		WithDefaultValue(strconv.Itoa(effective)).
-		Show()
+	input, _ := promptLine(
+		fmt.Sprintf("%s (default: %d)", label, defaultVal),
+		strconv.Itoa(effective),
+	)
 
 	input = strings.TrimSpace(input)
 	if input == "" {

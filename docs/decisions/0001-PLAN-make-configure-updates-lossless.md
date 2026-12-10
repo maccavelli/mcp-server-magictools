@@ -1303,3 +1303,44 @@ Docs. Searched `README.md` and `docs/guides/` for credential kinds, oauth, vendo
 
 * `make check-records` exit 0.
 * `make markdownlint` exit 0.
+
+### WP6, pass 1 (2026-12-10)
+
+HEAD `ec11017`. Cited lines re-read before the edit. `internal/llm/pool.go:148-151` set `maxRPM <= 0` to 60. The limiter was built at `pool.go:186` with `rate.Limit(float64(maxRPM)/60.0)`. `configureBackplane` reads Max RPM through `promptInt` (`cmd/mcp-server-magictools/config.go:554`) and stages `patch.MaxRPM` (`:568`). `promptInt` (`:762-783`) prefills the default when the current value is not positive (`:764-766`) and returns a typed integer, including 0 (`:782`). `internal/config/templates.go:269` already says set `max_rpm` to 0 for unlimited. `SaveConfiguration` still writes `max_rpm` only when it is positive (`internal/config/config.go:776-777`). The wizard does not use that writer. It uses `applyIntField`, which writes a set 0. No built binary of this module was run. The 2026-07-31 fast, thinking, embedding, and backplane task lists were not part of this pass.
+
+One test, `TestBackplaneZeroRPMUnlimited` (`cmd/mcp-server-magictools/backplane_rpm_test.go:22`), build tag `magictoolstestseam`. The limiter field is unexported, so the test stays in `cmd` and reads it through `LimiterLimit` (`internal/llm/pool_limit_seam.go`), compiled only with that tag. Two subtests.
+
+* `typed zero persisted` (`:23`). The backplane step is given the text `0` for Max RPM and Save and Exit runs. The file contains a `max_rpm: 0` line (`:58`) and decodes as `MaxRPM == 0` (`:64`).
+* `pool unlimited` (`:69`). `NewPool` with `MaxRPM` 0 has `Limit() == rate.Inf` (`:82`).
+
+`promptLine` (`config.go:762`) is the same pterm call `promptInt` already made. Tests replace it. A typed 0 was already stored as `max_rpm: 0`. That subtest passed before the limiter change.
+
+A negative `max_rpm` is not decided by R1. It still becomes 60 per minute (`rate.Limit(1)`), which is what `<= 0` did at HEAD. A scratch-only probe, not committed, checked -1 and -5, and checked that 30 stays half a token per second. The committed test does not assert negatives.
+
+Red, scratch clone of this HEAD.
+
+* Product files unchanged. `go test -count=1 -timeout 30s -tags magictoolstestseam -run TestBackplaneZeroRPMUnlimited ./cmd/mcp-server-magictools` exit 1, build failed. `backplane_rpm_test.go:31:11: undefined: promptLine` (also `:32` and `:38`) and `:81:17: undefined: llm.LimiterLimit`. No assertion ran.
+* Seams only. The limiter was still `<= 0` to 60. Same command, exit 1. Failure: `backplane_rpm_test.go:82: limiter limit = 1, want rate.Inf`. The typed-zero subtest passed.
+
+Plants ran only in that scratch clone, one at a time, and the clone was discarded. This tree was not planted. Each plant ran the same command. None hit the timeout.
+
+* Restored `maxRPM <= 0` to 60 and built the limiter from that. Exit 1. Failure: `backplane_rpm_test.go:82: limiter limit = 1, want rate.Inf`.
+* Replaced `rate.Inf` with `rate.Limit(0)` for a zero rpm. Exit 1. Failure: `backplane_rpm_test.go:82: limiter limit = 0, want rate.Inf`.
+* `promptInt` treated a typed 0 as empty and kept the prefilled default. Exit 1. Failure: `backplane_rpm_test.go:58: config.yaml = configuration:` and the written file still had `max_rpm: 30`, then `, want a max_rpm: 0 line`.
+
+Session-host package test, after the change was copied here:
+
+* `go test -count=1 -tags magictoolstestseam ./internal/llm ./cmd/mcp-server-magictools` exit 0. `ok` for `./internal/llm` and `./cmd/mcp-server-magictools`.
+* `gofmt -l` on `config.go`, `backplane_rpm_test.go`, `pool.go`, and `pool_limit_seam.go` printed nothing, exit 0.
+* `golangci-lint run -c .golangci.yml ./internal/llm/... ./cmd/mcp-server-magictools/...` exit 0, 0 issues.
+* `run-on-host --need linux --race --max-wait 1800 -- go test -count=1 -race -tags magictoolstestseam ./internal/llm ./cmd/mcp-server-magictools` exit 0. `ok` for both packages. linux/amd64. WSL was not selected.
+
+Docs. Searched `README.md`, `docs/guides/`, `docs/architecture.md`, and `internal/config/templates.go` for `max_rpm`, RPM, and unlimited.
+
+* `README.md`. No sentence. Not edited.
+* `docs/guides/`. No sentence. Not edited.
+* `docs/architecture.md`. No sentence. Not edited.
+* `internal/config/templates.go:269`. Already says set to 0 for unlimited, with default 30 (`:271`). That is now what `NewPool` does for 0. Not edited.
+
+* `make check-records` exit 0.
+* `make markdownlint` exit 0.

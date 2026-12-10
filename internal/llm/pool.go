@@ -146,8 +146,13 @@ func NewPool(cfg *config.Config) (*Pool, error) {
 	}
 
 	maxRPM := ie.MaxRPM
-	if maxRPM <= 0 {
-		maxRPM = 60 // Default: 1 request/second sustained rate
+	// 0 is unlimited. A negative value keeps the previous default of 60/min.
+	rpmLimit := rate.Inf
+	if maxRPM != 0 {
+		if maxRPM < 0 {
+			maxRPM = 60
+		}
+		rpmLimit = rate.Limit(float64(maxRPM) / 60.0)
 	}
 
 	thresh := ie.SubServerTokenMax
@@ -183,7 +188,7 @@ func NewPool(cfg *config.Config) (*Pool, error) {
 		thinkModel:  ie.ThinkingModel,
 		fallbacks:   fallbacks,
 		client:      httpClient,
-		limiter:     rate.NewLimiter(rate.Limit(float64(maxRPM)/60.0), maxBurst), // sustained RPM + burst
+		limiter:     rate.NewLimiter(rpmLimit, maxBurst), // sustained RPM + burst; 0 is unlimited
 		sem:         make(chan struct{}, maxConcurrent),
 		poolTimeout: poolTimeout,
 		tokens:      make(map[string]*atomic.Int64),
