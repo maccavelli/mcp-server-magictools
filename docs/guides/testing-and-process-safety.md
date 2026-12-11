@@ -313,6 +313,47 @@ record's session only against its own control child. There `ps -E` showed no env
 `CONTROL NOT LISTED`, as it must, and no control was left after it; it has not been run interrupted on macOS. Whether
 it lists on your own shell is shown by its control line.
 
+## Owner-run configuration smoke testbed
+
+The configuration release gate in
+[0001-PLAN-make-configure-updates-lossless.md](../decisions/0001-PLAN-make-configure-updates-lossless.md)
+leaves nine owner-run smoke checks. The reusable tooling for those checks is
+under `scripts/magictools_smoke/`. It is Python 3 standard-library code; the
+superseded shell entry points are not part of the repository.
+
+Deploy an isolated testbed from the repository checkout:
+
+```bash
+python3 scripts/magictools_smoke/deploy.py
+```
+
+The deployment builds the current repository HEAD into
+`~/magictools-smoke/bin/mcp-server-magictools`, copies the live
+`config.yaml` into `~/magictools-smoke/config/`, writes empty companion
+registries, installs the Python tools, and resets the results ledger. It does
+not install, start, stop, or signal the live service. The testbed binary uses
+explicit `--config`, `--db`, and `--log` paths under `~/magictools-smoke`, and
+its IDE and LLM listeners use ports 48099 and 48098.
+
+Run the automatable checks:
+
+```bash
+python3 ~/magictools-smoke/tools/run_smokes.py
+```
+
+Then follow `~/magictools-smoke/MANUAL.md` for the interactive wizard checks.
+Every result is a `PASS`, `FAIL`, or `NOTE` line in
+`~/magictools-smoke/results.txt`; one failed check does not stop the rest.
+The testbed contains copies of real configuration and credentials. Keep it
+until the results are reviewed, then remove it.
+
+The owner-run testbed is permitted as an operator action: it starts only the
+binary that this tooling built, with isolated storage paths and loopback ports.
+It still must not start, stop, or signal the live service or any process the
+tooling did not start. An agent must not run the built binary on the
+live-service host; the agent verifies the Python tooling without starting
+MagicTools, and the owner runs the deployed harness.
+
 ## Not changed here
 
 The pid-file cleanup's identity check (its own record, straight after this one) and `make run`. (`UDPServer.Stop` was

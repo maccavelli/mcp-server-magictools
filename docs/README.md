@@ -90,6 +90,8 @@ This tree holds three kinds of document:
 | 0037 | PLAN | [0037-PLAN-retire-the-proxy-call-history-writer-and-gate-data-races-in-ci.md](decisions/0037-PLAN-retire-the-proxy-call-history-writer-and-gate-data-races-in-ci.md) | implemented |
 | 0040 | MADR | [0040-MADR-stop-the-health-monitor-crash-looping-sub-servers-it-cannot-ping.md](decisions/0040-MADR-stop-the-health-monitor-crash-looping-sub-servers-it-cannot-ping.md) | proposed |
 | 0040 | PLAN | [0040-PLAN-stop-the-health-monitor-crash-looping-sub-servers-it-cannot-ping.md](decisions/0040-PLAN-stop-the-health-monitor-crash-looping-sub-servers-it-cannot-ping.md) | proposed |
+| 0041 | MADR | [0041-MADR-use-reusable-python-tooling-for-owner-run-configuration-smoke-tests.md](decisions/0041-MADR-use-reusable-python-tooling-for-owner-run-configuration-smoke-tests.md) | accepted |
+| 0041 | PLAN | [0041-PLAN-use-reusable-python-tooling-for-owner-run-configuration-smoke-tests.md](decisions/0041-PLAN-use-reusable-python-tooling-for-owner-run-configuration-smoke-tests.md) | implemented |
 
 ## I want to…
 
@@ -109,6 +111,7 @@ This tree holds three kinds of document:
 | inspect health, logs, or the dashboard | [Dashboard and observability](guides/dashboard-and-observability.md) |
 | back up data or review security boundaries | [Operations and security](guides/operations-and-security.md) |
 | run the tests without killing the live service's sub-servers | [Testing and process safety](guides/testing-and-process-safety.md) |
+| run the owner-operated configuration smoke testbed | [Testing and process safety](guides/testing-and-process-safety.md#owner-run-configuration-smoke-testbed) |
 | read the code-grounded repository audit | [Repository assessment](guides/repository-assessment.md) |
 | know how the gateway treats a sub-server's `format` and `bypass_minification` | [Presentation and bypass](guides/mcp-tools.md#presentation-and-bypass), with the state matrix in [0030-MADR-stop-the-proxy-duplicating-payloads-and-honour-the-sub-servers-presentation.md](decisions/0030-MADR-stop-the-proxy-duplicating-payloads-and-honour-the-sub-servers-presentation.md) |
 | know the fleet contract between the gateway and its sub-servers | [0033-MADR-standardize-the-sub-server-contract-on-declared-schemas-from-go-types.md](decisions/0033-MADR-standardize-the-sub-server-contract-on-declared-schemas-from-go-types.md) |

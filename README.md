@@ -72,6 +72,7 @@ targets are Linux amd64, macOS arm64, and Windows amd64.
 | Understand or invoke MCP tools | [MCP tools and orchestration](docs/guides/mcp-tools.md) |
 | Inspect health, logs, or the dashboard | [Dashboard and observability](docs/guides/dashboard-and-observability.md) |
 | Back up data or review security boundaries | [Operations and security](docs/guides/operations-and-security.md) |
+| Run the owner-operated configuration smoke testbed | [Testing and process safety](docs/guides/testing-and-process-safety.md#owner-run-configuration-smoke-testbed) |
 | Read the code-grounded repository audit | [Repository assessment](docs/guides/repository-assessment.md) |
 
 ## Quick start
@@ -172,6 +173,7 @@ example, Go-aware mutation tools can require `MCP_GO_BIN_PATH`.
 - [MCP tools and orchestration](docs/guides/mcp-tools.md)
 - [Dashboard and observability](docs/guides/dashboard-and-observability.md)
 - [Operations and security](docs/guides/operations-and-security.md)
+- [Testing and process safety](docs/guides/testing-and-process-safety.md)
 - [Repository assessment](docs/guides/repository-assessment.md)
 
 The existing architectural decision and implementation-plan artifacts are in

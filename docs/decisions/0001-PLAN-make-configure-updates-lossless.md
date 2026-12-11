@@ -1665,3 +1665,9 @@ CI: run 48658240284 on `04a8f19` completed `success` (all jobs). Run 48667343735
 Gates: `make check-records` exit 0; `make markdownlint` exit 0 (101 files, 0 issues); `gofmt -l` empty; `golangci-lint` 0 issues on the touched package in all four combinations.
 
 Exit criterion: no blocker; every decided row of this repo pinned and tested on macOS, Linux, and Windows (RB1's Windows mode assertion skipped per its amendment); plants caught (WP8 pass 2); the required commands green under the placement rules; cross-platform CI green. The manual smokes stay pending-owner. WP10's automated gate is met; this PLAN is `implemented`.
+
+### 2026-12-11 — owner-run smoke tooling
+
+The nine owner-run smoke checks remain pending-owner. Their tooling is now tracked in this repository as the Python package `scripts/magictools_smoke/`; the earlier untracked shell scripts are not part of the source tree. The deployment and operator contract is recorded in [0041-MADR-use-reusable-python-tooling-for-owner-run-configuration-smoke-tests.md](0041-MADR-use-reusable-python-tooling-for-owner-run-configuration-smoke-tests.md) and [0041-PLAN-use-reusable-python-tooling-for-owner-run-configuration-smoke-tests.md](0041-PLAN-use-reusable-python-tooling-for-owner-run-configuration-smoke-tests.md).
+
+`python3 scripts/magictools_smoke/deploy.py` builds the current repository HEAD into the isolated `~/magictools-smoke/bin/` directory, copies the live configuration into the testbed, installs the Python tools, and prepares the baselines and result ledger. `python3 ~/magictools-smoke/tools/run_smokes.py` runs the automatable checks; `~/magictools-smoke/MANUAL.md` owns the interactive wizard checks. The testbed uses explicit sandbox configuration, database, and log paths plus loopback ports 48099 and 48098. No smoke result is claimed by that tooling change.

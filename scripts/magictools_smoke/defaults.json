@@ -1,0 +1,6 @@
+{
+  "ide_port": 48099,
+  "llm_port": 48098,
+  "health_timeout_seconds": 30,
+  "restart_notice_timeout_seconds": 45
+}
