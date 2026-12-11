@@ -205,5 +205,36 @@ Deviations, 2026-12-10:
    own trivial `true` child per 0010-MADR). The integration behaviour remains
    observable on the live service via the Debug log.
 
-Not done: Phase 5 (owner-deployed; closes state row S6). No commit, stage, or
-push was authorized or performed; changes are ready in the working tree.
+**2026-12-10, pass 2 (after the owner's deploy; agent: gobble; approved "both").**
+
+Phase 5 ran. The deployed build (`1.6.0-54-ged4d34b-dirty`) logged, for
+`ddg-search`, `ping failed ... error="calling \"ping\": mcp: protocol error:
+canonical request rejected"`, latency 2-6 ms, then `ping-restart` with
+`ping_restart_count: 1` on every cycle, restarts 30 s apart
+(22:52:39, 22:53:09). Two findings:
+
+1. **Deviation 3 (the backoff never grew).** `updateSubServerFields` cleared
+   `PingRestartCount` and `LastPingRestartAt` on every reconnect, so the
+   backoff reset each cycle and the loop ran at the 3-tick re-arm interval,
+   unbounded. Pass 1's tests exercised S2 and S3 separately, so they missed
+   the combination. MADR rows S2 and S8 were amended (original text struck
+   through). Fix: connect clears only `ConsecutivePingFailures`; a successful
+   ping (S5) or `ResetPingBackoff`, called by the selective reload (S8),
+   clears the backoff. New tests: `TestPingBackoffSurvivesReconnect` (the
+   live failure, red then green), `TestResetPingBackoff`,
+   `TestReloadClearsPingBackoff` (handler). `TestConnectResetsPingFailureState`
+   now pins the amended S2.
+2. **S6 decided.** The ping error comes from `go-mcp-lib` v0.1.0
+   (`mcp/dispatch.go`, `checkIngress`, via `middlewareRequest`'s default
+   branch), inside the sub-server. The "consistent with a ping timeout" claim
+   in the MADR context was wrong and carries a dated amendment. The library
+   defect is outside this repository; its fix belongs to that repository's own
+   record.
+
+Verification, pass 2: red first (3 failures on behaviour, one more on the
+missing method), then green; `go test ./internal/client/ ./internal/handler/
+-count=1 -race` ok (26.7 s, 13.1 s); plants S2 (clear the backoff on connect)
+and S8 (reload skips the reset) each caught and restored, restores
+diff-verified.
+
+Not done in pass 1: Phase 5 (done in pass 2 above).

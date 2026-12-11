@@ -173,6 +173,19 @@ func (m *WarmRegistry) executePingWithSession(ctx context.Context, srv *SubServe
 	// Otherwise idle eviction (EvictInactive) never fires.
 }
 
+// ResetPingBackoff clears the ping failure counter and the restart backoff of one server. An operator's
+// selective reload calls it: an explicit reload is intent, so the server gets a fresh start (0040-MADR, S8).
+// An unknown name is a no-op.
+func (m *WarmRegistry) ResetPingBackoff(name string) {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	if s, ok := m.Servers[name]; ok {
+		s.ConsecutivePingFailures = 0
+		s.PingRestartCount = 0
+		s.LastPingRestartAt = time.Time{}
+	}
+}
+
 // pingRestartBackoff returns the suppression window after count ping-triggered
 // restarts: 30 s, doubling, capped at 5 minutes (0040-MADR, S3).
 func pingRestartBackoff(count int) time.Duration {

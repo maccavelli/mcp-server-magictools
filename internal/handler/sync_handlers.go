@@ -277,6 +277,8 @@ func (h *OrchestratorHandler) executeSelectiveReload(ctx context.Context, names 
 		wg.Add(1)
 		go func(n string) {
 			defer wg.Done()
+			// An explicit reload is operator intent: the server starts with no ping backoff (0040-MADR, S8).
+			h.Registry.ResetPingBackoff(n)
 			h.Registry.DisconnectServer(n, false)
 			if err := h.Registry.SyncServer(ctx, n); err != nil {
 				mu.Lock()

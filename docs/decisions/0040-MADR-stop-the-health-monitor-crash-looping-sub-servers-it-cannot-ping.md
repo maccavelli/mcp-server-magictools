@@ -42,6 +42,12 @@ The mechanism, pinned at HEAD:
   ping error is never logged, so this is inference. `ddg-search` is a stock
   `modelcontextprotocol/go-sdk v1.8.0` server and answers tool calls over the
   same transport.
+  *Amendment 2026-12-10: the deployed S1 logging established it. The kills do
+  not land after a timeout; every ping is rejected in 2-6 ms with `mcp:
+  protocol error: canonical request rejected`, raised by `go-mcp-lib`
+  (`mcp/dispatch.go`, `checkIngress`) inside the sub-server. The "consistent
+  with a ping timeout" inference above was wrong. See state row S6 and the
+  amendment below.*
 * Side cost: some cycles stall 5 s in `closeSubServerSnapshot`
   (`internal/client/connector.go:113-153`) waiting on `sess.Close()` for a
   session whose child is already gone (`lifecycle: session close timed out`).
@@ -95,13 +101,13 @@ row S6 is open.
 | ID | Condition | Outcome | Test | Plant |
 | :--- | :--- | :--- | :--- | :--- |
 | S1 | ping fails | decided — error, counter, and latency logged; restart at >= 3 failures logs the decision and reason | `TestPingFailureLogsAndCounts` (failing session; captured slog) | increment without logging |
-| S2 | sub-server (re)connects successfully | decided — `ConsecutivePingFailures` and the ping-restart backoff state reset | `TestConnectResetsPingFailureState` | leave the counter |
+| S2 | sub-server (re)connects successfully | ~~decided — `ConsecutivePingFailures` and the ping-restart backoff state reset~~ **amended 2026-12-10:** decided — only `ConsecutivePingFailures` resets; `PingRestartCount` and `LastPingRestartAt` survive the reconnect, because a reconnect that clears the backoff defeats S3 (observed live: `ping_restart_count` was 1 on every cycle and restarts landed 30 s apart) | `TestConnectResetsPingFailureState`, `TestPingBackoffSurvivesReconnect` | clear the backoff on connect |
 | S3 | ping failures persist across restarts | decided — ping-triggered restarts back off exponentially (30 s start, 5 min cap); while backing off, the tick logs `ping-restart suppressed` and does not restart | `TestPingRestartBackoffSuppresses` (fake clock) | restart every tick |
 | S4 | ping failure with in-flight calls | decided — failure counted, restart deferred while `ActiveCalls > 0` | `TestPingRestartDefersToActiveCalls` | kill mid-call |
 | S5 | ping succeeds after failures | decided — counter and backoff reset; `ping_latency` recorded | `TestPingSuccessResetsBackoff` | reset only the counter |
-| S6 | why a reachable stdio sub-server fails pings | open — the S1 logging is the probe; a follow-up record or amendment names the root cause once the live log shows it | live-log inspection after deploy | — |
+| S6 | why a reachable stdio sub-server fails pings | ~~open~~ **decided 2026-12-10:** the sub-server's `go-mcp-lib` (v0.1.0) rejects `ping` in `checkIngress` (`canonical request rejected`, 2-6 ms). The defect is in that library, not in this gateway; its fix is the separate record 0019-MADR-accept-a-legacy-ping-that-carries-no-params.md in the go-mcp-lib repository. This gateway's bounded backoff stays as the defence for any sub-server that cannot answer pings | live log of 2026-12-10 22:52-22:53 (`ping failed` lines naming the error) | — |
 | S7 | disconnect when the child already exited | decided — the session-close wait is shortened (proposed 500 ms) instead of the full 5 s | `TestCloseSkipsLongWaitWhenChildExited` | always wait 5 s |
-| S8 | operator `reload_servers` during backoff | decided — reload clears the counter and backoff for that server (operator intent) | `TestReloadClearsPingBackoff` | keep backing off |
+| S8 | operator `reload_servers` during backoff | decided — a selective reload clears the counter and backoff for each named server through `ResetPingBackoff` (operator intent). A full reload deletes the registry entries, so its state is fresh by construction. **Amended 2026-12-10:** before this, S8 was assumed to ride on S2's reset; with S2 amended it needs its own call | `TestReloadClearsPingBackoff` (handler) | keep backing off |
 | S9 | pinned server fails pings | decided — ping restart still applies (pinning exempts eviction, not health recovery), with the same backoff | covered by S3 fixture with a pinned name | treat pinned as exempt |
 
 ## Consequences

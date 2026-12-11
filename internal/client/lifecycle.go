@@ -486,13 +486,13 @@ func (m *WarmRegistry) updateSubServerFields(srv *SubServer, command string, arg
 	srv.PendingRequests = pending
 	srv.Filter = filter
 	srv.Firewall = firewall
-	// 🛡️ 0040-MADR, S2/S8: a successful (re)connect — including the reconnect
-	// an operator's reload performs — clears the ping failure bookkeeping.
-	// Otherwise a server that failed three pings once restarts on every health
-	// tick forever, which was the crash-loop.
+	// 🛡️ 0040-MADR, S2: a successful (re)connect clears the ping failure counter,
+	// so the fresh session is judged on its own pings. It must NOT clear
+	// PingRestartCount or LastPingRestartAt: a server that cannot answer pings
+	// reconnects fine and then fails again, and clearing the backoff here kept
+	// it at the first window forever (observed live, 2026-12-10). Only a
+	// successful ping (S5) or an operator reload (S8, ResetPingBackoff) does.
 	srv.ConsecutivePingFailures = 0
-	srv.PingRestartCount = 0
-	srv.LastPingRestartAt = time.Time{}
 	m.mu.Unlock()
 
 	m.resetFailure(srv.Name)
