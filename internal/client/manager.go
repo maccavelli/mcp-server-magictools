@@ -100,6 +100,10 @@ type WarmRegistry struct {
 	procs atomic.Pointer[tableBinding]
 	// clock times the escalation of a kill; nil is the wall clock. Tests set a fake.
 	clock Clock
+
+	// pingTimeout bounds a health-monitor ping; the zero value means 5 seconds.
+	// Tests set a short timeout (0040-MADR, phase 1).
+	pingTimeout time.Duration
 	// reapWG tracks the orphan reaper's escalations in flight, so tests can wait for them.
 	reapWG sync.WaitGroup
 	// childExits maps each child this registry started (*exec.Cmd) to a channel its Wait goroutine closes, then

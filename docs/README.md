@@ -88,6 +88,8 @@ This tree holds three kinds of document:
 | 0036 | REPORT | [0036-REPORT-move-fleet-integration-into-magictools.md](reports/0036-REPORT-move-fleet-integration-into-magictools.md) | complete |
 | 0037 | MADR | [0037-MADR-retire-the-proxy-call-history-writer-and-gate-data-races-in-ci.md](decisions/0037-MADR-retire-the-proxy-call-history-writer-and-gate-data-races-in-ci.md) | accepted |
 | 0037 | PLAN | [0037-PLAN-retire-the-proxy-call-history-writer-and-gate-data-races-in-ci.md](decisions/0037-PLAN-retire-the-proxy-call-history-writer-and-gate-data-races-in-ci.md) | implemented |
+| 0040 | MADR | [0040-MADR-stop-the-health-monitor-crash-looping-sub-servers-it-cannot-ping.md](decisions/0040-MADR-stop-the-health-monitor-crash-looping-sub-servers-it-cannot-ping.md) | proposed |
+| 0040 | PLAN | [0040-PLAN-stop-the-health-monitor-crash-looping-sub-servers-it-cannot-ping.md](decisions/0040-PLAN-stop-the-health-monitor-crash-looping-sub-servers-it-cannot-ping.md) | proposed |
 
 ## I want to…
 

@@ -49,6 +49,11 @@ type SubServer struct {
 	PingLatency             time.Duration
 	LastPing                time.Time
 	ConsecutivePingFailures int
+	// PingRestartCount and LastPingRestartAt drive the exponential backoff on
+	// ping-triggered restarts (0040-MADR, phase 3). Both are cleared by a
+	// successful ping and by a successful (re)connect.
+	PingRestartCount  int
+	LastPingRestartAt time.Time
 	StartTime               time.Time
 	TotalCalls              int64
 	LastLatency             time.Duration

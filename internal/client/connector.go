@@ -56,6 +56,21 @@ func (m *WarmRegistry) DisconnectServer(name string, deleteFromMap bool) {
 	slog.Info("lifecycle: server offline", "name", name)
 }
 
+// sessionCloseTimeoutFor bounds the session close during teardown. A child
+// whose Wait already returned cannot answer a close frame; the full 5 s wait
+// then buys nothing (0040-MADR, S7: "lifecycle: session close timed out" on
+// every cycle of the crash-loop).
+func (m *WarmRegistry) sessionCloseTimeoutFor(process *exec.Cmd) time.Duration {
+	if process != nil {
+		if v, ok := m.childExits.Load(process); ok {
+			if exited, ok := v.(chan struct{}); ok && isClosed(exited) {
+				return 500 * time.Millisecond
+			}
+		}
+	}
+	return 5 * time.Second
+}
+
 // DisconnectAll disconnects all registered sub-servers.
 func (m *WarmRegistry) DisconnectAll() {
 	var names []string
@@ -114,10 +129,14 @@ func (m *WarmRegistry) closeSubServerSnapshot(session *mcp.ClientSession, proces
 	var sessionDone chan struct{}
 	if session != nil {
 		sessionDone = make(chan struct{})
+		closeTimeout := m.sessionCloseTimeoutFor(process)
+		if closeTimeout < 5*time.Second {
+			slog.Debug("lifecycle: shortened session close wait — child already exited", "server", name, "timeout", closeTimeout.String())
+		}
 		go func(sess *mcp.ClientSession, serverName string, done chan struct{}) {
 			defer close(done)
 			defer func() { recover() }() //nolint:errcheck // intentional panic guard during teardown
-			ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+			ctx, cancel := context.WithTimeout(context.Background(), closeTimeout)
 			defer cancel()
 
 			// REV-3: Renamed inner channel to closeDone to avoid shadowing the

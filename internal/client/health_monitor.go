@@ -131,7 +131,11 @@ func (m *WarmRegistry) executePingWithSession(ctx context.Context, srv *SubServe
 		return
 	}
 
-	pingCtx, cancel := context.WithTimeout(ctx, 5*time.Second)
+	timeout := m.pingTimeout
+	if timeout <= 0 {
+		timeout = 5 * time.Second
+	}
+	pingCtx, cancel := context.WithTimeout(ctx, timeout)
 	defer cancel()
 
 	start := time.Now()
@@ -140,23 +144,94 @@ func (m *WarmRegistry) executePingWithSession(ctx context.Context, srv *SubServe
 
 	m.mu.Lock()
 	srv.LastPing = time.Now()
-	shouldRestart := false
 	if err != nil {
 		srv.ConsecutivePingFailures++
-		if srv.ConsecutivePingFailures >= 3 {
-			shouldRestart = true
+		failures := srv.ConsecutivePingFailures
+		m.mu.Unlock()
+		// 🛡️ 0040-MADR, S1: the ping path names every failure. The crash-loop this
+		// replaces was invisible precisely because this path was mute.
+		slog.Warn("ping failed",
+			"component", "watchdog",
+			"server", srv.Name,
+			"error", err,
+			"consecutive_failures", failures,
+			"latency", latency.Round(time.Millisecond).String(),
+		)
+		if failures >= 3 {
+			m.maybePingRestart(srv, failures)
 		}
-	} else {
-		srv.PingLatency = latency
-		srv.ConsecutivePingFailures = 0
-		// Don't update LastUsed on pings — only real tool calls should count.
-		// Otherwise idle eviction (EvictInactive) never fires.
+		return
 	}
+	srv.PingLatency = latency
+	// 0040-MADR, S5: one successful ping clears the failure counter and the
+	// restart backoff.
+	srv.ConsecutivePingFailures = 0
+	srv.PingRestartCount = 0
+	srv.LastPingRestartAt = time.Time{}
+	m.mu.Unlock()
+	// Don't update LastUsed on pings — only real tool calls should count.
+	// Otherwise idle eviction (EvictInactive) never fires.
+}
+
+// pingRestartBackoff returns the suppression window after count ping-triggered
+// restarts: 30 s, doubling, capped at 5 minutes (0040-MADR, S3).
+func pingRestartBackoff(count int) time.Duration {
+	const capBackoff = 5 * time.Minute
+	shift := uint(count - 1)
+	if shift > 10 {
+		shift = 10
+	}
+	d := 30 * time.Second << shift
+	if d > capBackoff {
+		return capBackoff
+	}
+	return d
+}
+
+// maybePingRestart applies the guards around a ping-triggered restart:
+// in-flight calls defer it (S4), and a restart inside the backoff window is
+// suppressed (S3). The decision is logged either way.
+func (m *WarmRegistry) maybePingRestart(srv *SubServer, failures int) {
+	// 🛡️ S4: a server with in-flight proxy calls is counted but not killed;
+	// the ACTIVE-CALL GUARDs elsewhere make the same trade.
+	if active := srv.ActiveCalls.Load(); active > 0 {
+		slog.Info("ping-restart deferred",
+			"component", "watchdog",
+			"server", srv.Name,
+			"active_calls", active,
+			"consecutive_failures", failures,
+		)
+		return
+	}
+
+	now := m.clk().Now()
+	m.mu.Lock()
+	if srv.PingRestartCount > 0 {
+		window := pingRestartBackoff(srv.PingRestartCount)
+		if remaining := window - now.Sub(srv.LastPingRestartAt); remaining > 0 {
+			m.mu.Unlock()
+			slog.Debug("ping-restart suppressed",
+				"component", "watchdog",
+				"server", srv.Name,
+				"backoff_remaining", remaining.Round(time.Second).String(),
+				"consecutive_failures", failures,
+			)
+			return
+		}
+	}
+	srv.PingRestartCount++
+	srv.LastPingRestartAt = now
+	restarts := srv.PingRestartCount
 	m.mu.Unlock()
 
-	if shouldRestart {
-		m.orchestrateRestart(srv)
-	}
+	slog.Info("ping-restart",
+		"component", "watchdog",
+		"server", srv.Name,
+		"reason", "ping_failures",
+		"consecutive_failures", failures,
+		"ping_restart_count", restarts,
+	)
+	m.orchestrateRestart(srv, "ping_failures")
 }
 
 // MonitorResources reads RSS and CPU for each running sub-server.
@@ -212,7 +287,7 @@ func (m *WarmRegistry) MonitorResources() {
 						)
 						continue
 					}
-					m.orchestrateRestart(snap.srv)
+					m.orchestrateRestart(snap.srv, "memory_limit")
 				} else {
 					// This is the orchestrator itself. Panic to trigger the IDE's auto-restart
 					// and prevent runaway resource exhaustion.
@@ -403,7 +478,7 @@ func (m *WarmRegistry) PollConfigChanges() {
 			s.MaxCPULimit = ns.MaxCPULimit
 			s.ConfigHash = ns.Hash()
 			m.mu.Unlock()
-			m.orchestrateRestart(s)
+			m.orchestrateRestart(s, "config_change")
 		} else {
 			m.mu.Unlock()
 		}

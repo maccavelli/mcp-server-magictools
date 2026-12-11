@@ -217,7 +217,7 @@ func TestOrchestrateRestartNoRace(t *testing.T) {
 	m.mu.Unlock()
 
 	// Trigger restart
-	m.orchestrateRestart(s)
+	m.orchestrateRestart(s, "test")
 
 	// Immediately check if it's still in the map
 	m.mu.RLock()

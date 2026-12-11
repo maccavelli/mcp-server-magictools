@@ -486,6 +486,13 @@ func (m *WarmRegistry) updateSubServerFields(srv *SubServer, command string, arg
 	srv.PendingRequests = pending
 	srv.Filter = filter
 	srv.Firewall = firewall
+	// 🛡️ 0040-MADR, S2/S8: a successful (re)connect — including the reconnect
+	// an operator's reload performs — clears the ping failure bookkeeping.
+	// Otherwise a server that failed three pings once restarts on every health
+	// tick forever, which was the crash-loop.
+	srv.ConsecutivePingFailures = 0
+	srv.PingRestartCount = 0
+	srv.LastPingRestartAt = time.Time{}
 	m.mu.Unlock()
 
 	m.resetFailure(srv.Name)
@@ -622,7 +629,7 @@ func (m *WarmRegistry) spawnProcess(ctx context.Context, name, command string, a
 	return cmd, stdinPW, realStdout, nil
 }
 
-func (m *WarmRegistry) orchestrateRestart(srv *SubServer) {
+func (m *WarmRegistry) orchestrateRestart(srv *SubServer, reason string) {
 	m.mu.Lock()
 	// 🛡️ HARDEN-3: If the server was intentionally evicted or put to sleep,
 	// do not restart it. This prevents the health monitor, memory watchdog,
@@ -650,6 +657,10 @@ func (m *WarmRegistry) orchestrateRestart(srv *SubServer) {
 	lastEnv := srv.Env
 	lastHash := srv.ConfigHash
 	m.mu.Unlock()
+
+	// 🛡️ 0040-MADR: every restart proceeding names its trigger. The silent
+	// ping-restart path is what made the crash-loop invisible.
+	slog.Info("orchestrateRestart: restarting", "component", "watchdog", "server", name, "reason", reason)
 
 	m.DisconnectServer(name, false) // Keep in map to prevent race
 
