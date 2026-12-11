@@ -1021,6 +1021,28 @@ builders are not prerequisites for the first end-to-end pilot.
 
 ## Logging integration and operational safety
 
+### The log fan-out
+
+Logging is a CSSA signal, not a side channel. Every configured sink receives the
+same sanitized, structured event from one handler:
+
+```text
+slog / runtime / domain events
+  → CSSA slog.Handler (normalize → redact → bound → assign identity)
+  → local engine fan-out:
+      ├─ recent ring          (local dashboard log view)
+      ├─ bounded file sink    (rotating local log, optional)
+      ├─ stderr sink          (optional, sanitized)
+      ├─ upstream exporter    → JSON-RPC cssa.export → MagicTools ring
+      └─ MCP presentation sink (optional, filtered; client compatibility only)
+```
+
+The sinks are independent bounded consumers; a stalled or disabled sink never
+blocks the others or the caller. Log records travel the same dedicated IPC
+channel as metrics under the `log` signal kind.
+
+### Handler contract
+
 A CSSA slog handler needs to implement the complete handler contract: concurrency
 safety, `Enabled`, `WithAttrs`, `WithGroup`, `LogValuer` resolution, immutable bound
 state, source/context handling, and proper serialization. Reserved envelope fields
@@ -1093,6 +1115,17 @@ or defaults approved for implementation.
 | Dashboard read | Bounded page/result size, refresh 500 ms to 1 s | Cursor-based reads and immutable snapshot, no whole-ring copies |
 | Shutdown | Caller-supplied bounded drain deadline | Stop acceptance, cancel I/O, report unsent counts, join workers, close once |
 
+**Shutdown ordering invariant.** Components that emit telemetry during their own
+tear-down (Recall client flushes, exporter drains, final audit writes) must finish
+before the logging engine's sinks close. The pinned `mcplib@v1.4.1/logging.go:194-198`
+encodes this as a LIFO-defer ordering rule: `SetupStandardLogging`'s cleanup is
+deferred before dependent clients are constructed, so their closes run first.
+The fleet engine must make the ordering explicit rather than incidental — an
+engine-owned shutdown sequence that drains dependent flushers, then exporters,
+then sinks, each under its own deadline — and a test that fails when a dependent
+component logs after sink closure. Relying on the caller's defer order alone
+reproduces the current fragility in every consumer.
+
 Bound both bytes and count: a queue of 100 records can still exhaust memory if
 records are unbounded. Token buckets and a small bounded scheduling quantum per
 source prevent one peer from monopolizing decode or aggregation work.
@@ -1157,6 +1190,178 @@ the correct expected result where its arithmetic is demonstrably wrong.
 | `go-mcp-lib` `docs/decisions/0016-MADR-adopt-go-mcp-lib-in-first-fleet-consumers.md` | Owns runtime adoption and metadata-only signal history; any removal/replacement needs coordinated amendment, not reopened logging APIs |
 | `mcp-server-duckduckgo` `docs/decisions/0018-MADR-add-fetch-image-and-emit-hfsc-only-when-orchestrated.md` | Proposed image boundary; pilot telemetry is independent and cannot imply an image tool has shipped |
 
+## Review amendments: gaps, specificity, and hardening
+
+A self-review pass on 2026-12-10 read the report adversarially against the source.
+The additions below close gaps, make deferred specifics concrete, and harden the
+proposed design. They remain proposals for the owner-reviewed MADR, not decisions.
+
+### G1 — Trace context must cross the MCP boundary
+
+The schema carries `trace_id`/`span_id`, but nothing yet propagates the gateway's
+trace into a proxied call. Without a propagation mechanism, cross-server spans are
+unjoinable islands. Proposal: the gateway attaches W3C-style trace context to the
+outbound tool request's `_meta` under a prefixed CSSA key; the sub-server's fleet
+adapter extracts it into the call context, and the CSSA handler stamps emitted
+records from that context. This touches the owned runtime's request path and must
+be coordinated with `go-mcp-lib` (its middleware already owns result `_meta`);
+it is a named cross-repository dependency, not a CSSA-only change. Session and
+operation IDs remain separate correlation fields, not substitutes for trace IDs.
+
+### G2 — Default histogram buckets, or nothing merges
+
+"Bounds must agree before merge" is necessary but not sufficient: without a shared
+default, every server invents buckets and no fleet histogram aggregates. Proposal:
+descriptor templates ship standard bucket sets — durations spanning roughly
+1 ms to 60 s on an exponential ladder, sizes spanning 1 KiB to 1 GiB — and a
+descriptor that omits explicit bounds inherits the template for its unit class.
+Custom bounds remain allowed but are then merge-compatible only with identical
+sets, and the dashboard says so rather than silently mixing populations.
+
+### G3 — Liveness is a negotiated contract, not a hope
+
+`cssa.hello` carries an `expected_interval` (the producer's maximum export or
+heartbeat spacing). The gateway marks a source `stale` after three missed
+intervals and surfaces last-seen time; a stale source keeps its last-known state
+with the badge, never a fabricated zero. Heartbeat stops being optional decoration
+and becomes the idle-path guarantee: a quiet server still proves liveness cheaply.
+
+### G4 — Outbox must fit inside the dedup window
+
+A producer outbox larger than the receiver's dedup window guarantees that some
+legitimate replays are rejected as too old. The invariant is explicit:
+`outbox capacity (records and bytes) ≤ negotiated dedup window`, checked at
+handshake, and a producer that cannot satisfy it reduces its outbox rather than
+streaming un-replayable history. Window-store late samples follow a stated policy:
+accept within a bounded lateness (proposal: one bucket width), otherwise count a
+`cssa.late_samples` drop and keep the bucket closed.
+
+### G5 — The transition is dual-path, per server, and finite
+
+During rollout the gateway necessarily ingests both worlds. The rule: legacy
+paths (UDP snapshots, direct `get_metrics` pulls, notification parsing) remain
+only for servers not yet cut over; each server's legacy path is removed in its
+own cutover step, and an un-migrated server renders an explicit "not adopted"
+badge instead of empty panels. No server runs both ingestion paths at once, and
+the gateway's legacy code has a deletion milestone, not an indefinite stay.
+
+### G6 — Concrete encodings and mappings
+
+- **Severity mapping (slog → OTel numbers):** TRACE→1, DEBUG→5, INFO→9, WARN→13,
+  ERROR→17, FATAL→21; `severity_text` preserves the source spelling. Custom
+  levels map to the nearest range floor and are tested, not guessed.
+- **Canonical hash:** SHA-256 over canonical JSON — sorted object keys, no
+  insignificant whitespace, UTF-8, integers as decimal strings per the numeric
+  policy. The procedure is published with the schema artifacts; map iteration
+  order never enters a hash.
+- **Record checksum:** CRC32C (Castagnoli) per ring record — corruption detection,
+  explicitly not authentication.
+- **Clock skew:** the receiver compares producer `time` against receive time;
+  beyond a negotiated bound (proposal: 5 s) it flags the record, uses receive
+  time for window placement, and preserves the original timestamp untouched.
+
+### H1 — Bind the connection to the spawned child, not just the user
+
+Same-user is not authorization: any process of the user can dial a local endpoint
+and present a stolen token. The gateway already knows every child PID it spawned.
+Proposal: verify the connecting process against the spawn table at accept time —
+`SO_PEERCRED` on Linux, `LOCAL_PEERCRED`/`getpeereid` on macOS/BSD where available,
+and `GetNamedPipeClientProcessId` on Windows. This repository already uses the
+server-side counterpart of that family,
+`windows.GetNamedPipeServerProcessId`, in
+`cmd/mcp-server-magictools/service_shutdown_windows.go:21`; the client-side call
+is the same `golang.org/x/sys/windows` pattern applied to the accepted pipe.
+A connection whose
+peer PID is not a live spawned child is refused before hello. Where a platform
+offers no peer credential, the scoped token remains the floor and the limitation
+is documented, not hidden. This is defense in depth alongside the token, not a
+replacement for it.
+
+### H2 — Admission control on reconnect
+
+A gateway restart triggers a simultaneous reconnect storm. The receiver bounds
+concurrent handshakes and validates per source with a small queue; producers use
+jittered backoff (already proposed) and treat a refused handshake as retryable.
+Catalog re-registration is idempotent, so a storm costs latency, not correctness.
+
+### H3 — The error partition is a black box
+
+Per-class reservations sharpen into an always-retained error/panic partition: a
+small ring region that only ERROR/FATAL records and panic captures may occupy.
+A verbose INFO storm can evict ordinary history but never the evidence of the
+crash. The partition's own overflow is counted and visible.
+
+### H4 — A stalled receiver must not pin the writer
+
+One writer goroutine per connection, every write under a deadline; a deadline
+expiry closes the connection and reconnects through the normal backoff path.
+The engine never blocks on a peer that stopped reading. Half-open connections
+are detected by the G3 liveness contract, not by TCP keepalive hope.
+
+### H5 — Validate a sample at hello, not at first export
+
+Catalog registration includes one dry-run record per declared signal kind,
+validated through the full ingestion path without storing it. A schema-broken
+producer fails at registration with a precise error instead of streaming
+rejected garbage for its first hour of life.
+
+### C1 — Exemplars link spikes to evidence
+
+Histogram buckets may carry a bounded number of exemplars: a trace/span ID and
+timestamp sampled from the observations in that bucket. The dashboard's latency
+spike links to the actual slow call's trace and logs. Exemplars are capped per
+bucket, redacted like any record, and never become metric dimensions.
+
+### C2 — Derived metrics are computed once
+
+Manifests may declare derived series — error rate, availability, success ratio —
+computed by the engine from standard descriptors with reset-aware arithmetic.
+Every panel reads the same derived value; no renderer re-derives rates from raw
+counters, and the derivation rules are part of the validated manifest, not UI code.
+
+### C3 — Every log line is already a counter
+
+The engine auto-increments severity-labeled log-volume counters
+(`cssa.log.records{severity}`) as records pass through the handler. Logging volume
+is itself a metric without any producer instrumentation, operationalizing the
+Prometheus discipline this report cites. Sudden silence is as visible as a storm.
+
+### C4 — Adaptive shedding is a recorded policy, not a silent drop
+
+When queue pressure crosses a threshold, the engine reduces debug-level admission
+and export frequency before it sheds anything, and emits a policy-change event
+with the trigger and the new policy. Recovery restores the prior policy, also
+recorded. Operators see "degraded to WARN admission at 14:02:11" instead of
+inferring loss from gaps.
+
+### C5 — Remote log-level dial (new capability, owner decision)
+
+The control channel can temporarily raise one source's log level — DEBUG on a
+misbehaving server — under a control-scoped credential, with a mandatory TTL,
+an audit event, and automatic reversion. This is a new capability beyond the
+original request and is listed in the owner-decision table; it is not assumed
+approved. It never widens what is redacted, only what is admitted.
+
+### C6 — Per-source rings at the gateway
+
+Instead of one shared aggregate ring with reservation accounting, the gateway
+keeps a bounded ring per source. Fairness, isolation, retention, and corruption
+blast radius become per-file properties; the fleet view is a merge over rings,
+and one noisy or corrupt source cannot evict or poison another's history. This
+simplifies the storage design and is the recommended first implementation; a
+shared ring remains an option only if measurement shows the merge cost matters.
+
+### C7 — Deterministic replay and a CI drift gate
+
+The testkit gains a record/replay harness: capture real frames from a pilot
+server, replay them at controlled speed and fault injection against the engine,
+and assert property invariants (monotonic sequence per instance, bucket counts
+summing to count, no accepted record without a descriptor, cursor monotonicity).
+A cross-repository CI job validates each adopted server's emitted catalog against
+the released fleet schema, so contract drift fails in the repository that caused
+it. A fake clock seam, consistent with this repository's existing test practice,
+makes liveness, lateness, and TTL tests deterministic.
+
 ## Owner decisions needed for a subsequent MADR
 
 The owner has already selected the goal, CSSA ownership of telemetry/logs,
@@ -1176,6 +1381,8 @@ not a request to reconsider those requirements.
 | Activation | Explicit local CSSA config; `ORCHESTRATOR_ENABLED="1"` plus provisioned credentials for upstream | Ownership flag alone is not permission; implicit listener startup is not acceptable |
 | Packaging and Go floor | Independent nested fleet module, runtime-independent core, declared minimum Go version | Keeping it in the executable module drags host closure; raising all consumer floors is coordinated work |
 | Cutover policy | Finite per-server cutover, no permanent legacy aliases | Long-lived dual protocols multiply attribution and duplicate-accounting cases |
+| Remote log-level dial (C5) | Offer as a scoped, TTL-bounded, audited control capability | Omitting it loses a strong fleet-ops tool; including it adds control-scope auth and audit surface |
+| Gateway ring layout (C6) | Per-source rings, merged fleet view | Shared ring saves file handles but needs reservation accounting and wider corruption blast radius |
 
 ## Qualification matrix for implementation proposals
 
@@ -1194,10 +1401,13 @@ The following are proposed tests and experiments; none was executed here.
 | Pressure | Byte and count caps, fair peers, log storm, catalog starvation, disconnected gateway, bounded replay, identical/conflicting duplicate, dedup low-watermark expiry |
 | Collection | Same snapshot for multiple dashboards, no counted business DB access from rendering, expensive collectors cached, per-metric as-of/error state |
 | Dashboard | Manifest reference/type/aggregation errors, denied cross-source query, unsupported widget, bounded window/results, safe text, stale/partial/gap badges |
-| Lifecycle | No import side effects, explicit start, cancellation, failed bind, disconnect/reconnect, drain timeout, repeated/concurrent close, no worker leak |
+| Lifecycle | No import side effects, explicit start, cancellation, failed bind, disconnect/reconnect, drain timeout, repeated/concurrent close, no worker leak, dependent flushers complete before sink closure |
 | End-to-end | MagicTools self-adoption; DuckDuckGo standalone + gateway + multiple dashboards; remaining domain catalogs; no tool-content telemetry, no HFSC telemetry carrier |
 | Artifact separation | Image/transcript bytes rejected as telemetry, resource reference safe and bounded, transfer metrics without bytes; resource fetching remains separate and authorized |
 | Platform / performance | Native Darwin/Linux/Windows IPC and storage tests; race/stress/fuzz in isolation; baseline comparisons and saturation memory bound |
+| Peer binding (H1) | Connection from a non-child PID refused before hello; same-user foreign process with a valid token still refused where peer credentials exist; documented fallback where they do not |
+| Liveness and skew (G3/G6) | Three missed intervals mark stale; skewed producer time flagged and window-placed by receive time; heartbeat-only idle source stays live |
+| Replay and shedding (C4/C7) | Outbox exceeding dedup window refused at handshake; pressure policy change recorded and reverted; replay harness invariants hold under fault injection |
 
 Source-proven bugs such as Socratic's cumulative-history summation need explicit
 correctness fixtures rather than copying the old displayed totals. Test that a
@@ -1218,6 +1428,10 @@ Completed for the assessment:
 - Queried primary standards and comparable implementations through the approved
   MCP search route; recorded limited/truncated retrieval where applicable.
 - Allocated report number with `python3 scripts/check_records.py --next`.
+- Ran an adversarial self-review on 2026-12-10 and folded the results into the
+  dated amendment section (G1–G6, H1–H5, C1–C7), the qualification matrix, and
+  the owner-decision table; added the log fan-out diagram and the shutdown
+  ordering invariant to the logging section.
 
 Not established: real event rates, maximum fleet/catalog size, current deployed
 producer activity, overhead of each alternative, portable mmap guarantees,
