@@ -320,3 +320,21 @@ first draft's options are withdrawn; its option 1 also misquoted the floor rulin
 - Earlier Go-pin record: [0006-MADR-move-go-pins-to-1-26-11-and-1-27-4-and-bump-klauspost-compress.md](0006-MADR-move-go-pins-to-1-26-11-and-1-27-4-and-bump-klauspost-compress.md).
 - Release-path record: [0027-MADR-make-the-installers-honour-the-canonical-release-contract.md](0027-MADR-make-the-installers-honour-the-canonical-release-contract.md).
 - Live-service rule: [0010-MADR-make-tests-unable-to-signal-real-processes.md](0010-MADR-make-tests-unable-to-signal-real-processes.md).
+
+### Amendment A1 (2026-12-11): record 0045 replaces S12's owner check and S14's manual smokes
+
+The owner, 2026-12-11: "why am I having to run go version, govulncheck manually after the damn release is built? are we
+not validating releases in CI for magictools project?", then "New record: automate both (Recommended)". Under
+[0045-MADR-automate-the-configure-smokes-and-scan-release-assets-in-ci.md](0045-MADR-automate-the-configure-smokes-and-scan-release-assets-in-ci.md)
+(rows V1, X3 and S1), two rows of this record change; their text in the state table stays as written and is read through
+this amendment.
+
+- **S12.** The owner's pre-install step (`go version -m` and `govulncheck -mode=binary` on each downloaded asset) is
+  withdrawn. The `release` job runs both before anything can publish: `go_pin_check.py --assets` (S11) and record
+  0045's `asset_vulncheck.py`. The post-install scan of the installed binary (this record's PLAN, Phase 4 step 3) is
+  withdrawn with it. The guide paragraph S12 added is rewritten in record 0045's build.
+- **S14.** "After the smokes (Recommended)" now means after record 0045's CI `smoke` job, not the owner's record-0001
+  WP10 manual smokes: v1.7.0 is tagged only after record 0045's build is pushed and green in CI (0045 S1). S13's number,
+  v1.7.0, is unchanged.
+
+Because v1.7.0 waits for record 0045's build, no release reaches the withdrawn steps.

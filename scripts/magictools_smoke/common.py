@@ -1,4 +1,4 @@
-"""Shared helpers for the owner-run MagicTools smoke-test tooling.
+"""Shared helpers for the MagicTools smoke-test tooling.
 
 The tooling is deliberately standard-library only. It never uses a shell, never
 signals a process it did not start, and keeps every MagicTools path inside the
@@ -8,11 +8,9 @@ testbed unless an operator explicitly supplies another source configuration.
 from __future__ import annotations
 
 import difflib
-import errno
 import json
 import os
 import re
-import select
 import shlex
 import signal
 import stat
@@ -35,6 +33,83 @@ CONFIG_RELATIVE_PATHS = {
     "linux": Path(".config/mcp-server-magictools/config.yaml"),
     "win32": Path("AppData/Roaming/mcp-server-magictools/config.yaml"),
 }
+
+# The child environment's allowlist (0045-MADR I2): nothing else is inherited from the caller.
+SENTINEL_PREFIX = "smoke-sentinel-"
+WINDOWS_INHERITED = ("SYSTEMROOT", "WINDIR", "COMSPEC", "PATHEXT")
+CHILD_ENV_KEYS = (
+    "PATH",
+    "HOME",
+    "TMPDIR",
+    "TMP",
+    "TEMP",
+    "TERM",
+    "LANG",
+    "MCP_MAGIC_TOOLS_CONFIG_DIR",
+    "MCP_ENDPOINT_IDE_PORT",
+    "MCP_ENDPOINT_LLM_PORT",
+    "MCP_SERVICE_MODE",
+    "HTTPS_PROXY",
+    "HTTP_PROXY",
+    "NO_PROXY",
+    *WINDOWS_INHERITED,
+    "USERPROFILE",
+    "APPDATA",
+    "LOCALAPPDATA",
+)
+
+
+def child_environment(
+    *,
+    case_root: Path,
+    config_dir: Path,
+    ide_port: int,
+    llm_port: int,
+    proxy_url: str,
+    platform: str | None = None,
+    parent: dict[str, str] | None = None,
+    extra: dict[str, str] | None = None,
+) -> dict[str, str]:
+    """Build a child's environment from an allowlist (0045-MADR I2), never from the caller's environment.
+
+    PATH comes from the parent; HOME and the temporary-directory variables point inside case_root; TERM and LANG
+    are fixed; the magictools variables name the case's configuration directory and ports; HTTPS_PROXY and
+    HTTP_PROXY name the egress sink and NO_PROXY is empty (I4). On Windows SYSTEMROOT, WINDIR, COMSPEC and
+    PATHEXT come from the parent, and USERPROFILE, APPDATA and LOCALAPPDATA point inside case_root. Then the
+    case's own variables: an MCP_ setting, or a value that is a sentinel; anything else is refused.
+    """
+
+    selected_platform = platform or sys.platform
+    source = dict(os.environ) if parent is None else parent
+    home = case_root / "home"
+    temp = case_root / "tmp"
+    env = {
+        "PATH": source.get("PATH") or source.get("Path") or os.defpath,
+        "HOME": str(home),
+        "TMPDIR": str(temp),
+        "TMP": str(temp),
+        "TEMP": str(temp),
+        "TERM": "xterm-256color",
+        "LANG": "C.UTF-8",
+        "MCP_MAGIC_TOOLS_CONFIG_DIR": str(config_dir),
+        "MCP_ENDPOINT_IDE_PORT": str(ide_port),
+        "MCP_ENDPOINT_LLM_PORT": str(llm_port),
+        "HTTPS_PROXY": proxy_url,
+        "HTTP_PROXY": proxy_url,
+        "NO_PROXY": "",
+    }
+    if selected_platform == "win32":
+        for key in WINDOWS_INHERITED:
+            if source.get(key):
+                env[key] = source[key]
+        env["USERPROFILE"] = str(home)
+        env["APPDATA"] = str(home / "AppData" / "Roaming")
+        env["LOCALAPPDATA"] = str(home / "AppData" / "Local")
+    for key, value in (extra or {}).items():
+        if not (key.startswith("MCP_") or value.startswith(SENTINEL_PREFIX)):
+            raise SmokeError(f"child variable {key} is neither an MCP_ setting nor a {SENTINEL_PREFIX} sentinel")
+        env[key] = value
+    return env
 
 
 class SmokeError(RuntimeError):
@@ -102,13 +177,24 @@ class Testbed:
             except OSError:
                 pass
 
-    def environment(self, *, ide_port: int, llm_port: int) -> dict[str, str]:
-        env = dict(os.environ)
-        env["MCP_MAGIC_TOOLS_CONFIG_DIR"] = str(self.config_dir)
-        env["MCP_ENDPOINT_IDE_PORT"] = str(ide_port)
-        env["MCP_ENDPOINT_LLM_PORT"] = str(llm_port)
-        env.pop("MCP_MAGIC_TOOLS_CONFIG", None)
-        return env
+    def environment(
+        self,
+        *,
+        ide_port: int,
+        llm_port: int,
+        proxy_url: str,
+        extra: dict[str, str] | None = None,
+    ) -> dict[str, str]:
+        """The child environment for this testbed: an allowlist, never the caller's environment (0045-MADR I2)."""
+
+        return child_environment(
+            case_root=self.root,
+            config_dir=self.config_dir,
+            ide_port=ide_port,
+            llm_port=llm_port,
+            proxy_url=proxy_url,
+            extra=extra,
+        )
 
     def binary_argv(self, *arguments: str) -> list[str]:
         return [
@@ -339,101 +425,6 @@ def run_command(
         raise SmokeError(f"command timed out after {timeout:g}s: {shlex.join(argv)}") from exc
 
 
-def run_in_pty(
-    argv: list[str],
-    *,
-    input_text: str,
-    env: dict[str, str] | None = None,
-    cwd: Path | None = None,
-    timeout: float = 60.0,
-    prompt_contains: str | None = None,
-) -> subprocess.CompletedProcess[str]:
-    """Run one command with a controlling pseudo-terminal and scripted input.
-
-    ``pty.fork`` gives the child a controlling terminal, which MagicTools'
-    keyboard-based confirmation prompt requires. The child belongs to this
-    process and is stopped only if it does not exit.
-    """
-
-    try:
-        import pty
-    except ImportError as exc:
-        raise SmokeError("pseudo-terminal support is unavailable on this host") from exc
-
-    pid, master = pty.fork()
-    if pid == 0:
-        try:
-            if cwd is not None:
-                os.chdir(cwd)
-            if env is None:
-                os.execv(argv[0], argv)
-            os.execve(argv[0], argv, env)
-        except (OSError, ValueError) as exc:
-            print(f"exec failed: {exc}", flush=True)
-        os._exit(127)
-
-    output = bytearray()
-    try:
-        deadline = time.monotonic() + timeout
-        sent_input = False
-        while True:
-            remaining = deadline - time.monotonic()
-            if remaining <= 0:
-                tail = output.decode("utf-8", errors="replace")[-1000:]
-                raise SmokeError(
-                    f"command timed out after {timeout:g}s: {shlex.join(argv)}; terminal output: {tail}"
-                )
-            readable, _, _ = select.select([master], [], [], min(0.2, remaining))
-            if readable:
-                try:
-                    chunk = os.read(master, 65536)
-                except OSError as exc:
-                    if exc.errno == errno.EIO:
-                        chunk = b""
-                    else:
-                        raise
-                if not chunk:
-                    _, status = os.waitpid(pid, 0)
-                    returncode = os.waitstatus_to_exitcode(status)
-                    return subprocess.CompletedProcess(argv, returncode, output.decode("utf-8", errors="replace"), "")
-                output.extend(chunk)
-            if not sent_input and prompt_contains is not None:
-                visible = output.decode("utf-8", errors="replace")
-                if prompt_contains.lower() in visible.lower():
-                    os.write(master, input_text.encode("utf-8"))
-                    sent_input = True
-            elif not sent_input and prompt_contains is None:
-                time.sleep(0.75)
-                os.write(master, input_text.encode("utf-8"))
-                sent_input = True
-            waited, status = os.waitpid(pid, os.WNOHANG)
-            if waited == pid:
-                try:
-                    chunk = os.read(master, 65536)
-                except OSError as exc:
-                    if exc.errno != errno.EIO:
-                        raise
-                else:
-                    output.extend(chunk)
-                returncode = os.waitstatus_to_exitcode(status)
-                return subprocess.CompletedProcess(argv, returncode, output.decode("utf-8", errors="replace"), "")
-    finally:
-        try:
-            os.close(master)
-        except OSError:
-            pass
-        try:
-            waited, _ = os.waitpid(pid, os.WNOHANG)
-            if waited == 0:
-                os.kill(pid, signal.SIGTERM)
-                try:
-                    os.waitpid(pid, 0)
-                except ChildProcessError:
-                    pass
-        except ChildProcessError:
-            pass
-
-
 def stop_process(process: subprocess.Popen[object], *, grace: float = 5.0, process_group: bool = False) -> None:
     """Stop a child process started by this tool, escalating only as needed.
 
@@ -502,36 +493,6 @@ def wait_for_text(path: Path, needle: str, *, timeout: float) -> str:
             return "\n".join(matches[-5:])
         time.sleep(0.25)
     raise SmokeError(f"{path} did not contain {needle!r} within {timeout:g}s")
-
-
-def secret_env_value(variable: str, path: Path | None = None) -> str:
-    """Read one named value from the operator's secret environment file.
-
-    The file is parsed as assignments, never sourced as shell code. The value is
-    returned to the caller and is never printed.
-    """
-
-    selected = (path or (Path.home() / ".config" / "secrets" / "env")).expanduser()
-    try:
-        lines = selected.read_text(encoding="utf-8").splitlines()
-    except OSError as exc:
-        raise SmokeError(f"cannot read secret environment file {selected}: {exc}") from exc
-    for raw in lines:
-        line = raw.strip()
-        if not line or line.startswith("#"):
-            continue
-        if line.startswith("export "):
-            line = line[len("export "):].lstrip()
-        name, separator, raw_value = line.partition("=")
-        if not separator or name.strip() != variable:
-            continue
-        words = shlex.split(raw_value, posix=True)
-        if len(words) != 1:
-            raise SmokeError(f"secret environment entry for {variable} is not one shell-safe value")
-        return words[0]
-    raise SmokeError(f"secret environment file {selected} has no value for {variable}")
-
-
 def source_config_path(home: Path | None = None, platform_name: str | None = None) -> Path:
     """Return the default live configuration path for the current platform."""
 

@@ -25,7 +25,7 @@ permissions:
 jobs:
   # Linux owns repository-wide quality checks and produces release artifacts.
   go:
-    name: Go (linux/amd64; build on tag)
+    name: Go (linux/amd64; release build)
     runs-on: ubuntu-24.04
     timeout-minutes: 25
     outputs:
@@ -120,20 +120,36 @@ jobs:
       - name: Installer (release install gate tests)
         run: python3 scripts/release_install_check_test.py
 
-      - name: Build release binaries
-        id: build
-        if: github.ref_type == 'tag'
+      # docs/decisions/0045-MADR-automate-the-configure-smokes-and-scan-release-assets-in-ci.md, C8: the workflow
+      # contract this file is held to, and its own tests.
+      - name: Workflow contract
         run: |
           set -euo pipefail
-          TAG="${GITHUB_REF_NAME}"
-          if [[ ! "$TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
-            echo "error: tag '$TAG' is not vX.Y.Z" >&2
-            exit 1
-          fi
-          VER="${TAG#v}"
-          echo "version=$VER" >> "$GITHUB_OUTPUT"
+          python3 scripts/ci_contract_check_test.py
+          python3 scripts/ci_contract_check.py
 
-          make build-all VERSION="$TAG"
+      # Every run builds the release assets (0045 C2): a tag stamps its version; any other run is the per-push
+      # release rehearsal at 0.0.0, which is smoked, scanned and staged but never published (C3). Both stamp
+      # BUILD_KIND=release (K1).
+      - name: Build release binaries
+        id: build
+        run: |
+          set -euo pipefail
+          if [[ "${GITHUB_REF_TYPE}" == "tag" ]]; then
+            TAG="${GITHUB_REF_NAME}"
+            if [[ ! "$TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+              echo "error: tag '$TAG' is not vX.Y.Z" >&2
+              exit 1
+            fi
+            VER="${TAG#v}"
+            echo "version=$VER" >> "$GITHUB_OUTPUT"
+            make build-all VERSION="$TAG" BUILD_KIND=release
+          else
+            TAG="v0.0.0"
+            VER="0.0.0"
+            echo "version=0.0.0" >> "$GITHUB_OUTPUT"
+            make build-all VERSION=v0.0.0 BUILD_KIND=release
+          fi
 
           f="dist/mcp-server-magictools-linux-amd64"
           test -f "$f" || { echo "error: missing $f" >&2; exit 1; }
@@ -173,7 +189,6 @@ jobs:
           } >> "$GITHUB_STEP_SUMMARY"
 
       - name: Upload Go binaries
-        if: github.ref_type == 'tag'
         uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
         with:
           name: mcp-server-magictools-${{ steps.build.outputs.version || github.sha }}
@@ -246,54 +261,64 @@ jobs:
         if: runner.os == 'Windows'
         run: python scripts/install_ps1_test.py --shell powershell
 
-  # Execute tag-built non-Linux binaries on their target operating systems.
-  smoke-native:
+  # The nine configure smokes against the release asset of each runner's platform, on every run
+  # (docs/decisions/0045-MADR-automate-the-configure-smokes-and-scan-release-assets-in-ci.md, C1, C2, C4, W1). The
+  # harness's first case is the asset's --version. No secret is referenced: every credential is a sentinel (I2).
+  smoke:
     name: Smoke (${{ matrix.label }})
-    if: github.ref_type == 'tag'
     needs: [go]
     strategy:
       fail-fast: false
       matrix:
         include:
+          - { runner: ubuntu-24.04, label: linux/amd64, suffix: linux-amd64, ext: "" }
           - { runner: macos-15, label: darwin/arm64, suffix: darwin-arm64, ext: "" }
           - { runner: windows-2025, label: windows/amd64, suffix: windows-amd64, ext: ".exe" }
     runs-on: ${{ matrix.runner }}
-    timeout-minutes: 15
+    timeout-minutes: 20
     steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Set up Python
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.12"
+
       - name: Download Go binaries
         uses: actions/download-artifact@3e5f45b2cfb9172054b4087a40e8e0b5a5461e7c # v8
         with:
           name: mcp-server-magictools-${{ needs.go.outputs.version || github.sha }}
           path: dist
 
-      - name: Smoke binaries
+      - name: Smoke harness tests
+        run: python -m unittest discover -s scripts/magictools_smoke/tests
+
+      - name: Smokes
         shell: bash
         env:
           VER: ${{ needs.go.outputs.version }}
           SUFFIX: ${{ matrix.suffix }}
           EXT: ${{ matrix.ext }}
-        run: |
-          set -euo pipefail
-          f="dist/mcp-server-magictools-${SUFFIX}${EXT}"
-          test -f "$f" || { echo "error: $f missing from the artifact" >&2; exit 1; }
-          chmod +x "$f" || true
-          got="$("./$f" --version 2>&1 | awk '{print $NF}')"
-          test "$got" = "$VER" || {
-            echo "error: $f reports '$got', expected '$VER'" >&2; exit 1; }
-          echo "ok: $f $got"
+        run: python scripts/magictools_smoke/ci_smokes.py --binary "dist/mcp-server-magictools-${SUFFIX}${EXT}" --expect-version "$VER"
 
-  # Publish tag assets only after quality, native tests, and native smoke pass.
+  # Stage the release on every run, after quality, native tests, the smokes and both asset checks pass; on a tag,
+  # publish takes it from here. Off a tag this is the rehearsal (0045 C3), so the job holds a read-only token and
+  # its checkout keeps none (C6).
   release:
-    name: Publish Release assets
-    if: github.ref_type == 'tag'
-    needs: [go, go-native, smoke-native, race]
+    name: Release assets (staged every run; published on a tag)
+    needs: [go, go-native, smoke, race]
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     permissions:
-      contents: write
+      contents: read
     steps:
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
 
       - name: Set up Go
         uses: actions/setup-go@b7ad1dad31e06c5925ef5d2fc7ad053ef454303e # v7.0.0
@@ -312,10 +337,19 @@ jobs:
       - name: Release assets were built with the go.mod Go version
         run: python3 scripts/go_pin_check.py --assets go-bin
 
-      - name: Attach to GitHub Release
-        env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          GH_REPO: ${{ github.repository }}
+      # govulncheck v1.11.0 reads each asset (never runs it) and refuses linked vulnerable code unless an owner
+      # ruling allows it until a date (0045 V1 to V6). An asset without a symbol table is refused before the scan.
+      - name: Install govulncheck
+        run: go install golang.org/x/vuln/cmd/govulncheck@v1.11.0
+
+      - name: Release assets carry no linked vulnerable code
+        run: |
+          set -euo pipefail
+          GOVULNCHECK_BIN="$(go env GOPATH)/bin/govulncheck"
+          "$GOVULNCHECK_BIN" -version
+          GOVULNCHECK_BIN="$GOVULNCHECK_BIN" python3 scripts/asset_vulncheck.py go-bin
+
+      - name: Stage the release
         run: |
           set -euo pipefail
           # The tag is not referenced here any more: the reusable workflow owns
@@ -357,10 +391,11 @@ jobs:
           ls -lh staging/
           cat staging/SHA256SUMS
 
+      # Named by the tag on a tag, which publish reads, and by the commit otherwise: a branch name may hold "/".
       - name: Upload the staged release
         uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
         with:
-          name: magictools-release-${{ github.ref_name }}
+          name: magictools-release-${{ github.ref_type == 'tag' && github.ref_name || github.sha }}
           path: staging/
           if-no-files-found: error
 
@@ -369,7 +404,6 @@ jobs:
   # macOS is left out: its runners are often unavailable, and install.sh is the same script there.
   installer-check:
     name: Installer check (${{ matrix.label }})
-    if: github.ref_type == 'tag'
     needs: [go, release]
     strategy:
       fail-fast: false
@@ -387,7 +421,7 @@ jobs:
       - name: Download the staged release
         uses: actions/download-artifact@3e5f45b2cfb9172054b4087a40e8e0b5a5461e7c # v8
         with:
-          name: magictools-release-${{ github.ref_name }}
+          name: magictools-release-${{ github.ref_type == 'tag' && github.ref_name || github.sha }}
           path: staged
 
       - name: Install the staged release with its own installer

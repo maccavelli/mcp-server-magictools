@@ -103,3 +103,13 @@ The smoke package has these boundaries:
 * Operator entry point: [Testing and process safety](../guides/testing-and-process-safety.md#owner-run-configuration-smoke-testbed).
 * The upstream release gate and its nine checks remain in
   [0001-PLAN-make-configure-updates-lossless.md](./0001-PLAN-make-configure-updates-lossless.md).
+
+### Amendments
+
+* 2026-12-11, record 0045. The owner ruled "Delete all three (Recommended)": `deploy.py`, `mt.py` and `MANUAL.md`
+  are deleted, with `run_smokes.py`, `record_result.py` and `tests/test_deploy.py`, and the nine smokes run in CI
+  against each release asset under
+  [0045-MADR-automate-the-configure-smokes-and-scan-release-assets-in-ci.md](./0045-MADR-automate-the-configure-smokes-and-scan-release-assets-in-ci.md)
+  (its X1). The boundaries above and rows S2, S4, S5, S7 and S8 describe removed files and an owner-run procedure that
+  no longer exists; they stay as this record's history. `common.py`, `defaults.json` and `tests/test_common.py` remain
+  as the CI harness's library, and the operator entry point above now leads to the CI smokes section of the guide.

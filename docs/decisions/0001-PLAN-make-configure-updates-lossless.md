@@ -827,6 +827,12 @@ git diff --check
 
 **Exit gate:** All automated commands pass, cross-platform CI is green, and every MADR Confirmation bullet maps to at least one named test. Amendment (2026-12-10, WP10 execution, owner): the PTY clause of the CLI bullet is withdrawn (WP4 re-scope; MADR Amendments); the mapping is in the execution record. The manual smokes are owner-run and pending.
 
+**Amendment (2026-12-11, record 0045):** the nine smokes above run in CI under
+[0045-MADR-automate-the-configure-smokes-and-scan-release-assets-in-ci.md](0045-MADR-automate-the-configure-smokes-and-scan-release-assets-in-ci.md),
+against each release asset on every push, pull request and tag: Linux and macOS run all of them, Windows the seven that
+need no terminal (0045 W1), and smoke 5 joins the lists with record 0002's row E (0045 R5). "Owner-run and pending" is
+withdrawn: no smoke is owner-run, and no release waits on one.
+
 ## Test Inventory to Add
 
 | Test area | Representative tests |

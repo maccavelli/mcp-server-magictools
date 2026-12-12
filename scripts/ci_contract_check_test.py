@@ -1,0 +1,99 @@
+#!/usr/bin/env python3
+"""Tests for ci_contract_check.py (0045-MADR C8, K1): each case seen failing on a planted copy of ci.yml.
+
+Each plant replaces one anchor (which must occur exactly once) in a copy of the repository's workflow, written to a
+temporary directory; the checker must then print `FAIL <case>` for the plant's case and exit 1. The unplanted
+workflow must pass every case. Each test prints `ok <name>` or `FAIL <name>: <why>`; exit 1 on any FAIL.
+
+    python3 scripts/ci_contract_check_test.py
+"""
+
+from __future__ import annotations
+
+import subprocess
+import sys
+import tempfile
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[1]
+WORKFLOW = ROOT / ".github" / "workflows" / "ci.yml"
+CHECK = ROOT / "scripts" / "ci_contract_check.py"
+
+# (plant name, case it must fail, anchor, replacement)
+PLANTS: list[tuple[str, str, str, str]] = [
+    ("release contents: write", "release-read-only",
+     "    permissions:\n      contents: read\n    steps:\n      - name: Checkout\n"
+     "        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1\n"
+     "        with:\n          persist-credentials: false\n\n      - name: Set up Go",
+     "    permissions:\n      contents: write\n    steps:\n      - name: Checkout\n"
+     "        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1\n"
+     "        with:\n          persist-credentials: false\n\n      - name: Set up Go"),
+    ("release persist-credentials absent", "release-read-only",
+     "    permissions:\n      contents: read\n    steps:\n      - name: Checkout\n"
+     "        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1\n"
+     "        with:\n          persist-credentials: false\n",
+     "    permissions:\n      contents: read\n    steps:\n      - name: Checkout\n"
+     "        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1\n"),
+    ("release references secrets.", "release-read-only",
+     "      - name: Stage the release\n        run: |",
+     "      - name: Stage the release\n        env:\n          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}\n        run: |"),
+    ("smoke references secrets.", "smoke-no-secrets",
+     "          EXT: ${{ matrix.ext }}\n        run: python scripts/magictools_smoke/ci_smokes.py",
+     "          EXT: ${{ matrix.ext }}\n          KEY: ${{ secrets.OPENAI_API_KEY }}\n"
+     "        run: python scripts/magictools_smoke/ci_smokes.py"),
+    ("publish without its tag if", "publish-tag-only",
+     "    if: startsWith(github.ref, 'refs/tags/v')\n", ""),
+    ("release does not need smoke", "release-needs-smoke",
+     "    needs: [go, go-native, smoke, race]", "    needs: [go, go-native, race]"),
+    ("installer-check does not need release", "installer-needs-release",
+     "    needs: [go, release]", "    needs: [go]"),
+    ("publish does not need release", "publish-needs-release",
+     "    needs: [release, installer-check]", "    needs: [installer-check]"),
+    ("govulncheck@latest", "vulncheck-pinned",
+     "go install golang.org/x/vuln/cmd/govulncheck@v1.11.0", "go install golang.org/x/vuln/cmd/govulncheck@latest"),
+    ("setup-python@v7", "setup-python-pinned",
+     "actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0", "actions/setup-python@v7"),
+    ("no version output off a tag", "rehearsal-version-output",
+     '            echo "version=0.0.0" >> "$GITHUB_OUTPUT"\n', ""),
+    ("BUILD_KIND=release dropped from the tag branch", "build-kind-release",
+     'make build-all VERSION="$TAG" BUILD_KIND=release', 'make build-all VERSION="$TAG"'),
+    ("BUILD_KIND=release dropped from the rehearsal branch", "build-kind-release",
+     "make build-all VERSION=v0.0.0 BUILD_KIND=release", "make build-all VERSION=v0.0.0"),
+]
+
+
+def run_check(path: Path) -> subprocess.CompletedProcess[str]:
+    return subprocess.run([sys.executable, str(CHECK), "--workflow", str(path)], capture_output=True, text=True,
+                          timeout=60, check=False)
+
+
+def main() -> int:
+    failed = 0
+    original = WORKFLOW.read_text(encoding="utf-8")
+    result = run_check(WORKFLOW)
+    if result.returncode != 0:
+        print(f"FAIL unplanted: the workflow fails its contract (exit {result.returncode}): {result.stdout.strip()}")
+        failed += 1
+    else:
+        print("ok unplanted")
+    with tempfile.TemporaryDirectory(prefix="ci-contract-") as directory:
+        target = Path(directory) / "ci.yml"
+        for name, case, anchor, replacement in PLANTS:
+            count = original.count(anchor)
+            if count != 1:
+                print(f"FAIL {name}: anchor occurs {count} times in ci.yml, want 1")
+                failed += 1
+                continue
+            target.write_text(original.replace(anchor, replacement, 1), encoding="utf-8")
+            result = run_check(target)
+            lines = result.stdout.splitlines()
+            if result.returncode == 1 and any(line.startswith(f"FAIL {case}:") for line in lines):
+                print(f"ok {name}: {next(line for line in lines if line.startswith(f'FAIL {case}:'))}")
+            else:
+                print(f"FAIL {name}: exit {result.returncode}, no FAIL {case} line: {result.stdout.strip()[-400:]}")
+                failed += 1
+    return 1 if failed else 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

@@ -313,46 +313,39 @@ record's session only against its own control child. There `ps -E` showed no env
 `CONTROL NOT LISTED`, as it must, and no control was left after it; it has not been run interrupted on macOS. Whether
 it lists on your own shell is shown by its control line.
 
-## Owner-run configuration smoke testbed
+<a id="owner-run-configuration-smoke-testbed"></a>
 
-The configuration release gate in
-[0001-PLAN-make-configure-updates-lossless.md](../decisions/0001-PLAN-make-configure-updates-lossless.md)
-leaves nine owner-run smoke checks. The reusable tooling for those checks is
-under `scripts/magictools_smoke/`. It is Python 3 standard-library code; the
-superseded shell entry points are not part of the repository.
+## Configuration smokes in CI
 
-Deploy an isolated testbed from the repository checkout:
-
-```bash
-python3 scripts/magictools_smoke/deploy.py
-```
-
-The deployment builds the current repository HEAD into
-`~/magictools-smoke/bin/mcp-server-magictools`, copies the live
-`config.yaml` into `~/magictools-smoke/config/`, writes empty companion
-registries, installs the Python tools, and resets the results ledger. It does
-not install, start, stop, or signal the live service. The testbed binary uses
-explicit `--config`, `--db`, and `--log` paths under `~/magictools-smoke`, and
-its IDE and LLM listeners use ports 48099 and 48098.
-
-Run the automatable checks:
+The nine configuration smokes of
+[0001-PLAN-make-configure-updates-lossless.md](../decisions/0001-PLAN-make-configure-updates-lossless.md) (WP10)
+run in CI, against the release asset itself, on every push, pull request and tag
+([0045-MADR-automate-the-configure-smokes-and-scan-release-assets-in-ci.md](../decisions/0045-MADR-automate-the-configure-smokes-and-scan-release-assets-in-ci.md)).
+The workflow's `smoke` job downloads the `go` job's assets and, on Linux, macOS and Windows runners, runs the
+harness's own tests and then:
 
 ```bash
-python3 ~/magictools-smoke/tools/run_smokes.py
+python scripts/magictools_smoke/ci_smokes.py --binary dist/<asset> --expect-version <version>
 ```
 
-Then follow `~/magictools-smoke/MANUAL.md` for the interactive wizard checks.
-Every result is a `PASS`, `FAIL`, or `NOTE` line in
-`~/magictools-smoke/results.txt`; one failed check does not stop the rest.
-The testbed contains copies of real configuration and credentials. Keep it
-until the results are reviewed, then remove it.
+The harness is Python 3.12 standard-library code under `scripts/magictools_smoke/`: `ci_smokes.py` (the cases),
+`pty_session.py` (drives the configure wizard and `init --force` under a pseudo-terminal), `provider_stub.py` (a
+loopback stand-in for the providers the wizard lists), `egress_sink.py` (the proxy every child uses, which refuses and
+records any request to a host off the machine) and `common.py`. Each case runs in a fresh directory with its own home,
+configuration, database, log and serve output, from a committed fixture (`fixtures/config.yaml`, sentinel credentials
+only); the child's environment is an allowlist, never the caller's; and after every case the runner's real default
+configuration path must still not exist. Linux and macOS run every case; Windows runs the seven that need no terminal,
+since the standard library has no Windows pseudo-console. Smoke 5 (an environment credential persisted by name) is
+built and stays out of the lists until record 0002's row E fixes the defect it checks for. Each case prints `ok <case>` or
+`FAIL <case>: <why>`; `--only <case>` runs one, and `--build` builds the platform asset with `go build` and the
+release flags first.
 
-The owner-run testbed is permitted as an operator action: it starts only the
-binary that this tooling built, with isolated storage paths and loopback ports.
-It still must not start, stop, or signal the live service or any process the
-tooling did not start. An agent must not run the built binary on the
-live-service host; the agent verifies the Python tooling without starting
-MagicTools, and the owner runs the deployed harness.
+The harness runs a built binary, so it runs only on GitHub's hosted runners, never on a machine that runs or hosts a
+live service: every one of the owner's machines does (record 0045, I3). A smoke is seen failing first on a throwaway
+branch: `python3 scripts/plant_branch.py scripts/plants/0045-smokes.json --all --green --workdir <new empty dir>`
+makes one branch per plant (and one unplanted) in a scratch clone and prints the one `git push` command, and the
+branch's CI run must show the planted case `FAIL`. The owner runs none of these smokes by hand, and no release waits
+on one.
 
 ## Not changed here
 

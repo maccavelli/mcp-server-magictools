@@ -96,6 +96,8 @@ This tree holds three kinds of document:
 | 0041 | PLAN | [0041-PLAN-use-reusable-python-tooling-for-owner-run-configuration-smoke-tests.md](decisions/0041-PLAN-use-reusable-python-tooling-for-owner-run-configuration-smoke-tests.md) | implemented |
 | 0042 | MADR | [0042-MADR-move-the-go-pin-to-1-27-5-and-check-the-go-version-of-release-assets.md](decisions/0042-MADR-move-the-go-pin-to-1-27-5-and-check-the-go-version-of-release-assets.md) | accepted |
 | 0042 | PLAN | [0042-PLAN-move-the-go-pin-to-1-27-5-and-check-the-go-version-of-release-assets.md](decisions/0042-PLAN-move-the-go-pin-to-1-27-5-and-check-the-go-version-of-release-assets.md) | in-progress |
+| 0045 | MADR | [0045-MADR-automate-the-configure-smokes-and-scan-release-assets-in-ci.md](decisions/0045-MADR-automate-the-configure-smokes-and-scan-release-assets-in-ci.md) | accepted |
+| 0045 | PLAN | [0045-PLAN-automate-the-configure-smokes-and-scan-release-assets-in-ci.md](decisions/0045-PLAN-automate-the-configure-smokes-and-scan-release-assets-in-ci.md) | in-progress |
 
 ## I want to…
 
@@ -115,7 +117,7 @@ This tree holds three kinds of document:
 | inspect health, logs, or the dashboard | [Dashboard and observability](guides/dashboard-and-observability.md) |
 | back up data or review security boundaries | [Operations and security](guides/operations-and-security.md) |
 | run the tests without killing the live service's sub-servers | [Testing and process safety](guides/testing-and-process-safety.md) |
-| run the owner-operated configuration smoke testbed | [Testing and process safety](guides/testing-and-process-safety.md#owner-run-configuration-smoke-testbed) |
+| know how CI runs the configuration smokes against each release asset | [Testing and process safety](guides/testing-and-process-safety.md#owner-run-configuration-smoke-testbed) |
 | read the code-grounded repository audit | [Repository assessment](guides/repository-assessment.md) |
 | know how the gateway treats a sub-server's `format` and `bypass_minification` | [Presentation and bypass](guides/mcp-tools.md#presentation-and-bypass), with the state matrix in [0030-MADR-stop-the-proxy-duplicating-payloads-and-honour-the-sub-servers-presentation.md](decisions/0030-MADR-stop-the-proxy-duplicating-payloads-and-honour-the-sub-servers-presentation.md) |
 | know the fleet contract between the gateway and its sub-servers | [0033-MADR-standardize-the-sub-server-contract-on-declared-schemas-from-go-types.md](decisions/0033-MADR-standardize-the-sub-server-contract-on-declared-schemas-from-go-types.md) |
@@ -125,3 +127,4 @@ This tree holds three kinds of document:
 | assess CSSA as the shared fleet logging, telemetry, and dashboard engine | [0038-REPORT-redesign-cssa-as-the-fleet-telemetry-engine.md](reports/0038-REPORT-redesign-cssa-as-the-fleet-telemetry-engine.md) |
 | assess HFSC large-data transfer, DuckDuckGo image ingestion, and explicit image export | [0039-REPORT-redesign-hfsc-as-the-fleet-large-data-backplane.md](reports/0039-REPORT-redesign-hfsc-as-the-fleet-large-data-backplane.md) |
 | know which Go version this repository builds with, why the hnsw fork is an internal package of the module, and how a release asset's Go version is checked before it replaces a live binary | [0042-MADR-move-the-go-pin-to-1-27-5-and-check-the-go-version-of-release-assets.md](decisions/0042-MADR-move-the-go-pin-to-1-27-5-and-check-the-go-version-of-release-assets.md) |
+| know how CI runs the nine configure smokes and scans every release asset with govulncheck before it can publish, and why no owner-run release step remains | [0045-MADR-automate-the-configure-smokes-and-scan-release-assets-in-ci.md](decisions/0045-MADR-automate-the-configure-smokes-and-scan-release-assets-in-ci.md) |

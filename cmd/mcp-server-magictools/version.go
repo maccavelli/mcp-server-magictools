@@ -11,7 +11,8 @@ import (
 // permanently up to date.
 var RawVersion = "dev"
 
-// RawBuildKind is "release" only for a tag build. A bool cannot be set with
+// RawBuildKind is "release" only when the build passes it, as CI's tag build
+// and its per-push release rehearsal do (0045 K1). A bool cannot be set with
 // the Go linker's -X flag, so this is a string and only that exact value
 // counts; anything else is a local build that update refuses to replace
 // without --force.

@@ -72,7 +72,7 @@ targets are Linux amd64, macOS arm64, and Windows amd64.
 | Understand or invoke MCP tools | [MCP tools and orchestration](docs/guides/mcp-tools.md) |
 | Inspect health, logs, or the dashboard | [Dashboard and observability](docs/guides/dashboard-and-observability.md) |
 | Back up data or review security boundaries | [Operations and security](docs/guides/operations-and-security.md) |
-| Run the owner-operated configuration smoke testbed | [Testing and process safety](docs/guides/testing-and-process-safety.md#owner-run-configuration-smoke-testbed) |
+| Know how CI runs the configuration smokes against each release asset | [Testing and process safety](docs/guides/testing-and-process-safety.md#owner-run-configuration-smoke-testbed) |
 | Read the code-grounded repository audit | [Repository assessment](docs/guides/repository-assessment.md) |
 
 ## Quick start

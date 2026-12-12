@@ -897,3 +897,13 @@ Implementation is complete only when all of these statements are true:
 * Broad `SaveConfiguration` and false general hot-reload claims are gone.
 * Every verification command and manual smoke test passes on the required platform matrix.
 * MADR 0002's confirmation items and CF2-01 through CF2-23 have named passing evidence or an explicitly approved follow-up; none are silently deferred.
+
+## Amendments
+
+* 2026-12-11, pointer from record 0045 (its X4 and R5). When the owner orders row E's build, this PLAN is first amended
+  to row E's true scope: runtime resolution of every `*_api_key_env` field (today only `internal/config/patch.go` and
+  `patch_yaml.go` know them, and nothing reads them at run time), and the service environment that carries such a
+  variable under launchd, systemd and the Windows task (`serve --service-env` admits four keys only). Its exit criterion
+  then includes moving `smoke5` into the Linux and macOS case lists of `scripts/magictools_smoke/ci_smokes.py`, where
+  it is registered but listed nowhere until then; see
+  [0045-MADR-automate-the-configure-smokes-and-scan-release-assets-in-ci.md](0045-MADR-automate-the-configure-smokes-and-scan-release-assets-in-ci.md).

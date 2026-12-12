@@ -1,0 +1,47 @@
+# MagicTools smoke fixture (0045-MADR R1). The smoke harness renders it into a fresh case
+# directory, replacing every {stub} with the loopback provider stub's address. It replaces
+# the owner's real configuration that smoke 1 used to copy: every tier is populated, every
+# credential is a sentinel, and every endpoint is the stub's.
+smokeUnknownTopLevel: kept-by-every-writer  # an unknown top-level key; no writer may drop it
+configuration:
+  # Logging, as init writes it.
+  logLevel: INFO
+  mcpLogLevel: INFO
+  logFormat: json
+  maxResponseTokens: 5000
+  smokeUnknownNested: kept-by-every-writer-too  # an unknown nested key
+
+  intelligence:
+    # Fast tier: a keyed provider at the stub, with a sentinel key, a credential kind and a
+    # vendor auth path, so that smoke 4's switch must remove each of them.
+    provider: together
+    model: smoke-fixture-fast
+    api_key: smoke-sentinel-fixture-fast-key
+    api_url: {stub}/fixture-together/v1
+    auth_kind: vendor_cli
+    vendor_auth_path: smoke-fixture-vendor-auth.json
+    fallback_models: []
+    retry_count: 2          # Number of retry attempts (0 = no retries).
+    retry_delay_seconds: 5  # Delay between retries in seconds.
+    timeout_seconds: 120    # Maximum time to wait for a single LLM response.
+
+    # Thinking tier: Ollama at the stub.
+    thinking_provider: ollama
+    thinking_model: smoke-fixture-thinking
+    thinking_api_url: {stub}/fixture-ollama
+
+    # Shared LLM backplane: off, on the smoke port.
+    shared_llm_enabled: false
+    llm_port: 48098
+    max_concurrent_requests: 4
+    max_rpm: 30
+    max_burst_per_second: 5
+    sub_server_token_thresh: 500000
+    orphan_stream_ttl_minutes: 5
+
+    # Embedding: Ollama at the stub.
+    vector_enabled: true
+    embedding_provider: ollama
+    embedding_model: nomic-embed-text
+    embedding_api_url: {stub}/fixture-ollama
+    embedding_dimensionality: 768

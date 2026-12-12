@@ -228,6 +228,21 @@ Exit statuses are taken before any filter. A failure of a gate is a deviation: s
    (exit 0). Neither runs the asset. The owner then installs, runs `service reinstall` and restarts the service.
 3. Afterwards the owner's installed binary reports go1.27.5 and clean under `govulncheck -mode=binary`.
 
+**Amendment (2026-12-11, owner, record 0045).** The owner, 2026-12-11: "why am I having to run go version, govulncheck
+manually after the damn release is built? are we not validating releases in CI for magictools project?", then "New
+record: automate both (Recommended)". Under
+[0045-MADR-automate-the-configure-smokes-and-scan-release-assets-in-ci.md](0045-MADR-automate-the-configure-smokes-and-scan-release-assets-in-ci.md)
+(rows X3 and S1): step 1's "owner's record-0001 WP10 manual-smoke results" become the results of that record's CI
+`smoke` job on the pushed build, and v1.7.0 is tagged only after that record's build is green in CI. Step 2's owner
+pre-install check (`go version -m` and `govulncheck -mode=binary` on each downloaded asset, MADR row S12) and step 3's
+post-install `govulncheck -mode=binary` of the installed binary are withdrawn: the `release` job runs both checks before
+anything can publish (`go_pin_check.py --assets` since this record, `asset_vulncheck.py` from record 0045), and because
+v1.7.0 waits for record 0045's build, no release reaches either step. The owner still installs, runs `service
+reinstall` and restarts. The decision change is recorded in the MADR as Amendment A1 (end of
+[0042-MADR-move-the-go-pin-to-1-27-5-and-check-the-go-version-of-release-assets.md](0042-MADR-move-the-go-pin-to-1-27-5-and-check-the-go-version-of-release-assets.md)),
+through which the MADR's rows S12 and S14 are read; their text in the MADR's state table stays as written. The guide
+paragraph (`docs/guides/platform-installation.md`, "Upgrade or remove") is rewritten in record 0045's build, not here.
+
 ## Final check and contingency
 
 CI on the owner's push is the final check: the `go` job's "Go version matches go.mod" step (S3), the four setup-go steps
@@ -258,7 +273,7 @@ released, installed, restarted or tagged by this plan, so the live service and i
 | no built binary was run; the live service untouched (S21) | the command list of the execution record | done (execution record) |
 | the owner-side pre-install check is documented (S12) | the guide edit | done (execution record) |
 | CI on the owner's push is green with go1.27.5 (S27) | the run logs | waits for the owner's push |
-| the release and the install (S13, S14, Phase 4) | the owner's tag and the owner's `go version -m` and `govulncheck -mode=binary` on the asset | the owner's |
+| the release and the install (S13, S14, Phase 4) | the owner's tag and the owner's `go version -m` and `govulncheck -mode=binary` on the asset (amended 2026-12-11, Phase 4's amendment and MADR A1: the owner's tag after record 0045's build is green in CI; the two commands run in the `release` job) | the owner's |
 
 ## Deviations
 

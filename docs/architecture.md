@@ -31,7 +31,7 @@ opencode.json                                    tells OpenCode to read .opencod
 .gitattributes                                   LF line endings on every platform; common binary types marked binary
 .gitignore                                       Python caches and scratch output, merged with this repository's own entries
 scripts/check_records.py                         record and documentation checks; see Gates
-scripts/magictools_smoke/                        owner-run configuration smoke testbed: deploy, run, and record tools
+scripts/magictools_smoke/                        configuration smokes CI runs against each release asset (0045)
 docs/
   README.md                                      ToC and the "I want to…" matrix
   architecture.md                                this file

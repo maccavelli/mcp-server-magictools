@@ -1,0 +1,131 @@
+{
+  "record": "docs/decisions/0045-PLAN-automate-the-configure-smokes-and-scan-release-assets-in-ci.md, Phase 3. Each case breaks one outcome a smoke pins that no Go unit test pins (D11, 2026-12-12: R4 and R6's clear have no plant; their unit tests are the red-first evidence) and names the case that must then FAIL. No agent runs these on an owner machine (0045-MADR I3): scripts/plant_branch.py makes one throwaway branch per case, and its CI run must show FAIL <test> in the smoke job. The last case turns smoke5 red in CI by adding an --only smoke5 step, since smoke5 is in no case list until record 0002's row E (R5).",
+  "cases": [
+    {
+      "name": "R2 exit branch replaces the file with the same bytes and the same mtime (new inode)",
+      "test": "smoke2",
+      "command": [
+        "{python}",
+        "scripts/magictools_smoke/ci_smokes.py",
+        "--build",
+        "--only",
+        "smoke2"
+      ],
+      "file": "cmd/mcp-server-magictools/config.go",
+      "anchor": "\t\tcase 6:\n\t\t\tpterm.Info.Println(\"Exited wizard. No changes were written to config.yaml\")",
+      "replacement": "\t\tcase 6:\n\t\t\tif info, serr := os.Stat(paths.Config); serr == nil {\n\t\t\t\tif raw, rerr := os.ReadFile(paths.Config); rerr == nil {\n\t\t\t\t\ttmp := paths.Config + \".plant\"\n\t\t\t\t\tif werr := os.WriteFile(tmp, raw, 0o600); werr != nil {\n\t\t\t\t\t\treturn werr\n\t\t\t\t\t}\n\t\t\t\t\tif werr := os.Rename(tmp, paths.Config); werr != nil {\n\t\t\t\t\t\treturn werr\n\t\t\t\t\t}\n\t\t\t\t\tif werr := os.Chtimes(paths.Config, info.ModTime(), info.ModTime()); werr != nil {\n\t\t\t\t\t\treturn werr\n\t\t\t\t\t}\n\t\t\t\t}\n\t\t\t}\n\t\t\tpterm.Info.Println(\"Exited wizard. No changes were written to config.yaml\")"
+    },
+    {
+      "name": "R3 the Fast save also stages a Thinking key",
+      "test": "smoke3-fast",
+      "command": [
+        "{python}",
+        "scripts/magictools_smoke/ci_smokes.py",
+        "--build",
+        "--only",
+        "smoke3-fast"
+      ],
+      "file": "cmd/mcp-server-magictools/config.go",
+      "anchor": "\t\t\tconfigureFastTier(cmd.Context(), cfg, &stagedPatch.Fast)\n",
+      "replacement": "\t\t\tconfigureFastTier(cmd.Context(), cfg, &stagedPatch.Fast)\n\t\t\tstagedPatch.Thinking.ThinkingModel = config.Set(\"smoke-plant-thinking\")\n"
+    },
+    {
+      "name": "R4b the switch keeps api_url when the new provider takes no endpoint",
+      "test": "smoke4-no-endpoint",
+      "command": [
+        "{python}",
+        "scripts/magictools_smoke/ci_smokes.py",
+        "--build",
+        "--only",
+        "smoke4-no-endpoint"
+      ],
+      "file": "cmd/mcp-server-magictools/config.go",
+      "anchor": "\tpatch.APIURL = config.Set(res.BaseURL)\n",
+      "replacement": "\tif res.BaseURL != \"\" {\n\t\tpatch.APIURL = config.Set(res.BaseURL)\n\t}\n"
+    },
+    {
+      "name": "R6 the vector engine boots although disabled",
+      "test": "smoke6-serve",
+      "command": [
+        "{python}",
+        "scripts/magictools_smoke/ci_smokes.py",
+        "--build",
+        "--only",
+        "smoke6-serve"
+      ],
+      "file": "internal/vector/init_helpers.go",
+      "anchor": "\tif !cfg.Intelligence.VectorEnabled {\n\t\tvectorInitDisabledEngine()",
+      "replacement": "\tif false {\n\t\tvectorInitDisabledEngine()"
+    },
+    {
+      "name": "R6 the pool builds a thinking tier it was not given",
+      "test": "smoke6-serve",
+      "command": [
+        "{python}",
+        "scripts/magictools_smoke/ci_smokes.py",
+        "--build",
+        "--only",
+        "smoke6-serve"
+      ],
+      "file": "internal/llm/pool.go",
+      "anchor": "\tvar thinking Provider\n\tif thinkingConfigured(ie.ThinkingProvider, ie.ThinkingAPIKey, ie.ThinkingModel, ie.ThinkingAuthKind) {",
+      "replacement": "\tvar thinking Provider\n\tif true {"
+    },
+    {
+      "name": "R7 the decline branch rewrites the same bytes (lint-clean form)",
+      "test": "smoke7",
+      "command": [
+        "{python}",
+        "scripts/magictools_smoke/ci_smokes.py",
+        "--build",
+        "--only",
+        "smoke7"
+      ],
+      "file": "cmd/mcp-server-magictools/init.go",
+      "anchor": "\t\t\tif !proceed {\n",
+      "replacement": "\t\t\tif !proceed {\n\t\t\t\tif raw, rerr := os.ReadFile(paths.Config); rerr == nil {\n\t\t\t\t\tif werr := os.WriteFile(paths.Config, raw, 0o600); werr != nil {\n\t\t\t\t\t\treturn werr\n\t\t\t\t\t}\n\t\t\t\t}\n"
+    },
+    {
+      "name": "R8 the reset leaves no backup (lint-clean form)",
+      "test": "smoke8",
+      "command": [
+        "{python}",
+        "scripts/magictools_smoke/ci_smokes.py",
+        "--build",
+        "--only",
+        "smoke8"
+      ],
+      "file": "internal/config/reset.go",
+      "anchor": "\t\tfull, err := writeResetBackup(dir, target.Path, data)\n",
+      "replacement": "\t\tfull, err := writeResetBackup(dir, target.Path, data)\n\t\tif err == nil {\n\t\t\terr = os.Remove(full)\n\t\t}\n"
+    },
+    {
+      "name": "R9 the watcher hot-applies the edit and logs no notice (lint-clean form)",
+      "test": "smoke9",
+      "command": [
+        "{python}",
+        "scripts/magictools_smoke/ci_smokes.py",
+        "--build",
+        "--only",
+        "smoke9"
+      ],
+      "file": "internal/config/watcher.go",
+      "anchor": "\tnoteRestartRequired(runningIntel, desiredIntel)\n",
+      "replacement": "\tif runningIntel.Model == \"smoke-plant-never\" {\n\t\tnoteRestartRequired(runningIntel, desiredIntel)\n\t}\n\tslog.Info(\"llm pool: hot-reload\", \"component\", \"config\", \"running\", runningIntel.Model, \"desired\", desiredIntel.Model)\n"
+    },
+    {
+      "name": "R5 smoke5 run in CI against today's binary",
+      "test": "smoke5",
+      "command": [
+        "{python}",
+        "scripts/magictools_smoke/ci_smokes.py",
+        "--build",
+        "--only",
+        "smoke5"
+      ],
+      "file": ".github/workflows/ci.yml",
+      "anchor": "        run: python scripts/magictools_smoke/ci_smokes.py --binary \"dist/mcp-server-magictools-${SUFFIX}${EXT}\" --expect-version \"$VER\"\n",
+      "replacement": "        run: python scripts/magictools_smoke/ci_smokes.py --binary \"dist/mcp-server-magictools-${SUFFIX}${EXT}\" --expect-version \"$VER\"\n\n      # 0045 R5's red run, on its throwaway branch only: smoke5 is in no case list until record 0002's row E.\n      - name: Smoke 5 (0045 R5; red until record 0002 row E)\n        if: runner.os != 'Windows'\n        shell: bash\n        env:\n          EXT: ${{ matrix.ext }}\n          SUFFIX: ${{ matrix.suffix }}\n          VER: ${{ needs.go.outputs.version }}\n        run: python scripts/magictools_smoke/ci_smokes.py --binary \"dist/mcp-server-magictools-${SUFFIX}${EXT}\" --expect-version \"$VER\" --only smoke5\n"
+    }
+  ]
+}

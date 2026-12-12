@@ -189,13 +189,14 @@ the complete suite natively on each target operating system.
 
 ## Upgrade or remove
 
-Before replacing a binary that a live service runs, check the downloaded asset
-without running it: `go version -m <file>` must print `go1.27.5` (the Go version
-in `go.mod`), and `govulncheck -mode=binary <file>` must exit 0.
-`python3 scripts/go_pin_check.py --assets <dir>` makes the first check for the
-three release assets in a directory. Neither command runs the asset. Replace
-the live binary, run `service reinstall` and restart the service only when both
-checks pass; the replacement and the restart stay yours.
+CI checks every release asset before it can publish
+([0045-MADR-automate-the-configure-smokes-and-scan-release-assets-in-ci.md](../decisions/0045-MADR-automate-the-configure-smokes-and-scan-release-assets-in-ci.md)):
+`scripts/go_pin_check.py --assets` refuses an asset built with another Go than
+`go.mod`'s, and `scripts/asset_vulncheck.py` scans each asset with
+`govulncheck -mode=binary` and refuses linked vulnerable code. Neither runs the
+asset, and a published release has passed both, so there is no check to make
+by hand before replacing a binary that a live service runs. Replacing the live
+binary, running `service reinstall` and restarting the service stay yours.
 
 Running an installer again upgrades the binary and keeps one `.prev` backup.
 For an installed service, update the binary and then use:
