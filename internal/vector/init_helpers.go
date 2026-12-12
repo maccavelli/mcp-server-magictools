@@ -9,9 +9,8 @@ import (
 	"path/filepath"
 	"strings"
 
-	"github.com/coder/hnsw"
-
 	"github.com/maccavelli/mcp-server-magictools/internal/config"
+	"github.com/maccavelli/mcp-server-magictools/internal/forks/hnsw"
 	"github.com/maccavelli/mcp-server-magictools/internal/util"
 )
 

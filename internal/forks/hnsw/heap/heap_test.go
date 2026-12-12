@@ -4,8 +4,6 @@ import (
 	"math/rand"
 	"slices"
 	"testing"
-
-	"github.com/stretchr/testify/require"
 )
 
 type Int int
@@ -21,7 +19,9 @@ func TestHeap(t *testing.T) {
 		h.Push(Int(rand.Int() % 100))
 	}
 
-	require.Equal(t, 20, h.Len())
+	if got := h.Len(); got != 20 {
+		t.Fatalf("Len = %d, want 20", got)
+	}
 
 	var inOrder []Int
 	for h.Len() > 0 {
@@ -46,12 +46,20 @@ func TestHeap_MaxAndPopLast(t *testing.T) {
 			h.Push(v)
 		}
 		want := slices.Max(vals)
-		require.Equal(t, want, h.Max(), "Max must be the true maximum")
-		require.Equal(t, slices.Min(vals), h.Min(), "Min must be the true minimum")
+		if got := h.Max(); got != want {
+			t.Fatalf("Max must be the true maximum: got %v, want %v", got, want)
+		}
+		if got, wantMin := h.Min(), slices.Min(vals); got != wantMin {
+			t.Fatalf("Min must be the true minimum: got %v, want %v", got, wantMin)
+		}
 
 		got := h.PopLast()
-		require.Equal(t, want, got, "PopLast must remove and return the true maximum")
-		require.Equal(t, n-1, h.Len())
+		if got != want {
+			t.Fatalf("PopLast must remove and return the true maximum: got %v, want %v", got, want)
+		}
+		if gotLen := h.Len(); gotLen != n-1 {
+			t.Fatalf("Len after PopLast = %d, want %d", gotLen, n-1)
+		}
 
 		// Remaining elements: the multiset minus one instance of the max; heap
 		// invariant intact (Pop still yields ascending order).
@@ -59,6 +67,8 @@ func TestHeap_MaxAndPopLast(t *testing.T) {
 		for h.Len() > 0 {
 			rest = append(rest, h.Pop())
 		}
-		require.True(t, slices.IsSorted(rest), "heap invariant broken after PopLast: %v", rest)
+		if !slices.IsSorted(rest) {
+			t.Fatalf("heap invariant broken after PopLast: %v", rest)
+		}
 	}
 }

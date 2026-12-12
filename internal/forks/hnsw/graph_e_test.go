@@ -64,7 +64,7 @@ func TestImport_RejectsOversizedLength(t *testing.T) {
 	}
 
 	var buf bytes.Buffer
-	if _, err := multiBinaryWrite(&buf, encodingVersion, 16, float64(0.25), 20, name); err != nil {
+	if err := multiBinaryWrite(&buf, encodingVersion, 16, float64(0.25), 20, name); err != nil {
 		t.Fatal(err)
 	}
 	// Absurd layer count — must be rejected by the decode ceiling.

@@ -19,7 +19,7 @@ check-records:
 markdownlint:
 	npx --yes markdownlint-cli2@0.23.2
 
-MOD_VERSION := 1.27.4
+MOD_VERSION := 1.27.5
 BINARY_NAME=mcp-server-magictools
 DIST_DIR=dist
 GIT_VERSION=$(shell git describe --tags --always --dirty 2>/dev/null)
@@ -71,7 +71,7 @@ vet: ## Runs go vet on the project
 lint: ## Runs golangci-lint from $(go env GOPATH)/bin (override with GOLANGCI_LINT=)
 	@if [ ! -x "$(GOLANGCI_LINT)" ]; then \
 		echo "golangci-lint not found at $(GOLANGCI_LINT)"; \
-		echo "Install: go install github.com/golangci/golangci-lint/v2/cmd/golangci-lint@latest"; \
+		echo "Install: go install github.com/golangci/golangci-lint/v2/cmd/golangci-lint@v2.15.0"; \
 		exit 1; \
 	fi
 	$(GOLANGCI_LINT) run -c $(FLEET_LINT_CFG) ./...

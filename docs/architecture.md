@@ -137,5 +137,7 @@ one millisecond reports zero and keeps the record resolved before the boot.
   `servers.yaml`.
 - Release binaries are produced by the tag workflow. `dist/` is gitignored
   local build output.
-- `internal/forks/hnsw` is a vendored copy of `github.com/coder/hnsw`. Its
-  upstream README is excluded from markdownlint in this repository.
+- `internal/forks/hnsw` is an internal package of this module derived from
+  `github.com/coder/hnsw` v0.6.1 (CC0 1.0), with local fixes and their regression
+  tests, linted and tested with the module. Its upstream README is excluded from
+  markdownlint in this repository.

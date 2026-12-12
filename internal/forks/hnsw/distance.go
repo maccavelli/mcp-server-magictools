@@ -18,7 +18,7 @@ func CosineDistance(a, b []float32) float32 {
 // EuclideanDistance computes the Euclidean distance between two vectors.
 func EuclideanDistance(a, b []float32) float32 {
 	// TODO: can we speedup with vek?
-	var sum float32 = 0
+	var sum float32
 	for i := range a {
 		diff := a[i] - b[i]
 		sum += diff * diff

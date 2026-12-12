@@ -157,3 +157,10 @@ Live evidence of 2026-12-10 (ring buffer, `get_internal_logs`): kills at
 `reload_servers` on `ddg-search` at 22:19:21, killed again at 22:19:28.
 Sub-server: `mcp-server-duckduckgo` v1.4.1-0.20261210002841-4d5e189b45c8,
 go-sdk v1.8.0, configured in `servers.yaml` with `memory_limit_mb: 1024`.
+
+### 2026-12-11, note: the latency assertion was made clock-independent
+
+[0042-MADR-move-the-go-pin-to-1-27-5-and-check-the-go-version-of-release-assets.md](0042-MADR-move-the-go-pin-to-1-27-5-and-check-the-go-version-of-release-assets.md)
+D5 (in its PLAN) changed `TestPingSuccessResetsBackoff`: a coarse Windows clock can measure a zero ping latency, so the
+test now asserts the success path overwrote a sentinel and that the latency is not negative. The earlier text stays as
+history.

@@ -1,6 +1,9 @@
 package heap
 
-import "container/heap"
+import (
+	"container/heap"
+	"fmt"
+)
 
 // Lessable is an interface that allows a type to be compared to another of the same type.
 // It is used to define the order of elements in the heap.
@@ -27,7 +30,11 @@ func (h *innerHeap[T]) Swap(i, j int) {
 }
 
 func (h *innerHeap[T]) Push(x interface{}) {
-	h.data = append(h.data, x.(T))
+	v, ok := x.(T)
+	if !ok {
+		panic(fmt.Sprintf("heap: Push of %T, want %T", x, v))
+	}
+	h.data = append(h.data, v)
 }
 
 func (h *innerHeap[T]) Pop() interface{} {
@@ -67,7 +74,12 @@ func (h *Heap[T]) Push(x T) {
 // The complexity is O(log n) where n = h.Len().
 // Pop is equivalent to Remove(h, 0).
 func (h *Heap[T]) Pop() T {
-	return heap.Pop(&h.inner).(T)
+	x := heap.Pop(&h.inner)
+	v, ok := x.(T)
+	if !ok {
+		panic(fmt.Sprintf("heap: Pop returned %T, want %T", x, v))
+	}
+	return v
 }
 
 // maxIndex returns the index of the maximum element (per Less). This heap is a
@@ -93,7 +105,12 @@ func (h *Heap[T]) PopLast() T {
 // Remove removes and returns the element at index i from the heap.
 // The complexity is O(log n) where n = h.Len().
 func (h *Heap[T]) Remove(i int) T {
-	return heap.Remove(&h.inner, i).(T)
+	x := heap.Remove(&h.inner, i)
+	v, ok := x.(T)
+	if !ok {
+		panic(fmt.Sprintf("heap: Remove returned %T, want %T", x, v))
+	}
+	return v
 }
 
 // Min returns the minimum element in the heap.

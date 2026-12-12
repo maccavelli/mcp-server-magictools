@@ -116,11 +116,16 @@ func TestPingRestartDefersToActiveCalls(t *testing.T) {
 func TestPingSuccessResetsBackoff(t *testing.T) {
 	m := pingRegistry()
 	sess, _ := sessionPair(t)
+	// A sentinel no real measurement can equal: a coarse monotonic clock (Windows)
+	// may legitimately measure 0 for an in-memory ping, so the test asserts the
+	// success path overwrote the seed, not that the latency is positive.
+	const unrecorded = -time.Hour
 	srv := &SubServer{
 		Name:                    "flappy",
 		ConsecutivePingFailures: 7,
 		PingRestartCount:        4,
 		LastPingRestartAt:       time.Now(),
+		PingLatency:             unrecorded,
 	}
 
 	m.executePingWithSession(context.Background(), srv, sess)
@@ -129,8 +134,11 @@ func TestPingSuccessResetsBackoff(t *testing.T) {
 		t.Errorf("failure state not reset on success: failures=%d restarts=%d at=%v",
 			srv.ConsecutivePingFailures, srv.PingRestartCount, srv.LastPingRestartAt)
 	}
-	if srv.PingLatency <= 0 {
+	if srv.PingLatency == unrecorded {
 		t.Error("PingLatency not recorded on success")
+	}
+	if srv.PingLatency < 0 {
+		t.Errorf("PingLatency = %v, want >= 0", srv.PingLatency)
 	}
 }
 

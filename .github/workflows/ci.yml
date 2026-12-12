@@ -54,6 +54,9 @@ jobs:
           go-version-file: go.mod
           cache: true
 
+      - name: Go version matches go.mod
+        run: python3 scripts/go_pin_check.py --toolchain
+
       - name: Gofmt
         run: |
           set -euo pipefail
@@ -303,6 +306,11 @@ jobs:
         with:
           name: mcp-server-magictools-${{ needs.go.outputs.version || github.sha }}
           path: go-bin
+
+      # Reads each asset with `go version -m` and refuses one built with another Go
+      # than go.mod's. It never runs an asset (0042).
+      - name: Release assets were built with the go.mod Go version
+        run: python3 scripts/go_pin_check.py --assets go-bin
 
       - name: Attach to GitHub Release
         env:

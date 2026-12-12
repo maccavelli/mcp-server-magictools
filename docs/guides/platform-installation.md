@@ -175,7 +175,7 @@ same rule.
 
 ## Build current source
 
-Building requires the Go version declared by `go.mod` (currently `go 1.27.4`, built and tested with Go 1.27.4):
+Building requires the Go version declared by `go.mod` (currently `go 1.27.5`, built and tested with Go 1.27.5):
 
 ```bash
 git clone https://github.com/maccavelli/mcp-server-magictools.git
@@ -188,6 +188,14 @@ make build
 the complete suite natively on each target operating system.
 
 ## Upgrade or remove
+
+Before replacing a binary that a live service runs, check the downloaded asset
+without running it: `go version -m <file>` must print `go1.27.5` (the Go version
+in `go.mod`), and `govulncheck -mode=binary <file>` must exit 0.
+`python3 scripts/go_pin_check.py --assets <dir>` makes the first check for the
+three release assets in a directory. Neither command runs the asset. Replace
+the live binary, run `service reinstall` and restart the service only when both
+checks pass; the replacement and the restart stay yours.
 
 Running an installer again upgrades the binary and keeps one `.prev` backup.
 For an installed service, update the binary and then use:

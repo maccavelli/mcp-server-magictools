@@ -15,9 +15,8 @@ import (
 	"sync/atomic"
 	"time"
 
-	"github.com/coder/hnsw"
-
 	"github.com/maccavelli/mcp-server-magictools/internal/config"
+	"github.com/maccavelli/mcp-server-magictools/internal/forks/hnsw"
 	"github.com/maccavelli/mcp-server-magictools/internal/telemetry"
 	"github.com/maccavelli/mcp-server-magictools/internal/util"
 )
@@ -591,9 +590,10 @@ func (e *Engine) Search(ctx context.Context, intent string, k int) ([]string, er
 	e.mu.RLock()
 	var nodes []hnsw.Node[string]
 
-	// 🛡️ NIL DEREF GUARD: The `github.com/coder/hnsw` library has a critical native fault
-	// where Delete() removes nodes from layer maps but never trims empty layers from the
-	// layers slice. This leaves nil entry points that cause SIGSEGV during Search traversal.
+	// 🛡️ NIL DEREF GUARD: Upstream `github.com/coder/hnsw` had a critical native fault
+	// where Delete() removed nodes from layer maps but never trimmed empty layers from the
+	// layers slice, leaving nil entry points that cause SIGSEGV during Search traversal. The
+	// in-tree package (internal/forks/hnsw) fixes this (HNW-4); the guard stays as defence.
 	if e.graph.Len() > 0 {
 		func() {
 			defer func() {

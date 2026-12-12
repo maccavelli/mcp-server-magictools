@@ -8,8 +8,9 @@ import (
 	"slices"
 	"time"
 
-	"github.com/coder/hnsw/heap"
 	"golang.org/x/exp/maps"
+
+	"github.com/maccavelli/mcp-server-magictools/internal/forks/hnsw/heap"
 )
 
 type Vector = []float32
@@ -250,7 +251,7 @@ type Graph[K cmp.Ordered] struct {
 }
 
 func defaultRand() *rand.Rand {
-	return rand.New(rand.NewSource(time.Now().UnixNano()))
+	return rand.New(rand.NewSource(time.Now().UnixNano())) //nolint:gosec // G404: HNSW level sampler, not a security use
 }
 
 // NewGraph returns a new graph with default parameters, roughly designed for
@@ -286,17 +287,17 @@ func maxLevel(ml float64, numNodes int) int {
 
 // randomLevel generates a random level for a new node.
 func (h *Graph[K]) randomLevel() int {
-	// max avoids having to accept an additional parameter for the maximum level
+	// top avoids having to accept an additional parameter for the maximum level
 	// by calculating a probably good one from the size of the base layer.
-	max := 1
+	top := 1
 	if len(h.layers) > 0 {
 		if h.Ml == 0 {
 			panic("(*Graph).Ml must be greater than 0")
 		}
-		max = maxLevel(h.Ml, h.layers[0].size())
+		top = maxLevel(h.Ml, h.layers[0].size())
 	}
 
-	for level := 0; level < max; level++ {
+	for level := 0; level < top; level++ {
 		if h.Rng == nil {
 			h.Rng = defaultRand()
 		}
@@ -306,14 +307,14 @@ func (h *Graph[K]) randomLevel() int {
 		}
 	}
 
-	return max
+	return top
 }
 
-func (g *Graph[K]) assertDims(n Vector) {
-	if len(g.layers) == 0 {
+func (h *Graph[K]) assertDims(n Vector) {
+	if len(h.layers) == 0 {
 		return
 	}
-	hasDims := g.Dims()
+	hasDims := h.Dims()
 	if hasDims != len(n) {
 		panic(fmt.Sprint("embedding dimension mismatch: ", hasDims, " != ", len(n)))
 	}
@@ -321,11 +322,11 @@ func (g *Graph[K]) assertDims(n Vector) {
 
 // Dims returns the number of dimensions in the graph, or
 // 0 if the graph is empty.
-func (g *Graph[K]) Dims() int {
-	if len(g.layers) == 0 {
+func (h *Graph[K]) Dims() int {
+	if len(h.layers) == 0 {
 		return 0
 	}
-	return len(g.layers[0].entry().Value)
+	return len(h.layers[0].entry().Value)
 }
 
 func ptr[T any](v T) *T {
@@ -334,16 +335,16 @@ func ptr[T any](v T) *T {
 
 // Add inserts nodes into the graph.
 // If another node with the same ID exists, it is replaced.
-func (g *Graph[K]) Add(nodes ...Node[K]) {
+func (h *Graph[K]) Add(nodes ...Node[K]) {
 	for _, node := range nodes {
 		key := node.Key
 		vec := node.Value
 
-		g.assertDims(vec)
-		insertLevel := g.randomLevel()
+		h.assertDims(vec)
+		insertLevel := h.randomLevel()
 		// Create layers that don't exist yet.
-		for insertLevel >= len(g.layers) {
-			g.layers = append(g.layers, &layer[K]{})
+		for insertLevel >= len(h.layers) {
+			h.layers = append(h.layers, &layer[K]{})
 		}
 
 		if insertLevel < 0 {
@@ -352,15 +353,15 @@ func (g *Graph[K]) Add(nodes ...Node[K]) {
 
 		var elevator *K
 
-		preLen := g.Len()
+		preLen := h.Len()
 		// IDX-4: a same-key Add is a replace (the in-loop Delete+reinsert keeps the
 		// base-layer count constant), so the post-condition must expect preLen, not
 		// preLen+1. Reading a nil map is safe and returns (zero,false).
-		_, isReplace := g.layers[0].nodes[key]
+		_, isReplace := h.layers[0].nodes[key]
 
 		// Insert node at each layer, beginning with the highest.
-		for i := len(g.layers) - 1; i >= 0; i-- {
-			layer := g.layers[i]
+		for i := len(h.layers) - 1; i >= 0; i-- {
+			layer := h.layers[i]
 			newNode := &layerNode[K]{
 				Node: Node[K]{
 					Key:   key,
@@ -384,11 +385,11 @@ func (g *Graph[K]) Add(nodes ...Node[K]) {
 				searchPoint = layer.nodes[*elevator]
 			}
 
-			if g.Distance == nil {
+			if h.Distance == nil {
 				panic("(*Graph).Distance must be set")
 			}
 
-			neighborhood := searchPoint.search(g.M, g.EfSearch, vec, g.Distance)
+			neighborhood := searchPoint.search(h.M, h.EfSearch, vec, h.Distance)
 			if len(neighborhood) == 0 {
 				// This should never happen because the searchPoint itself
 				// should be in the result set.
@@ -400,13 +401,13 @@ func (g *Graph[K]) Add(nodes ...Node[K]) {
 
 			if insertLevel >= i {
 				// HNW-2: a same-key replace must be scoped to THIS layer. The old
-				// g.Delete(key) removed the key from EVERY layer and could leave the
+				// h.Delete(key) removed the key from EVERY layer and could leave the
 				// elevator pointing at the now-deleted old copy, nil-dereferencing on
 				// the next-lower layer. Isolate + remove the old node from this layer
 				// only; lower layers still hold the old key for the elevator to land on
 				// until their own iteration replaces them.
 				if old, ok := layer.nodes[key]; ok {
-					old.isolate(g.M, g.Distance)
+					old.isolate(h.M, h.Distance)
 					delete(layer.nodes, key)
 				}
 				// Insert the new node into the layer.
@@ -417,8 +418,8 @@ func (g *Graph[K]) Add(nodes ...Node[K]) {
 						continue
 					}
 					// Create a bi-directional edge between the new node and the best node.
-					node.node.addNeighbor(newNode, g.M, g.Distance)
-					newNode.addNeighbor(node.node, g.M, g.Distance)
+					node.node.addNeighbor(newNode, h.M, h.Distance)
+					newNode.addNeighbor(node.node, h.M, h.Distance)
 				}
 			}
 		}
@@ -428,7 +429,7 @@ func (g *Graph[K]) Add(nodes ...Node[K]) {
 		if isReplace {
 			expectedLen = preLen
 		}
-		if g.Len() != expectedLen {
+		if h.Len() != expectedLen {
 			panic("node not added")
 		}
 	}

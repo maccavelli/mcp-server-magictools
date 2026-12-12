@@ -416,3 +416,9 @@ Dated additions only; nothing above is rewritten. The change waited, uncommitted
 - **Not verified, additions.** That CI's lint step is green on GitHub's runners with v2.15.0 and `go1.27.4` (nothing is
   pushed); the compress bump is covered by `internal/util/compress_test.go` on the Linux run, and this record defines no
   separate read-back check.
+
+### 2026-12-11, note: the fork was folded into the main module
+
+[0042-MADR-move-the-go-pin-to-1-27-5-and-check-the-go-version-of-release-assets.md](0042-MADR-move-the-go-pin-to-1-27-5-and-check-the-go-version-of-release-assets.md)
+folded the hnsw fork into the main module (its S5 and S29 to S41). `internal/forks/hnsw/go.mod` and its `go` line no
+longer exist, so D5 and E8 above describe a removed file. The earlier text stays as history.
