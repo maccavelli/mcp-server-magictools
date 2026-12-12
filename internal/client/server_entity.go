@@ -54,27 +54,27 @@ type SubServer struct {
 	// successful ping and by a successful (re)connect.
 	PingRestartCount  int
 	LastPingRestartAt time.Time
-	StartTime               time.Time
-	TotalCalls              int64
-	LastLatency             time.Duration
-	ConsecutiveErrors       int
-	RestartCount            atomic.Int64
-	LastFailure             time.Time
-	ConfigHash              string
-	Command                 string
-	Args                    []string
-	Env                     map[string]string
-	HandshakeError          error
-	BackoffLevel            int
-	LastRestartAt           time.Time
-	CancelFunc              context.CancelFunc
-	DesiredState            Status
-	ReadyChan               chan struct{}
-	Mailbox                 chan subServerCmd
-	Ctx                     context.Context
-	PendingRequests         *sync.Map // [string]bool (Response Router)
-	Filter                  *jsonFilterReader
-	Firewall                *jsonrpcFirewall // 🛡️ JSON-RPC stdio firewall instance
+	StartTime         time.Time
+	TotalCalls        int64
+	LastLatency       time.Duration
+	ConsecutiveErrors int
+	RestartCount      atomic.Int64
+	LastFailure       time.Time
+	ConfigHash        string
+	Command           string
+	Args              []string
+	Env               map[string]string
+	HandshakeError    error
+	BackoffLevel      int
+	LastRestartAt     time.Time
+	CancelFunc        context.CancelFunc
+	DesiredState      Status
+	ReadyChan         chan struct{}
+	Mailbox           chan subServerCmd
+	Ctx               context.Context
+	PendingRequests   *sync.Map // [string]bool (Response Router)
+	Filter            *jsonFilterReader
+	Firewall          *jsonrpcFirewall // 🛡️ JSON-RPC stdio firewall instance
 
 	ReadyOnce         sync.Once
 	ActorStartedOnce  sync.Once
