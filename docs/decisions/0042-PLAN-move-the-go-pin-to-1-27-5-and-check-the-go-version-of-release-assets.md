@@ -364,3 +364,14 @@ go >= 1.27.5`): `--assets` exit 1 (`FAIL asset-go-version: ... built with 'go1.2
 | `python3 scripts/check_records.py --check-all`, `npx --yes markdownlint-cli2@0.23.2` | a scratch copy of the tree | 0 each (111 files, 0 issues) |
 | `go test -count=1 -timeout 20m ./...` through `run-on-host --need windows` | the Windows laptop | 1: one failure, `internal/client` `TestPingSuccessResetsBackoff` (D5); the other 23 packages `ok` |
 
+### CI on the owner's push (2026-12-11)
+
+The owner committed the build, the hnsw fold and D5's test fix as `48c1484` and pushed it. CI run 48913366149 on
+`48c1484` ended `success`: `Go (linux/amd64; build on tag)`, `Go (darwin/arm64)`, `Go (windows/amd64)` and
+`Go race detector (linux/amd64)` passed, each setting up Go 1.27.5 ("Successfully set up Go version 1.27.5"); the new
+`python3 scripts/go_pin_check.py --toolchain` step printed `ok toolchain-mismatch`; the Windows job's test step passed,
+`TestPingSuccessResetsBackoff` included, the first green Windows leg since `5280404` (D5). The smoke, installer and
+publish jobs were skipped (no tag). This closes the Go 1.27.5 CI check (S27); the `release` job's `--assets` step runs
+on the v1.7.0 tag. Phase 4 (the owner's: the 0001 smokes, the v1.7.0 tag, the asset check before install) remains, so
+this PLAN stays `in-progress`.
+
