@@ -1767,6 +1767,12 @@ a flusher's log is rejected. `Close` is idempotent, and `Close` uses
   module's requirement on fleet lands in the same change as S4, which
   removes go-sdk from the binary, so requiring fleet never raises go-sdk on
   its own (owner ruling, 2026-12-13; 0044 row P12).
+  **Amended 2026-12-13 (go-sdk premise; More Information):** S4 does not
+  remove go-sdk from the binary. It removes MagicTools' direct go-sdk
+  imports; go-sdk arrives through go-mcp-lib, which keeps it permanently.
+  The order above stands: requiring fleet still lands with S4, so no go-sdk
+  raise ships on its own. The gate is 0044 P12's, as amended there
+  (`TestNoDirectGoSDKImports`).
 * After S4, MagicTools' client has no `notifications/message` handler (go-mcp-lib
   0016 FA14, FA44). The `HFSC_LLM_TRACE` receiver therefore ends at
   MagicTools' S4, not at each sibling's cutover, and any sibling still
@@ -2061,6 +2067,7 @@ check's IDs D-1 to D-6 are separate from state-table IDs.
 | Q26 | Pressure versus the log-level dial (full review F22, OQ4) | decided (owner ruling, 2026-12-13) — pressure wins while it lasts: the floor in force is the quieter of the dial's floor and the pressure floor; the dial stays recorded; `cssa.policy.changed` reports the floor in force; recovery returns to whatever dial or configured floor is then in force; the producer's `cssa.logs.setLevel` result gains `admissionFloor` beside `minSeverity`, a DTO 0047 defines | P2 |
 | Q27 | The tool-outcome signal from servers that have not adopted version 2 (full review F21, OQ5) | decided (owner ruling, 2026-12-13: "the /fleet extensions need to be migrated to mcp-server-magictools before having work done in it") — the version 2 change to `fleet/orchestrator` is built in this repository after 0043's move, never in go-mcp-lib; until a server adopts version 2 the gateway parses its text form, exactly as for servers not yet moved; a server that sends only version 1 `_meta` and no text loses its soft-failure signal until it adopts version 2, the cost of the option the owner chose for OQ5, "Keep the text parse", which read: "Treat them like unmoved servers and keep parsing the text form for them. Reuses existing code, if they still emit text; otherwise their signal is lost." | T7, T9 |
 | Q28 | How the gateway knows that a server is cut over (delta check of 2026-12-13, follow-up 1) | decided (owner ruling, 2026-12-13) — observed, both sets sent: every orchestrated server is spawned with both the CSSA variables (`MCP_CSSA_ENDPOINT`, `MCP_CSSA_CREDENTIAL`, `MCP_CSSA_LOG_LEVEL`) and the legacy log variables until the last cutover; a server that speaks CSSA uses CSSA and ignores the legacy ones; "cut over" means that the server's current instance has opened a CSSA session, observed and never configured; the legacy variables are deleted at the last cutover | L15, L20, A17 |
+| Q29 | The following adopters, Recall, Socratic Thinker and MagicDev (row Q4, step 5 of section 14, frontmatter `informed`), against the standing scope: the coordinator's fleet rulings name mcp-server-magictools and mcp-server-duckduckgo as go-mcp-lib's only first adopters, and treat a record naming another adopter as a question for the owner; every `cssamcp` adopter is a go-mcp-lib adopter (section 14) | **open** (added 2026-12-13; More Information) — (a) *Recommended:* keep Q4's order as the ruling for when those servers are in scope, and mark step 5 as outside this record's build until the owner names each server in scope. Cost: their legacy collectors and UDP snapshots stay until then, so the gateway keeps the legacy paths longer (Cutover). (b) Confirm all three in scope now. Cost: three repositories join the focus list and go-mcp-lib's adoption, beyond the pause's lifting for the fleet move only; the standing ruling needs amending first. (c) Remove the three from this record. Cost: Q4's ruling and step 5's equivalence plan are lost and must be re-decided later | none until ruled; under (a) or (c) the PLAN's phase list ends at step 4 |
 
 ## Consequences
 
@@ -2152,7 +2159,8 @@ check's IDs D-1 to D-6 are separate from state-table IDs.
     vectors are byte-identical, checked by script;
   * every open row ruled by the owner: none remains (W15 is ruled by Q22,
     S18 was ruled on 2026-12-12, the gap-fill follow-ups are rows by ruling
-    Q21, and OQ1–OQ5 are rows Q23–Q27).
+    Q21, and OQ1–OQ5 are rows Q23–Q27). **Amended 2026-12-13:** row Q29
+    is open.
 
 ## Pros and Cons of the Options
 
@@ -2896,6 +2904,36 @@ a follow-up for the next review, one line each:
 * Confirmation follow-up 1 (2026-12-13) — a default-channel export with no records has no defined gap-range bound.
 * Confirmation follow-up 2 — a gap reported "in the next batch after the loss" can meet the new bound and be refused with 3005 when that batch is cut by size.
 * Confirmation follow-up 3 — the F23 disposition still cites only the same-batch 3005.
+
+**Amendment 2026-12-13: the go-sdk premise, and the adopter list.**
+
+* Section 14 said that S4, MagicTools' runtime migration, "removes go-sdk
+  from the binary". That premise is false: go-mcp-lib requires go-sdk v1.8.0
+  and composes it, so go-sdk stays in the binary, `// indirect`, once
+  MagicTools runs on go-mcp-lib. The owner, 2026-12-13, quoted: "hell no, we
+  will not be removing mcp go-sdk from go-mcp-lib, it will continue to exist
+  to provide the sdk with enhanced and expanded functionality and
+  optimizations. removing the go-sdk from go-mcp-lib should never, ever have
+  been in scope. infact, mcp-server-magictools will migrate from mcplib to
+  go-mcp-lib to support its mcp protocol functionality as part of its own
+  refactoring, and mcp-server-magictools will not import the go-sdk
+  directly, rather, leverage go-mcp-lib."
+* The premise becomes: **no direct go-sdk imports in MagicTools; go-sdk
+  arrives through go-mcp-lib, which keeps it permanently.** The order in
+  section 14 is unchanged. The gate is
+  [0044-MADR-build-hfsc-into-fleet-as-the-large-content-engine.md](0044-MADR-build-hfsc-into-fleet-as-the-large-content-engine.md)
+  row P12's, reworded there to `TestNoDirectGoSDKImports`, which checks
+  direct imports with `go list -deps -test`.
+* Annotated, not rewritten: section 14's second "Prerequisites" bullet.
+* Row Q29 is added, **open**: Recall, Socratic Thinker and MagicDev are named
+  as following adopters (Q4, step 5, `informed`), while the standing scope
+  names only MagicTools and DuckDuckGo as go-mcp-lib's first adopters and
+  makes any other adopter a question for the owner. The record stays
+  `proposed` until Q29 is ruled.
+* The fleet move this record depends on (0043-REPORT S1) now has its own
+  record pair, `proposed`:
+  [0048-MADR-relocate-the-fleet-module-from-go-mcp-lib-into-magictools.md](0048-MADR-relocate-the-fleet-module-from-go-mcp-lib-into-magictools.md)
+  and its PLAN.
 
 **PLAN.** A PLAN is not part of this record. It follows once this record is
 accepted, starting with a P0 that re-grounds every cited line at HEAD and
