@@ -84,7 +84,7 @@ This tree holds three kinds of document:
 | 0033 | MADR | [0033-MADR-standardize-the-sub-server-contract-on-declared-schemas-from-go-types.md](decisions/0033-MADR-standardize-the-sub-server-contract-on-declared-schemas-from-go-types.md) | accepted |
 | 0033 | PLAN | [0033-PLAN-standardize-the-sub-server-contract-on-declared-schemas-from-go-types.md](decisions/0033-PLAN-standardize-the-sub-server-contract-on-declared-schemas-from-go-types.md) | implemented |
 | 0034 | MADR | [0034-MADR-make-hfsc-idempotent-and-return-a-resource-link.md](decisions/0034-MADR-make-hfsc-idempotent-and-return-a-resource-link.md) | superseded by 0035 |
-| 0035 | MADR | [0035-MADR-refactor-hfsc-for-idempotent-large-content-delivery.md](decisions/0035-MADR-refactor-hfsc-for-idempotent-large-content-delivery.md) | proposed |
+| 0035 | MADR | [0035-MADR-refactor-hfsc-for-idempotent-large-content-delivery.md](decisions/0035-MADR-refactor-hfsc-for-idempotent-large-content-delivery.md) | superseded by 0044 |
 | 0036 | REPORT | [0036-REPORT-move-fleet-integration-into-magictools.md](reports/0036-REPORT-move-fleet-integration-into-magictools.md) | complete |
 | 0037 | MADR | [0037-MADR-retire-the-proxy-call-history-writer-and-gate-data-races-in-ci.md](decisions/0037-MADR-retire-the-proxy-call-history-writer-and-gate-data-races-in-ci.md) | accepted |
 | 0037 | PLAN | [0037-PLAN-retire-the-proxy-call-history-writer-and-gate-data-races-in-ci.md](decisions/0037-PLAN-retire-the-proxy-call-history-writer-and-gate-data-races-in-ci.md) | implemented |
@@ -96,8 +96,13 @@ This tree holds three kinds of document:
 | 0041 | PLAN | [0041-PLAN-use-reusable-python-tooling-for-owner-run-configuration-smoke-tests.md](decisions/0041-PLAN-use-reusable-python-tooling-for-owner-run-configuration-smoke-tests.md) | implemented |
 | 0042 | MADR | [0042-MADR-move-the-go-pin-to-1-27-5-and-check-the-go-version-of-release-assets.md](decisions/0042-MADR-move-the-go-pin-to-1-27-5-and-check-the-go-version-of-release-assets.md) | accepted |
 | 0042 | PLAN | [0042-PLAN-move-the-go-pin-to-1-27-5-and-check-the-go-version-of-release-assets.md](decisions/0042-PLAN-move-the-go-pin-to-1-27-5-and-check-the-go-version-of-release-assets.md) | in-progress |
+| 0043 | REPORT | [0043-REPORT-relocate-the-fleet-module-from-go-mcp-lib-into-magictools.md](reports/0043-REPORT-relocate-the-fleet-module-from-go-mcp-lib-into-magictools.md) | complete |
+| 0044 | MADR | [0044-MADR-build-hfsc-into-fleet-as-the-large-content-engine.md](decisions/0044-MADR-build-hfsc-into-fleet-as-the-large-content-engine.md) | proposed |
 | 0045 | MADR | [0045-MADR-automate-the-configure-smokes-and-scan-release-assets-in-ci.md](decisions/0045-MADR-automate-the-configure-smokes-and-scan-release-assets-in-ci.md) | accepted |
 | 0045 | PLAN | [0045-PLAN-automate-the-configure-smokes-and-scan-release-assets-in-ci.md](decisions/0045-PLAN-automate-the-configure-smokes-and-scan-release-assets-in-ci.md) | in-progress |
+| 0046 | MADR | [0046-MADR-build-cssa-into-fleet-as-the-telemetry-and-logging-engine.md](decisions/0046-MADR-build-cssa-into-fleet-as-the-telemetry-and-logging-engine.md) | proposed |
+| 0046 | REPORT | [0046-REPORT-research-the-ledger-signals-and-the-sub-server-log-channel.md](reports/0046-REPORT-research-the-ledger-signals-and-the-sub-server-log-channel.md) | complete |
+| 0047 | MADR | [0047-MADR-control-fleet-log-levels-from-the-dashboard-and-the-agent.md](decisions/0047-MADR-control-fleet-log-levels-from-the-dashboard-and-the-agent.md) | proposed |
 
 ## I want to…
 
@@ -122,9 +127,13 @@ This tree holds three kinds of document:
 | know how the gateway treats a sub-server's `format` and `bypass_minification` | [Presentation and bypass](guides/mcp-tools.md#presentation-and-bypass), with the state matrix in [0030-MADR-stop-the-proxy-duplicating-payloads-and-honour-the-sub-servers-presentation.md](decisions/0030-MADR-stop-the-proxy-duplicating-payloads-and-honour-the-sub-servers-presentation.md) |
 | know the fleet contract between the gateway and its sub-servers | [0033-MADR-standardize-the-sub-server-contract-on-declared-schemas-from-go-types.md](decisions/0033-MADR-standardize-the-sub-server-contract-on-declared-schemas-from-go-types.md) |
 | know when a sub-server's tool schema is refreshed | [When tool schemas refresh](architecture.md#when-tool-schemas-refresh) |
-| know why an HFSC image is a resource link and not a file path | [0035-MADR-refactor-hfsc-for-idempotent-large-content-delivery.md](decisions/0035-MADR-refactor-hfsc-for-idempotent-large-content-delivery.md) |
+| know how HFSC moves large images, video and other content into the fleet module, why a model gets a resource link and not a file path, and how the cache directory stays bounded | [0044-MADR-build-hfsc-into-fleet-as-the-large-content-engine.md](decisions/0044-MADR-build-hfsc-into-fleet-as-the-large-content-engine.md) |
 | assess moving go-mcp-lib's fleet helpers into MagicTools | [0036-REPORT-move-fleet-integration-into-magictools.md](reports/0036-REPORT-move-fleet-integration-into-magictools.md) |
+| know exactly what relocating go-mcp-lib's `/fleet` module into this repository touches, with the build and test evidence and the effort | [0043-REPORT-relocate-the-fleet-module-from-go-mcp-lib-into-magictools.md](reports/0043-REPORT-relocate-the-fleet-module-from-go-mcp-lib-into-magictools.md) |
 | assess CSSA as the shared fleet logging, telemetry, and dashboard engine | [0038-REPORT-redesign-cssa-as-the-fleet-telemetry-engine.md](reports/0038-REPORT-redesign-cssa-as-the-fleet-telemetry-engine.md) |
+| know how CSSA carries logs, metrics, spans and dashboard state through the fleet module, and how its numbers stay truthful | [0046-MADR-build-cssa-into-fleet-as-the-telemetry-and-logging-engine.md](decisions/0046-MADR-build-cssa-into-fleet-as-the-telemetry-and-logging-engine.md) |
+| know who may change a server's log level, from the dashboard or through the agent's tools, and how the change reverts and is audited | [0047-MADR-control-fleet-log-levels-from-the-dashboard-and-the-agent.md](decisions/0047-MADR-control-fleet-log-levels-from-the-dashboard-and-the-agent.md) |
+| see why the token breaker, the tool-outcome signal and sub-server log forwarding are redesigned, and the options | [0046-REPORT-research-the-ledger-signals-and-the-sub-server-log-channel.md](reports/0046-REPORT-research-the-ledger-signals-and-the-sub-server-log-channel.md) |
 | assess HFSC large-data transfer, DuckDuckGo image ingestion, and explicit image export | [0039-REPORT-redesign-hfsc-as-the-fleet-large-data-backplane.md](reports/0039-REPORT-redesign-hfsc-as-the-fleet-large-data-backplane.md) |
 | know which Go version this repository builds with, why the hnsw fork is an internal package of the module, and how a release asset's Go version is checked before it replaces a live binary | [0042-MADR-move-the-go-pin-to-1-27-5-and-check-the-go-version-of-release-assets.md](decisions/0042-MADR-move-the-go-pin-to-1-27-5-and-check-the-go-version-of-release-assets.md) |
 | know how CI runs the nine configure smokes and scans every release asset with govulncheck before it can publish, and why no owner-run release step remains | [0045-MADR-automate-the-configure-smokes-and-scan-release-assets-in-ci.md](decisions/0045-MADR-automate-the-configure-smokes-and-scan-release-assets-in-ci.md) |

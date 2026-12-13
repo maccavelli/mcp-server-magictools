@@ -1,0 +1,2084 @@
+---
+status: proposed
+date: 2026-12-13
+decision-makers: repository owner
+consulted: "the owner's request of 2026-12-11 (quoted in Context); 0034-MADR and 0035-MADR (HFSC drafts); 0039-REPORT (HFSC redesign, with its web research and adversarial amendments); 0043-REPORT (fleet relocation, owner direction 2026-12-11); 0038-REPORT (CSSA boundary); go-mcp-lib 0016-MADR FA13, FA14, FA21, FA29, FA39-FA45 and its source at 53010eb (mcp/, protocol/owned.go, protocol/schema.json, MCP revision 2026-07-28); mcp-server-duckduckgo 0018-MADR draft and internal/engine at 320409b; this repository at 95927a7; the Go 1.27.5 standard library read through go doc and GOROOT sources; an independent strongest-tier design review of the first draft (57 findings) and an independent cryptographic review of the grant handshake (15 findings), with dispositions in More Information; a read-only consistency check of this record against 0046-MADR, 0047-MADR, 0043-REPORT and 0035-MADR at 2f795ed (2026-12-13), and the owner rulings of 2026-12-13 on its two questions"
+informed: "every fleet MCP server that will import github.com/maccavelli/mcp-server-magictools/fleet; mcp-server-duckduckgo as the first adopter; the go-mcp-lib session for the runtime seams named in rows M10 and M12"
+---
+
+# Build HFSC into fleet as the large-content engine, delivered by resource link
+
+## Context and Problem Statement
+
+HFSC exists to move content too large for a tool result between MCP servers.
+That means full images, video, audio, documents, and large text or JSON. HFSC
+then makes that content available to a language model **on demand**, through a
+standard MCP `ResourceLink`, so the initial transcript stays small.
+
+The running implementation is a logging tunnel inside MagicTools. Two decision
+drafts tried to repair it:
+[0034-MADR-make-hfsc-idempotent-and-return-a-resource-link.md](0034-MADR-make-hfsc-idempotent-and-return-a-resource-link.md)
+(superseded) and
+[0035-MADR-refactor-hfsc-for-idempotent-large-content-delivery.md](0035-MADR-refactor-hfsc-for-idempotent-large-content-delivery.md)
+(superseded by this record).
+[0039-REPORT-redesign-hfsc-as-the-fleet-large-data-backplane.md](../reports/0039-REPORT-redesign-hfsc-as-the-fleet-large-data-backplane.md)
+then assessed a ground-up redesign and listed the owner rulings a MADR must
+take.
+
+Two owner statements on 2026-12-11 set the direction:
+
+* **Fleet direction.** Recorded in
+  [0043-REPORT-relocate-the-fleet-module-from-go-mcp-lib-into-magictools.md](../reports/0043-REPORT-relocate-the-fleet-module-from-go-mcp-lib-into-magictools.md),
+  "Owner direction 2026-12-11":
+  * the relocated `/fleet` will be adopted by the owner's other MCP servers;
+  * MagicTools replaces mcplib with go-mcp-lib and adopts the fleet surface;
+  * `/fleet` houses the CSSA and HFSC transport redesign.
+* **This record's request.** The owner's request, quoted:
+
+  > "consolidate and expand on the hfsc 0035 madr and 0039 report into a fully
+  > scoped and spec'd madr covering the full scope of intended work … this
+  > functionality/featureset will be built into the /fleet extensions package and
+  > its api surfaced there. this will allow other mcp servers to build hfsc
+  > support into themselves depending on use case and relevance … ensure its
+  > design is as idiomatic, standards adherent, best practices aligned, extensible
+  > and flexible as possible … api tooling and surface is aligned with go
+  > standards … as feature rich as possible. the first adopter will be the
+  > duckduckgo search mcp server for handling large image and video content, but
+  > it will be used for any large content data that needs to be available to LLMs
+  > on demand, provided by a standard resource link, the downloads directory
+  > location standardized across windows, linux, and macos using osCacheDir
+  > standards, that a TTL is imposed on data residing in the download/artifacts
+  > dir to prevent it from unbounded growth, flexible capacity for optimizing
+  > frames depending on the type of data and the size, and schema/contract
+  > definitions fully defined, designed, and engineered."
+
+This record consolidates 0035 and 0039 into one decision and **supersedes
+0035**. 0035's rows are mapped below: carried, amended, or retired. Every
+departure from 0039, and from earlier owner rulings, is listed in the
+amendment table in More Information. The record covers the whole intended
+scope; its PLAN, which comes later, stages the work.
+
+### Grounding facts
+
+These were re-read on 2026-12-11. Lines are at this repository's HEAD
+`95927a7` unless another revision is named.
+
+| Subject | Fact | Evidence |
+| :--- | :--- | :--- |
+| Current carrier | HFSC bytes travel as `HFSC_STREAM\|v2\|…` and `HFSC_FINALIZE\|…` MCP log notifications, intercepted in the go-sdk logging handler | `internal/client/lifecycle.go:302`; parser `internal/hfsc/registry.go:219-226`; sender copy `internal/util/hfsc/dispatch.go:110,139` |
+| Current receiver | `Register`, `AccumulateChunk` (appends on replay), and `FinalizeStream` (`LoadAndDelete` before validation) | `internal/hfsc/registry.go:57,99,141`; defects per 0039 F2–F3 |
+| Current proxy path | `interceptTier2HFSC` waits up to `Proxy.Tier2Timeout` (6 minutes), then returns a `file://` path | `internal/handler/proxy_handlers.go:666`; `internal/config/constants.go:15` |
+| Text cap | `Proxy.MaxResponseBytes` is 24,000, applied per TextContent block. Structured content above it is diverted | `internal/config/constants.go:12`; `internal/handler/proxy_postprocess_helpers.go:185`; `proxy_handlers.go:594-620` |
+| Bulk text detour | Large results go into the CSSA ring and are replaced with unresolvable prose | `interceptTier1Native`, `internal/handler/proxy_handlers.go:587`, call site `:431` (0039 F7) |
+| Text-only resource | `mcp://magictools/raw/{id}` serves `Text: string(data)` | `internal/handler/resource_handlers.go:13-17` |
+| Cache convention | `DefaultCacheDir()` is `os.UserCacheDir()/mcp-server-magictools`; on error, `~/.cache/…`; then `os.TempDir()/…` | `internal/config/config.go:189-201` |
+| Several instances | MagicTools has a primary and secondaries. On Unix, `ListenPrimary` probes the socket and fails with "another instance is already listening"; on Windows, `go-winio` `ListenPipe` fails when the pipe name is taken (`FILE_CREATE`). This is a fact, not a definition; section 14 defines "primary" | `internal/ipc/ipc_unix.go:17-27`; `internal/ipc/ipc_windows.go:38` |
+| Primary role and spawning (at `2f795ed`) | Service mode runs `startBackgroundWorkers` and `executeBootSequence`, which spawns the managed servers, **before** `ipc.ListenPrimary`; any `ListenPrimary` error is only logged with `slog.Warn`. Stdio mode boots on the first handshake and never calls `ListenPrimary`, whose only call site is line 534 | `cmd/mcp-server-magictools/main.go:449-456,528-536,1374` |
+| Runtime direction | go-mcp-lib has no server logging sender and no client log handler, by owner ruling | go-mcp-lib 0016 FA13, FA14, FA43, FA44 |
+| Runtime large-payload path | A `ResourceLink` plus bounded part reads. Consumers own the URI scheme. The default frame is 4 MiB (4,194,304 bytes), explicit up to 16 MiB, with a 64 MiB hard cap. An oversized outbound result is a per-request error | go-mcp-lib 0016 FA21, FA40–FA42 |
+| Protocol revision | go-mcp-lib binds MCP `2026-07-28`. `InvalidParamsError` is `-32602`; the schema defines no `-32002`. Per the fetched 2026-07-28 resources page, a missing resource **MUST** be `-32602`, and clients SHOULD also accept the older `-32002` | go-mcp-lib `protocol/schema.json:1385-1392`; review R1 |
+| Client request `_meta` | `ClientSession.CallToolWithParams` takes `*CallToolRequestParams`, whose `Meta` (a `RequestMetaObject`) has an `Additional` map and a `ProgressToken` | go-mcp-lib `mcp/operations.go:155`; `protocol/owned.go:151-158,3684-3692` |
+| Tool and server declarations | `ToolRegistration` has no `Meta`. Server capabilities declare only tools, prompts and resources, with no `extensions` or `experimental` | go-mcp-lib `mcp/tools.go:26-33`; `mcp/server.go:191-200` |
+| Resource cache fields | go-mcp-lib forces `ttlMs: 0` and `cacheScope: "private"` on every result | go-mcp-lib `mcp/server.go:202-205` |
+| Resource registration | `mcp.AddResourceTemplate` registers a template whose handler returns `ReadResourceResult`; `ResourceLink` has `uri`, `name`, `title`, `description`, `mimeType`, `size`, `annotations`, `icons`, `_meta` | go-mcp-lib `mcp/resources.go:164-187`; `mcp/request.go:187`; `protocol/owned.go:3726-3738` |
+| Runtime helpers | `mcp.ImageResult` and `mcp.ResourceLinkResult` exist at HEAD, added in `2773211`, **after** the `v0.1.0` tag (`e63626a`, which `fleet/v0.1.0` also names) | 0043-REPORT D4; go-mcp-lib `git rev-list -n 1 v0.1.0` |
+| Cache directory | `os.UserCacheDir`: `$XDG_CACHE_HOME` or `$HOME/.cache` on Unix, `$HOME/Library/Caches` on Darwin, `%LocalAppData%` on Windows; error when undeterminable | `go doc os.UserCacheDir` (go1.27.5) |
+| Traversal-safe I/O | `os.Root` confines operations to one directory: `OpenFile`, `Rename`, `Link`, `MkdirAll`, `RemoveAll`, `Lstat`, `FS`. It **follows** symbolic links that stay inside the root | `go doc os.Root` (go1.27.5) |
+| Sniffing | `DetectContentType` recognizes JPEG, PNG, GIF, WebP, BMP, `video/mp4`, `video/webm`, `video/avi`, `audio/mpeg` (ID3 prefix only), `audio/wave`, `audio/aiff`, `application/ogg` (not `audio/ogg`), and `application/pdf`. JSON, Markdown and CSV all sniff as `text/plain; charset=utf-8` | `net/http/internal/sniff.go:138,144,303` (go1.27.5) |
+| Base64 | `Encoding.Strict()` rejects non-zero padding bits, but "CR and LF are still ignored" | `go doc encoding/base64.Encoding.Strict` |
+| JSON v2 | `jsontext` has no depth-limit option (`WithDepthLimit`: "no symbol"). `encoding/json/v2` is on by default at go1.27 but sits behind `goexperiment.jsonv2` | `go doc`; `internal/buildcfg/exp.go:87` (review R35) |
+| Local sockets (Linux, macOS) | Go's `net` provides Unix-domain sockets. The Darwin path limit is 103 bytes (`n >= len(Path)`); Linux allows 108 (`n > len(Path)`). Section 4's layout gives a 116-byte socket path on macOS for an 8-character account name (`/Users/<8>/Library/Caches/mcp-server-magictools/hfsc/instances/<32 hex>/run/broker.sock`; also 116 for `mcp-server-duckduckgo`), so the temp fallback in 7 is the normal path there. On Linux the same layout is 107 bytes and overflows at an account name of 10 characters or more | `net/unixsock_posix.go`; `syscall/syscall_bsd.go:191`; `syscall/syscall_linux.go:550` (go1.27.5) |
+| Named pipes (Windows) | MagicTools already serves its primary endpoint on a named pipe through `go-winio`, with a security descriptor that is a DACL only, granting the current user's SID (`D:(A;;GA;;;<sid>)`, no `O:` owner component). `go-winio` creates the first pipe instance with `FILE_CREATE`, so it fails if the name is taken, and sets `FILE_PIPE_REJECT_REMOTE_CLIENTS` on every instance. `x/sys/windows` provides `GetNamedPipeClientProcessId`. All of it is pure Go, with no cgo | `internal/ipc/ipc_windows.go:28-38`; `go-winio@v0.6.2/pipe.go:373,378-381`; `x/sys@v0.50.0/windows/zsyscall_windows.go:2539` |
+| Inherited files | `exec.Cmd.ExtraFiles` "is not supported on Windows" | `go doc os/exec.Cmd.ExtraFiles` |
+| Fake time | `testing/synctest` fakes time in a bubble. Network I/O is not "durably blocking" there, and its clock cannot go backwards | `go doc testing/synctest` |
+| First adopter | DuckDuckGo has no `fetch_image` emitter. Its text fetch has a 15-second client timeout and a 10 MiB cap. Its video results are watch-page or embed URLs, not media files. Its 0018 draft (`proposed`) decides orchestrated HFSC and standalone `ImageContent` (F8) | 0039 F9; DuckDuckGo `internal/engine/video.go:62-84`; `docs/decisions/0018-MADR-…` F4–F10 |
+
+### What the redesign must fix
+
+0039 F1–F9 established these by source reading:
+
+* There is no typed protocol, admission, acknowledgement, or authorization.
+* Registration races the first chunk.
+* Replay appends.
+* A failed finalize loses state.
+* Untrusted identifiers become paths.
+* There is no durable receipt, no running reaper, and no expiry of finalized files.
+* A sender copy finalizes a truncated prefix.
+* The result is a host-local `file://` path.
+* The resource store is text-only.
+* Bulk text is parked in CSSA rings.
+* The carrier depends on a logging channel the target runtime removed.
+
+## Decision Drivers
+
+* **The owner's request of 2026-12-11.** HFSC goes in `/fleet`, with its API
+  surfaced there and adoptable by any server. DuckDuckGo images and video come
+  first. Delivery is by standard resource link. The store lives in the OS
+  cache directory, with a TTL. Frames adapt to the type and size of the data.
+  Contracts are fully defined. The design is idiomatic Go, standards-based,
+  extensible, and feature-rich.
+* **Small transcripts.** Bytes reach a model only through a link the model
+  chooses to follow, or through an explicit export.
+* **Byte-exact integrity.** A link exists only after a verified commit of the
+  exact size and SHA-256.
+* **Bounded everything.** Frames, memory, disk, object counts, concurrency,
+  time, and retention all have limits, with per-class pools so that one kind
+  of content cannot starve the rest.
+* **Runtime independence.** The engine imports no MCP runtime. One adapter
+  package binds it to go-mcp-lib.
+* **Three operating systems,** qualified on real Windows, macOS, and Linux
+  hosts.
+* **Standards first.** MCP `2026-07-28`, JSON-RPC 2.0, JSON Schema 2020-12,
+  I-JSON (RFC 7493), OCI descriptors, RFC 6838, RFC 9110, RFC 9530, WHATWG MIME
+  sniffing, XDG and the OS cache conventions.
+* **Idiomatic Go.** `io` interfaces, `context`, `errors.Is` and `errors.As`,
+  `fs.FS`, `iter.Seq2`, `os.Root`, `log/slog`, the `http.Server` lifecycle,
+  no `init` side effects, and the standard library first.
+* **Honest claims.** No exactly-once delivery, zero-copy JSON, power-loss
+  durability, throughput, or hostile-local-process protection is claimed
+  without qualification.
+
+## Considered Options
+
+* A — Fleet `hfsc` engine: an embeddable content-addressed store with
+  resource-link publication, a local JSON-RPC broker over Unix-domain sockets
+  (named pipes on Windows)
+  with per-call grants, and negotiated transfer profiles
+* B — 0035 as written: repair the logging tunnel in MagicTools
+* C — Custom JSON-RPC methods over each server's existing MCP stdio
+* D — Shared-filesystem handoff only
+* E — Keep HFSC private to MagicTools, with no fleet API
+
+## Decision Outcome
+
+Chosen option: "A — Fleet `hfsc` engine", because it is the only option that:
+
+* survives the go-mcp-lib migration (FA13 and FA14 forbid B's carrier);
+* gives every fleet server one embeddable store and adapter (the owner's
+  request; E contradicts it);
+* delivers only standard links into the transcript;
+* bounds every resource;
+* keeps a byte-efficient same-host path for video inside an authorized
+  protocol (D has no admission or authorization; C couples bulk bytes to the
+  MCP pipe).
+
+The specification follows. Its section numbers are cited by the state table and
+by the PLAN. Appendix A, the normative contract tables, is part of the decision.
+
+### 1. Scope and threat model
+
+**In scope.** The engine, store, retention, and quotas. The wire protocol and
+its profiles. The broker and producer client. Authorization by per-call
+grant. MCP publication: links, resources, parts, and tools. Media validation
+and derivations. A safe HTTP source. Observability hooks. MagicTools as broker
+(including the Tier-1 replacement and legacy retirement). The adoption
+contract for DuckDuckGo and for other servers.
+
+**Out of scope.**
+
+* WAN and cross-host transfer; a peer mesh; atomic commits across processes.
+* General filesystem access; archive extraction.
+* Video transcoding inside the engine (it is an extension point; see 11).
+* Retiring `auditFanoutArtifact` (0039 F8 recommends a separate record).
+* The `mcp://magictools/raw/{id}` store, beyond the Tier-1 replacement in 14.
+* The MCP tasks extension and asynchronous "pending" publications (row M13).
+
+**Threat model.**
+
+* Every producer, broker, and store on a host runs as **the same user**, and
+  same-user processes are trusted. That user can read and change the store
+  directly. Grants protect against:
+  * confused deputies;
+  * a model- or caller-supplied steering of where content goes;
+  * accidental cross-server use.
+
+  They do **not** protect against a hostile process of the same user. Bytes
+  are integrity-checked when committed and when read (part digests, 4), which
+  detects accidental corruption, not deliberate tampering.
+* **What the handshake buys** (crypto review C8). The handshake authenticates
+  the two endpoints and never discloses the grant secret to the socket. A
+  stale or misdirected endpoint, or an impostor listener on the path,
+  therefore obtains nothing usable. It does **not** authenticate or encrypt
+  the byte stream after authentication. A same-user process that can listen
+  on or relay the endpoint path, or read the stdio pipe, process memory or
+  logs, can act with the grant. That is the stated trust boundary, and
+  `hfsc/1` authentication is valid only over a same-host transport that cannot
+  be reached remotely (7).
+* **Model-visible text** is treated as untrusted input to a model. This covers
+  `name`, `title`, and `description` in links. Origin-controlled strings are
+  sanitized and bounded (Appendix A.1). Generated text never quotes origin
+  data beyond the sanitized display name.
+
+### 2. Module, packages, and dependency rules
+
+HFSC lives in the nested module
+`github.com/maccavelli/mcp-server-magictools/fleet` (0043-REPORT D1, option N1),
+in this repository's `fleet/` directory once the move (section 15,
+"Prerequisites") is done. No HFSC work happens in go-mcp-lib's `fleet`
+directory, and this repository does not edit go-mcp-lib (0043-REPORT D7
+item 10):
+
+```text
+fleet/
+  hfsc/                 engine: Store, Upload, Object, Descriptor, Policy, Validator/Deriver interfaces, errors
+    wire/               JSON-RPC DTOs, error catalog, embedded JSON Schemas
+    broker/             server: serves a Store over local sockets (http.Server-style lifecycle)
+    remote/             client: hfsc.Ingester/Opener backed by a broker connection
+    media/              implements hfsc.Validator and hfsc.Deriver: sniffing, image/video/audio probes, image views
+    httpsrc/            SSRF-safe streaming HTTP source with resume and digest checks
+    hfscmcp/            go-mcp-lib adapter: links, resource templates, tools, grant extraction, Deliver
+    hfsctest/           test kit: fake broker, fault readers, wire fixtures (like net/http/httptest)
+  internal/ipc/         Unix-socket and named-pipe listener and dialer, peer checks, pre-auth admission (shared with CSSA)
+  internal/frame/       4-byte big-endian length-prefixed JSON-RPC frame codec, per-listener ceilings (shared with CSSA)
+  internal/handshake/   A.6 mutual-HMAC handshake, parameterised per protocol (shared with CSSA)
+```
+
+The three `internal/` packages are built first, in phase PS (15), with HFSC's
+parameters and the A.6 vectors V1 and V2 (owner ruling, 2026-12-13, row P9).
+CSSA uses them under
+[0046-MADR-build-cssa-into-fleet-as-the-telemetry-and-logging-engine.md](0046-MADR-build-cssa-into-fleet-as-the-telemetry-and-logging-engine.md)
+with its own settings (7).
+
+Rules (gate test L3):
+
+* **No import cycle.** `hfsc` declares the small interfaces `Validator` and
+  `Deriver` (3). `media` imports `hfsc` and implements them, and `hfsc` never
+  imports `media`. The host wires them through `hfsc.Options`;
+  `media.Default()` returns both.
+* **Runtime isolation, scoped to `fleet/hfsc/...` and
+  `fleet/internal/{ipc,frame,handshake}`.** Only `hfscmcp` imports go-mcp-lib. No package in that scope imports
+  go-sdk, mcplib, or `github.com/maccavelli/mcp-server-magictools/internal/...`.
+  The compiler does not stop the last of these (0043-REPORT E5b).
+* **No go-sdk adapter in fleet, and no interim binding.** MagicTools' HFSC
+  surface lands with S4 (row P12), so it binds through go-mcp-lib only, and
+  no interim go-sdk binding is built (0043-REPORT D3 allowed one).
+* **Direct dependencies, named here; any other needs an amendment:**
+  * the standard library;
+  * `github.com/maccavelli/go-mcp-lib`, at a tag newer than `v0.1.0`
+    (0043 S2), in `hfscmcp` only;
+  * `golang.org/x/sys`, for file locks and peer credentials (`hfsc`,
+    `internal/ipc`);
+  * `github.com/Microsoft/go-winio`, for Windows named pipes. It is used only
+    in `internal/ipc`, in files built only for Windows. It is pure Go, and it
+    is already a root-module dependency;
+  * `golang.org/x/image`, for `webp` and `draw` (`media` only);
+  * `golang.org/x/sync`, for `singleflight` (`hfsc`, at ingest; see 12);
+  * `github.com/google/jsonschema-go`, in the schema generator and golden
+    test only. Patterns and bounds that it cannot infer from tags are
+    post-processed from Appendix A; that step is checked in P0.
+* **No side effects at import.** No `init` work, global state, unowned
+  goroutines, or environment reads. The single exception is
+  `hfsc.DefaultRoot`, which calls `os.UserCacheDir` and `os.TempDir`, and only
+  when the host calls it.
+* **Go and JSON v2.** The module's `go` directive is `1.27.5`, as moved:
+  go-mcp-lib's `fleet/go.mod:3` already declares it, as does this
+  repository's root `go.mod:3` (under
+  [0042-MADR-move-the-go-pin-to-1-27-5-and-check-the-go-version-of-release-assets.md](0042-MADR-move-the-go-pin-to-1-27-5-and-check-the-go-version-of-release-assets.md)).
+  The move sets it (0043-REPORT D7 item 6, the toolchain line); HFSC needs at
+  least go1.27 for `encoding/json/v2`. `encoding/json/v2` requires the default
+  `goexperiment.jsonv2`, so a `GOEXPERIMENT=nojsonv2` build is unsupported.
+  This is documented.
+* **The root module's requirement on fleet** (row L8). Today the root module
+  does not require the fleet module, and the move's boundary test asserts that
+  it does not "until an adoption record says so" (0043-REPORT, "New boundary
+  test", assertion 3). **The requirement lands in the same change as 0043
+  S4, MagicTools' runtime migration** (owner ruling, 2026-12-13, row P12).
+  Requiring fleet raises the root's go-sdk to v1.8.0 (below), and S4 removes
+  go-sdk from the binary, so landing them together means no go-sdk raise
+  ever ships on its own and none is qualified separately. P6, the first
+  phase in which MagicTools imports `fleet/hfsc` and `fleet/hfsc/broker`,
+  therefore lands together with S4. The record that decides S4 owns adding
+  `require github.com/maccavelli/mcp-server-magictools/fleet` to the root
+  `go.mod` (at a tag or through an in-repository `replace`, as the move's own
+  record decides) and amending assertion 3; P6 checks it. 0046's MagicTools
+  steps that import fleet follow the same rule. What the requirement brings
+  into the root module's graph:
+  * the fleet module's direct dependencies named above. `go-winio`, `x/sys`
+    and `x/sync` are already root requirements (`go.mod:6,29,30`);
+    `golang.org/x/image` is new to the root graph;
+  * go-mcp-lib core at the tag fleet requires (0043-REPORT S2), with its own
+    requirements. At go-mcp-lib `8df5892` its `go.mod` requires
+    `github.com/modelcontextprotocol/go-sdk v1.8.0`, above the root's
+    `v1.6.1` (`go.mod:20`), so minimum version selection would raise the
+    root's go-sdk if go-sdk were still in the binary; S4 removes it in the
+    same change (row P12). `github.com/santhosh-tekuri/jsonschema/v6` is new to the
+    root graph (the root requires `v5`, `go.mod:23`);
+    `github.com/google/jsonschema-go` and `github.com/yosida95/uritemplate/v3`
+    are already indirect root requirements (`go.mod:82,115`).
+
+  P6 records `go mod graph` before and after, at the chosen tag, and any
+  module or version change not listed here needs an amendment before it
+  lands.
+
+### 3. Go API
+
+These names, shapes, and semantics are normative. The PLAN may add unexported
+helpers and documented optional fields, but not change these without an
+amendment.
+
+```go
+package hfsc
+
+// Store is a content-addressed, TTL-bounded object store with publications.
+// Safe for concurrent use. Create one with New.
+type Store struct{ /* unexported */ }
+
+// New validates opts, resolves and locks this instance's directory, recovers
+// state, and returns a ready Store. It starts no goroutine.
+func New(ctx context.Context, opts Options) (*Store, error)
+
+// DefaultRoot returns <os.UserCacheDir()>/<namespace>/hfsc, falling back as in 4.
+// It is the only function in the module that reads the environment.
+func DefaultRoot(namespace string) (root string, d Durability, err error)
+
+// Run sweeps until ctx ends or Close is called. A second concurrent Run
+// returns ErrRunning. Without Run, operations still sweep lazily (5).
+func (s *Store) Run(ctx context.Context) error
+
+// Shutdown stops accepting work, aborts uncommitted uploads, waits for read
+// leases until ctx is done, then releases the instance lock (net/http.Server idiom).
+func (s *Store) Shutdown(ctx context.Context) error
+
+// Close is Shutdown with an already-expired context. It implements io.Closer,
+// is safe to call more than once, and returns nil after the first call.
+func (s *Store) Close() error
+
+// Ingester is what a producer needs. *Store and *remote.Client implement it.
+type Ingester interface {
+    Create(ctx context.Context, spec IngestSpec) (Upload, error)
+    Ingest(ctx context.Context, r io.Reader, spec IngestSpec) (*Receipt, error)
+    Status(ctx context.Context, op OperationKey) (*Status, error) // resolves ErrUncertain
+}
+
+// Opener is what a reader needs. *Store and *remote.Client implement it.
+type Opener interface {
+    Stat(ctx context.Context, id PublicationID) (Descriptor, error)
+    Open(ctx context.Context, id PublicationID) (Object, error)
+}
+
+// Upload implements io.Writer and io.ReaderFrom, so io.Copy needs no extra buffer.
+// Close without a successful Commit aborts; Close after Commit is a no-op.
+type Upload interface {
+    io.Writer
+    io.ReaderFrom
+    Commit(ctx context.Context) (*Receipt, error)
+    Abort(ctx context.Context) error // never deletes a committed object
+    Close() error                    // abort-if-uncommitted; idempotent
+}
+
+// Object is a leased, immutable read handle. Reads verify the per-part digests
+// recorded at commit; a mismatch returns ErrIntegrity. Close releases the lease.
+type Object interface {
+    io.Reader
+    io.ReaderAt
+    io.Seeker
+    io.WriterTo
+    io.Closer
+    Descriptor() Descriptor
+}
+
+// Validator inspects a bounded head of the content and returns the effective
+// media type and extra descriptor fields (dimensions, duration, pages).
+type Validator interface {
+    Validate(ctx context.Context, p Policy, declared string, head []byte, size int64) (Probe, error)
+}
+
+// Deriver produces a new object from an existing one (views, keyframes, pages).
+type Deriver interface {
+    Presets(class MediaClass) []string
+    Derive(ctx context.Context, src Object, preset string) (io.ReadCloser, IngestSpec, error)
+}
+
+func (s *Store) Publish(ctx context.Context, d Digest, spec PublishSpec) (Publication, error)
+func (s *Store) Revoke(ctx context.Context, id PublicationID) error
+func (s *Store) Extend(ctx context.Context, id PublicationID, until time.Time) (Publication, error) // bounded by MaxTTL; never shortens
+func (s *Store) All(ctx context.Context) iter.Seq2[Publication, error] // in-process admin view, every audience, snapshot order
+func (s *Store) FS() fs.FS                                             // read-only view keyed by PublicationID (4)
+func (s *Store) Usage() Usage
+
+// ContextReader closes rc when ctx ends, so a blocked Read returns.
+// Ingest never closes the reader it is given; sources that can block must be
+// wrapped with this (httpsrc bodies already are).
+func ContextReader(ctx context.Context, rc io.ReadCloser) io.ReadCloser
+```
+
+`OperationKey`, `PublicationID`, `UploadID`, `Digest`, `MediaClass`,
+`IngestSpec`, `PublishSpec`, `Descriptor`, `Probe`, `Publication`, `Receipt`,
+`Status`, `Policy`, `Quota`, `Usage`, `Event`, and `Options` are specified
+field by field in Appendix A.2. Notable rules:
+
+* `IngestSpec.Size` is a declared size, where **0 means unknown**. Zero-byte
+  objects ingest with an unknown size, and the counted length decides.
+* `Receipt` carries the **broker-issued** `URI` and `ReadMax` (10). A
+  producer never builds its own link for a brokered object.
+* `Options.Clock` (a `func() time.Time`, nil meaning `time.Now`) lets tests
+  move time backwards and drive socket deadlines, which `synctest` cannot
+  (review R39).
+* `Options.Observer` is called synchronously and must not block. The engine
+  drops events rather than wait on it.
+
+**Errors** follow the standard-library pattern:
+
+* Sentinels: `ErrUnavailable`, `ErrExpired`, `ErrTooLarge`, `ErrQuota`,
+  `ErrBusy`, `ErrIntegrity`, `ErrConflict`, `ErrMediaType`, `ErrClosed`,
+  `ErrRunning`, `ErrUncertain`, and `ErrNotMedia` (a URL that is not a media
+  file, such as a watch page).
+* `*Error{Op string; Code Code; Err error}` implements `Unwrap`.
+* `Code` maps one-to-one to the wire catalog (8).
+* `ErrUnavailable` is uniform for absent, foreign, and unauthorized
+  references, so it is not an existence oracle.
+
+### 4. Storage
+
+**Root resolution** (`DefaultRoot`, called by the host):
+
+1. `filepath.Join(os.UserCacheDir(), namespace, "hfsc")`:
+   * macOS: `~/Library/Caches/<namespace>/hfsc`;
+   * Linux: `$XDG_CACHE_HOME/<namespace>/hfsc`, or
+     `~/.cache/<namespace>/hfsc`;
+   * Windows: `%LocalAppData%\<namespace>\hfsc`.
+2. If `os.UserCacheDir` fails: `~/.cache/<namespace>/hfsc`, as MagicTools'
+   `DefaultCacheDir` does.
+3. If the home directory is also unknown:
+   `os.TempDir()/<namespace>-<userTag>/hfsc`, where `userTag` is the first 12
+   hex characters of SHA-256 of `os/user.Current().Uid`. That is a numeric uid
+   on Unix and a SID on Windows. Durability is then `ephemeral`.
+
+If the resolved directory exists but is not writable, the next fallback is
+used, and the first one that passes a write probe wins (row S9).
+`Options.Root` overrides all of this. `namespace` matches
+`^[a-z0-9][a-z0-9-]{0,62}$`: MagicTools uses `mcp-server-magictools`, and
+DuckDuckGo `mcp-server-duckduckgo`.
+
+**Instances.** A host may run several processes of one server: MagicTools'
+primary and secondaries (defined in 14; each opens its own `Store`, and only
+the primary serves it through a broker), or one DuckDuckGo per harness. Each
+`Store` therefore owns one **instance directory**, and the namespace root
+holds many:
+
+```text
+<root>/                       namespace root, 0700
+  VERSION                     layout version "1"; New refuses a newer or unknown version
+  janitor.lock                held briefly by whichever instance reclaims dead instances
+  instances/<instance-id>/    instance-id = 32 hex, crypto/rand, new per New()
+    LOCK                      exclusive advisory lock held for the Store's life (x/sys flock / LockFileEx)
+    staging/<upload-id>.part  exclusive create (O_EXCL), 0600
+    objects/sha256/ab/<64hex>       immutable bytes; 0400 on Unix (Windows: read-only attribute cleared before removal)
+    objects/sha256/ab/<64hex>.parts part digests at the resource part size (10), written at commit
+    pubs/<publication-id>.json      publication record, atomic write
+    journal/<operation-key>.json    COMMITTING and terminal records, atomic write
+    run/broker.sock           broker endpoint on Linux and macOS when this instance is served and the path fits (7); Windows uses a named pipe, not a file
+    run/endpoint              absolute path of the temp-fallback socket directory, when 7's fallback is used; atomic write, 0600
+```
+
+* A link resolves only through the process that issued it, which is already
+  true of any MCP resource. Deduplication is per instance.
+* An instance whose `LOCK` is free is **dead**, for example after a crash.
+  Any live instance's janitor (holding `janitor.lock`) removes a dead instance
+  directory once it is older than its longest TTL plus 10 minutes, or at once
+  if it holds no unexpired publication. A locked instance is never touched,
+  and its socket is never unlinked. On Linux and macOS, a stale `run/broker.sock` is removed only
+  by the instance that holds that directory's `LOCK` (0039).
+* **A dead instance's temp-fallback socket directory** (row S14). Before it
+  removes a dead instance directory, the janitor reads that instance's
+  `run/endpoint`, if present, through the instance's `os.Root` (a regular
+  file of at most 4 KiB). It acts on the recorded path only if it is a direct
+  child of `os.TempDir()` whose name matches the fallback pattern in 7, and an
+  `Lstat` shows a directory (not a symbolic link) owned by the janitor's own
+  UID with mode `0700`. It then removes the `broker.sock` socket in it (after
+  an `Lstat` that shows a socket) and the then-empty directory, and nothing
+  else. A recorded path that fails any check, or a directory that is not
+  empty afterwards, is left in place and counted. A live instance removes its
+  own fallback directory at `broker.Server` shutdown.
+* The legacy tree `<cache>/mcp-server-magictools/artifacts` (the old
+  registry) is not HFSC's. It is removed once, by the phase P6 migration, with
+  its size reported (section 14).
+
+**Confinement.**
+
+* Every file operation goes through one `os.Root` on the instance directory.
+  The one exception is the temp-fallback socket directory of 7, which lies
+  outside it; its creation, its socket and its removal (above) follow the
+  `Lstat` owner and mode checks stated there.
+* Because `os.Root` follows symbolic links inside the root, every open of a
+  staging file, object, record, or socket first `Lstat`s the leaf and refuses
+  anything that is not a regular file (or a socket, for `run/`).
+* Peer-supplied identifiers are matched against fixed patterns (Appendix A.1)
+  before they become path elements.
+* Unix permissions are directories `0700` and files `0600`. Windows inherits
+  the user-private `%LocalAppData%` ACL, and native tests check that no other
+  principal has access.
+
+**Commit protocol** (0039's protocol, with its journal restored):
+
+1. Stop accepting writes. Check the counted size against the declared size,
+   and the rolling SHA-256 against the declared digest.
+2. Reserve the committed bytes in the class pool (5). The staging reservation
+   is held until step 6, so the peak of both is charged.
+3. `File.Sync` the staging file and close it. Write and sync
+   `journal/<op>.json` with state `committing`, the digest, the size, the
+   audience, and the candidate publication ID.
+4. Publish without replacing: `Root.Link(staging, object)`. Hard links are
+   atomic and fail on an existing target.
+   * If the target exists, the object is already present: compare its size
+     and its `.parts` digests, then report `Deduplicated`.
+   * Where hard links are unsupported, `Root.Rename`, serialized in-process
+     per digest.
+
+   Then write `.parts`, set the object read-only, and remove the staging file.
+5. Write the publication record, then the journal entry with state
+   `committed` and the receipt. Each write is temp, `Sync`, `Rename`, then a
+   directory sync on Unix.
+6. Release the staging reservation and return the `Receipt`.
+
+**Recovery** at `New` (row S7 covers each crash point):
+
+* A journal entry in state `committing` is completed if its object is present
+  and verified, and rolled back otherwise.
+* Staging files without a `committing` entry are deleted. **In-progress
+  uploads do not survive a restart**; the client sees `ErrUncertain` or
+  `ErrUnavailable` and starts a new operation (review R5).
+* The index is rebuilt from `pubs/` and `journal/`, bounded by the quotas.
+
+**Durability.** The `process` class (cache root) guarantees that a committed
+object survives a process restart. The `ephemeral` class (temp fallback) does
+not. Power-loss behaviour is not claimed until P8 qualifies it per OS.
+
+**`FS()`.** Names are publication IDs. `Open` acquires a read lease;
+`fs.File.Close` releases it. `ReadDir(".")` lists the unexpired publications
+as of a snapshot taken at the call. An expired name is `fs.ErrNotExist`.
+`fstest.TestFS` runs against a frozen store.
+
+### 5. Retention, quotas, and sweeping
+
+**TTL.**
+
+* Every publication has `ExpiresAt = commit + TTL`. The TTL is the class
+  default, clamped to [1 minute, `MaxTTL`]; the default `MaxTTL` is 24 hours.
+* Reads never renew it. `Extend` may push it out, never past
+  `commit + MaxTTL`, and is a host decision: no tool exposes it by default.
+* An expired publication is `ErrUnavailable` to every new `Open`, `Stat`, and
+  read.
+* A read lease, which lasts at most five minutes and cannot be renewed, lets
+  a read already in progress finish (0039 A3). Revoking a publication behaves
+  the same: new opens are refused, and live leases run to their end.
+* A publication **derived** from another inherits its audience, and expires
+  no later than its source.
+
+**Sweeper.**
+
+* `Run` sweeps every 60 seconds, deleting at most 256 entries per cycle.
+* Every `Create`, `Ingest`, `Publish`, and `Open` also sweeps a lazy batch of
+  at most 16 entries, so the TTL holds even if the host never calls `Run`.
+* Bytes are deleted when no unexpired publication and no live lease
+  references them.
+* Orphaned staging files are removed after their lease: the class deadline
+  plus 60 seconds.
+* Journal records are kept 24 hours.
+* Wall-clock rollback never extends an expiry. Persisted expiries are
+  absolute, and a lease whose remaining time cannot be established after a
+  restart has expired (0039 A12).
+
+**Quotas.** These are per instance and are configurable through `Quota`.
+The defaults below are owner-ruled (row P4).
+
+| Pool or limit | Default | At the limit |
+| :--- | :--- | :--- |
+| Committed bytes, total | 8 GiB (8,589,934,592) | `ErrQuota` for new admissions; live publications are never evicted early |
+| Video pool | 4 GiB of the total | Video admissions refused; other classes unaffected |
+| Audio pool | 1 GiB | Same |
+| Image pool | 2 GiB | Same |
+| Everything else | 1 GiB | Same |
+| Per audience | ≤ 50 % of each pool | One caller cannot exhaust a pool (review R20) |
+| Staging bytes | 4 GiB, reserved at admission (declared size, or the class `MaxSize` when unknown) | `ErrBusy` with `retryAfterMs` |
+| Objects, publications, journal records | 10,000 each | `ErrQuota` |
+| Free-space floor | max(1 GiB, 5 % of the volume) after the reservation | `ErrQuota` |
+| Active uploads | 3 per instance | `ErrBusy` |
+| Read leases | 4 per audience, 16 total | `ErrBusy` |
+| Derivations | 1 at a time; ≤ 256 MiB of decoded pixels | `ErrBusy` / `ErrTooLarge` |
+
+The cache directory is bounded by construction: pooled byte and count caps,
+expiry of every publication, timed and lazy sweeping, and reclamation of dead
+instances.
+
+### 6. Media classes, policies, and the frame plan
+
+`hfsc.DefaultPolicies()` returns these defaults. Consumers may tighten them,
+never loosen them beyond `Quota`. These values are owner-ruled (row P4).
+
+| Class | Allowed declared types (essence) | `MaxSize` | TTL | Deadline | `InlineMax` | Inline pixels (long edge) |
+| :--- | :--- | :--- | :--- | :--- | :--- | :--- |
+| `image` | `image/jpeg`, `image/png`, `image/gif`, `image/webp`; `image/avif` and `image/heic` stored as download-only | 50,000,000 | 1 h | 6 min | 1 MiB | 1,568 |
+| `video` | `video/mp4`, `video/webm` | 2,000,000,000 | 1 h | 30 min | 0 (always link) | — |
+| `audio` | `audio/mpeg`, `audio/wav` (aliases `audio/wave`, `audio/x-wav`), `audio/ogg`, `audio/mp4` | 200,000,000 | 1 h | 10 min | 0 | — |
+| `document` | `application/pdf` | 100,000,000 | 1 h | 6 min | 0 | — |
+| `text` | `text/plain`, `text/markdown`, `text/csv` | 100,000,000 | 1 h | 6 min | 16 KiB | — |
+| `json` | `application/json`, `application/x-ndjson` | 100,000,000 | 1 h | 6 min | 16 KiB | — |
+| `binary` | `application/octet-stream` | 100,000,000 | 1 h | 6 min | 0 | — |
+
+**Frame plan.** It is chosen at `begin` and fixed for the upload. Rows are
+evaluated **in order, and the first match wins**. "Size" means the declared
+size, or, when that is unknown, the class `MaxSize`.
+
+| # | Condition | Profile | Part size (decoded) | Window |
+| :--- | :--- | :--- | :--- | :--- |
+| 1 | `spool` negotiated **and** (class `video`, **or** size > 64 MiB) | `spool` | no frames (7) | — |
+| 2 | Declared size known and ≤ 256 KiB | `jsonrpc` | one part of exactly that size | 1 |
+| 3 | Size > 16 MiB, **or** class `video`, `audio`, or `binary` | `jsonrpc` | 1 MiB | 4 |
+| 4 | Otherwise | `jsonrpc` | 256 KiB | 2 |
+
+* A producer may request a **smaller** part size (64 KiB, 256 KiB, or 1 MiB)
+  and a smaller window in `begin`, and the broker grants the minimum.
+* Without spool, a video of unknown size matches row 3. A 50,000,000-byte
+  image matches row 3 (48 parts); a 2 MiB image matches row 4 (8 parts).
+* If spool was negotiated but the staging path is not usable, the producer
+  says so before writing any byte. The upload falls back to row 3 or 4 under
+  the same operation key (row T13).
+
+Base64 arithmetic, where `C` decoded bytes become `4·⌈C/3⌉` characters:
+
+* a 256 KiB part is 349,528 characters;
+* a 1 MiB part is 1,398,104, within the 2 MiB frame ceiling;
+* 2,000,000,000 bytes at 1 MiB is 1,908 frames and 2,666,666,668 base64
+  characters. That is why video uses spool when it can.
+
+P8 benchmarks may change these defaults, only by amendment.
+
+### 7. Transport: broker, producer client, and profiles
+
+**Endpoint.**
+
+The endpoint depends on the platform. Both implementations sit behind one
+`Listener` and `Dialer` interface in `fleet/internal/ipc`, and both are cgo-free.
+
+* **Linux and macOS: a Unix-domain socket** at `<instance>/run/broker.sock`.
+  * If the path exceeds the platform limit (103 bytes on Darwin, 108 on
+    Linux), the socket goes in a fresh `0700` directory under `os.TempDir()`,
+    after an ownership check. On macOS this is the **default**, not an
+    exception: section 4's layout is 116 bytes there for an 8-character
+    account name (grounding, "Local sockets"). On Linux it applies at account
+    names of 10 characters or more.
+  * The temp fallback is `os.MkdirTemp(os.TempDir(), "hfsc-")`, so its name is
+    unpredictable and short: under a default macOS `$TMPDIR` of 48 bytes the
+    socket path is about 76 bytes. A fallback path that still exceeds the
+    limit is a broker startup error.
+  * The bound directory is recorded in `<instance>/run/endpoint` by atomic
+    write before the broker accepts, so the janitor can reclaim it after a
+    crash (4, row S14).
+  * **Socket directory.** It is created `0700` **before** `bind`, and its
+    owner and mode are verified with `Lstat` after `bind`.
+  * **Peer UID check** (crypto review C9). On Linux (`unix.GetsockoptUcred`)
+    and Darwin (`unix.GetsockoptXucred`), the broker rejects a peer whose
+    effective UID differs from its own **before reading any byte**.
+* **Windows: a named pipe**, which restores 0039's specification.
+  * The name is `\\.\pipe\<namespace>-hfsc-<instance-id>-<generation>`, where
+    `<generation>` is 128 random bits per broker start. The name is
+    unpredictable and changes every time the broker starts.
+  * The pipe is created through `go-winio` `ListenPipe` with a DACL that
+    grants access to the current user's SID only (`D:(A;;GA;;;<sid>)`), the
+    pattern MagicTools already uses in `internal/ipc/ipc_windows.go:28-38`
+    (line 31 builds it; there is no `O:` owner component). An explicit owner
+    is not required by this record.
+  * `go-winio` creates the first instance with `FILE_CREATE`, so it fails if
+    another process already holds the name (squatting), and the broker treats
+    that as a startup error. It also sets `FILE_PIPE_REJECT_REMOTE_CLIENTS`,
+    so SMB clients are refused (crypto review C12).
+  * **Peer PID.** It comes from `windows.GetNamedPipeClientProcessId` on the
+    accepted handle.
+  * The pipe is not a file. There is nothing to clean up in the cache
+    directory, and nothing in `run/` on Windows.
+* **Peer PID, every platform.** Where available (`SO_PEERCRED` on Linux,
+  `LOCAL_PEERPID` on Darwin, `GetNamedPipeClientProcessId` on Windows), the
+  peer PID is recorded for diagnostics only. It is not an authorization input
+  for HFSC, because wrappers such as `npx`, `uv` and containers change it.
+  CSSA's use of it is decided in
+  [0046-MADR-build-cssa-into-fleet-as-the-telemetry-and-logging-engine.md](0046-MADR-build-cssa-into-fleet-as-the-telemetry-and-logging-engine.md).
+* **Local only** (C12). No `hfsc/1` listener uses TCP. Any further listener
+  type needs an amendment with its own review, and must refuse remote clients
+  (rows L5, L6).
+
+**Shared packages and per-listener settings** (owner ruling, 2026-12-13,
+row P9). The endpoint, framing and handshake code lives in
+`fleet/internal/ipc`, `fleet/internal/frame` and `fleet/internal/handshake`
+(2), built in phase PS and shared with CSSA. Nothing in them is a package
+global; each listener carries its own settings:
+
+* **Frame ceilings** are settings of the `fleet/internal/frame` codec, per
+  listener. HFSC's are 4 KiB before authentication and 2 MiB after.
+* **Pre-auth admission** (slots, any queue, eviction) is a setting of the
+  `fleet/internal/ipc` listener. HFSC's is 8 slots, the oldest pending
+  connection evicted at the cap, and no queue. The first-frame and handshake
+  timers (2 s and 10 s for HFSC) are `fleet/internal/handshake` settings,
+  started when a connection takes a slot.
+* **CSSA uses its own values**, stated in section 9 of
+  [0046-MADR-build-cssa-into-fleet-as-the-telemetry-and-logging-engine.md](0046-MADR-build-cssa-into-fleet-as-the-telemetry-and-logging-engine.md).
+  Configuring a CSSA listener in the same process changes nothing on an HFSC
+  listener (row P9).
+* **The handshake package is parameterised beyond the protocol label.** It
+  implements A.6. HFSC's labels and transcript members are fixed by A.6 and
+  vectors V1 and V2. Another protocol supplies its own labels, transcript
+  extension, `usable` predicate, session policy, and notification rule; CSSA's
+  A.9 delta in 0046 changes the transcript, `usable` and the session rules.
+  A.6 stays the normative definition here, unchanged by any other protocol's
+  parameters.
+
+**The endpoint reaches a producer at spawn, never in `_meta`.** The host that
+spawns a child passes the endpoint in the child's environment as
+`MCP_HFSC_ENDPOINT`, which is not a secret. The child's `main` reads it and
+passes it to `hfscmcp.Options.BrokerEndpoint`; the library itself never reads
+the environment. A child started without an endpoint ignores every
+`hfscGrant` it receives. That closes the "a caller supplies a grant and steers
+the server to its own socket" path (review R13).
+
+**Lifecycle**, in the `http.Server` idiom:
+
+* `broker.New(store, broker.Options) *Server`;
+* `(*Server).Serve(ln net.Listener) error`;
+* `(*Server).ListenAndServe(ctx) error`;
+* `(*Server).Shutdown(ctx) error` and `Close() error`, with `ErrServerClosed`.
+
+The producer dials with `remote.Dial(ctx, endpoint, grant)`, which returns a
+`*remote.Client` that implements `hfsc.Ingester`, `hfsc.Opener`, and
+`io.Closer`.
+
+**One ordered connection per session, one grant per session** (crypto review
+C5).
+
+* A session is one socket connection, authenticated once, carrying exactly
+  **one grant**: the one named in `hello`.
+* `hfsc.attach` is reserved and returns `-32601`, and `BeginParams` carries no
+  `grantId`.
+* Every method acts only under the session's grant. A producer with
+  concurrent calls opens one connection per call; the cost is one local
+  socket connect.
+* The client has a single writer. Control frames are sent ahead of queued
+  data frames, but only between whole frames.
+* The broker reads frames in order, and gives each upload one append worker.
+
+This replaces 0039's separate control and data lanes, lane tickets, and
+cross-lane commit barrier (0039 A2, A4, A5). Wire order makes "commit after
+the last write" true by construction. The worst control delay is one 2 MiB
+frame on a local socket.
+
+**Reconnection and failure mapping** (crypto review C6).
+
+* A grant may authenticate at most **4 sessions** over its life, within
+  `expiresAt`.
+* The count moves only after a **verified** client proof. If the grant
+  already holds a live session, the **newest authenticated session wins**: the
+  older one is closed and its epoch fenced, so half-open connections cannot
+  lock a grant out.
+* On reconnect the client calls `status` with the operation key. That is
+  scoped to (`grantId`, `operationKey`), and returns a new epoch.
+* The broker answers `hello` identically for every grant state: unknown,
+  expired, revoked, exhausted, or currently attached (A.6).
+* A client that cannot verify `serverProof` closes without sending `auth`.
+  It reports `ErrUncertain` if a `commit` for the operation was sent on an
+  earlier session, and `ErrUnavailable` otherwise. The tool returns an
+  `isError` result and never re-runs the producing call (row T9).
+* The broker is the stdio parent of its children, so a broker **process**
+  restart normally ends the child too. The live cases are a `Store` or
+  `broker.Server` restart inside one process, and a grant revoked at the end
+  of its call (9).
+
+**`jsonrpc` profile framing.**
+
+* Each frame is a 4-byte unsigned big-endian length followed by exactly that
+  many bytes of UTF-8 JSON, holding one JSON-RPC 2.0 request or response. The
+  codec is `fleet/internal/frame`, with HFSC's ceilings below as its listener
+  settings.
+* Before authentication the frame ceiling is **4 KiB**; the largest valid
+  `HelloParams` is under 1 KiB at the A.1 bounds. After authentication it is
+  2 MiB, checked against an aggregate memory reservation **before** the body
+  is allocated.
+* Before authentication the only valid sequence is one `hello` request, then
+  one `auth` request. Any other method, a notification, a batch, a second
+  `hello`, or a frame over the pre-auth ceiling closes the connection. After
+  authentication, a further `hello` or `auth` also closes it.
+* Reads are exact. A malformed or truncated frame closes the connection.
+* `hfsc/1` is a JSON-RPC 2.0 **subset**: batches are rejected with `-32600`,
+  and notifications (requests with no `id`) close the connection (W5, W6).
+* Pre-authentication connections are capped at 8 per broker. At the cap the
+  broker closes the **oldest** pending connection rather than refusing the new
+  one, so a stuck client cannot lock the endpoint. The first frame must arrive
+  within 2 seconds of accept, and the whole handshake within 10 seconds
+  (crypto review C10).
+
+**The `spool` profile**, for large media:
+
+1. `hfsc.begin` with `profile: "spool"` returns the absolute path of a staging
+   file. The broker has already created it with `O_CREATE|O_EXCL|O_RDWR`, mode
+   `0600`, and **keeps that descriptor open**.
+2. The producer opens it write-only without create, writes sequentially,
+   closes it, and calls `hfsc.commit` with the size and digest.
+3. The broker **copies while hashing from its own descriptor** into the object
+   store, never re-opening the path (crypto review C7). It computes the
+   `.parts` digests as it goes. A producer that replaced the path with
+   something else wrote to a different inode, so the commit fails its size or
+   digest check (row T18).
+
+The copy protects committed bytes from a producer that writes late by
+accident, not from a hostile one (1).
+
+* Staging and object coexist during the copy, so twice the size is reserved
+  (row T14).
+* On Windows, Go opens files without `FILE_SHARE_DELETE`, so the broker
+  deletes the staging file only after the producer has closed it, which
+  `commit` implies.
+* Spool is negotiated only when both ends run as the same user and can see
+  the same filesystem. A producer in a container or sandbox uses `jsonrpc`
+  (row T13).
+
+**Deadlines.**
+
+* Whole transfer: the class deadline, capped by the caller's context.
+* Handshake: 10 seconds. No progress: 30 seconds. One frame write: 10 seconds.
+* Sender and receiver share the deadline, so there is no detached
+  continuation (0035 H11, carried).
+* A host that cancels the tool call cancels the upload, which is aborted.
+  No link is ever made for a partial upload (row M13).
+* While a transfer runs, `hfscmcp.Deliver` sends MCP progress notifications
+  when the request carries a `progressToken` (row M12).
+
+**Reserved slots.** These are named so that a later profile needs no breaking
+change. `hello` carries an `encodings` offer, which is `["identity"]` in
+`hfsc/1`. Transfer compression and the binary side-frame profile `bin`
+(0039 A8) are reserved and not implemented.
+
+### 8. Wire protocol (`hfsc/1`)
+
+**Envelope.** JSON-RPC 2.0. Request `id`s are non-empty strings of at most 64
+bytes. Every method is a request. Responses carry exactly one of `result` or
+`error`.
+
+**Parsing.**
+
+* `encoding/json/v2` with its defaults, which reject duplicate member names
+  and invalid UTF-8, plus `RejectUnknownMembers`.
+* A token pre-scan with `jsontext.Decoder.StackDepth()` enforces a nesting
+  limit of 32, because json/v2 has no depth option.
+* Part data is decoded with `base64.StdEncoding.Strict()`, **and** the
+  encoded length must equal `EncodedLen(decodedLength)`. That rejects the CR
+  and LF characters `Strict` still ignores (W2).
+
+**Numbers.** Sizes and offsets are JSON integers bounded by the schema to
+`0…9007199254740991` (I-JSON, RFC 7493), the same representation as MCP
+`ResourceLink.size` and OCI descriptor `size`. This replaces 0039's
+decimal-string proposal; see the amendment table.
+
+**Field names.**
+
+* lowerCamelCase in every HFSC protocol object and in `_meta`, matching MCP
+  and OCI. Initialisms are lower after the first letter: `partSha256`,
+  `uploadId`, `uri`.
+* MCP *tool arguments* stay snake_case, matching the existing fleet tool
+  convention.
+
+**Versioning.** The profile is `hfsc/1`, and a breaking change is `hfsc/2`.
+Optional features are offered in `hello` and confirmed by the broker. There is
+no downgrade to any legacy carrier.
+
+**Methods.** Every method is private to the broker socket. None appears in
+`tools/list`, and none is reachable through `call_proxy`. The DTOs are in
+Appendix A.3.
+
+| Method | Purpose | Invariant |
+| :--- | :--- | :--- |
+| `hfsc.hello` | Offer protocols, profiles, and encodings; name a grant; send the client nonce | Before authentication. The reply is computed identically for every grant state, with a per-broker dummy key when the grant is unusable (A.6) |
+| `hfsc.auth` | Send the client proof | Mutual proof (A.6). On failure, close with no response |
+| `hfsc.attach` | Reserved | `-32601` in `hfsc/1`: one grant per session (7) |
+| `hfsc.begin` | Allocate an upload under the session's grant | An identical retry returns the same allocation; changed parameters are `operation_conflict` |
+| `hfsc.write` | Append a part | Acknowledged after validation and a full write. A replay of the same bytes is a no-op; changed bytes are `integrity_failure` |
+| `hfsc.status` | Get the state for an operation key | Scoped to (`grantId`, `operationKey`); returns a new epoch on a new session |
+| `hfsc.commit` | Seal and publish | A retry returns the retained receipt; a different declaration is a conflict |
+| `hfsc.abort` | Abandon an upload | Never deletes a committed object |
+| `hfsc.stat` | Get a publication's descriptor | Only publications created under this session's grant, until P7 read grants (9) |
+| `hfsc.read` | Read part bytes | Same scope as `stat`; takes or uses a lease; `length` ≤ the session part size |
+| `hfsc.release` | Release a lease | Idempotent |
+| `hfsc.route` | Route a publication to a sink | Reserved for P7; broker-defined aliases only |
+
+**State machine.** It is 0039's, carried: `new → receiving → verifying →
+committing → committed`, with `aborted` and `expired` as terminal states.
+Transport loss after `commit` was sent is `ErrUncertain`, resolved by
+`Status`.
+
+**Idempotency.** The five scopes are 0039's, carried: begin, part, commit,
+content deduplication (per instance), and publication. The part ledger holds
+one receipt per accepted offset for the upload's life, at most
+`⌈MaxSize / PartSize⌉` entries.
+
+**Error catalog.** Standard JSON-RPC codes cover malformed traffic. HFSC uses
+**positive** application codes, which cannot collide with MCP's negative
+allocations:
+
+| Code | Name | Sentinel | Client action |
+| :--- | :--- | :--- | :--- |
+| 2001 | `busy` | `ErrBusy` | Bounded jittered retry; honour `retryAfterMs` (≤ 30,000) |
+| 2002 | `quota_exceeded` | `ErrQuota` | No blind retry |
+| 2003 | `unavailable` | `ErrUnavailable` | Uniform for absent, foreign, unauthorized, and expired references |
+| 2004 | `offset_conflict` | `ErrConflict` | Stop; call `status`; continue from the authoritative offset |
+| 2005 | `integrity_failure` | `ErrIntegrity` | Abort; never retry changed bytes under the same upload |
+| 2006 | `operation_conflict` | `ErrConflict` | Caller error |
+| 2007 | `stale_epoch` | `ErrConflict` | Stop the old writer and reconcile |
+| 2008 | `state_conflict` | `ErrConflict` | Query `status`; a race is not proof of failure |
+| 2009 | `expired` | `ErrExpired` | Start a new operation |
+| 2010 | `too_large` | `ErrTooLarge` | The class or grant ceiling was exceeded |
+| 2011 | `media_type` | `ErrMediaType` | The declared type, the sniffed type, and the allowlist disagree |
+| 2012 | `not_media` | `ErrNotMedia` | The source is not a media file (for example an HTML watch page) |
+
+Error `data` is `{reason, retryAfterMs?, limit?}`. It never contains body
+bytes, paths, tokens, grants, or the raw input.
+
+**Schemas.** Appendix A is the normative definition.
+
+* A generator produces JSON Schema 2020-12 documents from the `wire` Go DTOs,
+  with `$id` `https://github.com/maccavelli/mcp-server-magictools/fleet/hfsc/schema/1/<Type>.json`.
+  They are committed under `fleet/hfsc/wire/schema/` and embedded with
+  `//go:embed`.
+* A golden test fails if either the generated schemas or the DTOs drift from
+  Appendix A.
+* Shared valid and invalid fixtures live in `hfsctest/testdata/`.
+* Runtime checks enforce what a schema cannot: offsets, digests, epochs,
+  reservations, and phase.
+
+### 9. Authorization: per-call grants
+
+**Minting.**
+
+* For each tools/call that the broker proxies to an opted-in server, for a
+  tool the registry declares as producing (activation below), the broker
+  **records** a grant in an in-memory table. Its fields are listed in
+  Appendix A.3.
+* The broker sends the child only `{grantId, secret, expiresAt}`, in params
+  `_meta` under `io.github.maccavelli/hfscGrant`, via `CallToolWithParams`
+  and `RequestMetaObject.Additional`.
+* Grants are minted only for **stdio children this broker process spawned**,
+  never for any network transport (crypto review C11).
+* **No inbound `_meta` passes through.** The broker builds outbound
+  `Meta.Additional` from an allowlist, never by copying inbound `_meta`, and
+  writes the grant key last. Any fleet component that forwards MCP requests
+  (a nested gateway, for example) strips `io.github.maccavelli/hfscGrant`, so
+  a caller cannot inject one (rows A10, A21).
+* The grant is never a business argument. It is redacted from every log and
+  frame tap before formatting (13).
+* In the child, `hfscmcp` extracts the grant into a context value of an
+  unexported type, and **removes the key** from the parameters the tool
+  handler receives. P0 confirms that go-mcp-lib allows the removal, or raises
+  a runtime request (row A20).
+* The grant fields other than the three sent to the child (audience, limits,
+  tool, child generation, expiry) live only in the broker's table, and only
+  the broker enforces them. Nothing the child sends can change them
+  (review R13).
+* **Lifetime** (crypto review C3). A grant lives exactly as long as its
+  `tools/call`:
+  * `expiresAt` = mint time + min(the call's timeout, the longest class
+    deadline among the tool's declared classes).
+  * The broker **revokes** the grant when the call completes for any reason:
+    a result (including an input-required result), a JSON-RPC error,
+    cancellation, timeout, or the child exiting.
+  * Revocation deletes the table entry, closes every session the grant
+    authenticated, aborts its uncommitted uploads, and clears the key bytes
+    (best effort; see A.6).
+  * Committed publications are unaffected. A re-sent `tools/call` gets a new
+    grant.
+  * Expiry uses the injected clock, with monotonic comparison in production
+    (rows A13, A14).
+
+**Handshake.** It is specified to the byte in Appendix A.6, the normative
+definition, with test vector V1, and implemented by
+`fleet/internal/handshake` with HFSC's parameters (7). In outline:
+
+```text
+client → hello{protocols, profiles, encodings, grantId, clientNonce(256-bit)}
+server → {protocol, profiles, encodings, serverNonce(256-bit),
+          serverProof = HMAC-SHA-256(K, LP("hfsc/1 server proof") ‖ T)}
+client verifies serverProof, then → auth{clientProof = HMAC-SHA-256(K, LP("hfsc/1 client proof") ‖ T)}
+server verifies clientProof, then → {sessionId, limits}
+```
+
+* **Transcript.** `T` covers exactly the fields of `hello` and of its result,
+  except `serverProof`. That includes the **offered** lists and the
+  **selected** ones, so a stripped offer is detected.
+* **Limits are not in `T`** (crypto review C1). The client cannot know them
+  when it computes its proof. Putting them in the hello result would let an
+  invented reply for an unknown grant be told apart from a real one. Limits
+  are broker-side state, returned in `AuthResult` for information only, and
+  enforced by the broker from its own table.
+* **Key.** `K` is the 32 bytes decoded from the secret with
+  `base64.RawURLEncoding.Strict()`. Anything other than exactly 43 characters
+  decoding to exactly 32 bytes is treated as no grant.
+* **Unknown grants.** A grant that is unknown or unusable goes through **the
+  same code**, keyed with a per-broker dummy key of 32 random bytes that is
+  drawn at start and never disclosed. Profile and encoding selection depend
+  only on the offer and the broker configuration, never on the grant. A
+  failed `auth` produces identical bytes and close behaviour in every case
+  (crypto review C15).
+* **Comparison.** Proofs travel as 64 lowercase hex characters. They are
+  decoded to 32 bytes and compared only with `hmac.Equal`, never as strings
+  or with `bytes.Equal`.
+* **Randomness.** Nonces, grant IDs, secrets, session IDs, and the dummy key
+  come from `crypto/rand.Read` into fixed-size arrays. In go1.27.5 that call
+  never returns an error, and the runtime aborts instead, so there is no
+  fallback source; 0039's "entropy failure" case is retired. Tests that need
+  fixed values inject them through an unexported seam, or use
+  `testing/cryptotest.SetGlobalRandom` in non-parallel tests (crypto review
+  C14).
+* **Why a bespoke exchange.** This is a three-pass MAC challenge-response with
+  server-first proof. The established constructions were compared and none
+  fits better here (crypto review §4):
+  * `crypto/tls` has no external-PSK API;
+  * Noise would need a dependency the record does not name;
+  * SCRAM is built for passwords, and has the client prove first;
+  * a macaroon is a bearer token, so presenting one over the socket would
+    disclose it.
+
+**Why grants replace 0039's per-process enrollment.** There is no long-lived
+child secret, and no bootstrap pipe, which `exec.Cmd.ExtraFiles` cannot
+provide on Windows. Authority is least-privilege for each call, and the stdio
+pipe is already the private channel between parent and child. 0039 A1 already
+put its invocation grant on this `_meta` seam.
+
+**Read authorization.**
+
+* MCP reads are authorized **per request** (MCP 2026-07-28). A read succeeds
+  when the request's principal matches the publication's audience: an
+  authenticated HTTP principal, or the host's configured local stdio trust
+  scope.
+* Broker-socket `stat` and `read` serve only publications created under the
+  session's own grant.
+* Reading another server's publication from a sub-server needs a
+  broker-minted read grant (P7).
+* Knowing an ID or a digest grants nothing.
+
+**Activation.**
+
+* The broker mints grants only for a server whose registry entry opts in with
+  `ORCHESTRATOR_ENABLED: "1"`, and only for tools that entry lists:
+  `hfsc: {produces: {<tool>: [classes]}}` in `servers.yaml`.
+* That registry entry is the **v1 declaration mechanism**. It replaces tool
+  `_meta` and server capabilities, which go-mcp-lib does not expose
+  (row M10).
+* `MCP_ORCHESTRATOR_OWNED` alone activates nothing.
+* The opt-in parser is new MagicTools code in P6 (0036 F4).
+
+**Standalone and degraded modes** (row M14):
+
+* With no grant and no endpoint, `hfscmcp.IngesterFor(ctx)` returns the
+  server's own `*hfsc.Store`, or `ErrUnavailable` if the server configured
+  none.
+* A server running under an orchestrator (`orchestrator.Owned()`) that
+  receives **no** grant never emits a link to its own store, because the
+  client could not reach it through the proxy. It uses the inline path within
+  `InlineMax`, or returns a typed `isError` result.
+* A failed orchestrated authorization never falls back to inline bytes.
+
+**Review.** An independent cryptographic review was run on 2026-12-11 (row A9).
+Its verdict was "accept with required changes", and its findings C1–C15 are
+folded into sections 1, 7, 8, 9, 13 and Appendix A (More Information).
+
+### 10. MCP surface (package `hfscmcp`, go-mcp-lib)
+
+**URIs.** The server owns its scheme (FA42). The defaults continue the existing
+`mcp://magictools/raw/{id}` convention:
+
+* object: `mcp://{authority}/hfsc/{publication}`;
+* manifest: `mcp://{authority}/hfsc/{publication}/manifest`;
+* one part: `mcp://{authority}/hfsc/{publication}/parts/{index}`.
+
+`{publication}` is the opaque `PublicationID`, not the digest (owner ruling,
+row P6).
+
+* `authority` is `hfscmcp.Options.Authority` **of the process that will serve
+  the read**. For a brokered object, that is the broker, and the URI comes
+  back in `Receipt.URI`.
+* `hfscmcp.Link(receipt)` always uses the receipt's URI and `ReadMax`, so it
+  never builds a URI from local settings for a remote receipt (review R3).
+
+**The link.** `hfscmcp.Link` returns a go-mcp-lib `ResourceLink`, used with
+`mcp.ResourceLinkResult` (FA40). Its `_meta` schema is Appendix A.4. The URI,
+digest, and times below are placeholders:
+
+```json
+{
+  "type": "resource_link",
+  "uri": "mcp://magictools/hfsc/00000000000000000000000000000000",
+  "name": "image.png",
+  "title": "Image",
+  "mimeType": "image/png",
+  "size": 138217,
+  "description": "Image, 138,217 bytes, available until 2026-12-11T19:00:00Z. Read it, or call hfsc_export to view it.",
+  "annotations": {"audience": ["user", "assistant"], "priority": 0.5, "lastModified": "2026-12-11T18:00:00Z"},
+  "_meta": {
+    "io.github.maccavelli/hfsc": {
+      "digest": "sha256:0000000000000000000000000000000000000000000000000000000000000000",
+      "class": "image",
+      "expiresAt": "2026-12-11T19:00:00Z",
+      "readMax": 3096576,
+      "partSize": 2097152,
+      "manifest": "mcp://magictools/hfsc/00000000000000000000000000000000/manifest",
+      "exports": ["image"]
+    }
+  }
+}
+```
+
+* `name` is the sanitized display name (Appendix A.1). `title` is fixed per
+  class. `description` is generated: no origin text other than the sanitized
+  name, and no `file://` or path.
+
+**Budgets.** These are computed by the serving process from its go-mcp-lib
+`FrameBytes`; the defaults shown are for 4 MiB:
+
+* `envelope` = 65,536 bytes, reserved for JSON-RPC and result overhead.
+* `readMax` = `⌊(FrameBytes − envelope) · 3/4⌋` = 3,096,576 decoded bytes,
+  for base64 blobs.
+* `partSize` = the largest power of two ≤ `readMax` = 2,097,152 (2,796,204
+  base64 characters).
+* A **text** read is served as `TextResourceContents` only if the object is
+  valid UTF-8 **and** its JSON-escaped length is ≤ `FrameBytes − envelope`.
+  The escaped length is computed by a scan, because control characters escape
+  to 6 bytes and quotes to 2. Otherwise the read is a blob, or follows the
+  over-budget rule (review R9).
+* Each tool result is checked by its **encoded** size, ≤
+  `FrameBytes − envelope`, never against `readMax` (review R33).
+
+This amends 0035 H8 (10 MiB) and 0039's 5 MiB / 8 MiB export budget, neither
+of which fits the default frame (FA21).
+
+**Resources**, registered with `mcp.AddResourceTemplate` (FA41). go-mcp-lib
+fixes `cacheScope: "private"` and `ttlMs: 0` (row M15).
+
+| Read of | Returns |
+| :--- | :--- |
+| Object, within budget | One `BlobResourceContents` with the exact bytes and the true `mimeType`; or `TextResourceContents` under the text rule above |
+| Object, over budget | **Not an error:** `contents` holds one `TextResourceContents` whose `uri` is the **manifest** URI, with the manifest media type. The object URI is never given a different `mimeType`, and nothing is truncated (review R1 option) |
+| `…/manifest` | `TextResourceContents`, `application/vnd.maccavelli.hfsc.manifest+json` (Appendix A.4). It never lists parts one by one |
+| `…/parts/{index}` | One `BlobResourceContents`, `application/octet-stream`, with `_meta` `{index, offset, length, sha256}`, verified against `.parts` before it is sent |
+| Unknown, expired, foreign, or out-of-range part | JSON-RPC `-32602` with `data: {"uri": <requested uri>}`, identical in every case (MCP 2026-07-28) |
+
+**Tools.** Registered with `hfscmcp.RegisterTools(server, opener, opts)`, in
+the `fleet/diagnostics.RegisterTool` pattern.
+
+* They are registered **only by the process that serves the store's reads**:
+  the broker, or a standalone server. A child under a broker does not register
+  them (row M16).
+* Each tool has a typed input and a declared output schema (0033;
+  Appendix A.5).
+* Failures are `isError` results built with `mcp.ErrorResult`. A JSON-RPC
+  error is used only for a malformed `CallToolRequest` (MCP 2026-07-28
+  `InvalidParamsError`).
+
+| Tool | Input (snake_case) | Result |
+| :--- | :--- | :--- |
+| `hfsc_describe` | `uri` | Structured descriptor and budgets; never bytes |
+| `hfsc_read` | `uri`, `offset` (default 0), `length` (default 16,384; max 20,000) | `text` and `json` objects only. The content is **the raw text slice itself**, cut at UTF-8 boundaries, and shortened until its JSON-escaped form is ≤ 20,000 bytes. `structuredContent` carries only `{offset, length, next_offset, size, eof}`, so the slice is never duplicated into a structured block. The whole encoded result stays under MagicTools' 24,000-byte text cap (review R10) |
+| `hfsc_find` | `uri`, `pattern` (RE2, ≤ 256 bytes), `max_matches` (default 20; max 100), `context_bytes` (default 120; max 400) | Match offsets and bounded snippets over `text` and `json`, in structured form; RE2 runs in linear time |
+| `hfsc_export` | `uri`, `mode` (`image` or `audio`), `view` (`original`, `fit-512`, `fit-1024`, `fit-1568`; images only) | `ImageContent` or `AudioContent` plus a small descriptor within budget. Above the budget, `isError` names the available views. A `view` makes a derived object (11). Video gives an `isError` "no MCP video content type; use the link, or a keyframe view if a video deriver is registered" |
+
+**Delivery.**
+`hfscmcp.Deliver(ctx, req, src io.Reader, spec hfsc.IngestSpec, d DeliveryPolicy) (*protocol.CallToolResult, error)`
+is the one call a tool makes:
+
+* It picks the `Ingester`: the broker from the call's grant, or the local
+  store (9).
+* It streams `src`, sends progress notifications when `req` carries a
+  `progressToken`, and returns a link or inline content.
+* `DeliveryPolicy.Mode` is one of:
+  * `Auto`: inline the original only if it is ≤ the class `InlineMax`
+    **and**, for images, its long edge is ≤ the class inline pixel limit;
+    otherwise link;
+  * `Link`;
+  * `Inline`: errors if over budget.
+* `DeliveryPolicy.Preview` (images only, off by default) adds an inline
+  `fit-512` view next to the link.
+* Video and audio always link. Orchestrated `fetch_image` and `fetch_video`
+  use `Link` (amends 0035 H18).
+
+**Declaration.** A server's HFSC support is declared in the **host registry**
+for v1 (9). When go-mcp-lib exposes MCP 2026-07-28 server `extensions`, the
+server will also advertise `extensions["io.github.maccavelli/hfsc"] =
+{"protocols": ["hfsc/1"], "profiles": [...]}`, as an addition (row M10).
+
+### 11. Media handling and derivations (package `media`)
+
+**Validation** (`media.Validator`, rows X1–X2): the declared essence (any
+parameters such as `; charset=` stripped) must be on the class allowlist. Then
+the sniff must be compatible with it under this table:
+
+| Declared essence | Accepted evidence |
+| :--- | :--- |
+| `image/jpeg`, `image/png`, `image/gif`, `image/webp` | `DetectContentType` returns the same essence |
+| `image/avif`, `image/heic` | ISO-BMFF `ftyp` brand check (`avif`, `avis`, `heic`, `heix`, `mif1`); stored download-only, no exports |
+| `video/mp4`, `audio/mp4` | `DetectContentType` returns `video/mp4`, or an ISO-BMFF `ftyp` brand in the compatible-brand list |
+| `video/webm` | `video/webm` from the sniffer, or an EBML header with DocType `webm` |
+| `audio/mpeg` | `audio/mpeg` (ID3 prefix), **or** a valid MPEG audio frame-sync header (11 set bits, valid version, layer, and bitrate) in the first 4 KiB |
+| `audio/wav` and aliases | `audio/wave` |
+| `audio/ogg` | `application/ogg` |
+| `application/pdf` | `application/pdf` |
+| `text/plain`, `text/markdown`, `text/csv` | `text/plain` from the sniffer, plus valid UTF-8 across the whole object at commit |
+| `application/json`, `application/x-ndjson` | A bounded `jsontext` token scan of the whole object at commit (depth ≤ 64), plus valid UTF-8. The sniff is not consulted |
+| `application/octet-stream` | Any; never exportable to a model |
+| Any declared type, sniffed as `text/html` | `ErrNotMedia` (a page was fetched, not a file) |
+
+**Probes** fill `Descriptor`, using only the standard library and `x/image`:
+
+* images: `image.DecodeConfig` gives width and height;
+* ISO-BMFF and EBML: duration, width, height, and codec four-character codes,
+  bounded to a 1 MiB head read;
+* PDF: the page count from the trailer, bounded;
+* text: charset UTF-8.
+
+A probe failure is never fatal for storage. It leaves the field absent.
+
+**Images.**
+
+* Above 40 megapixels or 16,384 pixels on a side, the image is rejected
+  before any decode.
+* The original bytes are never recompressed or stripped (0035 H13, carried).
+* There is no transfer compression in `hfsc/1`.
+
+**Derivations** go through `hfsc.Deriver`:
+
+* The built-in **image deriver** uses stdlib decoders, `x/image/webp` (still
+  images; an animated WebP view is unsupported, `isError`), and `x/image/draw`
+  with Catmull-Rom scaling.
+* JPEG EXIF Orientation (tag 0x0112) is read with a small bounded parser and
+  applied, so views are upright.
+* Output is JPEG at quality 85, or PNG when there is alpha. A GIF gives its
+  first frame.
+* A derivation is refused if width × height × 8 bytes exceeds 256 MiB.
+* Results are cached by (digest, preset), charged to the source's class pool,
+  and published with `DerivedFrom` set (0039 A6).
+
+**Video, extensible** (owner ruling, row P7):
+
+* The engine stores, probes, links, and part-serves video.
+* MCP has no video content type, so a model consumes video only through a
+  **registered video deriver**. Its contract is: presets `keyframes-4`,
+  `keyframes-9`, and `contact-sheet`; the output is images; and it is an
+  opt-in external process under
+  [0010-MADR-make-tests-unable-to-signal-real-processes.md](0010-MADR-make-tests-unable-to-signal-real-processes.md).
+* `media` ships the interface and a contract test, not an implementation.
+* Without a deriver, a video is stored and linked for the host or the user,
+  and the model sees its descriptor (duration, dimensions, codec).
+
+### 12. Safe HTTP source (package `httpsrc`)
+
+`httpsrc.New(httpsrc.Options) *Fetcher`, then
+`(*Fetcher).Open(ctx, rawURL string, accept hfsc.MediaClass) (*Response, error)`.
+The `Response` body is already wrapped in `hfsc.ContextReader`.
+
+| Concern | Mechanism |
+| :--- | :--- |
+| SSRF and DNS rebinding | `net.Dialer.ControlContext` checks the **actual** dialed IP: `addr.Unmap()`, then `IsGlobalUnicast() && !IsPrivate()`, then not in a table generated from the IANA IPv4 and IPv6 special-purpose registries. That table includes 0.0.0.0/8, 100.64.0.0/10, 192.0.0.0/24, 198.18.0.0/15, 240.0.0.0/4, the documentation ranges, `::/96`, `64:ff9b::/96`, `64:ff9b:1::/48`, `100::/64`, `2001::/32` (Teredo), `2002::/16` (6to4), `fec0::/10`, and the embedded-IPv4 forms. Each prefix has a test |
+| Schemes and ports | `http`/`https` only, no userinfo, ports 80 and 443 unless configured; URL ≤ 4 KiB; headers ≤ 64 KiB |
+| Redirects | `CheckRedirect`: at most 5, each revalidated, no `https`→`http` downgrade |
+| Proxies and credentials | `Transport.Proxy = nil`; no cookie jar |
+| Timeouts | From the class deadline: dial 10 s, TLS 10 s, headers 30 s, no-progress 30 s. No shorter `http.Client.Timeout` (0039 F9) |
+| Not media | A `text/html` response or sniff gives `ErrNotMedia`, so a DuckDuckGo watch page fails cleanly (review R15) |
+| Size | A `Content-Length` above `MaxSize` is rejected before `begin`. Bytes are counted regardless, and byte `MaxSize+1` aborts |
+| Encoding | `Accept-Encoding: identity`; an unexpected `Content-Encoding` is rejected |
+| Integrity | The request sends `Want-Repr-Digest: sha-256=10`. A `Repr-Digest` (RFC 9530) is verified against the whole object at EOF. `Content-Digest` is checked per response only, and never treated as a whole-object proof on a resumed response |
+| Resume | One resume after a mid-body failure, only with a **strong** `ETag`, via `Range` plus `If-Range`. A `206` must have a `Content-Range` whose start equals the offset and whose complete length is unchanged. A `200` reply discards the prefix and restarts once, within the deadline. Otherwise abort, with no append onto an old prefix (0039) |
+
+**Single-flight at ingest.** `hfsc.Store` collapses concurrent identical
+ingests, keyed by (source key, policy), with `x/sync/singleflight`:
+
+* One transfer runs, under a context detached from any single waiter and
+  bounded by the longest waiter deadline.
+* Every waiter gets the shared digest and its **own** `Publish`.
+* One waiter's cancellation releases only that waiter. A failing leader gives
+  every waiter the typed error, with no retry storm (0039 A9, row N5).
+
+### 13. Observability and privacy
+
+* **Events.** `Options.Observer` receives `Event` values
+  (`Event.Kind` enum in Appendix A.2), plus `slog` debug records for state
+  transitions. A CSSA adapter (0038) consumes `Observer` later.
+* **Counters** cover logical, fetched, transferred, and physically written
+  bytes; deduplication and single-flight hits; refusals; expiries; the sweeper
+  backlog; dead-instance reclaims; uncertain outcomes; and export bytes.
+* **No identifiers in telemetry.** No digest, URI, name, path, grant, or byte
+  ever appears in a metric label, log value, error string, or CSSA record.
+  Broker sockets never pass through MagicTools' raw frame logging.
+* **Grant redaction on the stdio path** (crypto review C4). The grant crosses
+  the **stdio** pipe inside `tools/call`, not the broker socket. Today
+  `internal/client/transport.go:190` logs every outgoing raw frame at trace
+  level. `internal/logging/logging.go:111-118` fans the default logger out to
+  `GlobalLogBuffer`, which feeds the model-callable `get_internal_logs`, and
+  to the MCP log bridge. Therefore:
+  * The grant is inserted at the last step before the outbound request is
+    encoded, and held in no structure that outlives the send.
+  * Every frame tap **redacts before formatting**. The value of
+    `_meta["io.github.maccavelli/hfscGrant"]` becomes `"[REDACTED]"`, in both
+    directions and at every level, including error-level decode remnants. A
+    frame that cannot be parsed for redaction is not logged; only its length
+    and method are.
+  * Before forwarding a child result upstream, the broker removes any
+    `io.github.maccavelli/hfscGrant` member from its `_meta`, and refuses with
+    an `isError` any result whose encoded bytes contain the call's secret
+    string (one `bytes.Contains`).
+  * The secret is held in an unexported type whose `String`, `GoString`,
+    `Format`, `LogValue` and JSON marshalling all produce `[REDACTED]`. Only
+    the broker's send path encodes the real value.
+* **Canaries.** Unique byte and grant canaries are asserted absent from
+  logs, events, errors, proxy history, caches, and CSSA.
+
+### 14. MagicTools as broker; legacy retirement
+
+* **Primary and secondary** (owner ruling, 2026-12-13, row P10). The
+  **primary** is the MagicTools instance whose primary-endpoint bind
+  (`internal/ipc` `ListenPrimary`: the Unix socket, or the named pipe that
+  `go-winio` creates with `FILE_CREATE`) succeeds. The role is decided
+  **before the first child spawn** and does not change for the life of the
+  process. Every other instance is a **secondary**: one whose bind fails for
+  any reason, a second instance that finds the endpoint taken, and any
+  stdio-mode instance, which never binds it. There is **no promotion**: when
+  the primary exits, a running secondary stays a secondary, and so do the
+  children it spawns afterwards (row A23).
+* **Boot order** (row L7). At HEAD, service mode spawns its children before
+  it binds the primary endpoint, and a bind failure is only logged
+  (grounding, "Primary role and spawning"). Phase P6 moves `ipc.ListenPrimary`
+  ahead of `startBackgroundWorkers` and `executeBootSequence` in
+  `startHTTPMode`, so the role is known when the first child is spawned. On
+  the primary, the `hfsc.Store` is opened and the broker listener bound after
+  the primary bind and before that first spawn, so the first child can be
+  given `MCP_HFSC_ENDPOINT`. A bind failure still lets the instance run, as a
+  secondary.
+* **Broker.** The primary opens one `hfsc.Store` (namespace
+  `mcp-server-magictools`) and serves it with `broker.Server`. It passes
+  `MCP_HFSC_ENDPOINT` to the children it spawns, and mints grants per
+  section 9. It registers the resource templates and tools under authority
+  `magictools`. If its `Store` or broker fails to start, it stays primary
+  in degraded mode: it keeps the primary endpoint, runs no broker, its
+  children get no HFSC endpoint, the failure is logged and counted, and
+  without a `Store` an oversize text block becomes an `isError` naming the
+  24,000-byte limit (owner ruling, 2026-12-13; row A24).
+* **Secondaries** (row A22). A secondary opens its own `hfsc.Store` in its own
+  instance directory (4), for its Tier-1 replacement below, and serves its own
+  links, resources and tools under authority `magictools`. It runs no broker
+  and mints no grants, and its children get no endpoint (degraded mode, 9).
+  A stdio-mode MagicTools is always a secondary, so its children never get
+  grants.
+* **No pre-S4 binding.** MagicTools' HFSC phase P6 lands together with the
+  runtime migration (0043 S4; row P12), so its URIs and tools are registered
+  through go-mcp-lib from the start.
+* **Tier-1 replacement.** This replaces `interceptTier1Native` (review R19):
+  * The trigger is a TextContent block over `Proxy.MaxResponseBytes`
+    (24,000).
+  * That oversize **text block** is ingested as a `text` or `json` object
+    and replaced by a link plus a summary of at most 2,000 bytes.
+  * `structuredContent` and its declared `outputSchema` are **never**
+    replaced, truncated, or diverted.
+  * A structured result too large for the frame fails per request (FA21) as
+    an `isError` that names a link to the full text, if one was made.
+  * No bulk content enters CSSA.
+* **Retired** after the replacement tests pass:
+  * `internal/hfsc` and `internal/util/hfsc`;
+  * the `HFSC_STREAM`/`HFSC_FINALIZE` branch in `lifecycle.go`;
+  * `interceptTier2HFSC` and the `hfsc_stream` metadata trap;
+  * `Proxy.Tier2Timeout`;
+  * any `mcplib/hfsc` use;
+  * the legacy `artifacts` directory (4).
+
+  A child that still sets `Meta.hfsc_stream` gets an `isError` result:
+  "legacy HFSC is unsupported; upgrade the server" (row P8). A census of
+  mcplib HFSC emitters across the fleet's repositories is a P0 step
+  (0039:1423). There is no interim release with both carriers.
+
+### 15. Adoption and sequencing
+
+**Prerequisites** (owner direction, 2026-12-13, row P11). The owner directed:
+"the /fleet extensions need to be migrated to mcp-server-magictools before
+having work done in it." The move comes first:
+
+1. **The fleet move**, stage S1 of
+   [0043-REPORT-relocate-the-fleet-module-from-go-mcp-lib-into-magictools.md](../reports/0043-REPORT-relocate-the-fleet-module-from-go-mcp-lib-into-magictools.md),
+   is the HFSC PLAN's first prerequisite. No record pair for the move exists
+   yet; by owner ruling the PLAN cites that report until the move's own MADR
+   and PLAN are written, and then cites them. 0043 decides nothing, and its
+   D7 item 4 keeps the move and the runtime migration as separate record
+   pairs.
+2. **No HFSC phase starts until the move is done**, P0 included: P0
+   re-grounds the cited lines at the relocated paths in this repository.
+3. **Phases PS and P1–P4 need the move only.** P5 (`hfscmcp`) also waits for
+   the new go-mcp-lib core tag, S2 (0043-REPORT D4; D6 "S1; S2 for the
+   adapters").
+
+**Order.** It follows 0043-REPORT D6: S1 relocate fleet, S2 a new go-mcp-lib
+core tag, S3 the CSSA and HFSC engines (this record covers HFSC and, in phase
+PS, the shared packages; CSSA is 0046), S4 MagicTools' runtime migration, S5
+sub-server adoption. HFSC's engine phases (PS, P1–P5) land before S4; its
+MagicTools phase P6 lands together with S4 (owner ruling, 2026-12-13, row
+P12; 0043 D3 allowed either).
+0046's foundation step cites phase PS rather than building the shared
+packages itself (owner ruling, 2026-12-13, row P9).
+
+PLAN phases:
+
+| Phase | Content |
+| :--- | :--- |
+| P0 | Re-ground every cited line at HEAD. In go-mcp-lib, confirm the `CallToolWithParams` `_meta` round trip, progress sending, and removal of a `_meta` key from the handler's parameters; raise requests for anything missing (rows A1, A20, M10, M12). Run the mcplib HFSC emitter census. Check jsonschema-go post-processing. Check that MagicTools' log level can reach trace in production configurations (A5) |
+| PS | The first build phase, after the move: `fleet/internal/ipc` (Unix socket with the `0700` directory, peer UID check, temp fallback and `run/endpoint`; `go-winio` named pipe with the DACL-only descriptor; pre-auth admission as a listener setting), `fleet/internal/frame` (the length-prefixed codec, ceilings checked before allocation, fuzzed), and `fleet/internal/handshake` (A.6 with HFSC's labels and transcript, vectors V1 and V2, the injectivity plant). Built with HFSC's settings (4 KiB / 2 MiB, 8 slots evicting the oldest, no queue). Rows W3, W7, A15, A17, P9, P11, and the socket side of S14; L5, L6 and A18 natively in P8. Covered by gate L3. 0046 cites this phase |
+| P1 | `hfsc` engine: instances, store, journal, retention, pools, `FS`, clock |
+| P2 | `wire`: DTOs per Appendix A, schemas, golden fixtures, fuzzed params (the frame codec is PS's) |
+| P3 | `broker` and `remote` on the PS packages: `jsonrpc` and `spool`, grants, reconnect |
+| P4 | `media` (validator, probes, image deriver) and `httpsrc` |
+| P5 | `hfscmcp`: links, resources, parts, the four tools, `Deliver`, progress |
+| P6 | MagicTools broker, registry opt-in, Tier-1 replacement, legacy retirement. Moves `ipc.ListenPrimary` ahead of the boot sequence that spawns children, and gives secondaries their own `Store` (14; rows A22, A23, L7, P10). Adds the root module's requirement on the fleet module and records the `go mod graph` change (2; row L8) |
+| P7 | Read grants and routing between sub-servers (`hfsc.route`) |
+| P8 | Benchmarks and native qualification on all three OSes; defaults amended here if needed |
+
+**The DuckDuckGo contract**, informed here and ruled in that repository:
+
+* `fetch_image` and `fetch_video` accept **direct media URLs**. A watch page
+  is `ErrNotMedia`.
+* Both fetch through `httpsrc` and call `hfscmcp.Deliver`. When orchestrated
+  with a grant, the mode is `Link`, and video uses spool when it is offered.
+* Standalone, it uses its own store under
+  `os.UserCacheDir()/mcp-server-duckduckgo/hfsc`. It links above
+  `InlineMax` and registers the HFSC resources and tools itself (row P5).
+* DuckDuckGo's 0018 F4, F5, F8, and F10 need amending in that repository.
+* This repository pins the contract with `TestDuckDuckGoConsumerContract` in
+  `hfsctest` (row P2), which drives a fake producer through each bullet
+  above; DuckDuckGo's own tests are ruled in its repository.
+
+**Other servers** adopt by importing `fleet/hfsc` and `fleet/hfsc/hfscmcp`,
+choosing a namespace, calling `Deliver`, and calling `RegisterTools` when
+they serve their own store.
+
+### Mapping of 0035's rows
+
+| 0035 row | Disposition here |
+| :--- | :--- |
+| H1 link, not `file://` | Carried (M1) |
+| H2 same index, same bytes is a no-op | Carried as the part scope (T4) |
+| H3 same index, different bytes fails | Carried (T5) |
+| H4 finalize retry gives the same link | Carried as the commit scope (T7) |
+| H5 same SHA-256 means the same link | **Amended by owner ruling (row P6)**: deduplication shares the bytes, while each producing call gets its own publication and URI |
+| H6 directory `os.TempDir()` | **Amended by the owner's 2026-12-11 request**: `os.UserCacheDir()`; temp is the last fallback (S2–S3) |
+| H7 orchestrated image as a link | Carried (M1) |
+| H8 blob at ≤ 10 MiB | **Amended**: within budgets derived from `FrameBytes`, over budget redirects to the manifest (M2–M3) |
+| H9 shape over the threshold (open) | **Decided**: manifest and parts (M4–M5) |
+| H10 262,144-byte chunks | **Amended**: the frame plan, plus spool (T1–T2) |
+| H11 6-minute aligned deadlines | Carried for images; per-class deadlines added (T10) |
+| H12 cap rejection | Carried per class (X3) |
+| H13 images not compressed | Carried (X5) |
+| H14 1-hour expiry | Carried as the default TTL, with pools and sweeping (R1–R4) |
+| H15 harness scratch directory (open) | **Retired**: no harness paths, links only |
+| H16 audit fan-out, mcplib 0019 | Out of scope (1) |
+| H17 numeric cap (open) | **Decided** per class (6); the numbers are owner-ruled (P4) |
+| H18 ≤ 24,000 bytes skips HFSC | **Amended**: `DeliveryPolicy` (M8) |
+
+### State table
+
+Every decided row names its test. The PLAN must first see each test fail on a
+planted defect (scratch copy, never the tree).
+
+| ID | Condition | Outcome | Test |
+| :--- | :--- | :--- | :--- |
+| S1 | `Options.Root` set | decided — used after an ownership and permission check | `TestNewExplicitRoot` |
+| S2 | Default root on each OS | decided — `<UserCacheDir>/<namespace>/hfsc` | `TestDefaultRootPerOS` (native ×3) |
+| S3 | `UserCacheDir` fails; then home unknown | decided — `~/.cache/…`, then temp with `userTag`, durability `ephemeral` | `TestRootFallbackChain` |
+| S4 | Two processes on one namespace | decided — separate instance directories; neither blocks the other | `TestTwoInstancesOneNamespace` |
+| S5 | Symlink or reparse point, escaping **or** inside the root | decided — escape refused by `os.Root`; leaf `Lstat` refuses non-regular files | `TestRootEscapeRefused`, `TestInRootSymlinkRefused` |
+| S6 | Same digest committed twice in one instance | decided — one object file (hard link, no replace), two publications | `TestDedupTwoPublications` |
+| S7 | Crash before step 3, between 3–4, 4–5, and 5–6 | decided — before 3: staging deleted, uncertain; 3–4: rolled back; 4–5: completed from the journal; 5–6: receipt served | `TestRecoveryAtEachCommitStep` (fault-injected) |
+| S8 | Free space under the floor | decided — `ErrQuota` before any byte | `TestFreeSpaceFloor` |
+| S9 | Resolved root exists but is read-only or unwritable | decided — next fallback; the write probe decides | `TestUnwritableRootFallsBack` |
+| S10 | ENOSPC during write, commit, or journal write | decided — upload aborted; no publication; reservations released | `TestENOSPCMidTransfer` (fault-injected FS) |
+| S11 | `VERSION` newer or unknown | decided — `New` fails without touching the tree; a missing `VERSION` on an empty root is written | `TestLayoutVersionGate` |
+| S12 | Dead instance directory (lock free) | decided — reclaimed per the rules in 4; a locked one is never touched | `TestDeadInstanceReclaimed` |
+| S13 | Corrupted object (part digest mismatch on read) | decided — `ErrIntegrity`; the publication is marked unavailable | `TestReadVerifiesParts` |
+| S14 | Dead instance whose socket is in the temp fallback (the macOS default, 7); its recorded path is outside `os.TempDir()`, does not match the `hfsc-` pattern, is a symbolic link, has another owner or a mode other than `0700`, or holds more than the socket | decided — the directory recorded in `run/endpoint` is removed after the `Lstat` owner and mode checks in 4 (the socket, then the empty directory); a path or directory that fails any check is left in place and counted; a live instance removes its own at broker shutdown | `TestDeadInstanceTempSocketReclaimed` |
+| R1 | Publication past `ExpiresAt` | decided — every new open, stat, and read is unavailable (uniform) | `TestExpiredUnavailable` (synctest) |
+| R2 | Read in progress at expiry or revocation | decided — finishes within its lease, then closes | `TestLeaseOutlivesExpiryAndRevoke` |
+| R3 | Host never calls `Run` | decided — lazy batches still enforce the TTL and quotas | `TestLazySweepWithoutRun` |
+| R4 | A pool is full | decided — admissions to that pool refused; other pools unaffected; no early eviction | `TestPoolIsolation` |
+| R5 | TTL outside [1 min, MaxTTL]; `Extend` past `MaxTTL` | decided — clamped; the descriptor shows the effective expiry | `TestTTLClampAndExtend` |
+| R6 | Wall clock moved backwards after a restart | decided — expiries never extend (injected clock) | `TestClockRollbackNoExtension` |
+| R7 | One audience fills a pool | decided — capped at 50 %; others still admitted | `TestPerAudienceShare` |
+| T1 | Frame plan | decided — first match in the table in 6; a producer may lower the part size or window | `TestFramePlanTable` |
+| T2 | Spool chosen | decided — copy while hashing, `.parts` written | `TestSpoolCopyVerifies` |
+| T3 | Spool producer writes after commit | decided — committed bytes unaffected | `TestSpoolLateWriteIgnored` |
+| T4 | Part replay, same bytes | decided — no-op; no I/O or quota change | `TestPartReplayNoop` |
+| T5 | Part replay, different bytes | decided — `integrity_failure`, nothing appended | `TestPartConflict` |
+| T6 | Wrong offset or stale epoch | decided — `offset_conflict` or `stale_epoch`; no mutation | `TestOffsetAndEpochFencing` |
+| T7 | Commit retried after a lost response | decided — same receipt | `TestCommitRetrySameReceipt` |
+| T8 | Source returns n>0 and a non-EOF error | decided — abort; no receipt, no link | `TestSourceErrorNeverCommits` |
+| T9 | Connection lost after commit was sent: broker alive, or the grant gone (revoked, or a store restart in process) | decided — alive: reconnect, the newest session wins, `Status` resolves. Gone: the server proof fails to verify; `ErrUncertain` if a commit was sent, `ErrUnavailable` otherwise; an `isError` result, no re-run | `TestUncertainBrokerAliveAndRestarted`, `TestClientFailureMapping`, `TestNewestSessionWins` |
+| T10 | Class deadlines | decided — 6, 10, and 30 minutes, shared by both ends (injected clock and `net.Pipe`) | `TestClassDeadlines` |
+| T11 | Fourth concurrent upload | decided — `busy` with `retryAfterMs`; no waiting goroutine | `TestFourthUploadBusy` |
+| T12 | Zero-byte object | decided — no writes; empty digest; valid publication | `TestZeroByteObject` |
+| T13 | Spool negotiated but the path is unusable (container, sandbox, other user) | decided — the producer reports it before any byte; same operation falls back to `jsonrpc` | `TestSpoolFallbackBeforeFirstByte` |
+| T14 | Spool copy space | decided — twice the size is reserved until staging is released | `TestSpoolDoubleReservation` |
+| T15 | Context cancelled while the source `Read` blocks | decided — `ContextReader` closes the source, and the upload aborts within 1 s of cancellation; a bare reader is documented to block until its own I/O returns | `TestBlockedSourceCancels` |
+| T16 | Concurrent identical `begin` | decided — one allocation, one reservation | `TestConcurrentBegin` |
+| T17 | Context cancelled during commit | decided — commit completes or rolls back as one unit; the caller gets `ErrUncertain`, and `Status` resolves it | `TestCancelDuringCommit` |
+| T18 | Spool producer swaps the staging path, for example for a symlink to another object | decided — the broker reads only from its own descriptor; the commit fails its size or digest check; no bytes cross audiences | `TestSpoolPathSwapIgnored` |
+| W1 | Duplicate member, invalid UTF-8, unknown member, depth > 32 | decided — rejected before dispatch | `TestWireRejectsMalformed`, `FuzzFrameDecode` |
+| W2 | Non-zero padding bits, or embedded CR or LF in part data | decided — rejected (`Strict` plus the exact-length check) | `TestStrictBase64CRLF` |
+| W3 | Length prefix above the ceiling | decided — connection closed before allocation | `TestFrameCeilingBeforeAlloc` |
+| W4 | Generated schemas or DTOs differ from Appendix A | decided — golden test fails | `TestSchemasMatchAppendixA` |
+| W5 | JSON-RPC batch | decided — `-32600` | `TestBatchRejected` |
+| W6 | Notification (no `id`) | decided — connection closed | `TestNotificationClosesConnection` |
+| W7 | Pre-auth connection flood, or any deviation from hello-then-auth (another method, a notification, a batch, a second hello, a frame over 4 KiB, no first frame within 2 s) | decided — at most 8 pending, with the oldest evicted; each deviation closes the connection; 10 s to authenticate | `TestPreAuthStateMachine`, `TestPreAuthEvictOldest`, `FuzzHello`, `FuzzAuth` |
+| A1 | Grant sent in params `_meta` and received | decided — `CallToolWithParams` with `RequestMetaObject.Additional`; P0 proves the round trip, and the row reopens if it fails | `TestGrantRoundTripParamsMeta` |
+| A2 | Forged server proof | decided — the client refuses before sending its proof | `TestClientVerifiesServerFirst` |
+| A3 | Unknown, replayed, expired, revoked, exhausted, or currently attached grant | decided — the hello response is computed by the same code (dummy key) and has the same shape, selection and lengths; a failed auth closes identically with no response; no allocation | `TestGrantUnknownIndistinguishable`, `TestUnknownGrantSameCodePath` |
+| A4 | Grant ceiling exceeded | decided — `too_large` at begin or at the first excess byte | `TestGrantCeiling` |
+| A5 | Grant appears in a log, event, error, frame tap, or result, with the log level at **trace**; a child echoes its request `_meta` into its result and stderr | decided — never. Taps redact before formatting; the echoed key is removed and a result containing the secret is refused. The canary is checked in the log file, Badger, `GlobalLogBuffer`, the ring buffer, the MCP log bridge, `get_internal_logs` output, proxy history, and results | `TestGrantCanaryAbsent` (trace level) |
+| A6 | Reader principal is not the audience | decided — `-32602` with the uniform `data` | `TestForeignAudienceUnavailable` |
+| A7 | Server not opted in, or tool not listed in the registry | decided — no grant minted (the parser is P6 work, 0036 F4) | `TestNoGrantWithoutOptIn` |
+| A8 | Orchestrated authorization fails | decided — `isError`; never an inline fallback | `TestNoInlineFallbackOnAuthFailure` |
+| A9 | Cryptographic review of the grant handshake | decided — independent strongest-tier review on 2026-12-11 (owner-requested). Verdict: accept with required changes. All 15 findings (C1–C15) are folded in, and test vector V1 was reproduced independently from the A.6 text | `TestHandshakeVectors`, `TestTranscriptInjective`, `TestProofLabelsDistinct`, `TestReplayAcrossSessions` |
+| A10 | A caller's request carries `io.github.maccavelli/hfscGrant` | decided — the broker strips it before forwarding | `TestInboundGrantStripped` |
+| A11 | Child without `MCP_HFSC_ENDPOINT` receives a grant | decided — ignored; standalone behaviour applies | `TestGrantIgnoredWithoutEndpoint` |
+| A12 | Broker-socket `begin`, `status`, `stat`, or `read` outside the session's grant; `hfsc.attach` | decided — `unavailable` (read grants come in P7); `attach` is `-32601` | `TestSessionGrantScope` |
+| A13 | Grant used after its `tools/call` completed (result, error, input-required, cancellation, timeout, child exit) | decided — revoked: hello behaves as for an unknown grant, sessions are closed, uncommitted uploads aborted; committed publications kept | `TestGrantRevokedAtCallEnd` |
+| A14 | Grant expiry bound | decided — `expiresAt` ≤ mint + min(the call's timeout, the tool's longest class deadline) | `TestGrantExpiryBound` |
+| A15 | Transcript encoding | decided — A.6 exactly; injective for list boundaries, empty lists, and order; offered and selected lists both bound | `TestHandshakeVectors`, `TestTranscriptInjective` |
+| A16 | Wrong guesses of a grant's proof | decided — the session count moves only after a verified proof; ten wrong proofs leave the grant usable | `TestAttachCountAfterVerifiedProof` |
+| A17 | Proof comparison | decided — `hmac.Equal` on decoded bytes only; a source scan finds no string or `bytes.Equal` comparison of proofs | `TestProofCompareConstantTime` |
+| A18 | Peer that is a different user | decided — Linux and Darwin: closed by the peer UID check before any byte is read. Windows: refused by the pipe's current-user-SID DACL before a connection exists. Both checked natively in P8 with a second account | `TestPeerUIDMismatchRefused`, `TestNamedPipeSecondAccountRefused` (native) |
+| A19 | Secret of 42 or 44 characters, padded, in the standard alphabet, or with non-zero trailing bits | decided — treated as no grant | `TestSecretFormat` |
+| A20 | Child tool handler inspects its request `_meta` | decided — the grant key is absent; P0 confirms go-mcp-lib allows the removal, and the row reopens if it does not | `TestChildHandlerCannotSeeGrant` |
+| A21 | Outbound `_meta` | decided — built from an allowlist; inbound `_meta` is never copied | `TestOutboundMetaAllowlist` |
+| A22 | A second MagicTools instance, an instance whose primary bind failed, or a stdio-mode instance spawns children (14) | decided (owner ruling, 2026-12-13, P10) — it is a secondary: it opens its own `hfsc.Store` for its Tier-1 replacement and serves its own links, resources and tools; it runs no broker and mints no grants; its children get no `MCP_HFSC_ENDPOINT` | `TestSecondaryInstanceNoBroker` |
+| A23 | The primary exits while a secondary runs; the secondary then spawns a child | decided (owner ruling, 2026-12-13, P10) — no promotion: the secondary stays a secondary, starts no broker, and the new child gets no endpoint | `TestNoPromotionWhenPrimaryExits` |
+| A24 | The primary's `hfsc.Store` or `broker.Server` fails to start (unwritable root, socket or pipe bind failure, a temp-fallback path still over the limit) | decided (owner ruling, 2026-12-13) — it stays primary in degraded mode: it keeps the primary endpoint, runs no broker, and its children get no HFSC endpoint; the failure is logged and counted; without a `Store` an oversize text block becomes an `isError` naming the 24,000-byte limit; HFSC stays unavailable until the process restarts | `TestPrimaryDegradedWhenBrokerFails` |
+| M1 | Initial result | decided — `ResourceLink` per 10, with the receipt's URI; no `file://` or bytes | `TestLinkShape` |
+| M2 | Object read within budget | decided — exact blob, or text under the escaping rule | `TestBlobReadExact`, `TestTextReadEscapingBudget` |
+| M3 | Object read over budget | decided — contents give the manifest under its own URI; no error | `TestOversizeReadReturnsManifest` |
+| M4 | Manifest read | decided — Appendix A.4 shape; parts never listed | `TestManifestShape` |
+| M5 | All parts read and concatenated | decided — equals the object; part digests verified | `TestPartsConcatenate` |
+| M6 | `hfsc_read` on text with quote-heavy or control-character-heavy content | decided — the raw slice is shortened until escaped ≤ 20,000 bytes; the whole encoded result < 24,000 | `TestReadToolEncodedBound` |
+| M7 | `hfsc_export` over budget without a view | decided — `isError` naming the views | `TestExportOversizeNamesViews` |
+| M8 | `Deliver` `Auto` at the byte and pixel thresholds | decided — inline only if within both; video and audio always link | `TestDeliverAutoThresholds` |
+| M9 | Unknown, expired, foreign URI, or out-of-range part | decided — `-32602`, identical `data` | `TestResourceNotFoundUniform` |
+| M10 | Protocol-level declaration (tool `_meta`, server `extensions`) | out of scope for v1 — go-mcp-lib exposes neither (`mcp/tools.go:26-33`, `mcp/server.go:191-200`). The registry declaration (9) is used. Advertising follows a go-mcp-lib change, requested in P0 | — |
+| M11 | `hfsc_find` with a pathological pattern | decided — RE2 linear time; pattern and match bounds | `TestFindBounds` |
+| M12 | Progress during a transfer | decided — progress notifications when `progressToken` is present; P0 confirms go-mcp-lib can send them, and the row reopens if it cannot | `TestDeliverSendsProgress` |
+| M13 | Host deadline shorter than the class deadline | decided — the call is cancelled and the upload aborted; no partial link. Asynchronous delivery (the tasks extension) is out of scope for v1 | `TestHostCancelAbortsUpload` |
+| M14 | Orchestrated child (`Owned()`) with no grant | decided — inline within `InlineMax`, or `isError`; never a link to its own store | `TestOwnedNoGrantNoLocalLink` |
+| M15 | Resource caching fields | decided — `cacheScope: private`, `ttlMs: 0` (go-mcp-lib fixed); no per-result override | `TestReadCacheFields` |
+| M16 | Child under a broker calls `RegisterTools` | decided — `RegisterTools` refuses when an endpoint is configured, and returns an error | `TestNoChildHFSCTools` |
+| X1 | Declared essence not allowed for the class | decided — `media_type` before begin | `TestAllowlist` |
+| X2 | Sniff compatibility, one case per table row in 11 | decided — accepted or `media_type` per the table | `TestSniffCompatibilityTable` |
+| X3 | Counted bytes exceed `MaxSize` | decided — abort at byte `MaxSize+1` | `TestClassCap` |
+| X4 | Image above 40 MP or 16,384 px | decided — rejected from `DecodeConfig` | `TestPixelBomb` |
+| X5 | Original image bytes | decided — unchanged | `TestOriginalUnchanged` |
+| X6 | SVG declared as an image | decided — rejected | `TestSVGRejected` |
+| X7 | Derived view requested twice | decided — cached; new digest; `DerivedFrom` set | `TestDerivationCached` |
+| X8 | JPEG with EXIF Orientation 6 | decided — the view is upright | `TestExifOrientationApplied` |
+| X9 | Derivation over 256 MiB of pixels, or an animated WebP | decided — `isError`; the original is still linkable | `TestDerivationBounds` |
+| X10 | Origin-controlled name with control characters, separators, ADS syntax, or over 255 bytes | decided — sanitized per Appendix A.1 before any model-visible field | `TestNameSanitized` |
+| X11 | Probe failure | decided — the field is absent; storage succeeds | `TestProbeFailureNonFatal` |
+| N1 | Any IANA special-purpose or private address, including by rebinding or embedded IPv4 | decided — refused at dial time; one test per prefix | `TestDialGuardPrefixes`, `TestRebinding` |
+| N2 | More than 5 redirects, or a downgrade | decided — refused | `TestRedirectPolicy` |
+| N3 | `Repr-Digest` mismatch | decided — abort, no link | `TestReprDigestMismatch` |
+| N4 | Resume: strong ETag, weak ETag, wrong `Content-Range`, or `200` to a Range request | decided — per 12 | `TestResumeRules` |
+| N5 | Concurrent identical ingests, with one waiter cancelling | decided — one transfer; separate publications; a cancelling waiter leaves the others unaffected | `TestSingleflightIngest` |
+| N6 | URL is an HTML page (a watch page) | decided — `ErrNotMedia` | `TestWatchPageNotMedia` |
+| L1 | Import of any `fleet/hfsc/...` package | decided — no goroutines, globals, or environment reads (only `DefaultRoot` reads, when called) | `TestNoImportSideEffects` |
+| L2 | `Shutdown` or `Close` concurrent with uploads and reads; a second `Run` | decided — uploads aborted; leases drained to the deadline; `Close` idempotent; `ErrRunning` | `TestShutdownDrains` (race) |
+| L3 | Import cycle, runtime import in the engine, host `internal` import, unnamed dependency, in any package under `fleet/hfsc/...` or `fleet/internal/{ipc,frame,handshake}` | decided — the gate fails; it covers all three shared packages (owner ruling, 2026-12-13, P9) | `TestImportBoundaries` |
+| L4 | Observer blocks | decided — events dropped; counted; the engine is unaffected | `TestObserverNonBlocking` |
+| L5 | Windows: named-pipe endpoint, read-only attribute on objects, sharing violation on delete | decided — the pipe is created with a current-user-SID DACL (`D:(A;;GA;;;<sid>)`) and a per-generation random name; a second local account is refused by the DACL; a pre-existing pipe name fails startup (`FILE_CREATE`); native tests | `TestWindowsNative`, `TestNamedPipeSecondAccountRefused`, `TestNamedPipeSquatFailsStartup` (native) |
+| L6 | Remote client on Windows; a listener type other than a Unix socket or a named pipe | decided — remote clients refused (`FILE_PIPE_REJECT_REMOTE_CLIENTS`, set by `go-winio`); any other listener type needs an amendment; never TCP | `TestNamedPipeRejectsRemote` (native) |
+| L7 | Service-mode boot order: the primary bind against the first child spawn | decided (owner ruling, 2026-12-13, P10) — `ipc.ListenPrimary` runs before `startBackgroundWorkers` and `executeBootSequence`; on the primary the `Store` and broker listener are up before the first spawn, so every child it spawns gets the endpoint; a bind failure leaves a running secondary | `TestPrimaryBoundBeforeFirstSpawn` |
+| L8 | The root module requires the fleet module | decided — added in the same change as 0043 S4, by the record that decides S4, and checked by P6, which lands with it (row P12); never earlier, whichever engine's MagicTools step comes first; the `go mod graph` change matches the list in 2; the move's boundary assertion 3 is amended to expect it | `TestRootModuleFleetRequirement` |
+| O1 | Event and log contents | decided — no digest, URI, name, path, grant, or bytes | `TestObserverRedaction` |
+| P1 | Legacy carrier remains after P6 | decided — removed; a search gate finds no `HFSC_STREAM` | `TestNoLegacyCarrier` |
+| P2 | DuckDuckGo image and video | decided here as the consumer contract (15); DuckDuckGo's own implementation is ruled in that repository. A fake producer in `hfsctest`: under a grant the mode is `Link`; video uses spool when it is offered; a watch page gives `not_media`; standalone, it links above `InlineMax` | `TestDuckDuckGoConsumerContract` |
+| P3 | Default numbers (frames, windows, timeouts, budgets) | decided as defaults — the frame plan, windows, timeouts and budgets equal the tables and values in 6, 7 and 10; planted by changing one default. P8's `BenchmarkTransfer*` runs, with a recorded baseline, are evidence for amending them by amendment, not the test | `TestDefaultsMatchRecord` |
+| P4 | Size, deadline, and quota numbers | decided (owner, 2026-12-11: "Record defaults") — the tables in 5 and 6 as written: video `MaxSize` 2,000,000,000 and 30 min; audio 200,000,000; images 50,000,000; committed 8 GiB in pools (video 4, image 2, audio 1, other 1 GiB; each audience ≤ 50 % of a pool); staging 4 GiB; TTL 1 h, at most 24 h. 0039's 1,000,000,000 / 300,000,000 were not adopted | `TestDefaultPoliciesAndQuotas` |
+| P5 | Standalone delivery | decided (owner, 2026-12-11: "Own store + link") — a standalone server inlines within `InlineMax` and the inline pixel limit, and links above them to its own cache-dir store, registering the HFSC resources and tools itself. This amends DuckDuckGo 0018 F8 and 0039's 5 MiB inline proposal | `TestStandaloneDeliverLinksAboveInlineMax` |
+| P6 | URI identity | decided (owner, 2026-12-11: "Opaque ID per call") — each publication has an opaque random ID, and the digest is carried in `_meta` only. Two fetches of the same bytes get two URIs over one stored object. This supersedes the digest URI from 0034 and 0035 (H5) | `TestPublicationURIOpaque` |
+| P7 | Video scope | decided (owner, 2026-12-11: "Media + optional deriver") — direct media URLs only: stored, probed, linked, and part-served. A model sees video only through an opt-in external keyframe deriver under 0010. Watch pages fail with `not_media` | `TestVideoDirectMediaOnly`, `TestVideoDeriverContract` |
+| P8 | Legacy child sets `Meta.hfsc_stream` after retirement | decided — `isError` "legacy HFSC is unsupported; upgrade the server" | `TestLegacyChildRejected` |
+| P9 | Who builds `fleet/internal/{ipc,frame,handshake}`, and when (OQ-1) | decided (owner ruling, 2026-12-13: option A) — this record's PLAN builds them in phase PS, the first build phase after the fleet move, with HFSC's parameters and vectors V1 and V2; 0046 cites PS. Frame ceilings and pre-auth admission are per-listener settings (HFSC: 4 KiB / 2 MiB, 8 slots evicting the oldest, no queue; CSSA: its own values per 0046); the handshake is parameterised beyond the label (7). A.6 is unchanged. A second listener with other settings in the same process leaves HFSC's frame, admission and vector tests passing unchanged | `TestHandshakeVectors`, `TestListenerSettingsIndependent` |
+| P10 | What decides "primary", and what a secondary does (OQ-2) | decided (owner ruling, 2026-12-13: option A) — the primary is the instance whose primary-endpoint bind succeeds, decided before the first child spawn; every other instance (a failed bind, a second instance, stdio mode) is a secondary with its own `Store`, links, resources and tools, no broker, no grants, and children without an endpoint; no promotion (14) | `TestSecondaryInstanceNoBroker`, `TestPrimaryBoundBeforeFirstSpawn`, `TestNoPromotionWhenPrimaryExits` |
+| P11 | HFSC work before the fleet move | decided (owner direction, 2026-12-13: "the /fleet extensions need to be migrated to mcp-server-magictools before having work done in it") — the move (0043-REPORT S1) is the PLAN's first prerequisite; no HFSC phase starts before it, and no HFSC work happens in go-mcp-lib's `fleet` (15). PS opens with a check that `fleet/go.mod` in this repository declares `github.com/maccavelli/mcp-server-magictools/fleet`, planted by pointing a scratch copy at go-mcp-lib's module path | `TestFleetModuleRelocated` |
+| P12 | Who qualifies the go-sdk v1.6.1 → v1.8.0 raise that requiring fleet brings into the MagicTools binary (0043-REPORT "SDK consequence") | decided (owner ruling, 2026-12-13, "Land with the SDK removal") — the root module's requirement on fleet lands in the same change as 0043 S4, which removes go-sdk from the binary, so no raise ships or is qualified on its own; P6 lands together with S4, and no interim go-sdk binding is built. A gate fails if the root `go.mod` requires fleet while it still requires go-sdk | `TestFleetRequirementOnlyWithoutGoSDK` |
+
+## Consequences
+
+* Good, because every fleet server gets one embeddable HFSC that behaves the
+  same standalone and brokered. A tool calls `Deliver` and never sees the
+  transport.
+* Good, because the transcript holds only standard `ResourceLink`s, and bytes
+  reach a model only through an explicit read, page, find, or export.
+* Good, because the cache directory is bounded on every operating system's
+  standard location: pooled quotas, a TTL on everything, timed and lazy
+  sweeping, and reclamation of dead instances.
+* Good, because video avoids base64 entirely through spool, and `jsonrpc`
+  stays the portable baseline.
+* Good, because large text results become pageable, searchable objects, and
+  stop being parked in CSSA. Structured results are never altered.
+* Good, because per-call grants remove long-lived child secrets and the
+  Windows-incompatible bootstrap pipe. Grant fields live only on the broker.
+* Bad, because it is a large build (P0–P8). The engine is new code.
+* Bad, because a link resolves only through the process that issued it, and
+  deduplication is per instance. Several instances store duplicates.
+* Bad, because a broker restart makes in-flight uploads uncertain, and the
+  tool returns an error rather than retrying.
+* Bad, because only the primary brokers (P10): children of a secondary,
+  including every child of a stdio-mode MagicTools, never get grants, and a
+  secondary's own store counts against its own per-instance quotas. Service
+  mode's boot order changes so the role is known before the first spawn.
+* Bad, because HFSC now owns building the shared `fleet/internal` packages
+  (P9), so CSSA's foundation step waits for phase PS.
+* Bad, because same-user processes are trusted. A hostile local process can
+  read or alter the store, and part digests detect only accidents.
+* Bad, because a model cannot view video without an optional external
+  deriver.
+* Neutral, because power-loss durability, throughput, and memory figures stay
+  unclaimed until P8.
+
+### Confirmation
+
+* Every decided row is a test. Each test is first seen to fail on a planted
+  defect in a scratch copy. That evidence goes in the PLAN's execution record.
+* Fuzzing: `FuzzFrameDecode`, `FuzzWireParams`, `FuzzManifestParse`,
+  `FuzzSniffTable`.
+* The race detector runs on `hfsc`, `broker`, and `remote`.
+* Time-based rows use `testing/synctest` where nothing waits on I/O, and the
+  injected `Options.Clock` with `net.Pipe` where something does.
+* `fstest.TestFS` runs over `Store.FS()`.
+* Native qualification on darwin/arm64, linux/amd64, and windows/amd64 hosts
+  covers rows S2, S5, S14, L5, T13, and the socket, lock, rename, and link
+  rows.
+* Golden schemas and fixtures are published with the module tag. Adopters
+  qualify against the tag, never a local `replace`.
+* No row is open. A24, the primary whose `Store` or broker fails to start,
+  was ruled by the owner on 2026-12-13 (degraded mode). A9 was closed by the cryptographic review, and P4–P7 were ruled by the
+  owner, both on 2026-12-11; P9–P11 were ruled by the owner on 2026-12-13.
+  A1, A20 and M12 are decided subject to P0's go-mcp-lib checks, and reopen
+  if those checks fail. The status moves to `accepted` when the owner
+  accepts the record.
+
+## Pros and Cons of the Options
+
+### A — Fleet `hfsc` engine with a broker, grants, and negotiated profiles
+
+* Good, because it meets every requirement in the owner's request in one
+  design.
+* Good, because a stdlib-first, runtime-independent engine outlives runtime
+  churn.
+* Good, because standard Go interfaces (`io`, `fs.FS`, `iter.Seq2`) compose
+  with existing code.
+* Neutral, because `jsonrpc` still pays for base64, bounded by the frame plan.
+* Bad, because it is the largest option to build and qualify.
+
+### B — 0035 as written (repair the logging tunnel)
+
+* Good, because it is the smallest code change.
+* Bad, because go-mcp-lib forbids both ends of the carrier (FA13, FA14, FA43,
+  FA44).
+* Bad, because it is host-private and has no authorization model.
+
+### C — Custom JSON-RPC methods over each server's MCP stdio
+
+* Good, because the pipe and process generation already exist.
+* Bad, because bulk bytes share framing, taps, limits, and head-of-line
+  blocking with MCP, and it needs runtime extension APIs that go-mcp-lib does
+  not offer.
+
+### D — Shared-filesystem handoff only
+
+* Good, because it is the fastest same-host path.
+* Bad, because it has no admission, quotas, authorization, or idempotency.
+  Option A keeps its speed as the spool profile, inside the protocol.
+
+### E — Keep HFSC private to MagicTools
+
+* Good, because it keeps one owner.
+* Bad, because it contradicts the owner's request that other servers build
+  HFSC into themselves.
+
+## Appendix A — Normative contracts
+
+These tables are the definition the generator and the golden test (W4) are
+held to. "Req" means required. Types are JSON types. Go types are given where
+they differ.
+
+### A.1 Identifiers and strings
+
+| Name | Pattern or bound |
+| :--- | :--- |
+| `PublicationID`, `UploadID`, `OperationKey`, `grantId`, instance ID | `^[0-9a-f]{32}$` (128 bits, `crypto/rand`) |
+| `Epoch` | `^[0-9a-f]{32}$` |
+| `Digest` | `^[a-z0-9]+(?:[+._-][a-z0-9]+)*:[a-zA-Z0-9=_-]+$` (OCI grammar); `hfsc/1` accepts only `sha256:` + `^[0-9a-f]{64}$` |
+| Part digest (`partSha256`, part `_meta.sha256`) | `^[0-9a-f]{64}$` |
+| Grant `secret` | `base64.RawURLEncoding.Strict()`: exactly 43 characters decoding to exactly 32 bytes, which are the HMAC key `K`. Anything else is treated as no grant. Held in a self-redacting unexported type (13) |
+| Hello lists (`protocols`, `profiles`, `encodings`) | 1–8 entries each; each entry 1–32 bytes |
+| Nonces | `^[0-9a-f]{64}$` |
+| Display `name` | 1–255 UTF-8 bytes. No C0 or C1 controls, `/`, `\`, `:`, or NUL. Not `.` or `..`. Not a Windows reserved device name. NFC-normalized. Origin-derived names are reduced to their final path segment and sanitized; an empty result becomes `<class>.<ext>` |
+| `mediaType` | RFC 6838 essence, ≤ 127 bytes, lowercase, no parameters |
+| Annotation key | Reverse-domain `^[a-z0-9]+(\.[a-z0-9-]+)+(/[a-zA-Z0-9._-]+)?$`, ≤ 128 bytes; ≤ 16 keys; ≤ 4 KiB in total |
+| Error `message` | ≤ 512 UTF-8 bytes |
+| Sizes and offsets | integer, 0…9007199254740991 |
+| Timestamps | RFC 3339 UTC with a `Z` suffix, second precision |
+| `null` | Rejected unless a field below says otherwise; an absent optional field means "not provided" |
+
+### A.2 Go types (package `hfsc`)
+
+| Type | Fields (Go) |
+| :--- | :--- |
+| `MediaClass` | `string` enum: `image`, `video`, `audio`, `document`, `text`, `json`, `binary` |
+| `Durability` | `string` enum: `process`, `ephemeral` |
+| `IngestSpec` | `Name string`; `MediaType string`; `Size int64` (0 means unknown); `Digest Digest` (optional, known in advance); `Class MediaClass` (optional; must match `MediaType`); `TTL time.Duration` (0 means the class default); `OperationKey OperationKey` (required); `Audience string` (opaque, ≤ 256 bytes, from the grant or the host); `SourceKey string` (optional, for single-flight; e.g. normalized URL plus policy); `Annotations map[string]string` |
+| `PublishSpec` | `Name string`; `TTL time.Duration`; `Audience string`; `DerivedFrom Digest` (optional) |
+| `Descriptor` | `MediaType string`; `Digest Digest`; `Size int64`; `Name string`; `Class MediaClass`; `CreatedAt, ExpiresAt time.Time`; `Width, Height int` (0 means unknown); `Duration time.Duration`; `Pages int`; `Codec string`; `Charset string`; `DerivedFrom Digest`; `Exports []string` (`image`, `audio`); `Annotations map[string]string` |
+| `Probe` | `MediaType string` (effective essence); `Width, Height int`; `Duration time.Duration`; `Pages int`; `Codec string`; `Charset string`; `DownloadOnly bool` |
+| `Publication` | `ID PublicationID`; `Descriptor Descriptor`; `Audience string`; `ExpiresAt time.Time`; `Revoked bool` |
+| `Receipt` | `Publication Publication`; `UploadID UploadID`; `Committed time.Time`; `Durability Durability`; `Deduplicated bool`; `URI string` (set by the serving process's adapter); `ReadMax int64`; `PartSize int64` |
+| `State` | `string` enum: `new`, `receiving`, `verifying`, `committing`, `committed`, `aborted`, `expired` |
+| `Status` | `State State`; `Epoch string`; `NextOffset int64`; `ExpiresAt time.Time`; `Receipt *Receipt` |
+| `Policy` | `Class MediaClass`; `AllowTypes []string`; `MaxSize int64`; `TTL, MaxTTL, Deadline time.Duration`; `InlineMax int64`; `InlineMaxEdge int` |
+| `Quota` | `Total, Video, Audio, Image, Other, Staging int64`; `PerAudiencePercent int`; `Objects, Publications, Journal int`; `FreeFloorBytes int64`; `FreeFloorPercent int`; `ActiveUploads, LeasesPerAudience, LeasesTotal int` |
+| `Usage` | `Committed, Staging int64`; per-pool `map[MediaClass]int64`; `Objects, Publications, Leases, Uploads int` |
+| `Event` | `Kind EventKind`; `Class MediaClass`; `Bytes int64`; `Duration time.Duration`; `Code Code` |
+| `EventKind` | `string` enum: `admitted`, `refused`, `committed`, `deduplicated`, `aborted`, `uncertain`, `expired`, `revoked`, `read`, `exported`, `derived`, `swept`, `instance_reclaimed` |
+| `Options` | `Root string`; `Namespace string`; `Policies []Policy` (overrides); `Quota *Quota` (nil means defaults); `Validator Validator` (required in production; nil means declared-type-only, logged as a warning); `Derivers []Deriver`; `Logger *slog.Logger` (nil discards); `Observer func(Event)`; `Clock func() time.Time` (nil means `time.Now`) |
+| `Code` | `int` enum matching section 8 (2001–2012) |
+
+### A.3 Wire DTOs (package `wire`; JSON names shown)
+
+| Type | Members (req = required) |
+| :--- | :--- |
+| `HelloParams` | `protocols` [string] req (`hfsc/1`); `profiles` [string] req ⊆ {`jsonrpc`, `spool`}; `encodings` [string] req (`identity`); `grantId` req; `clientNonce` req |
+| `HelloResult` | `protocol` req; `profiles` req; `encodings` req; `serverNonce` req; `serverProof` (64 hex) req |
+| `AuthParams` | `clientProof` (64 hex) req |
+| `AuthResult` | `sessionId` (32 hex, `crypto/rand`, never reused while the broker lives) req; `limits` `Limits` req. The limits are informational; the broker enforces its own copy |
+| `AttachParams` / `AttachResult` | Reserved. `hfsc.attach` returns `-32601` in `hfsc/1`. The reserved proof construction is in A.6 |
+| `Limits` | `maxFrameBytes` int req; `maxPartBytes` int req; `maxWindow` int req (1–4); `classes` [MediaClass] req; `maxBytes` int req; `maxObjects` int req; `expiresAt` timestamp req |
+| `BeginParams` | `operationKey` req; `name` req; `mediaType` req; `size` int (absent means unknown); `digest` (optional); `ttlSeconds` int (optional, 60–86,400); `profile` req; `partBytes` int (optional, ≤ the plan); `window` int (optional, ≤ the plan) |
+| `BeginResult` | `uploadId` req; `epoch` req; `partBytes` int req; `window` int req; `nextOffset` int req; `expiresAt` req; `spoolPath` string (only when the profile is `spool`) |
+| `WriteParams` | `uploadId` req; `epoch` req; `offset` int req; `length` int req (≥ 1, ≤ `partBytes`); `partSha256` req; `data` string req (`contentEncoding: base64`, length = `EncodedLen(length)`) |
+| `WriteResult` | `nextOffset` int req |
+| `StatusParams` | `operationKey` req |
+| `StatusResult` | `state` `State` req; `epoch` req; `nextOffset` int req; `expiresAt` req; `receipt` `WireReceipt` (only when committed) |
+| `CommitParams` | `uploadId` req; `epoch` req; `size` int req; `digest` req |
+| `CommitResult` | `receipt` `WireReceipt` req |
+| `AbortParams` | `uploadId` req; `epoch` req; `reason` req, enum {`cancelled`, `source_error`, `too_large`, `media_type`, `deadline`, `shutdown`} |
+| `AbortResult` | `state` req; `receipt` `WireReceipt` (only if it was already committed) |
+| `StatParams` / `ReleaseParams` | `publication` (32 hex) req |
+| `StatResult` | `descriptor` `WireDescriptor` req |
+| `ReadParams` | `publication` req; `offset` int req; `length` int req (1…`maxPartBytes`) |
+| `ReadResult` | `offset` int req; `length` int req; `partSha256` req; `data` req (base64) |
+| `ReleaseResult` | empty object |
+| `RouteParams` / `RouteResult` | Reserved for P7; not accepted by `hfsc/1` brokers (`-32601`) |
+| `WireDescriptor` | `mediaType` req; `digest` req; `size` int req; `name` req; `class` req; `createdAt` req; `expiresAt` req; optional `width`, `height`, `durationMs`, `pages`, `codec`, `charset`, `derivedFrom`, `exports`, `annotations` |
+| `WireReceipt` | `publication` (32 hex) req; `descriptor` req; `uploadId` req; `committed` req; `durability` req; `deduplicated` bool req; `uri` req; `readMax` int req; `partSize` int req |
+| Broker grant record (in memory, never on the wire) | `grantId`; `key` (32 bytes); `audience`; `server`; `childGeneration`; `tool`; `callId` (the `tools/call` it belongs to); `limits`; `expiresAt`; `sessions` (count of verified sessions, ≤ 4); `liveSession`; `revoked` |
+| `_meta` `io.github.maccavelli/hfscGrant` (broker → child, tools/call params) | `grantId` req; `secret` req; `expiresAt` req |
+
+### A.4 Link `_meta` and the manifest
+
+| Object | Members |
+| :--- | :--- |
+| Link `_meta["io.github.maccavelli/hfsc"]` | `digest` req; `class` req; `expiresAt` req; `readMax` int req; `partSize` int req; `manifest` (URI) req; `exports` [string] req; optional `width`, `height`, `durationMs`, `pages`, `codec` |
+| Manifest (`application/vnd.maccavelli.hfsc.manifest+json`) | `manifestVersion` = 1 req; `uri` (object) req; `descriptor` `WireDescriptor` req; `partSize` int req; `partCount` int req; `partTemplate` req (`mcp://{authority}/hfsc/{publication}/parts/{index}`, RFC 6570 level 1); `expiresAt` req |
+| Part `_meta["io.github.maccavelli/hfsc"]` | `index` int req; `offset` int req; `length` int req; `sha256` req |
+| Resource error `data` (`-32602`) | `uri` req; nothing else |
+
+### A.5 Tool schemas
+
+| Tool | Input | Output (`structuredContent`) |
+| :--- | :--- | :--- |
+| `hfsc_describe` | `uri` string req | `descriptor` `WireDescriptor`; `read_max`; `part_size`; `part_count`; `manifest` |
+| `hfsc_read` | `uri` req; `offset` int ≥ 0; `length` int 1–20,000 | `offset`; `length`; `next_offset`; `size`; `eof` bool. The text is in `content[0]` only |
+| `hfsc_find` | `uri` req; `pattern` string 1–256 bytes req; `max_matches` 1–100; `context_bytes` 0–400 | `matches` [{`offset`, `length`, `snippet` (≤ 2·context + match)}]; `truncated` bool; `scanned_bytes` |
+| `hfsc_export` | `uri` req; `mode` enum {`image`, `audio`} req; `view` enum {`original`, `fit-512`, `fit-1024`, `fit-1568`} | `descriptor` of what was exported (original or derived); the media is in `content` |
+
+Tool argument and output member names are snake_case (section 8). A malformed
+argument is an `isError` tool result naming the field.
+
+### A.6 Handshake (normative)
+
+This was adopted from the independent cryptographic review of 2026-12-11.
+Vector V1 was recomputed independently from this text and matched byte for
+byte.
+
+```text
+Notation
+  LP(x)    = uint32 big-endian byte length of x ‖ x            (x a byte string; len(x) ≤ 4096)
+  LIST(v)  = uint32 big-endian element count ‖ LP(v[0]) ‖ … ‖ LP(v[n-1])   (wire order preserved)
+  str(s)   = the UTF-8 bytes of the JSON string value s after schema validation (A.1 makes hex
+             lowercase, so wire strings are canonical; nothing is re-encoded)
+  K        = base64.RawURLEncoding.Strict() decode of the grant secret: exactly 43 chars → 32 bytes
+  HMAC     = HMAC-SHA-256 (crypto/hmac, crypto/sha256)
+
+Labels (ASCII, each always framed by LP)
+  "hfsc/1 transcript"  "hfsc/1 server proof"  "hfsc/1 client proof"
+  reserved: "hfsc/1 attach proof"  "hfsc/1 session key"
+
+Transcript
+  T = LP("hfsc/1 transcript")
+    ‖ LIST(hello.protocols)  ‖ LIST(hello.profiles)  ‖ LIST(hello.encodings)
+    ‖ LP(str(hello.grantId)) ‖ LP(str(hello.clientNonce))
+    ‖ LP(str(result.protocol)) ‖ LIST(result.profiles) ‖ LIST(result.encodings)
+    ‖ LP(str(result.serverNonce))
+  TH = SHA-256(T)      (reserved for a future attach or session-key derivation)
+
+Flow (one grant per connection; hfsc.attach reserved, -32601)
+  0. Broker, on accept: peer UID check (Linux, Darwin; the pipe DACL on Windows); pre-auth slot (8; evict oldest);
+     first frame ≤ 2 s; handshake ≤ 10 s; pre-auth frame ≤ 4 KiB.
+  1. C → B  hfsc.hello {protocols, profiles, encodings, grantId, clientNonce}
+            clientNonce = hex(32 bytes from crypto/rand.Read)
+  2. B: validate schema (else close). usable := grant exists ∧ ¬revoked ∧ now < expiresAt
+        ∧ sessions < 4.  key := usable ? K : dummyKey.
+        protocol/profiles/encodings := select(offer, broker config)   — never grant-dependent.
+        serverNonce := hex(32 bytes from crypto/rand.Read).
+        serverProof := HMAC(key, LP("hfsc/1 server proof") ‖ T)
+     B → C  {protocol, profiles, encodings, serverNonce, serverProof = hex(serverProof)}
+  3. C: check protocol ∈ offered, profiles ⊆ offered, encodings ⊆ offered; compute T;
+        hmac.Equal(hexdecode(serverProof), HMAC(K, LP("hfsc/1 server proof") ‖ T)).
+        On failure: close without sending; ErrUncertain if a commit was sent earlier, else ErrUnavailable.
+  4. C → B  hfsc.auth {clientProof = hex(HMAC(K, LP("hfsc/1 client proof") ‖ T))}
+  5. B: ok := hmac.Equal(hexdecode(clientProof), HMAC(key, LP("hfsc/1 client proof") ‖ T)) ∧ usable.
+        ¬ok: close, no response (identical in every case).
+        ok (atomically, re-checking usable): close any older live session of this grant and fence its
+        epoch; sessions++; sessionId := hex(16 bytes crypto/rand), never reused.
+     B → C  {sessionId, limits}   — limits are informational; the broker enforces its own copy.
+  6. Post-auth: hello/auth again, notifications, batches → close. Every method acts only under the
+     session's grant; status is scoped to (grantId, operationKey).
+
+Grant lifecycle
+  mint at dispatch to a stdio child this broker spawned (opted in, listed tool):
+     grantId = hex(16 bytes), secret = RawURLEncoding(32 bytes),
+     expiresAt = now + min(call timeout, max class deadline of the tool's classes)
+  revoke when the tools/call completes for any reason or the child exits; clear(key) best effort
+  (Go may have copied it; strings cannot be cleared; runtime/secret is GOEXPERIMENT-only and not used).
+
+Reserved (not in hfsc/1): attach
+  attachProof = HMAC(K₂, LP("hfsc/1 attach proof") ‖ LP(str(sessionId)) ‖ LP(str(grantId₂)) ‖ LP(TH₁))
+  with matching server and childGeneration, count after verification, per-session grant scoping.
+```
+
+Vector V1 (`TestHandshakeVectors`). The Go implementation must reproduce
+every value:
+
+```text
+K            = 00 01 02 … 1f                     (32 bytes)
+secret       = AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8
+hello        = protocols ["hfsc/1"], profiles ["jsonrpc","spool"], encodings ["identity"],
+               grantId "00112233445566778899aabbccddeeff", clientNonce "aa"×32
+result       = protocol "hfsc/1", profiles ["jsonrpc","spool"], encodings ["identity"], serverNonce "bb"×32
+len(T)       = 297
+TH           = f09c4d67b0d38355907092c16ed793ec6b4b77527fce3fe55e7ae2df349dd7dc
+serverProof  = 9cc6446b450c561afa0e31c6a3475b33130c68a4ae495604b752cbdef38bf3d9
+clientProof  = 79a9a836d3b6aaba43403eb577fd6e1237d1f0da638ab61e6b4e9117dc7f7ef9
+```
+
+Vector V2, for the reserved attach construction only: `K₂ = 20 21 … 3f`,
+`sessionId = 0123456789abcdef0123456789abcdef`,
+`grantId₂ = ffeeddccbbaa99887766554433221100`, `TH₁` = V1's `TH`, giving
+`attachProof = e23f737d8cd42c57b82bc511a9d96daa629dc3a6d04ab71f0cf639d3c9dc6c4e`.
+
+`TestTranscriptInjective` must also show that an encoding which prefixes a
+list once but not its elements collides, `["ab","c"]` against `["a","bc"]`.
+That is its planted defect, and it was reproduced on 2026-12-11.
+
+## More Information
+
+**Relationships.**
+
+* Supersedes
+  [0035-MADR-refactor-hfsc-for-idempotent-large-content-delivery.md](0035-MADR-refactor-hfsc-for-idempotent-large-content-delivery.md),
+  which superseded
+  [0034-MADR-make-hfsc-idempotent-and-return-a-resource-link.md](0034-MADR-make-hfsc-idempotent-and-return-a-resource-link.md).
+  0035's status records this; its rationale is unchanged.
+* Consolidates
+  [0039-REPORT-redesign-hfsc-as-the-fleet-large-data-backplane.md](../reports/0039-REPORT-redesign-hfsc-as-the-fleet-large-data-backplane.md),
+  with the amendments listed below.
+* Depends on the fleet move, cited as
+  [0043-REPORT-relocate-the-fleet-module-from-go-mcp-lib-into-magictools.md](../reports/0043-REPORT-relocate-the-fleet-module-from-go-mcp-lib-into-magictools.md)
+  S1 until the move's own record pair exists (owner direction, 2026-12-13;
+  row P11). PS and P1–P4 need S1 only; P5 also needs S2 (15).
+* Shares `fleet/internal/{ipc,frame,handshake}` with
+  [0046-MADR-build-cssa-into-fleet-as-the-telemetry-and-logging-engine.md](0046-MADR-build-cssa-into-fleet-as-the-telemetry-and-logging-engine.md),
+  built here in phase PS (P9). 0046's Appendix A.9 is CSSA's delta on A.6,
+  applied as handshake parameters; it does not change A.6.
+* Log-level control for the fleet, including when trace is reachable, is
+  [0047-MADR-control-fleet-log-levels-from-the-dashboard-and-the-agent.md](0047-MADR-control-fleet-log-levels-from-the-dashboard-and-the-agent.md)
+  (see follow-up 3 below).
+* CSSA boundary:
+  [0038-REPORT-redesign-cssa-as-the-fleet-telemetry-engine.md](../reports/0038-REPORT-redesign-cssa-as-the-fleet-telemetry-engine.md).
+* Declared schemas:
+  [0033-MADR-standardize-the-sub-server-contract-on-declared-schemas-from-go-types.md](0033-MADR-standardize-the-sub-server-contract-on-declared-schemas-from-go-types.md).
+* Process safety:
+  [0010-MADR-make-tests-unable-to-signal-real-processes.md](0010-MADR-make-tests-unable-to-signal-real-processes.md).
+  Broker, producer, and video-deriver tests start only their own children, and
+  any new process site joins its inventory.
+
+**Amendments to 0039 and to earlier owner rulings.** Each is listed so that
+nothing changes silently.
+
+| Topic | 0039 or earlier ruling | Here | Status |
+| :--- | :--- | :--- | :--- |
+| Lanes | Separate control and data lanes, lane tickets, cross-lane barrier (A2, A4, A5) | One ordered connection per session | decided (7) |
+| Producer authentication | Per-process enrollment secret over an inherited bootstrap pipe (0039:1005-1021) | Per-call grants in params `_meta`, one grant per session, revoked at the end of the call; the endpoint at spawn; the A.6 handshake | decided (9, A.6); crypto review A9 closed |
+| Numbers | Decimal strings for sizes and offsets | I-JSON integers | decided (8) |
+| Export budget | 5 MiB decoded / 8 MiB encoded | Derived from `FrameBytes` (3,096,576 at the default) | decided (10) |
+| URI identity | 0034/0035: the digest is the URI ID; the same bytes give the same link (owner ruling) | An opaque publication ID per call | owner ruling 2026-12-11 (P6) |
+| Standalone | DuckDuckGo 0018 F8: `ImageContent`; 0039: a new ruling, 5 MiB inline | Own store plus a link above `InlineMax`; inline below | owner ruling 2026-12-11 (P5) |
+| Storage directory | 0034/0035 H6: `os.TempDir()` (owner ruling) | `os.UserCacheDir()`, from the owner's 2026-12-11 request | decided (4) |
+| Source ownership | `Ingest` owns and closes its source (0039:393) | `Ingest` takes an `io.Reader` and never closes it; `ContextReader` is the cancellation mechanism, pinned by T15 | decided (3) |
+| Windows transport | Named pipes with SID ACLs (0039:443) | **0039 restored** (owner ruling 2026-12-11): named pipes through `go-winio` on Windows; Unix sockets on Linux and macOS. The first draft of this record switched to `AF_UNIX` everywhere without an owner ruling; that change is withdrawn | decided (7, L5, L6) |
+| Field case | snake_case wire fields (0039 fixtures) | lowerCamelCase protocol; snake_case tool arguments | decided (8) |
+| Quotas | Staging 300,000,000; committed 1,000,000,000; 10,000 objects | Pooled 8 GiB, staging 4 GiB | owner ruling 2026-12-11 (P4) |
+| Buffer budget | 96 MiB engine buffer budget (0039:793) | Enforced by the 2 MiB frame ceiling × window × 3 uploads, plus per-connection reservation; the 96 MiB figure is a P8 measurement target, not a configured cap | decided (7, P3) |
+| Rate limits | Per-principal rate limits (0039:980) | Per-audience lease and pool caps; request-rate limiting is a P8 follow-up if measurements need it | decided (5) |
+| Receipt after expiry | A historical receipt plus a current-availability field (0039:922) | `Status` returns the historical receipt; the publication's own expiry gives availability | decided (8) |
+| Durable resume | `persisted_offset` and resume after a receiver restart | In-progress uploads do not survive a restart; resume only within a live broker | decided (4) |
+| Not-found code | 0039: resource reads unspecified; first draft of this record: `-32002` | `-32602` (MCP 2026-07-28) | decided (10) |
+
+**Independent review.** The first draft (same day) was reviewed by a fresh
+strongest-tier agent, read-only, against the sources above. It made 57
+findings: 3 blockers, 17 major, 37 minor.
+
+* All findings were checked against source before being folded in.
+* One claim was **partly refuted**: R2's "the client cannot set params
+  `_meta`". go-mcp-lib's exported `CallToolWithParams` carries
+  `RequestMetaObject.Additional` (`mcp/operations.go:155`,
+  `protocol/owned.go:152`). The tool-`_meta` and server-capability parts were
+  confirmed, and led to the registry declaration (9, M10).
+* Every other finding is reflected in this text. The rows S4, S7, S9–S13,
+  R7, T9, T13–T17, W2, W6–W7, A3, A10–A12, M2–M3, M6, M9–M10, M12–M16, X2,
+  X8–X11, N1, N4–N6, L4, L5, and P4–P8 came from it.
+* The review report is session scratch, not a committed record. A finding
+  not reflected here is a defect in this record.
+
+**Cryptographic review (row A9).** The owner requested an independent review
+of the grant handshake. It was run on 2026-12-11 by a fresh strongest-tier
+agent, read-only.
+
+* **Verdict:** accept with required changes. **Findings:** 2 blockers, 4
+  majors, 9 minors.
+* **Checked before folding in:**
+  * C4's logging path (`internal/client/transport.go:190`;
+    `internal/logging/logging.go:111-118`;
+    `internal/handler/diagnostic_handlers.go:22`);
+  * C14's `crypto/rand.Read` contract (`go doc`);
+  * C13's `runtime/secret` build tag;
+  * vectors V1 and V2, recomputed from the A.6 text with the Python standard
+    library. The planted naive list encoding collided as predicted.
+* **Disposition**, each finding with where it now lives:
+
+  | Finding | Change | Where |
+  | :--- | :--- | :--- |
+  | C1 (blocker) | Limits removed from `T` | 9, A.6 |
+  | C2 (blocker) | Byte-exact transcript with vectors | A.6; A15 |
+  | C3 | Grant lifetime bounded by its call, and revoked when the call ends | 9; A13, A14 |
+  | C4 | Redaction before formatting, echo stripping, trace-level canary | 13; A5 |
+  | C5 | One grant per session (the reviewer's preferred option); `attach` reserved | 7, 8; A12 |
+  | C6 | Failure mapping; the newest session wins; the pre-auth state machine | 7; T9, W7 |
+  | C7 | The spool commit reads the broker's own descriptor | 7; T18 |
+  | C8 | The threat model states what the handshake buys | 1 |
+  | C9 | Mandatory peer UID check; `0700` before `bind` | 7; A18 |
+  | C10 | First frame within 2 s; 4 KiB pre-auth frames; evict the oldest | 7; W7 |
+  | C11 | Outbound `_meta` allowlist; spawned stdio children only; key hidden from the handler | 9; A20, A21 |
+  | C12 | Local-only listeners | 7; L6 |
+  | C13 | Key decoding, a self-redacting type, best-effort clearing | 9, 13, A.1, A.6; A19 |
+  | C14 | `crypto/rand` never fails; deterministic tests | 9 |
+  | C15 | One code path with a dummy key; `hmac.Equal` only | 8, 9, A.6; A3, A17 |
+* **Remaining unverified items**, handled as P0 or P8 checks:
+  * Windows endpoint access control, now settled by the named-pipe DACL
+    (L5);
+  * whether go-mcp-lib lets an adapter remove a `_meta` key from the handler's
+    view (A20);
+  * whether production MagicTools can log at trace level.
+
+**Amendment 2026-12-11: Windows transport restored to named pipes (owner
+ruling).**
+
+* The first draft of this record replaced 0039's Windows named pipes with
+  Unix-domain sockets on all three operating systems, for code uniformity.
+  It recorded that as a decided amendment **without putting it to the
+  owner**, and 0046 then copied it.
+* The owner ruled on 2026-12-11 to revert it: "revert transport back to named
+  pipes on windows".
+* Reasons, all checked in source:
+  * MagicTools already serves its primary endpoint on a `go-winio` named pipe
+    with a current-user SID descriptor.
+  * `go-winio` refuses remote clients and pipe-name squatting by itself.
+  * `GetNamedPipeClientProcessId` is a supported peer-PID call, whereas a
+    Windows Unix socket would need an unwrapped `SIO_AF_UNIX_GETPEERPID`
+    ioctl.
+  * Whether Windows applies the socket file's ACL on connect was unverified.
+* Neither option needs cgo. A Unix-socket echo probe was built and run on a
+  Windows host with `CGO_ENABLED=0`; the probe was scratch only and is not
+  part of the design.
+* Changed: section 7 "Endpoint", the section 2 dependencies (`go-winio`),
+  the section 4 layout note, rows A18, L5 and L6, the A.6 accept step, and the
+  amendment table.
+
+**Amendment 2026-12-13: consistency check and owner rulings.**
+
+* A read-only check of this record against 0046, 0047, 0043-REPORT and 0035
+  at `2f795ed` failed six questions (H-1 to H-6). Its fixes that name this
+  record are folded in; fixes that name only 0046 or 0047 are made there.
+* Owner rulings of 2026-12-13: OQ-1 option A (row P9) and OQ-2 option A
+  (row P10), with the owner's direction that the fleet move comes first
+  (row P11).
+* Changed, by check item:
+  * H-1 (shared primitives): section 2 tree and L3 scope name
+    `fleet/internal/{frame,handshake}`; section 7 states the per-listener
+    settings and the handshake parameters; the macOS temp fallback is stated
+    as the default, recorded in `run/endpoint`, and reclaimed by the janitor
+    (4, 7; row S14).
+  * H-2 (primary and secondary): section 14 defines the roles and the boot
+    order; section 4 is reconciled with it; rows A22, A23, L7, and A24
+    (ruled 2026-12-13: degraded mode).
+  * H-3 (sequencing): section 15 "Prerequisites" and phase PS; section 2 and
+    row L8 name the root module's requirement on fleet.
+  * H-4 (facts): the `go` directive is `1.27.5`; the `v0.1.0` tag is
+    `e63626a` and the helpers' commit `2773211`; the Windows descriptor is a
+    DACL only.
+  * H-5 (citations): 0046 and 0047 are cited by full filename; 0035 is
+    marked superseded by this record.
+  * H-6 (rows): P2 names `TestDuckDuckGoConsumerContract`; P3 names
+    `TestDefaultsMatchRecord`, with the benchmarks kept as P8 evidence.
+* A.6 (construction, transcript, labels, flow, vectors) is unchanged.
+
+**Follow-ups** from the check, not folded here:
+
+1. 0046's grounding says `interceptTier1Native` parks results over 8 KB; the
+   code compares against `Proxy.MaxResponseBytes` (24,000). Fix in 0046.
+2. A21 and section 9 never enumerate the outbound `_meta` allowlist, which
+   0046 extends with `traceparent` and `tracestate`; list its members here, or
+   name where the shared allowlist is owned.
+3. The remaining unverified item "whether production MagicTools can log at
+   trace" (P0) is now governed by 0047; P0 could cite it and narrow the check.
+4. 0043-REPORT records only the 2026-12-11 direction; the move's own record
+   should carry the 2026-12-13 direction.
+5. Number 0046 is used by both a MADR and
+   `docs/reports/0046-REPORT-research-the-ledger-signals-and-the-sub-server-log-channel.md`;
+   confirm that a research report may share its MADR's number.
+6. This record's frontmatter and grounding header name `95927a7`; every cited
+   line still holds at `2f795ed`, so only the label is stale. P0 re-grounds.
+
+**Follow-ups** from the delta check of that amendment (2026-12-13), not
+folded here:
+
+1. Section 7's list of what CSSA's A.9 changes omits the notification rule
+   (A.9 step 6); 0046 section 2 omits it too.
+2. Section 4's janitor matches "the fallback pattern in 7", but section 7
+   gives only the `hfsc-` prefix; state the full pattern (`hfsc-` plus
+   `os.MkdirTemp`'s random suffix, nothing else).
+3. A live instance removes its fallback directory at shutdown, but nothing
+   says it removes `run/endpoint` first.
+4. A secondary whose own `Store` fails to open has no rule; A24 covers the
+   primary only.
+5. A24 with a working `Store` and a failed broker: Tier-1 replacement from
+   the `Store` is implied, not stated.
+6. "Within 2 seconds of accept" and "started when a connection takes a slot"
+   agree for HFSC only because it has no queue; say so.
+7. P4's quotas are per `Store`, so N secondaries can hold N times the
+   committed and staging quotas; no aggregate bound is stated.
+
+**PLAN.** A PLAN is not part of this record. It follows once this record is
+accepted, starting with P0, then PS.

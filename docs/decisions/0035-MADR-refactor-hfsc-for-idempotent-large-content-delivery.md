@@ -1,5 +1,5 @@
 ---
-status: proposed
+status: "superseded by 0044-MADR-build-hfsc-into-fleet-as-the-large-content-engine.md"
 date: 2026-12-10
 consulted: "this repository at 33472f9; mcp-server-duckduckgo at 335ef55; go-mcp-lib v0.1.0 protocol types; mcplib hfsc/dispatch.go as read 2026-12-10"
 informed: "mcp-server-duckduckgo fetch_image, and the harnesses agy, gobble, kilo, opencode, grok, and codex"
