@@ -47,6 +47,13 @@ The go-sdk statement corrects a premise in 0044 (rows P12 and L8, section 2) and
 dated, in the same change as this record. It does not change the move: the fleet module already requires go-sdk
 v1.8.0 only as `// indirect`, through go-mcp-lib, and imports no go-sdk package itself.
 
+**Owner rulings, 2026-12-13 (record pass 2).** Six more rulings, on the missing-case review of this record and of
+go-mcp-lib 0016's amendment, are quoted verbatim in section 9 and recorded as rows: no deprecation tag (P5), the
+entry gate accepted and pushed (E1), greenfield (C7, P4), the WSL test rotation (H1) and the licence (M6). The sixth,
+on 0046's following adopters, is recorded in
+[0046-MADR-build-cssa-into-fleet-as-the-telemetry-and-logging-engine.md](0046-MADR-build-cssa-into-fleet-as-the-telemetry-and-logging-engine.md)
+row Q29.
+
 **Scope.** This record decides the move only: stage S1 of 0043 ("Owner direction 2026-12-11", D6), work packages WP0
 to WP2 in this repository. MagicTools' runtime migration from mcplib to go-mcp-lib (0043 S4) is a separate, later
 record; 0043 D7 item 4 keeps the two apart so that S1 changes nothing in the binary. go-mcp-lib's removal of its copy
@@ -65,8 +72,8 @@ the PLAN's Phase 0 re-grounds it.
 | Fleet sources since `fleet/v0.1.0` | `git diff --stat fleet/v0.1.0 HEAD -- fleet`: `fleet/go.mod` only (the 0020 Go pin); every `.go` file is the tagged source | "the fleet sources at HEAD are the tagged sources" (`:91-92`), true then |
 | go-mcp-lib core since `v0.1.0` | 16 commits (`git rev-list --count v0.1.0..HEAD`) | 12 commits (D4, `:520`) |
 | Fleet tree | 22 tracked files: `doc.go`, `closure_test.go`, `go.mod`, `go.sum`, 6 in `diagnostics/`, 2 in `orchestrator/`, 5 plus 3 fixtures in `recall/`, 2 in `stdio/` | same (`:113-121`) |
-| Fleet tests | 40 `func Test…`: closure 2, diagnostics 12, orchestrator 6, recall 18 (with `TestMain`), stdio 2; 37 tests and `TestMain` move | same (`:179`, 37 carried) |
-| The process site | `fleet/recall/legacy_test.go:202`, `exec.Command(legacyBinary(t), args...)` | same (E6) |
+| Fleet tests | 40 `func Test…`: closure 2, diagnostics 12, orchestrator 6, recall 18 (with `TestMain`), stdio 2; 37 tests and `TestMain` move. *Record pass 2:* 35 move; `TestLegacyServerCalls`, `TestLegacyServerRestart` and `TestMain` (all in `recall/legacy_test.go`) are dropped by ruling (C7) | same (`:179`, 37 carried) |
+| The process site | `fleet/recall/legacy_test.go:202`, `exec.Command(legacyBinary(t), args...)`. *Record pass 2:* not carried (C7); no carried file starts or signals a process (`git grep` for `os/exec`, `exec.Command`, `Kill`, `Signal(` over go-mcp-lib's `fleet/` finds only `closure_test.go`, `legacy_test.go` and the unrelated `orchestrator.Signal` type) | same (E6) |
 | mcplib's reusable publish workflow | `.github/workflows/ci.yml:452` | `ci.yml:410` (D2) |
 | Root-only CI steps | `go` job: gofmt `:63` (`cmd internal` only), tidy `:70-81`, vet `:84`, test `:87`, three-GOOS `make lint` `:93-96`; `race` job `make race` `:217`; `go-native` job (0045) build, vet, test `:245-252`; `smoke` job (0045) `:267-305` | the `go` job and `race` only (`:326`) |
 | `Makefile` | `test` `:61`, `race` `:64`, `fmt` `:67`, `vet` `:70`, `lint` `:78` run `./...` at the root only; `GIT_VERSION` `:25` is `git describe --tags --always --dirty` with no `--match` | same lines (`:325`, `:329`) |
@@ -124,13 +131,18 @@ E2d prove it mechanical and a no-op for the binary.
   (row M4). This settles 0043 D7 item 6.
 * The root module does not require the fleet module (row M5). The record that decides S4 adds that requirement and
   amends boundary case B3 (0044 row L8).
-* Licence: open (row M6).
+* Licence: ~~open (row M6)~~ the repository's root Apache-2.0 `LICENSE`, checked in the module zip (row M6, owner
+  ruling of record pass 2). No `fleet/LICENSE`.
 
 ### 2. What moves and what does not
 
-**Moves** (row C1): the 21 tracked files other than `closure_test.go`, byte for byte, except:
+**Moves** (row C1): ~~the 21 tracked files other than `closure_test.go`~~ the 17 tracked files other than
+`closure_test.go`, `recall/legacy_test.go` and the three `recall/testdata/legacyrecall/*.txt` fixture files (record
+pass 2, C7), taken from the go-mcp-lib commit row C9 records, byte for byte, except:
 
-* the 8 one-line module-path rewrites of E1 (6 test files, `go.mod`, `recall/testdata/legacyrecall/go.mod.txt`), from
+* ~~the 8 one-line module-path rewrites of E1 (6 test files, `go.mod`, `recall/testdata/legacyrecall/go.mod.txt`)~~ the
+  6 one-line module-path rewrites that remain of E1's 8 (5 test files and `go.mod`; `legacy_test.go` and
+  `go.mod.txt` are not carried), from
   `github.com/maccavelli/go-mcp-lib/fleet` to `github.com/maccavelli/mcp-server-magictools/fleet`;
 * `fleet/go.mod`: the `replace` line and its three-line comment removed; `go mod tidy` run (row M3);
 * `fleet/doc.go`: the comment "(0016 FA16 option A)" now cites this record (comment only; row C3).
@@ -145,7 +157,8 @@ assert go-mcp-lib's parent directory. Boundary cases B1 to B3 (section 3) take t
 `REVIEWED_REPLACEMENTS`; `tools/test-inventory.json` `modules.fleet`; `tools/cicd-profile.json` `modules.fleet`; the
 self-tests that assert them), its docs and changelog, and its tag `fleet/v0.1.0`, which stays published. Nothing of it
 is ported: `validate_fleet`'s rule "fleet imports only public core packages" is enforced by the compiler at the new
-path (E5a), and the inventory's 37 fleet tests run here through the `Makefile` and CI (section 4). go-mcp-lib's other
+path (E5a), and ~~the inventory's 37 fleet tests~~ the 35 carried fleet tests (record pass 2, X6) run here through the
+`Makefile` and CI (section 4). go-mcp-lib's other
 "fleet", the dev-host fleet, is not this module and is untouched.
 
 **Not in this record:** any root import of a fleet package (S4); go-sdk, mcplib or go-mcp-lib changes in the root
@@ -153,12 +166,17 @@ module; HFSC, CSSA, the shared `fleet/internal` packages, or the version 2 orche
 vocabulary package's code (section 5); `get_internal_logs` existing twice in source, as `fleet/diagnostics.ToolName`
 and the host's own registration, which conflict on no server and are S4's to reconcile (row C8).
 
-**The legacy recall fixture** (row C7, open). `fleet/recall/testdata/legacyrecall/` is a go-sdk v1.6.1 MCP server held
+**The legacy recall fixture** (row C7, ~~open~~ decided in record pass 2: dropped, not carried). `fleet/recall/testdata/legacyrecall/` is a go-sdk v1.6.1 MCP server held
 as `.txt` files (`main.go.txt`, `go.mod.txt` requiring `go-sdk v1.6.1`, `go.sum.txt`). `legacy_test.go` builds it into
 a temporary directory and runs it as a legacy sub-server, so that `recall`'s dual-era client is proven against a real
 old-era server (`TestLegacyServerCalls`, `TestLegacyServerRestart`). It is not a package of either module, and no
 MagicTools package imports it. It is still a file in this repository that names go-sdk, after the owner's statement
-that MagicTools "will not import the go-sdk directly", so it goes to the owner.
+that MagicTools "will not import the go-sdk directly", so it goes to the owner. *Record pass 2:* the owner ruled the
+work greenfield (section 9). `legacy_test.go` (`TestMain`, `TestLegacyServerCalls`, `TestLegacyServerRestart`) and
+the three fixture files are not carried. `TestMain` only deletes the fixture's build directory (go-mcp-lib
+`fleet/recall/legacy_test.go:31-37`), so nothing else depends on it. With them go the process site E6 found, the
+testsafety allowlist entry (G13), the 0010 note (R1), `go_pin_check.py`'s fixture-line allowance (G14) and the go-sdk
+v1.6.1 download from CI. `recall`'s modern-era tests (`TestModernServerCalls` and 13 others) move.
 
 ### 3. The boundary check
 
@@ -174,8 +192,11 @@ path. Its cases:
 | `no-host-import` (B2) | `go list -deps -test ./...` in `fleet/` succeeds and lists no package under `github.com/maccavelli/mcp-server-magictools/` outside `github.com/maccavelli/mcp-server-magictools/fleet` | new (E5b) |
 | `root-not-requiring-fleet` (B3) | the root `go.mod` does not name the fleet module, and the root's `go list -deps ./...` lists no fleet package; amended by the S4 record (0044 L8) | `TestCoreClosureExcludesFleet` |
 | `no-old-path` | no file under `fleet/` contains `github.com/maccavelli/go-mcp-lib/fleet` or `FA16 option A` | — |
-| `makefile-modules` | the `test`, `race`, `fmt`, `vet` and `lint` recipes each run in `fleet/` as well as the root | — |
+| `makefile-modules` | the `test`, `race`, `fmt`, `vet` and `lint` recipes each run in `fleet/` as well as the root; *record pass 2 (X14):* each fleet line runs with `GOWORK=off` | — |
 | `describe-match` | `GIT_VERSION` in the `Makefile` passes `--match 'v[0-9]*'` to `git describe` | — |
+| `no-direct-go-sdk` (B5; record pass 2, X2, X3) | under `GOOS` linux, darwin and windows, `go list -deps -test -tags magictoolstestseam,debuglive,launchdlive -json ./...` in `fleet/` succeeds, and no listed package of the fleet module names a path under `github.com/modelcontextprotocol/go-sdk` in `Imports`, `TestImports` or `XTestImports`; and no `//go:build` line under `fleet/` names a build tag outside that set and the standard GOOS, GOARCH and `unix` names | new: the fleet half of 0044's `TestNoDirectGoSDKImports`, enforced from S1 |
+| `no-go-work` (G17; record pass 2, X14) | `git ls-files` names no `go.work` or `go.work.sum`, and neither exists in the tree | — |
+| `changelog-source` (C9; record pass 2, X7) | `fleet/CHANGELOG.md`'s v0.2.0 entry names the copy source as exactly one 40-character lowercase hexadecimal go-mcp-lib commit | — |
 
 Fleet importing go-mcp-lib's `internal/` packages needs no case: the compiler refuses it at the new path (E5a; row
 B4). `scripts/fleet_boundary_check_test.py` drives each case over temporary trees; each case's planted failure is in
@@ -198,14 +219,15 @@ to a recipe or a step: each target gains one explicit `fleet/` line, and each st
 | `release`, `installer-check`, `publish` | none: they read the binary's assets. A `fleet/v*` tag matches neither `on.push.tags` (`v*`) nor `publish`'s `startsWith(github.ref, 'refs/tags/v')`, so it starts no CI run and publishes nothing; the tag is placed only on a commit whose `main` run is green (row P1) | G8 |
 | `Makefile` `fmt`, `vet`, `test` | a second line each in `fleet/` | G4, G5 (`makefile-modules`) |
 | `Makefile:25` `git describe --tags --always --dirty` | `--match 'v[0-9]*'`, so a nearer `fleet/v*` tag never becomes the local version string | G10 |
-| `scripts/ci_contract_check.py` (0045 C8) | new cases `fleet-gofmt`, `fleet-tidy`, `fleet-vet-test`, `fleet-native`, `fleet-consumer-smoke`, `fleet-boundary-step` and `tags-v-only`, so a later edit cannot drop fleet coverage | G11 |
+| `scripts/ci_contract_check.py` (0045 C8) | new cases `fleet-gofmt`, `fleet-tidy`, `fleet-vet-test`, `fleet-native`, `fleet-consumer-smoke`, `fleet-boundary-step` and `tags-v-only`, so a later edit cannot drop fleet coverage; *record pass 2:* `fleet-vulncheck` (X11) and `fleet-gowork-off` (every step with `working-directory: fleet` sets `GOWORK: off`; X14) | G11 |
+| `release` job, govulncheck over the assets only (`ci.yml:340-350`) | *record pass 2 (X11):* one step after "Release assets carry no linked vulnerable code", `working-directory: fleet`, runs the same pinned `govulncheck` in source mode, `govulncheck ./...`, which exits non-zero on a called vulnerability; S1 puts no fleet code in an asset, so the asset scan never sees the library. No new job and no new setup-go step | G16 |
 | `.golangci.yml` | used as-is from `fleet/` (0043); Phase 0 counts its findings on the moved code under each GOOS, and any finding is a deviation put to the owner, never a code or config change inside this record | G12 |
-| `internal/testsafety` (0010) | one allowlist entry: `fleet/recall/legacy_test.go`, primitive `test-exec-nonliteral`, count 1, with the reason "starts the test's own fixture, built into a temporary directory, and stops it by closing its stdin; never signals" | G13 |
-| `scripts/go_pin_check.py` (0042) | `one-go-mod` allows exactly `fleet/go.mod` besides the root's; `go-line` and `no-toolchain` read `fleet/go.mod` as well as the root's; `stray-version` allows the fixture line `go 1.27.0` in `fleet/recall/testdata/legacyrecall/go.mod.txt` by exact text (as 0042 S18 allows history lines). The script stays out of CI (0042 S24) | G14 |
+| `internal/testsafety` (0010) | ~~one allowlist entry: `fleet/recall/legacy_test.go`, primitive `test-exec-nonliteral`, count 1, with the reason "starts the test's own fixture, built into a temporary directory, and stops it by closing its stdin; never signals"~~ *record pass 2:* no allowlist entry; no carried file has a process site (C7). The walk keeps `fleet/` | G13 |
+| `scripts/go_pin_check.py` (0042) | `one-go-mod` allows exactly `fleet/go.mod` besides the root's; `go-line` and `no-toolchain` read `fleet/go.mod` as well as the root's~~; `stray-version` allows the fixture line `go 1.27.0` in `fleet/recall/testdata/legacyrecall/go.mod.txt` by exact text (as 0042 S18 allows history lines)~~ (struck, record pass 2: the fixture is not carried, so `stray-version` gets no allowance). The script stays out of CI (0042 S24) | G14 |
 
 The boundary check and its test run as one step in the `go` job, after "Workflow contract". No MagicTools binary runs
-anywhere outside the hosted CI runners (`CLAUDE.md`); the only binary the fleet tests start is the legacy fixture,
-which they build themselves (row G15).
+anywhere outside the hosted CI runners (`CLAUDE.md`); ~~the only binary the fleet tests start is the legacy fixture,
+which they build themselves~~ the carried fleet tests start no process (record pass 2, C7) (row G15).
 
 ### 5. Amendments to other records
 
@@ -213,9 +235,10 @@ Each is a dated note appended to the record, landing in the same change as the c
 is rewritten.
 
 * [0010-MADR-make-tests-unable-to-signal-real-processes.md](0010-MADR-make-tests-unable-to-signal-real-processes.md),
-  "The inventory, verified" (row R1): one new site, `fleet/recall/legacy_test.go:202` (at the move), classified as an
+  "The inventory, verified" (row R1): ~~one new site, `fleet/recall/legacy_test.go:202` (at the move), classified as an
   own-child start that never signals; the guard keeps walking `fleet/` (excluding it would hide future fleet process
-  sites, 0043 E6).
+  sites, 0043 E6).~~ *Record pass 2:* no note. `legacy_test.go` is not carried (C7), so the move adds no site to 0010's
+  inventory; the guard keeps walking `fleet/`, and G13's plant proves it does.
 * [0033-MADR-standardize-the-sub-server-contract-on-declared-schemas-from-go-types.md](0033-MADR-standardize-the-sub-server-contract-on-declared-schemas-from-go-types.md),
   "Owner rulings, 2026-12-05" (row R2): U10 (STD-HOME) chose "a package under go-mcp-lib", in "the module FA16 already
   made the home of fleet helpers". With FA16 superseded and the module here, the proposed `fleet/presentation` package's
@@ -224,17 +247,19 @@ is rewritten.
   U9 and U11, are unchanged. This follows the 2026-12-11 direction (0043 D7 item 5).
 * [0042-MADR-move-the-go-pin-to-1-27-5-and-check-the-go-version-of-release-assets.md](0042-MADR-move-the-go-pin-to-1-27-5-and-check-the-go-version-of-release-assets.md)
   (row R3): S5, S29 and S35's "no `go.mod` but the root's" becomes "no `go.mod` but the root's and `fleet/go.mod`"; S1's
-  `go-line` and `no-toolchain` cover `fleet/go.mod`; S18 gains the fixture's exact line. S2's four setup-go steps are
-  unchanged.
+  `go-line` and `no-toolchain` cover `fleet/go.mod`~~; S18 gains the fixture's exact line~~ (struck, record pass 2:
+  the fixture is not carried). S2's four setup-go steps are unchanged.
 * 0044 and 0046 (row R4): the go-sdk premise, amended in this change (More Information).
 
 ### 6. Entry gates
 
 No file outside `docs/` changes until all four hold (rows E1 to E4):
 
-1. **go-mcp-lib 0016's amendment is committed** in go-mcp-lib: FA16 (option A, "nested module
+1. **go-mcp-lib 0016's amendment is ~~committed~~ accepted and pushed** in go-mcp-lib: FA16 (option A, "nested module
    `github.com/maccavelli/go-mcp-lib/fleet`") superseded by a dated amendment naming this record, in its own commit,
-   before any MagicTools code (owner ruling "Amend go-mcp-lib's record first (Recommended)").
+   before any MagicTools code (owner ruling "Amend go-mcp-lib's record first (Recommended)"). *Record pass 2:* the
+   owner ruled "Accepted and pushed (Recommended)": the amendment's status is `accepted` on go-mcp-lib's
+   `origin/main` before Phase 1; a local commit does not open the gate (row E1; go-mcp-lib 0016 FR05).
 2. **MagicTools 0045 is pushed and CI is green on `main`.** `2f795ed` rewrote `ci.yml` and the `Makefile`, the files
    section 4 edits; building on the pushed, green 0045 keeps the two changes from colliding.
 3. **This MADR is `accepted` and its PLAN approved**, and the owner says `proceed`, `execute the plan` or `do phase N`.
@@ -248,6 +273,20 @@ No file outside `docs/` changes until all four hold (rows E1 to E4):
 * After the push, `scripts/fleet_consumer_smoke.py --version fleet/v0.2.0` builds the external consumer with no
   `replace` and no workspace, through the public proxy (row P2), and the module zip's contents are read for the licence
   (row P3, by M6's ruling).
+* *Record pass 2 (X8, X10, K3).* **The P2 evidence** is the one test of "a good version" in both records (go-mcp-lib
+  0016 FR50 cites it): (1) `git ls-remote --tags origin refs/tags/fleet/v0.2.0` prints exactly one line, whose SHA
+  Phase 3 records (P7); (2) in an empty scratch module, with `GOPROXY=https://proxy.golang.org`,
+  `GOSUMDB=sum.golang.org`, `GOPRIVATE`, `GONOPROXY` and `GONOSUMDB` empty, `GOFLAGS=-mod=mod` and `GOWORK=off`:
+  `go list -m github.com/maccavelli/mcp-server-magictools/fleet@v0.2.0` prints exactly
+  `github.com/maccavelli/mcp-server-magictools/fleet v0.2.0`; `go list -m -retracted -json …@v0.2.0` has no
+  `Retracted` field; `go list -m -json …@latest` names `v0.2.0` or a later version that itself passes (1) and (2);
+  (3) `fleet_consumer_smoke.py --version fleet/v0.2.0`, case `consumer-tagged`, ok. The smoke maps the tag
+  `fleet/vX.Y.Z` to the module version `vX.Y.Z` before it calls `go`, refuses any other form, and asserts that exact
+  `go list -m` output. Its plant is `--version fleet/v0.9.9`: no tag `v0.9.9` or `fleet/v0.9.9` exists (the root tags
+  run `v0.1.0` to `v1.6.0`), so it fails in resolution, with a message naming `v0.9.9`, not in argument parsing. The
+  former plant `fleet/v0.1.0` could fail for the wrong reason.
+* *Record pass 2 (X12).* `fleet/v0.2.0` is never moved, re-pointed or deleted once pushed (row P7): the checksum
+  database pins the first content fetched, and a moved tag fails verification for every fresh fetch.
 * **Consumer notice** (row P4). mcp-server-duckduckgo imports `github.com/maccavelli/go-mcp-lib/fleet v0.1.0` in
   `go.mod:11-12` and 7 Go files (`cmd/mcp-server-duckduckgo/serve.go`, `serve_test.go`,
   `internal/handler/search/format_contract_test.go`, `internal/handler/system/tools.go`, `tools_test.go`,
@@ -255,19 +294,64 @@ No file outside `docs/` changes until all four hold (rows E1 to E4):
   coordinator's follow-ups for that repository: the module moved to `github.com/maccavelli/mcp-server-magictools/fleet`,
   first version v0.2.0 with no API change; the import path changes in those files under duckduckgo's own record; until
   then `fleet/v0.1.0` at the old path stays resolvable from the proxy and nothing breaks. This repository edits nothing
-  in duckduckgo.
-* Whether go-mcp-lib also publishes a deprecation tag at the old path is open (row P5).
+  in duckduckgo. *Record pass 2 (X13; greenfield ruling):* the notice also says that duckduckgo declares `go 1.27.0`
+  and `toolchain go1.27.4` (its `go.mod:3,5`) while `fleet/v0.2.0` declares `go 1.27.5`, so taking the new path raises
+  its `go` line; that move is duckduckgo's own record, on its own timeline, and its pin on go-mcp-lib `fleet/v0.1.0`
+  keeps building meanwhile (go-mcp-lib 0016 FR31, FR33). No backward-compatibility work is done here.
+* ~~Whether go-mcp-lib also publishes a deprecation tag at the old path is open (row P5).~~ go-mcp-lib publishes no
+  deprecation tag at the old path (row P5, owner ruling of record pass 2: "No tag; remove directly").
 
 ### 8. Follow-on order
 
-1. go-mcp-lib: 0016's FA16 amendment (entry gate E1).
+1. go-mcp-lib: 0016's FA16 amendment, accepted and pushed (entry gate E1).
 2. This record: the move, then `fleet/v0.2.0`.
 3. go-mcp-lib: its removal phase (0043 WP3; a PLAN phase of its 0016 pair, same topic), only after `fleet/v0.2.0`
-   resolves through the proxy, so that a current module exists at one path at every moment (0043 "Order"). It deletes
+   ~~resolves through the proxy~~ passes the P2 evidence (section 7; record pass 2, K3), so that a current module
+   exists at one path at every moment (0043 "Order"). It deletes
    go-mcp-lib's `fleet/`, its gate wiring and its inventory in one commit, and keeps the `fleet/v0.1.0` tag.
 4. duckduckgo's import-path change, under its own record, whenever that repository is next worked (row P4).
 5. Then 0044 phase PS and 0046 step 1 (they need S1 only), 0043 S2 (a new core tag, go-mcp-lib's own record), and the
    S4 record.
+
+### 9. Record pass 2, 2026-12-13: owner rulings and the missing-case review
+
+A missing-case review of this record and of go-mcp-lib 0016's amendment (coordinator session scratch, not committed)
+found X1 to X14 and contradictions K1 to K5. The owner ruled six questions the same day. Each is quoted verbatim; the
+WSL ruling's two host names are replaced by `[host]`, because this repository commits none.
+
+* Deprecation tag (P5; go-mcp-lib FR60): "No tag; remove directly".
+* Entry gate E1: "Accepted and pushed (Recommended)" — the 0016 amendment accepted and pushed before this record's
+  Phase 1.
+* The legacy fixture (C7), and 0046's following adopters (0046 Q29): "consider this greenfield, the other mcp servers
+  (recall, duckduckgo, socratic-thinker, magicdev, etc) are all going to be refactored anyway to adopt go-mcp-lib and
+  the magictools/fleet extensions, with all of the orchestrator mode changes that involves. backwards compatibility
+  effort and development are not required. we will address the mcp sub servers, starting with duckduckgo, in their own
+  records on their own timelines."
+* 0020's WSL leg (go-mcp-lib FR61; here H1): "we need to figure out what we can test on the wsl, since race obviously
+  is not going to work. i am not going to keep fixing that laptop's hardware in scope of anything, it is what it is, so
+  we will need to figure out what we can use the wsl to test vs what to avoid running on it. this is a different scope
+  of work, requires its own analysis and research, and until that happens just run tests on the windows laptop [host]
+  in native windows, the linux [host] host, and this macos laptop."
+* Licence (M6): "Root LICENSE, checked in the zip (Recommended)".
+
+Where each finding went: X1 and C7 by the greenfield ruling (the fixture and its two tests are dropped); X2 in B5 and
+in 0044's amendment (build tags and three GOOS); X3 in B5 (`no-direct-go-sdk`, from S1); X4, X5 and X9 moot (no tag);
+X6 in C1 and go-mcp-lib FR57 (35 carried tests); X7 and K4 in C9; X8, X10 and K3 in P2, P6 and Rollback (the P2
+evidence); X11 in G16; X12 in P7; X13 in P4; X14 in G17; K1 in E1; K2 and K5 by striking P5's options and every
+v0.1.1 text.
+
+Consistency with go-mcp-lib `docs/decisions/0016-MADR-adopt-go-mcp-lib-in-first-fleet-consumers.md`, "Fleet
+relocation amendment 2026-12-13", re-checked after both record passes:
+
+| Subject | This record | go-mcp-lib 0016 |
+| :--- | :--- | :--- |
+| Tag names | M2: only `fleet/v0.2.0` at the new path; P5: none at the old path; P7: never moved | FR03, FR22, FR60: `fleet/v0.1.0` kept at the old path, no `fleet/v0.1.1` |
+| Order | section 8: amendment accepted and pushed (E1); the move; push, green CI, tag (P1); P2 evidence; go-mcp-lib's removal (P6); duckduckgo's own record (P4) | FR02, FR05, FR50, FR30, FR33: the same order |
+| Copy source commit | C9: full SHA in `fleet/CHANGELOG.md` and the PLAN's execution record | FR56 reads it from both |
+| Proxy evidence | P2 defines it; P6, section 8 step 3 and Rollback cite it | FR50 cites it |
+| Rollback | before the tag, revert; after it, never delete or move the tag, fix forward in `fleet/v0.2.1` with `retract` | FR58: revert the removal; tags untouched |
+| 0033 U10 | R2: this record annotates it, in Phase 2 | FR42: magictools' to annotate |
+| Test hosts | H1: this Mac, the Linux machine, the Windows laptop in native Windows; never WSL | FR07: the same |
 
 ### State table
 
@@ -281,18 +365,21 @@ counts. An open row keeps this record `proposed`.
 | M3 | The fleet module's core requirement | decided — go-mcp-lib `v0.1.0`, a released tag, no `replace`; indirect set as listed in section 1, final lines from `go mod tidy` | `requires-core-tag`, `no-replace`; plants: a pseudo-version, the `replace` restored; the fleet tidy step (G2) |
 | M4 | The fleet module's `go` line | decided — `go 1.27.5`, no `toolchain` line | `go_pin_check.py` `go-line`, `no-toolchain` over `fleet/go.mod` (G14); plants: `go 1.27.0`, a `toolchain` line |
 | M5 | The root module during S1 | decided — root `go.mod`, `go.sum` and package list unchanged; no root import of fleet | `root-not-requiring-fleet`; plant: a `require` of the fleet module in a scratch root `go.mod`; Phase 2 `git diff --exit-code -- go.mod go.sum` exit 0 |
-| M6 | Licence of the moved sources (0043 D5, D7 item 9) | **open** — (a) *Recommended:* Apache-2.0 from the repository's root `LICENSE`, which Go's module zip for a subdirectory module carries when the subdirectory has none; Phase 3 reads the zip to confirm. Cost: one zip read; if the zip lacks it, a deviation adds `fleet/LICENSE`. (b) A copy of the root `LICENSE` in `fleet/` as well. Cost: two copies kept equal by hand; certain in the zip. (c) Another licence for the library. Cost: a second licence in one repository, and a decision outside this record's evidence | after the ruling: Phase 3 zip read (P3) |
-| C1 | The moved tree | decided — 21 files; 8 module-path rewrites (E1); old prefix absent | `no-old-path`; plant: one old import restored in a test file; Phase 2: `git ls-files fleet` lists the 21 moved files and `fleet/CHANGELOG.md`, nothing else |
+| M6 | Licence of the moved sources (0043 D5, D7 item 9) | ~~**open**~~ decided (owner ruling, record pass 2: "Root LICENSE, checked in the zip (Recommended)") — Apache-2.0 from the repository's root `LICENSE`, which Go's module zip for a subdirectory module is expected to carry when the subdirectory has none; no `fleet/LICENSE`. If the zip lacks it, Phase 3 stops as a deviation for the owner. (Pass 1 options: (a), this ruling; (b) a copy in `fleet/`; (c) another licence.) | Phase 3 zip read (P3); plant: the same read over a scratch zip with `LICENSE` removed prints `FAIL` |
+| C1 | The moved tree | decided — ~~21 files; 8 module-path rewrites (E1)~~ 17 files; 6 module-path rewrites (record pass 2: E1's 8 less `legacy_test.go` and `go.mod.txt`); old prefix absent | `no-old-path`; plant: one old import restored in a test file; Phase 2: `git ls-files fleet` lists the ~~21~~ 17 moved files and `fleet/CHANGELOG.md`, nothing else |
 | C2 | `closure_test.go` | decided — not carried; B1 to B3 replace its two tests | the B1 to B3 plants below |
 | C3 | Comments that cite FA16 | decided — `fleet/doc.go`'s comment and `fleet/go.mod`'s `replace` comment rewritten or removed; comment only | `no-old-path` (`FA16 option A`); plant: the old comment restored; `gofmt -l fleet` empty |
 | C4 | Production logic | decided — unchanged | Phase 2: `git diff --no-index --stat` between a scratch copy of go-mcp-lib's `fleet/` at the Phase 0 head and `fleet/` lists only the files of C1 and C3 and `go.sum`; reviewed line by line |
 | C5 | go-mcp-lib's gate wiring, inventory, docs and tag | decided — none moves; removed by go-mcp-lib's own record; the tag stays | Phase 0 E5a plant (an `internal/` import refused by the compiler) recorded; `git ls-files` shows no go-mcp-lib script copied |
-| C7 | The legacy recall fixture, a go-sdk v1.6.1 server in `testdata` | **open** — (a) *Recommended:* keep it as moved: test data built into a temporary directory, not a package of either module, outside 0044's direct-import gate, which counts packages only. Cost: a file in this repository names go-sdk v1.6.1, and the CI module cache downloads it. (b) Replace it with a go-mcp-lib server emulating the legacy era. Cost: about two tests rewritten, and the proof against a real old-era server is lost. (c) Drop the two legacy tests and the fixture. Cost: `recall`'s dual-era claim goes unproven, and E6's allowlist entry is not needed | after the ruling: (a) `TestLegacyServerCalls`, `TestLegacyServerRestart` pass in `fleet/`; (b) or (c) need an amendment naming the change |
+| C7 | The legacy recall fixture, a go-sdk v1.6.1 server in `testdata` | ~~**open**~~ decided (owner ruling, record pass 2: "consider this greenfield, …", quoted in section 9) — not carried: `recall/legacy_test.go` (`TestMain`, `TestLegacyServerCalls`, `TestLegacyServerRestart`) and `recall/testdata/legacyrecall/{go.mod.txt,go.sum.txt,main.go.txt}` stay out of `fleet/`. `recall`'s dual-era claim is not proven against a real old-era server here; no backward-compatibility work replaces it. No allowlist entry (G13), no 0010 note (R1), no fixture-line allowance (G14). (Pass 1 options: (a) keep; (b) emulate; (c) drop, this ruling.) | Phase 2: `git ls-files fleet` names no `legacy_test.go` and no `testdata/legacyrecall`; the PLAN's carried-test comparison (C10) passes; plant: `legacy_test.go` restored in a scratch copy makes that comparison print `FAIL` naming `TestLegacyServerCalls`, `TestLegacyServerRestart` and `TestMain` |
+| C10 | The carried test set (record pass 2, X6) | decided — exactly 35 `func Test*` move: diagnostics 12, orchestrator 6, recall 15 (`TestExtractKeepsDataBytes` and the 14 of `recall_test.go`), stdio 2. Of go-mcp-lib's 40, the 2 closure tests are replaced by B1 to B3 (C2) and the 3 of `legacy_test.go` are dropped (C7); no `TestMain` remains | Phase 2 and Phase 3: a Python comparison of the `func Test*` names under `fleet/` (at the tag, in Phase 3) with go-mcp-lib's list at the C9 commit minus those five names prints no difference; plant: one carried test deleted in a scratch copy, and the comparison prints `FAIL` naming it |
 | C8 | `get_internal_logs` in two places in source | out of scope — different servers, no conflict at S1; S4 reconciles it (0043) | — |
+| C9 | The copy source commit (record pass 2, X7, K4) | decided — the files are copied from one go-mcp-lib commit: `origin/main` at Phase 0, after E1 holds. Its full 40-character SHA is recorded in the PLAN's Phase 0 and Phase 2 entries and in `fleet/CHANGELOG.md`'s v0.2.0 entry ("moved from `github.com/maccavelli/go-mcp-lib/fleet` at commit <SHA>"); go-mcp-lib 0016 FR56 reads it from there | `changelog-source`; Phase 2: the CHANGELOG SHA equals the execution record's, `git -C <go-mcp-lib> merge-base --is-ancestor <SHA> origin/main` exit 0, and C4's diff is taken against `git -C <go-mcp-lib> archive <SHA> fleet`; plants: the SHA shortened to 7 characters (`changelog-source` FAIL), a SHA of a scratch commit not on `origin/main` (`merge-base` exit 1) |
 | B1 | Fleet requires the core by `replace` or an untagged version | decided — the check fails | `requires-core-tag`, `no-replace` (plants under M3) |
 | B2 | A fleet package imports a MagicTools package outside `/fleet` | decided — the check fails, whether `go list` errors (no requirement) or lists the package (E5b's require and replace) | `no-host-import`; plant: E5b, a scratch `require`, `replace` and import of `internal/redact` |
 | B3 | The root requires the fleet module | decided — the check fails until the S4 record amends the case (0044 L8) | `root-not-requiring-fleet` (plant under M5) |
 | B4 | Fleet imports a go-mcp-lib `internal/` package | decided — refused by the compiler at the new path; no case | Phase 0 rerun of E5a: compile error "use of internal package … not allowed" |
+| B5 | A fleet package or test imports go-sdk directly (record pass 2, X2, X3) | decided — the check fails from S1, not only from S4: 0044 phase PS and 0046 step 1 build in `fleet/` before S4, and the HFSC source to be copied imports go-sdk (`internal/util/hfsc/dispatch.go`). Build-tagged files are included (`magictoolstestseam`, `debuglive`, `launchdlive`), under linux, darwin and windows. go-sdk reached through go-mcp-lib passes | `no-direct-go-sdk`; plants: a scratch fleet test importing `github.com/modelcontextprotocol/go-sdk/jsonrpc`; the same import in a `//go:build magictoolstestseam` scratch test; a `//go:build somenewtag` line under `fleet/` |
 | G1 | gofmt in CI | decided — `gofmt -l cmd internal fleet` | `ci_contract_check.py` `fleet-gofmt`; plant: `fleet` dropped from the step |
 | G2 | Tidy check in CI | decided — a second step in `fleet/` | `fleet-tidy`; plant: the step removed |
 | G3 | Vet and test in the `go` job | decided — both run in `fleet/`, cgo-free | `fleet-vet-test`; plant: the test step's `working-directory` removed |
@@ -305,23 +392,27 @@ counts. An open row keeps this record `proposed`.
 | G10 | The local version string with a nearer `fleet/v*` tag | decided — `git describe --tags --match 'v[0-9]*' --always --dirty` | `describe-match`; plant: `--match` removed; Phase 1 scratch repository with `v1.0.0` then a later `fleet/v0.2.0` prints `v1.0.0-1-g…` |
 | G11 | A later workflow edit dropping fleet coverage | decided — the contract check fails | each `fleet-*` case's plant above |
 | G12 | Root lint config over the moved code | decided — used as-is; a finding stops the phase as a deviation | Phase 0: `golangci-lint run -c ../.golangci.yml ./...` in the scratch move, under each GOOS, 0 findings |
-| G13 | The process-safety guard over `fleet/` | decided — one allowlist entry with 0010's amendment; the walk keeps `fleet/` | `TestModuleSafety`; plant: the entry removed gives exactly one finding at `fleet/recall/legacy_test.go:202` (E6) |
-| G14 | `go_pin_check.py` default mode with a second `go.mod` and the fixture line | decided — `one-go-mod` allows exactly `fleet/go.mod`; `go-line`, `no-toolchain` read both; `stray-version` allows the fixture line by exact text | the script's tests; plants: a third `go.mod` (`one-go-mod` FAIL), the fixture line changed to `go 1.27.4` (`stray-version` FAIL); Phase 0 sees both FAIL on the scratch move before the amendment |
-| G15 | A built binary | decided — no MagicTools binary runs outside hosted CI; fleet tests start only the fixture they built | `TestModuleSafety`; the PLAN's prerequisites |
-| R1 | 0010's inventory | decided — dated note, section 5 | `make check-records`; the note names the site and E6 |
+| G13 | The process-safety guard over `fleet/` | decided — ~~one allowlist entry with 0010's amendment~~ no allowlist entry and no 0010 note (record pass 2, C7: no carried process site); the walk keeps `fleet/` | `TestModuleSafety` passes with `fleet/` present and the allowlist unchanged; plant: ~~the entry removed gives exactly one finding at `fleet/recall/legacy_test.go:202` (E6)~~ a scratch fleet test calling `exec.Command(name)` with a non-literal name gives exactly one finding, at that file |
+| G14 | `go_pin_check.py` default mode with a second `go.mod` ~~and the fixture line~~ | decided — `one-go-mod` allows exactly `fleet/go.mod`; `go-line`, `no-toolchain` read both; ~~`stray-version` allows the fixture line by exact text~~ `stray-version` unchanged (record pass 2: no fixture) | the script's tests; plants: a third `go.mod` (`one-go-mod` FAIL), ~~the fixture line changed to `go 1.27.4`~~ a scratch file under `fleet/` naming `go 1.27.4` (`stray-version` FAIL); Phase 0 sees ~~both FAIL~~ `one-go-mod` FAIL, and only it, on the scratch move before the amendment |
+| G15 | A built binary | decided — no MagicTools binary runs outside hosted CI; ~~fleet tests start only the fixture they built~~ the carried fleet tests start no process (record pass 2) | `TestModuleSafety`; the PLAN's prerequisites |
+| G16 | Vulnerabilities in the library's own code (record pass 2, X11) | decided — the `release` job runs the pinned `govulncheck ./...` in source mode in `fleet/`, after the asset scan; a called vulnerability fails the job. No new job or setup-go step (G9) | `ci_contract_check.py` `fleet-vulncheck`; plant: the step removed, or its `working-directory` dropped; Phase 0: `govulncheck ./...` in the scratch move exit 0, its findings recorded |
+| G17 | A `go.work` in the tree, or a fleet command run in workspace mode (record pass 2, X14) | decided — none is added; every `Makefile` fleet line and every CI step in `fleet/` runs with `GOWORK=off` | `no-go-work`; `makefile-modules`; `ci_contract_check.py` `fleet-gowork-off`; plants: a scratch `go.work` (`no-go-work` FAIL), `GOWORK=off` removed from the `race` target's fleet line (`makefile-modules` FAIL), `GOWORK: off` removed from the fleet test step (`fleet-gowork-off` FAIL) |
+| R1 | 0010's inventory | decided — ~~dated note, section 5~~ no note (record pass 2: no new site, C7) | ~~`make check-records`; the note names the site and E6~~ G13's check and plant |
 | R2 | 0033 U10's home | decided (owner direction 2026-12-11; 0043 D7 item 5) — dated note, section 5 | `make check-records`; the note quotes U10 and names the new path |
 | R3 | 0042's one-`go.mod` rows | decided — dated note, section 5 | `make check-records`; G14's tests |
 | R4 | 0044 P12, L8, section 2 and 0046 section 14 state that S4 removes go-sdk from the binary | decided (owner statement, 2026-12-13, quoted in Context) — amended in this change: no direct go-sdk imports in MagicTools; go-sdk arrives through go-mcp-lib, which keeps it permanently | the amendments' text; `make check-records`, `make markdownlint` |
-| E1 | go-mcp-lib 0016 FA16 | decided (owner ruling, 2026-12-13: "Amend go-mcp-lib's record first (Recommended)") — superseded in go-mcp-lib's own commit before Phase 1 | Phase 0: `git -C <go-mcp-lib> log` shows the amendment commit; its FA16 row is marked superseded |
+| E1 | go-mcp-lib 0016 FA16 | decided (owner ruling, 2026-12-13: "Amend go-mcp-lib's record first (Recommended)"; record pass 2: "Accepted and pushed (Recommended)") — superseded in go-mcp-lib's own commit, and that amendment `accepted` on go-mcp-lib's `origin/main`, before Phase 1 (go-mcp-lib 0016 FR05) | Phase 0, after `git -C <go-mcp-lib> fetch origin`: the amendment's status line at `origin/main` says `accepted` (read with Python from `git show origin/main:docs/decisions/0016-MADR-adopt-go-mcp-lib-in-first-fleet-consumers.md`), its FA16 row is marked superseded, and the commit that set it passes `git merge-base --is-ancestor <commit> origin/main`; plant: the same read at go-mcp-lib `3bb7dcd`, where the line says `proposed`, fails |
 | E2 | 0045 and this change both edit `ci.yml` and the `Makefile` | decided — 0045 pushed and its CI green on `main` before Phase 1 | Phase 0: `git status` shows `main` level with origin at or after `2f795ed`; the latest `main` CI run for that commit is green (`gh run list`, read only) |
 | E3 | Approval | decided — MADR `accepted`, PLAN approved, owner's `proceed` | — |
 | E4 | go-mcp-lib's pause | decided (owner ruling, 2026-12-13: "Resume it for this move only (Recommended)") — lifted for the FA16 amendment and the removal phase only; this PLAN edits nothing there | Phase 2: `git -C <go-mcp-lib> status --short` unchanged by this PLAN |
 | P1 | Tag `fleet/v0.2.0` | decided — on the move's commit after its `main` run is green; tag and push on the owner's explicit ask | Phase 3 checklist |
-| P2 | External consumer at the tag | decided — builds with no `replace` and no workspace, through the proxy | `fleet_consumer_smoke.py` case `consumer-tagged`; plant: `--version fleet/v0.1.0` (no such version at the new path) fails |
-| P3 | Licence in the module zip | decided once M6 is ruled — the zip carries the chosen licence | Phase 3 zip read with `zipfile` |
-| P4 | duckduckgo's import path | decided — the notice in section 7, to the coordinator's follow-ups after P2; nothing edited in duckduckgo | Phase 4: the notice text in the execution record and handed back |
-| P5 | Deprecation notice at the old path | **open**, go-mcp-lib's to execute in its removal phase — (a) *Recommended:* before deleting, go-mcp-lib tags `fleet/v0.1.1` whose `go.mod` carries `// Deprecated: moved to github.com/maccavelli/mcp-server-magictools/fleet`, so `go list -m -u` and `go get` tell importers. Cost: one more tag and gate run in a paused repository. (b) No tag; the ledger notice (P4) only. Cost: an importer outside the fleet learns of the move only by reading. (c) The `// Deprecated:` comment committed in go-mcp-lib without a tag. Cost: no effect through the proxy, so it informs nobody who pins a version | after the ruling: go-mcp-lib's removal phase carries it |
-| P6 | go-mcp-lib's removal | decided — after P2 succeeds, under go-mcp-lib's 0016 pair (section 8) | Phase 4 hands P2's evidence to the coordinator as that phase's entry gate |
+| P2 | External consumer at the tag | decided — builds with no `replace` and no workspace, through the proxy. *Record pass 2 (X8, X10, K3):* "the P2 evidence" of section 7, (1) to (3), in its pinned environment, with the exact `go list -m` output and the `fleet/vX.Y.Z` to `vX.Y.Z` mapping | `fleet_consumer_smoke.py` case `consumer-tagged`; the section 7 commands; plant: ~~`--version fleet/v0.1.0` (no such version at the new path) fails~~ `--version fleet/v0.9.9` fails in resolution with a message naming `v0.9.9`; the smoke's tests: `fleet/v0.2.0` maps to `v0.2.0`, `v0.2.0` and `fleet/0.2.0` are refused, and a stubbed `go list -m` printing `… v0.2.1` makes the case `FAIL` |
+| P3 | Licence in the module zip | decided ~~once M6 is ruled~~ (M6, record pass 2) — the zip carries the root `LICENSE` at its top, byte for byte equal to the root `LICENSE` at the tagged commit | Phase 3 zip read with `zipfile`; plant under M6 |
+| P4 | duckduckgo's import path | decided — the notice in section 7, to the coordinator's follow-ups after P2; nothing edited in duckduckgo. *Record pass 2 (X13; greenfield):* the notice adds duckduckgo's `go 1.27.0` and `toolchain go1.27.4` against `fleet/v0.2.0`'s `go 1.27.5`, its own record's move on its own timeline, and that its pin on go-mcp-lib `fleet/v0.1.0` keeps building; no backward-compatibility work | Phase 4: the notice text in the execution record and handed back; Phase 0 reads duckduckgo's `go.mod:3,5,11-12` |
+| P5 | Deprecation notice at the old path | ~~**open**~~ decided (owner ruling, record pass 2: "No tag; remove directly") — go-mcp-lib cuts no `fleet/v0.1.1` and commits no `// Deprecated:` line; it removes its copy in its removal phase. The notice is P4's and go-mcp-lib's changelog and migration guide (go-mcp-lib 0016 FR60). ~~(a) *Recommended:* before deleting, go-mcp-lib tags `fleet/v0.1.1` whose `go.mod` carries `// Deprecated: moved to github.com/maccavelli/mcp-server-magictools/fleet`, so `go list -m -u` and `go get` tell importers. Cost: one more tag and gate run in a paused repository. (b) No tag; the ledger notice (P4) only. Cost: an importer outside the fleet learns of the move only by reading. (c) The `// Deprecated:` comment committed in go-mcp-lib without a tag. Cost: no effect through the proxy, so it informs nobody who pins a version~~ | go-mcp-lib 0016 FR60's check (`git ls-remote --tags <go-mcp-lib origin> 'refs/tags/fleet/*'` lists only `fleet/v0.1.0`) |
+| P6 | go-mcp-lib's removal | decided — after ~~P2 succeeds~~ the P2 evidence holds (record pass 2, K3), under go-mcp-lib's 0016 pair (section 8) | Phase 4 hands P2's evidence, the C9 SHA and P7's tag SHA to the coordinator as that phase's entry gate |
+| P7 | `fleet/v0.2.0` moved, re-pointed or deleted after it is pushed (record pass 2, X12) | decided — never: the checksum database pins its first fetched content, and a moved tag fails verification for every fresh fetch. A defect is fixed forward (Rollback) | Phase 3 records the tag's SHA from `git ls-remote` and the `Sum` and `GoModSum` from `go mod download -json`; go-mcp-lib's Phase 9 step 0 compares the SHA (0016 FR59); plant: the comparison run against an altered recorded SHA prints `FAIL` |
+| H1 | Test hosts (record pass 2, owner WSL ruling, section 9) | decided — WSL is out of test rotation pending a separate analysis. This plan's runs go to this Mac, the Linux machine and the Windows laptop in native Windows only: `run-on-host` with `--need darwin`, `--need windows` or `--need linux --race` (`--race` keeps placement off WSL), never `--distro` or a bare `--need any` | each execution entry lists the `run-on-host` command lines; none names `--distro` or lacks `--need` |
 
 ## Consequences
 
@@ -332,8 +423,11 @@ counts. An open row keeps this record `proposed`.
   workflow edit cannot drop that silently.
 * Good, because the boundary that the compiler does not enforce is checked before any HFSC or CSSA code is copied out
   of `internal/`.
-* Bad, because the CI wall time grows by the fleet steps (the fleet suite took 4 s in E2c; the legacy fixture build
-  adds a go-sdk v1.6.1 download on a cold cache).
+* Bad, because the CI wall time grows by the fleet steps (the fleet suite took 4 s in E2c~~; the legacy fixture build
+  adds a go-sdk v1.6.1 download on a cold cache~~; record pass 2: no fixture, so no such download) and the fleet
+  `govulncheck` step (G16).
+* Bad, because `recall`'s dual-era client is no longer proven against a real go-sdk v1.6.1 server (C7; owner ruling,
+  greenfield).
 * Bad, because for a window two copies of the source exist, one per repository, until go-mcp-lib's removal phase. Only
   this one is canonical once go-mcp-lib's FA16 is superseded.
 * Bad, because duckduckgo stays on the old path until its own record, and receives fixes only after it moves.
@@ -345,7 +439,8 @@ counts. An open row keeps this record `proposed`.
 * Every decided row's check is first seen to fail on its plant in a scratch copy; the PLAN's execution record holds
   the failure text.
 * Phase 0 re-runs E1, E2a to E2d, E5a, E5b and E6 at the current heads before any write.
-* The status moves to `accepted` when the owner rules M6, C7 and P5 and accepts the record.
+* The status moves to `accepted` when the owner ~~rules M6, C7 and P5 and~~ accepts the record. Record pass 2: M6, C7
+  and P5 are ruled, and no row is open.
 
 ## Pros and Cons of the Options
 
@@ -378,11 +473,12 @@ counts. An open row keeps this record `proposed`.
 * Decides stage S1 of
   [0043-REPORT-relocate-the-fleet-module-from-go-mcp-lib-into-magictools.md](../reports/0043-REPORT-relocate-the-fleet-module-from-go-mcp-lib-into-magictools.md),
   which decides nothing; 0043's decision list D7 items 1 (N1), 2 (FA16 first), 3 (version and release policy), 5 (0033
-  home), 6 (toolchain) and 9 (licence, open as M6) are settled or put to the owner here. Items 4, 7, 8 and 10 belong to
+  home), 6 (toolchain) and 9 (licence, ~~open as M6~~ ruled as M6 in record pass 2) are settled here. Items 4, 7, 8 and 10 belong to
   S3, S4 and S2.
 * Is the "move's own record pair" that 0044 section 15 and row P11, and 0046 section 14 and row Q27, wait for.
-* Amends, in this change, 0044 and 0046 for the go-sdk premise (row R4), and, in its build, 0010, 0033 and 0042
-  (section 5).
+* Amends, in this change, 0044 and 0046 for the go-sdk premise (row R4), and, in its build, ~~0010,~~ 0033 and 0042
+  (section 5; record pass 2: 0010 needs no note). Record pass 2 also amends 0044 (the gate's build tags and GOOS, and
+  the dropped fixture) and 0046 (row Q29 ruled).
 * Depends on go-mcp-lib `docs/decisions/0016-MADR-adopt-go-mcp-lib-in-first-fleet-consumers.md`, whose FA16 amendment
   is entry gate E1, and on
   [0045-MADR-automate-the-configure-smokes-and-scan-release-assets-in-ci.md](0045-MADR-automate-the-configure-smokes-and-scan-release-assets-in-ci.md),
@@ -392,7 +488,13 @@ counts. An open row keeps this record `proposed`.
 
 **Evidence not re-run for this record.** No build, test or experiment ran while drafting it; every count above is a
 file read or a `git` query at the heads named in "Grounding facts". E1 to E6 are 0043's, taken at older heads, and
-Phase 0 re-runs them.
+Phase 0 re-runs them. Record pass 2 (2026-12-13, this repository at `d35ef7d`, go-mcp-lib at `3bb7dcd`) read, without
+running anything: go-mcp-lib `fleet/recall/legacy_test.go:31-37` and the `func` lists of the recall tests; the old
+path in 8 files of go-mcp-lib's `fleet/` (`git grep -c`); this repository's `//go:build` lines (custom tags
+`magictoolstestseam`, `debuglive`, `launchdlive`), the go-sdk imports of
+`internal/handler/{pipeline_session_store,execute_pipeline_contract,annotations_wire}_test.go` and
+`internal/util/hfsc/dispatch.go`, `.github/workflows/ci.yml:340-350` (govulncheck reads assets only) and `git tag -l`
+(root tags `v0.1.0` to `v1.6.0`, no `v0.9.9`); duckduckgo `go.mod:3,5,11-12`.
 
 **PLAN.**
 [0048-PLAN-relocate-the-fleet-module-from-go-mcp-lib-into-magictools.md](0048-PLAN-relocate-the-fleet-module-from-go-mcp-lib-into-magictools.md).

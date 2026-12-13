@@ -1609,7 +1609,7 @@ planted defect (scratch copy, never the tree).
 | P9 | Who builds `fleet/internal/{ipc,frame,handshake}`, and when (OQ-1) | decided (owner ruling, 2026-12-13: option A) — this record's PLAN builds them in phase PS, the first build phase after the fleet move, with HFSC's parameters and vectors V1 and V2; 0046 cites PS. Frame ceilings and pre-auth admission are per-listener settings (HFSC: 4 KiB / 2 MiB, 8 slots evicting the oldest, no queue; CSSA: its own values per 0046); the handshake is parameterised beyond the label (7). A.6 is unchanged. A second listener with other settings in the same process leaves HFSC's frame, admission and vector tests passing unchanged | `TestHandshakeVectors`, `TestListenerSettingsIndependent` |
 | P10 | What decides "primary", and what a secondary does (OQ-2) | decided (owner ruling, 2026-12-13: option A) — the primary is the instance whose primary-endpoint bind succeeds, decided before the first child spawn; every other instance (a failed bind, a second instance, stdio mode) is a secondary with its own `Store`, links, resources and tools, no broker, no grants, and children without an endpoint; no promotion (14) | `TestSecondaryInstanceNoBroker`, `TestPrimaryBoundBeforeFirstSpawn`, `TestNoPromotionWhenPrimaryExits` |
 | P11 | HFSC work before the fleet move | decided (owner direction, 2026-12-13: "the /fleet extensions need to be migrated to mcp-server-magictools before having work done in it") — the move (0043-REPORT S1) is the PLAN's first prerequisite; no HFSC phase starts before it, and no HFSC work happens in go-mcp-lib's `fleet` (15). PS opens with a check that `fleet/go.mod` in this repository declares `github.com/maccavelli/mcp-server-magictools/fleet`, planted by pointing a scratch copy at go-mcp-lib's module path | `TestFleetModuleRelocated` |
-| P12 | Who qualifies the go-sdk v1.6.1 → v1.8.0 raise that requiring fleet brings into the MagicTools binary (0043-REPORT "SDK consequence") | decided (owner ruling, 2026-12-13, "Land with the SDK removal") — the root module's requirement on fleet lands in the same change as 0043 S4, which removes go-sdk from the binary, so no raise ships or is qualified on its own; P6 lands together with S4, and no interim go-sdk binding is built. A gate fails if the root `go.mod` requires fleet while it still requires go-sdk. **Amended 2026-12-13 (owner statement on go-sdk; More Information):** S4 does not remove go-sdk from the binary. It removes MagicTools' direct go-sdk imports; go-sdk arrives through go-mcp-lib, which keeps it permanently, so the root `go.mod` keeps go-sdk as `// indirect` and the gate above could never pass. The ruling stands otherwise: the requirement on fleet lands with S4, no raise ships before it, and no interim go-sdk binding is built. The gate becomes: no package of this repository's root or fleet module imports go-sdk directly, checked with `go list -deps -test` filtered to direct imports; enabled by the S4 record in the same change | ~~`TestFleetRequirementOnlyWithoutGoSDK`~~ `TestNoDirectGoSDKImports` (amended 2026-12-13) |
+| P12 | Who qualifies the go-sdk v1.6.1 → v1.8.0 raise that requiring fleet brings into the MagicTools binary (0043-REPORT "SDK consequence") | decided (owner ruling, 2026-12-13, "Land with the SDK removal") — the root module's requirement on fleet lands in the same change as 0043 S4, which removes go-sdk from the binary, so no raise ships or is qualified on its own; P6 lands together with S4, and no interim go-sdk binding is built. A gate fails if the root `go.mod` requires fleet while it still requires go-sdk. **Amended 2026-12-13 (owner statement on go-sdk; More Information):** S4 does not remove go-sdk from the binary. It removes MagicTools' direct go-sdk imports; go-sdk arrives through go-mcp-lib, which keeps it permanently, so the root `go.mod` keeps go-sdk as `// indirect` and the gate above could never pass. The ruling stands otherwise: the requirement on fleet lands with S4, no raise ships before it, and no interim go-sdk binding is built. The gate becomes: no package of this repository's root or fleet module imports go-sdk directly, checked with `go list -deps -test` filtered to direct imports; enabled by the S4 record in the same change | ~~`TestFleetRequirementOnlyWithoutGoSDK`~~ `TestNoDirectGoSDKImports` (amended 2026-12-13; build tags, three GOOS and the fleet half from S1 per the record-pass-2 amendment, More Information) |
 
 ## Consequences
 
@@ -2134,6 +2134,40 @@ folded here:
   [0048-MADR-relocate-the-fleet-module-from-go-mcp-lib-into-magictools.md](0048-MADR-relocate-the-fleet-module-from-go-mcp-lib-into-magictools.md)
   and its PLAN. Section 15 and row P11 cite 0043-REPORT S1 "until the move's
   own MADR and PLAN are written"; from here they mean 0048.
+
+**Amendment 2026-12-13 (record pass 2 of 0048): the gate's scope, and the
+legacy fixture.**
+
+* Build tags and platforms (missing-case review X2). A plain `go list -deps
+  -test` skips files behind build constraints, and three test files that
+  import go-sdk sit behind `//go:build magictoolstestseam`:
+  `internal/handler/pipeline_session_store_test.go`,
+  `internal/handler/execute_pipeline_contract_test.go` and
+  `internal/handler/annotations_wire_test.go` (line 1 of each). The
+  repository's custom tags are `magictoolstestseam`, `debuglive` and
+  `launchdlive` (the last with `darwin`). `TestNoDirectGoSDKImports` therefore
+  runs `go list -deps -test -tags magictoolstestseam,debuglive,launchdlive
+  -json ./...` in the root module and in `fleet/`, once each under `GOOS`
+  linux, darwin and windows, and also fails when a `//go:build` line in either
+  module names a tag outside that set and the standard GOOS, GOARCH and `unix`
+  names, so a new tag cannot hide an import. Added plants: a scratch
+  `//go:build magictoolstestseam` root test importing `go-sdk/mcp` fails; a
+  scratch `//go:build somenewtag` file fails.
+* The fleet half from S1 (review X3). Phase PS and 0046 step 1 build inside
+  `fleet/` before S4, and the HFSC source that PS copies imports go-sdk
+  (`internal/util/hfsc/dispatch.go`). The fleet module's half of this check
+  is therefore enforced from S1 by 0048's boundary case `no-direct-go-sdk`
+  (0048 row B5), with the same tags and platforms; S4's record enables only
+  the root half. Code copied into `fleet/` is rebased onto go-mcp-lib before it
+  lands, or the case fails.
+* The legacy recall fixture. The go-sdk amendment above said "0048's row C7
+  puts that fixture to the owner". The owner ruled the work greenfield
+  (2026-12-13, quoted in 0048 section 9): the fixture and its two tests are
+  not carried into `fleet/`, so no file of the fleet module names go-sdk
+  except as an `// indirect` requirement in `fleet/go.mod` and its
+  `fleet/go.sum` lines.
+* Annotated, not rewritten: row P12 and the go-sdk amendment above keep their
+  text; this note governs where they differ.
 
 **PLAN.** A PLAN is not part of this record. It follows once this record is
 accepted, starting with P0, then PS.

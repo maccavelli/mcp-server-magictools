@@ -3,7 +3,7 @@ status: proposed
 date: 2026-12-13
 decision-makers: repository owner
 consulted: "a fresh full review of this record as split (2026-12-12, findings F1-F39 and owner questions OQ1-OQ5; F1-F24 folded 2026-12-13 with the owner's rulings Q23-Q27, F25-F39 kept as follow-ups); a delta check of that fold (2026-12-13, D-1 to D-6, folded with the owner's ruling Q28, its other follow-ups kept); 0038-REPORT (CSSA redesign, its web research W1-W11 and review amendments G1-G6, H1-H5, C1-C7); 0025-MADR and 0025-PLAN (observability truthfulness; dead-dispatcher deletion; the owner's B6 token-ledger ruling); 0033-MADR (declared schemas); 0043-REPORT (fleet relocation and owner direction 2026-12-11); 0044-MADR (HFSC, its handshake Appendix A.6 and its cryptographic review); an independent review of this record's first draft (2026-12-11, findings R1-R49, folded 2026-12-12); a focused cryptographic review of Appendix A.9 (2026-12-12, findings K1-K17, folded); a delta-only re-check (2026-12-12, folded with its 11 follow-ups); a second, confirming delta re-check (2026-12-12, failed; log-level control split into 0047-MADR-control-fleet-log-levels-from-the-dashboard-and-the-agent.md by owner ruling, the rest folded); 0046-REPORT (Q6 and Q10 research); MCP 2026-07-28 and SEP-2577 (Logging deprecated); MCP SEP-414; this repository at 2508239; go-mcp-lib at 9695072; the Go 1.27.5 standard library (log/slog, testing/slogtest, hash/crc32, encoding/json/v2, net, os) read through go doc and a build probe; golang.org/x/sys v0.50.0"
-informed: "every fleet MCP server that will import github.com/maccavelli/mcp-server-magictools/fleet; mcp-server-duckduckgo as the first downstream adopter; mcp-server-recall, mcp-server-socratic-thinker and mcp-server-magicdev as following adopters"
+informed: "every fleet MCP server that will import github.com/maccavelli/mcp-server-magictools/fleet; mcp-server-duckduckgo as the first downstream adopter, under its own record (row Q29, owner ruling 2026-12-13, which removed mcp-server-recall, mcp-server-socratic-thinker and mcp-server-magicdev as following adopters of this work)"
 ---
 
 # Build CSSA into fleet as the telemetry and logging engine
@@ -1760,7 +1760,9 @@ a flusher's log is rejected. `Close` is idempotent, and `Close` uses
   mcplib v1.4.1 today, and Recall, Socratic Thinker and MagicDev run go-sdk
   with mcplib. So each step that uses `cssamcp` waits for that server's move
   to go-mcp-lib: 0043 S2 and S4 for MagicTools, and each sibling's own
-  runtime record for the others.
+  runtime record for the others. *(Amended 2026-12-13, Q29: Recall,
+  Socratic Thinker and MagicDev are not adopters of this work; their runtime
+  records are their own.)*
 * Step 1 builds inside the fleet module and can land before S4. Every
   MagicTools step that imports fleet (the engine part of step 2, step 3's
   collector, and the rest) lands together with or after S4: the root
@@ -1841,14 +1843,17 @@ a flusher's log is rejected. `Close` is idempotent, and `Close` uses
    * runtime, search, and provider collectors, plus one manifest (0038
      "Pilot profile");
    * qualified standalone and orchestrated, against the released module.
-5. **Recall, then Socratic Thinker, then MagicDev** (owner ruling **Q4**),
+5. ~~**Recall, then Socratic Thinker, then MagicDev** (owner ruling **Q4**),
    each under its own record pair in its own repository, with equivalence
-   evidence before its legacy collector is removed.
-   * Recall proves store and cold metrics.
-   * Socratic Thinker proves session state, and its turn waits for the
+   evidence before its legacy collector is removed.~~
+   *(Struck 2026-12-13, owner ruling Q29: these three leave this record's
+   adopter list; each adopts go-mcp-lib and fleet in its own record on its
+   own timeline. The order of this record ends at step 4.)*
+   * ~~Recall proves store and cold metrics.~~
+   * ~~Socratic Thinker proves session state, and its turn waits for the
      history-adapter record (Q2). Its cumulative-summation bug is fixed by
-     construction (cumulative sums are never summed) and pinned by a fixture.
-   * MagicDev proves the richest workflow and LLM panels.
+     construction (cumulative sums are never summed) and pinned by a fixture.~~
+   * ~~MagicDev proves the richest workflow and LLM panels.~~
 
 **Cutover** (0038 G5).
 
@@ -2047,7 +2052,7 @@ check's IDs D-1 to D-6 are separate from state-table IDs.
 | O7 | A sibling still emits `HFSC_LLM_TRACE` when MagicTools reaches S4 (review R16) | decided — the PLAN orders that sibling's cutover before S4; a gate fails if a receiver is still needed after S4 | `TestNoLLMTraceDependencyAfterS4` |
 | Q1 | Producer credential delivery (A2), with the credential format | decided (owner ruling, 2026-12-12) — environment variable, unset after read | A2 |
 | Q2 | Long-term history (row R9) | decided (owner ruling, 2026-12-12) — a later history-adapter record | R9 |
-| Q4 | Adoption order after DuckDuckGo | decided (owner ruling, 2026-12-12) — Recall, then Socratic Thinker, then MagicDev | none: an ordering ruling, carried by the PLAN's phase order (see the preamble) |
+| Q4 | Adoption order after DuckDuckGo | decided (owner ruling, 2026-12-12) — Recall, then Socratic Thinker, then MagicDev. **Amended 2026-12-13 (Q29):** the three are no longer adopters of this work; each adopts in its own record on its own timeline, so this order orders nothing in this record | none: an ordering ruling, carried by the PLAN's phase order (see the preamble); after Q29, no phase |
 | Q5 | Schema compatibility across releases (W3; review R15) | decided (owner ruling, 2026-12-12) — current and previous release hashes accepted | W3 |
 | Q6 | Breaker ledger, LLM attribution, and the tool-outcome signal (T5, T7–T9; review R3, R24) | decided (owner ruling, 2026-12-12, re-ruled) — pool ledger (L1); per-spawn LLM credential (A1; A3 was chosen first on an incorrect option text and re-asked); typed `_meta` version 2 (O1) | T5, T7, T8, T9 |
 | Q7 | Peer PID as an authorization input (A5; review R4) | decided (owner ruling, 2026-12-12) — diagnostic only, as 0044 section 7 | A5 |
@@ -2067,7 +2072,7 @@ check's IDs D-1 to D-6 are separate from state-table IDs.
 | Q26 | Pressure versus the log-level dial (full review F22, OQ4) | decided (owner ruling, 2026-12-13) — pressure wins while it lasts: the floor in force is the quieter of the dial's floor and the pressure floor; the dial stays recorded; `cssa.policy.changed` reports the floor in force; recovery returns to whatever dial or configured floor is then in force; the producer's `cssa.logs.setLevel` result gains `admissionFloor` beside `minSeverity`, a DTO 0047 defines | P2 |
 | Q27 | The tool-outcome signal from servers that have not adopted version 2 (full review F21, OQ5) | decided (owner ruling, 2026-12-13: "the /fleet extensions need to be migrated to mcp-server-magictools before having work done in it") — the version 2 change to `fleet/orchestrator` is built in this repository after 0043's move, never in go-mcp-lib; until a server adopts version 2 the gateway parses its text form, exactly as for servers not yet moved; a server that sends only version 1 `_meta` and no text loses its soft-failure signal until it adopts version 2, the cost of the option the owner chose for OQ5, "Keep the text parse", which read: "Treat them like unmoved servers and keep parsing the text form for them. Reuses existing code, if they still emit text; otherwise their signal is lost." | T7, T9 |
 | Q28 | How the gateway knows that a server is cut over (delta check of 2026-12-13, follow-up 1) | decided (owner ruling, 2026-12-13) — observed, both sets sent: every orchestrated server is spawned with both the CSSA variables (`MCP_CSSA_ENDPOINT`, `MCP_CSSA_CREDENTIAL`, `MCP_CSSA_LOG_LEVEL`) and the legacy log variables until the last cutover; a server that speaks CSSA uses CSSA and ignores the legacy ones; "cut over" means that the server's current instance has opened a CSSA session, observed and never configured; the legacy variables are deleted at the last cutover | L15, L20, A17 |
-| Q29 | The following adopters, Recall, Socratic Thinker and MagicDev (row Q4, step 5 of section 14, frontmatter `informed`), against the standing scope: the coordinator's fleet rulings name mcp-server-magictools and mcp-server-duckduckgo as go-mcp-lib's only first adopters, and treat a record naming another adopter as a question for the owner; every `cssamcp` adopter is a go-mcp-lib adopter (section 14) | **open** (added 2026-12-13; More Information) — (a) *Recommended:* keep Q4's order as the ruling for when those servers are in scope, and mark step 5 as outside this record's build until the owner names each server in scope. Cost: their legacy collectors and UDP snapshots stay until then, so the gateway keeps the legacy paths longer (Cutover). (b) Confirm all three in scope now. Cost: three repositories join the focus list and go-mcp-lib's adoption, beyond the pause's lifting for the fleet move only; the standing ruling needs amending first. (c) Remove the three from this record. Cost: Q4's ruling and step 5's equivalence plan are lost and must be re-decided later | none until ruled; under (a) or (c) the PLAN's phase list ends at step 4 |
+| Q29 | The following adopters, Recall, Socratic Thinker and MagicDev (row Q4, step 5 of section 14, frontmatter `informed`), against the standing scope: the coordinator's fleet rulings name mcp-server-magictools and mcp-server-duckduckgo as go-mcp-lib's only first adopters, and treat a record naming another adopter as a question for the owner; every `cssamcp` adopter is a go-mcp-lib adopter (section 14) | **decided** (owner ruling, 2026-12-13, record pass 2 of 0048), verbatim: "consider this greenfield, the other mcp servers (recall, duckduckgo, socratic-thinker, magicdev, etc) are all going to be refactored anyway to adopt go-mcp-lib and the magictools/fleet extensions, with all of the orchestrator mode changes that involves. backwards compatibility effort and development are not required. we will address the mcp sub servers, starting with duckduckgo, in their own records on their own timelines." Recall, Socratic Thinker and MagicDev leave this record's adopter list as adopters of this work: step 5 of section 14 is struck, Q4's order no longer orders anything here, and the frontmatter no longer names them. Each server adopts go-mcp-lib and fleet in its own record on its own timeline, DuckDuckGo first. No backward-compatibility work is planned for them. The PLAN's phase list ends at step 4. *(Pass 1, open:)* ~~(a) *Recommended:* keep Q4's order as the ruling for when those servers are in scope, and mark step 5 as outside this record's build until the owner names each server in scope. Cost: their legacy collectors and UDP snapshots stay until then, so the gateway keeps the legacy paths longer (Cutover). (b) Confirm all three in scope now. Cost: three repositories join the focus list and go-mcp-lib's adoption, beyond the pause's lifting for the fleet move only; the standing ruling needs amending first. (c) Remove the three from this record. Cost: Q4's ruling and step 5's equivalence plan are lost and must be re-decided later~~ | ~~none until ruled; under (a) or (c) the PLAN's phase list ends at step 4~~ the PLAN's phase list ends at step 4 and names no Recall, Socratic Thinker or MagicDev phase; `make check-records` |
 
 ## Consequences
 
@@ -2160,7 +2165,8 @@ check's IDs D-1 to D-6 are separate from state-table IDs.
   * every open row ruled by the owner: none remains (W15 is ruled by Q22,
     S18 was ruled on 2026-12-12, the gap-fill follow-ups are rows by ruling
     Q21, and OQ1–OQ5 are rows Q23–Q27). **Amended 2026-12-13:** row Q29
-    is open.
+    is open. **Amended again 2026-12-13 (record pass 2 of 0048):** Q29 is
+    ruled; no row is open.
 
 ## Pros and Cons of the Options
 
@@ -2934,6 +2940,21 @@ a follow-up for the next review, one line each:
   record pair, `proposed`:
   [0048-MADR-relocate-the-fleet-module-from-go-mcp-lib-into-magictools.md](0048-MADR-relocate-the-fleet-module-from-go-mcp-lib-into-magictools.md)
   and its PLAN.
+
+**Amendment 2026-12-13 (record pass 2 of 0048): Q29 ruled.**
+
+* The owner ruled the following adopters greenfield, verbatim in row Q29.
+  Recall, Socratic Thinker and MagicDev leave this record's adopter list as
+  adopters of this work. Each server adopts go-mcp-lib and fleet in its own
+  record on its own timeline, DuckDuckGo first; no backward-compatibility work
+  is planned for them.
+* Annotated, not rewritten: row Q4 (its order orders nothing here), step 5 of
+  section 14 (struck), the first "Prerequisites" bullet of section 14, the
+  frontmatter `informed` line (the three names removed, the ruling cited), and
+  the Confirmation's note on open rows. Step 4, the DuckDuckGo pilot, stays in
+  this record's order.
+* No row of this record is open. Its status stays `proposed` until the owner
+  accepts it.
 
 **PLAN.** A PLAN is not part of this record. It follows once this record is
 accepted, starting with a P0 that re-grounds every cited line at HEAD and
