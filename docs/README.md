@@ -91,7 +91,7 @@ This tree holds three kinds of document:
 | 0038 | REPORT | [0038-REPORT-redesign-cssa-as-the-fleet-telemetry-engine.md](reports/0038-REPORT-redesign-cssa-as-the-fleet-telemetry-engine.md) | complete |
 | 0039 | REPORT | [0039-REPORT-redesign-hfsc-as-the-fleet-large-data-backplane.md](reports/0039-REPORT-redesign-hfsc-as-the-fleet-large-data-backplane.md) | complete |
 | 0040 | MADR | [0040-MADR-stop-the-health-monitor-crash-looping-sub-servers-it-cannot-ping.md](decisions/0040-MADR-stop-the-health-monitor-crash-looping-sub-servers-it-cannot-ping.md) | proposed |
-| 0040 | PLAN | [0040-PLAN-stop-the-health-monitor-crash-looping-sub-servers-it-cannot-ping.md](decisions/0040-PLAN-stop-the-health-monitor-crash-looping-sub-servers-it-cannot-ping.md) | proposed |
+| 0040 | PLAN | [0040-PLAN-stop-the-health-monitor-crash-looping-sub-servers-it-cannot-ping.md](decisions/0040-PLAN-stop-the-health-monitor-crash-looping-sub-servers-it-cannot-ping.md) | in-progress |
 | 0041 | MADR | [0041-MADR-use-reusable-python-tooling-for-owner-run-configuration-smoke-tests.md](decisions/0041-MADR-use-reusable-python-tooling-for-owner-run-configuration-smoke-tests.md) | accepted |
 | 0041 | PLAN | [0041-PLAN-use-reusable-python-tooling-for-owner-run-configuration-smoke-tests.md](decisions/0041-PLAN-use-reusable-python-tooling-for-owner-run-configuration-smoke-tests.md) | implemented |
 | 0042 | MADR | [0042-MADR-move-the-go-pin-to-1-27-5-and-check-the-go-version-of-release-assets.md](decisions/0042-MADR-move-the-go-pin-to-1-27-5-and-check-the-go-version-of-release-assets.md) | accepted |
@@ -120,6 +120,7 @@ This tree holds three kinds of document:
 | look up a CLI command | [CLI reference](guides/cli-reference.md) |
 | understand or invoke MCP tools | [MCP tools and orchestration](guides/mcp-tools.md) |
 | inspect health, logs, or the dashboard | [Dashboard and observability](guides/dashboard-and-observability.md) |
+| understand a health-ping restart loop and its bounded backoff | [0040-MADR-stop-the-health-monitor-crash-looping-sub-servers-it-cannot-ping.md](decisions/0040-MADR-stop-the-health-monitor-crash-looping-sub-servers-it-cannot-ping.md) |
 | back up data or review security boundaries | [Operations and security](guides/operations-and-security.md) |
 | run the tests without killing the live service's sub-servers | [Testing and process safety](guides/testing-and-process-safety.md) |
 | know how CI runs the configuration smokes against each release asset | [Testing and process safety](guides/testing-and-process-safety.md#owner-run-configuration-smoke-testbed) |

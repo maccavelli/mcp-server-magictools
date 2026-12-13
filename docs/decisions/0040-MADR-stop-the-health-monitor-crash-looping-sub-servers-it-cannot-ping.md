@@ -1,8 +1,8 @@
 ---
 status: proposed
-date: 2026-12-10
+date: 2026-12-11
 decision-makers: repository owner
-consulted: "this repository at HEAD; live service ring-buffer logs of 2026-12-10; mcp-server-duckduckgo v1.4.1-0.20261210002841-4d5e189b45c8"
+consulted: "this repository at HEAD on 2026-12-10 and 2026-12-11 (re-grounding); live service ring-buffer logs of both dates via read-only MCP tools; go-mcp-lib at commit 53010eb; mcp-server-duckduckgo v1.4.1-0.20261210002841-4d5e189b45c8"
 informed: "operators of the live magictools service"
 ---
 
@@ -84,8 +84,12 @@ root-cause why a reachable sub-server fails pings. The counter reset alone
 (option 2) would merely slow the loop from every-tick to every-30 s. Option 3
 abandons wedged-session recovery, which the HARDEN comments in
 `health_monitor.go` show was added deliberately. The owner approved execution
-of the associated plan on 2026-12-10; this record stays `proposed` while state
-row S6 is open.
+of the associated plan on 2026-12-10; this record ~~stays `proposed` while state
+row S6 is open~~ **stays `proposed` while state row S10 is open**. Amendment
+2026-12-11: Phase 5 decided S6 on 2026-12-10 (PLAN pass 2), but the status was
+not flipped at that time. The 2026-12-11 re-grounding reopened the live
+end-to-end session-close behaviour as state row S10 (`open`), so the status is
+still `proposed`. The struck words stay as the drafting-time reason.
 
 ### Confirmation
 
@@ -95,6 +99,25 @@ row S6 is open.
   `ping failed` / `ping-restart` log lines naming the error, and the
   `mcp_ddg-search_stderr.log` spawn cadence drops from ~6/minute to at most
   one per backoff cap.
+* Amendment 2026-12-11: the first clause of the live-service bullet is
+  evidenced. The deployed pass-1 build logged `ping failed ... error="calling
+  \"ping\": mcp: protocol error: canonical request rejected"` on 2026-12-10
+  22:52-22:53 and again on 2026-12-11 22:25-22:27; the 2026-12-11 sample has
+  `latency` values of 2-8 ms and `ping-restart` with `reason=ping_failures`.
+  The cadence clause is **not confirmed**: `self_check` at 2026-12-11 22:28
+  -0600 reported orchestrator uptime `23h38m4s`, so the running process started
+  around 2026-12-10 22:50 -0600, before commit `5280404` (2026-12-11 09:50:21
+  -0600) fixed the reconnect backoff. No post-fix live redeploy is recorded.
+  The 2026-12-11 log sample shows six restart decisions from 22:25:29.378976 to
+  22:27:57.247479 (five intervals, ~29.6 s each), every one with
+  `ping_restart_count: 1`, no `ping-restart suppressed` line, and three
+  5.00 s `lifecycle: session close timed out` stalls. That is the pass-1
+  behaviour, not the pass-2 fix. Phase 6 keeps the cadence as acceptance.
+* The unit tests were re-run on 2026-12-11: eight named `internal/client`
+  ping/backoff/timeout tests PASS in 0.732 s and
+  `TestReloadClearsPingBackoff` PASS in `internal/handler` in 0.794 s. Exact
+  commands and output are in the PLAN's 2026-12-11 grounding entry. A green
+  unit selection test is not proof of the end-to-end S10 behaviour.
 
 ### State table
 
@@ -102,13 +125,14 @@ row S6 is open.
 | :--- | :--- | :--- | :--- | :--- |
 | S1 | ping fails | decided — error, counter, and latency logged; restart at >= 3 failures logs the decision and reason | `TestPingFailureLogsAndCounts` (failing session; captured slog) | increment without logging |
 | S2 | sub-server (re)connects successfully | ~~decided — `ConsecutivePingFailures` and the ping-restart backoff state reset~~ **amended 2026-12-10:** decided — only `ConsecutivePingFailures` resets; `PingRestartCount` and `LastPingRestartAt` survive the reconnect, because a reconnect that clears the backoff defeats S3 (observed live: `ping_restart_count` was 1 on every cycle and restarts landed 30 s apart) | `TestConnectResetsPingFailureState`, `TestPingBackoffSurvivesReconnect` | clear the backoff on connect |
-| S3 | ping failures persist across restarts | decided — ping-triggered restarts back off exponentially (30 s start, 5 min cap); while backing off, the tick logs `ping-restart suppressed` and does not restart | `TestPingRestartBackoffSuppresses` (fake clock) | restart every tick |
+| S3 | ping failures persist across restarts | decided — ping-triggered restarts back off exponentially (30 s start, 5 min cap); while backing off, the tick logs `ping-restart suppressed` at Debug and does not restart (`internal/client/health_monitor.go:220-233`) | `TestPingRestartBackoffSuppresses` (fake clock) | restart every tick |
 | S4 | ping failure with in-flight calls | decided — failure counted, restart deferred while `ActiveCalls > 0` | `TestPingRestartDefersToActiveCalls` | kill mid-call |
 | S5 | ping succeeds after failures | decided — counter and backoff reset; `ping_latency` recorded | `TestPingSuccessResetsBackoff` | reset only the counter |
 | S6 | why a reachable stdio sub-server fails pings | ~~open~~ **decided 2026-12-10:** the sub-server's `go-mcp-lib` (v0.1.0) rejects `ping` in `checkIngress` (`canonical request rejected`, 2-6 ms). The defect is in that library, not in this gateway; its fix is the separate record 0019-MADR-accept-a-legacy-ping-that-carries-no-params.md in the go-mcp-lib repository. This gateway's bounded backoff stays as the defence for any sub-server that cannot answer pings | live log of 2026-12-10 22:52-22:53 (`ping failed` lines naming the error) | — |
-| S7 | disconnect when the child already exited | decided — the session-close wait is shortened (proposed 500 ms) instead of the full 5 s | `TestCloseSkipsLongWaitWhenChildExited` | always wait 5 s |
+| S7 | disconnect when the child already exited | ~~decided — the session-close wait is shortened (proposed 500 ms) instead of the full 5 s~~ **amended 2026-12-11:** decided only for the timeout *selector*: `sessionCloseTimeoutFor` returns 500 ms when a closed `childExits` channel is registered (`internal/client/connector.go:59-72`); end-to-end teardown remains open as S10 | ~~`TestCloseSkipsLongWaitWhenChildExited`~~ **amended 2026-12-11:** `TestSessionCloseTimeoutFor` (`internal/client/ping_restart_test.go:287-311`; PLAN deviation 2). It pins the selector, not the live path | always wait 5 s |
 | S8 | operator `reload_servers` during backoff | decided — a selective reload clears the counter and backoff for each named server through `ResetPingBackoff` (operator intent). A full reload deletes the registry entries, so its state is fresh by construction. **Amended 2026-12-10:** before this, S8 was assumed to ride on S2's reset; with S2 amended it needs its own call | `TestReloadClearsPingBackoff` (handler) | keep backing off |
-| S9 | pinned server fails pings | decided — ping restart still applies (pinning exempts eviction, not health recovery), with the same backoff | covered by S3 fixture with a pinned name | treat pinned as exempt |
+| S9 | pinned server fails pings | decided — ping restart still applies (pinning exempts eviction, not health recovery), with the same backoff. **Amendment 2026-12-11:** the S3 fixture sets `PinnedServers` at `internal/client/ping_restart_test.go:247`, but pass 1's plant list records no S9-specific plant; Phase 6 step 3 adds one | `TestPingRestartBackoffSuppresses` (same fixture) | treat pinned as exempt |
+| S10 | ping-triggered teardown where the child exits while `sess.Close()` is in flight, before the 5 s deadline | **open (2026-12-11)** — `closeSubServerSnapshot` selects `closeTimeout` once, before closing the session (`internal/client/connector.go:128-157`), while `spawnProcess`'s Wait goroutine closes and then deletes its `childExits` entry (`internal/client/lifecycle.go:577-580`); the live ring buffer still shows 5.00 s stalls at 22:26:04, 22:26:34 and 22:27:04 on 2026-12-11. Owner approval for Phase 6 is pending | red-first integration test in Phase 6, not yet written | keep a 5 s deadline without reacting to child exit |
 
 ## Consequences
 
@@ -122,6 +146,9 @@ row S6 is open.
   recovery; bounded by the 5-minute cap, and tool calls themselves still
   reconnect JIT on demand (`internal/handler/proxy_service.go`,
   `EnsureServerReady`), so user-facing impact is minimal.
+* Bad, because at HEAD the 500 ms selector is evaluated before the child
+  normally exits, and the live pass-1 build still incurs 5.00 s teardown stalls
+  (S10). The intended S7 benefit is not yet an observed end-to-end benefit.
 
 ## Pros and Cons of the Options
 
@@ -164,3 +191,53 @@ go-sdk v1.8.0, configured in `servers.yaml` with `memory_limit_mb: 1024`.
 D5 (in its PLAN) changed `TestPingSuccessResetsBackoff`: a coarse Windows clock can measure a zero ping latency, so the
 test now asserts the success path overwrote a sentinel and that the latency is not negative. The earlier text stays as
 history.
+
+### 2026-12-11, re-grounding at HEAD (docs-only pass)
+
+The following was re-read on 2026-12-11. No product code was changed in this
+pass, and no built binary of this module was run beside the live service.
+
+* Line-number drift from the 2026-12-10 context: `executePingWithSession` is at
+  `internal/client/health_monitor.go:129-174` and `maybePingRestart` at
+  `:207-248`; `StartHealthMonitor(app.egCtx, 10*time.Second)` is still at
+  `cmd/mcp-server-magictools/main.go:1131`; `orchestrateRestart` is at
+  `internal/client/lifecycle.go:632-689`; `closeSubServerSnapshot` is at
+  `internal/client/connector.go:128-172`; a successful `CallTool` still resets
+  `ConsecutiveErrors` but not `ConsecutivePingFailures` at
+  `internal/client/manager.go:317-326`. `updateSubServerFields` at
+  `internal/client/lifecycle.go:474-499` clears only
+  `ConsecutivePingFailures`, as amended S2 requires.
+* Stale source comment: `internal/client/server_entity.go:52-54` still says
+  `PingRestartCount` and `LastPingRestartAt` are cleared by a successful
+  (re)connect. That is the amended-away S2 behaviour; the comment is a code
+  fix for Phase 6, not a fact at HEAD.
+* The external diagnosis in S6 is grounded in the go-mcp-lib repository's
+  `docs/decisions/0019-MADR-accept-a-legacy-ping-that-carries-no-params.md`
+  and `docs/decisions/0019-PLAN-accept-a-legacy-ping-that-carries-no-params.md`,
+  whose frontmatter was `proposed` and `in-progress`. Its `53010eb` adds the
+  `ping` case at `mcp/middleware_bridge.go:110-113`; `checkIngress` still maps
+  a middleware error to `canonical request rejected` at `mcp/dispatch.go:209-220`.
+  No evidence was gathered that the deployed `ddg-search` binary includes that
+  commit, and the live service continued to log the old error on 2026-12-11.
+* Live-service contrast: MCP `get_health_report` at 2026-12-11 22:28 -0600
+  reported `ping_latency: 2ms` for `recall`, `seq-thinking` and
+  `socratic-thinker`, while `ddg-search` was not running. That is consistent
+  with the sub-server-specific protocol defect in S6 and does not establish that
+  every sub-server answers pings.
+* Adjacent service-fix docs were read, not changed:
+  [0016-MADR-stop-the-pid-file-cleanup-signalling-a-live-store-holder.md](0016-MADR-stop-the-pid-file-cleanup-signalling-a-live-store-holder.md)
+  is accepted with no open row (`docs/README.md` rows 50-51), and
+  `docs/guides/testing-and-process-safety.md:42-46` and `:77-81` say the
+  identity check lands only when the installed service is rebuilt. `CLAUDE.md:26-28`
+  still explains the built-binary ban as "until that cleanup's own record adds
+  the check". The wording is stale relative to 0016, but the ban itself is not
+  relaxed here: a pre-0016 installed binary remains a real hazard.
+  [0028-MADR-signal-the-pid-before-its-group-so-a-reaped-target-is-not-an-error.md](0028-MADR-signal-the-pid-before-its-group-so-a-reaped-target-is-not-an-error.md)
+  and its PLAN are indexed as accepted/implemented (`docs/README.md` rows
+  74-75); no drift was found in this pass.
+* Operator-facing documentation for this decision is still missing: before
+  this pass, `docs/architecture.md` had no `ping`, `health monitor` or `backoff`
+  section, `docs/guides/` had no `watchdog`, `health monitor`, `crash-loop`,
+  `ping-restart` or `ping failed` mention, and the `docs/README.md` "I want
+  to…" matrix had no 0040 row. The index row is added in this pass; guide
+  prose remains Phase 6 scope, pending approval.
