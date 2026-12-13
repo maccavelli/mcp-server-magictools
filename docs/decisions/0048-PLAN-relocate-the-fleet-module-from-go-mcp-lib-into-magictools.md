@@ -138,7 +138,9 @@ Exit: no blocker; every cited line held or re-cited; steps 5 and 6 recorded with
 4. Amend `go_pin_check.py` and its tests (G14).
 5. Write `scripts/plants/0048-fleet-move.json`: the plants named in the MADR's state table. G10's experiment: a scratch
    repository with tag `v1.0.0`, one commit, then `fleet/v0.2.0`; `git describe --tags --always --dirty` prints the
-   fleet tag and the `--match 'v[0-9]*'` form prints `v1.0.0-1-g…`.
+   fleet tag and the `--match 'v[0-9]*'` form prints `v1.0.0-1-g…`. *Record pass 3:* `changelog-source`'s test and plants
+   match the reworded entry (MADR row C9): a 7-character SHA, a missing "at commit ", and the old import path (which
+   also fails `no-old-path`) each print `FAIL`.
 6. Every script's test file passes. No tree file outside `scripts/` changes in this phase.
 
 Exit: no blocker; the new cases red on HEAD as stated; each script's tests pass.
@@ -146,7 +148,8 @@ Exit: no blocker; the new cases red on HEAD as stated; each script's tests pass.
 ### Phase 2: the move (this host and a picked dev host)
 
 1. Copy the ~~21~~ 17 files from go-mcp-lib's `fleet/` at the ~~Phase 0 head~~ C9 commit; apply the ~~8~~ 6 rewrites; edit
-   `fleet/go.mod` and `fleet/doc.go` (C3); run `go mod tidy` in `fleet/`; write `fleet/CHANGELOG.md` with the C9 SHA.
+   `fleet/go.mod` and `fleet/doc.go` (C3); run `go mod tidy` in `fleet/`; write `fleet/CHANGELOG.md` with the C9 SHA. *Record pass 3:* its v0.2.0 entry reads "moved from go-mcp-lib's fleet module at
+   commit <SHA>" and never spells the old import path (`no-old-path`).
 2. ~~Add the allowlist entry (G13);~~ edit the `Makefile` (G4, G5, G10, G17) and `ci.yml` (G1 to G3, G6, G7, G11, G16,
    G17). (Record pass 2: no allowlist entry, G13.)
 3. Append the dated notes to ~~0010,~~ 0033 and 0042 (~~R1 to R3~~ R2, R3); write the `docs/architecture.md` section;
@@ -239,6 +242,14 @@ No build pass yet.
 - Record pass 2, 2026-12-13 (records only, no run): the owner's six rulings recorded (MADR section 9; rows P5, E1,
   C7, H1, M6; 0046 Q29); the missing-case review's findings resolved as rows C9, C10, B5, G16, G17, P2, P4, P6, P7;
   steps above amended by strike-through and dated notes. Both amendments stay `proposed`; no row is open.
+- Record pass 3 (narrow), 2026-12-13 (records only, no run). Owner ruling: "Reword the CHANGELOG entry". The pass 2
+  entry quoted the old import path, which `no-old-path` fails on, so "every case ok" (Phase 2 step 4) could not pass.
+  `fleet/CHANGELOG.md`'s v0.2.0 entry now reads "moved from go-mcp-lib's fleet module at commit <SHA>" (full 40-character
+  SHA kept: C9, go-mcp-lib 0016 FR56); `no-old-path` is unchanged. Phase 1 step 5 and Phase 2 step 1 apply
+  it: `changelog-source`'s test and plants in `scripts/plants/0048-fleet-move.json` follow the new wording (plants: SHA
+  shortened to 7 characters; "at commit " removed; the old import path present, which fails `changelog-source` and
+  `no-old-path`). MADR row P7 and section 7 are corrected: a re-pointed tag fails on a direct fetch only, while
+  `proxy.golang.org` serves the cached original. Both records stay `proposed`.
 
 ## Execution record
 
