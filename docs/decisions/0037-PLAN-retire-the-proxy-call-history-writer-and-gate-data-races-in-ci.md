@@ -61,6 +61,8 @@ Authoring read at `ee31549`. Phase 0 confirms or replaces these at the HEAD exec
 | Row | Test | Phase |
 | --- | --- | --- |
 | W1 | `TestProxyCallHistoryWriterRetired` | 1 |
+| W2 | `TestWalkSkipsEntryThatVanishesMidWalk`, `TestWalkStillFailsOnOtherErrors` (added 2026-12-13) | 4 |
+| W3 | `TestNoTestOpensStoreInSourceTree` (added 2026-12-13) | 4 |
 | O1 | `TestCallProxyResultIsCallerOwned` | 1 |
 | O2 | `TestCacheHitDoesNotMutateCachedEntry` (amended 2026-12-10; was `TestRawCacheReappliesPolicy`) | 1 |
 | H1 | the WP10 race command | 1 |
@@ -188,6 +190,17 @@ Resolution chosen by the owner on 2026-12-10: pin O2 with the new `TestCacheHitD
 Evidence: Phase 3 pass 1 stopped before any edit. Step 2 set this plan's status to `complete`, but `scripts/check_records.py:72` accepts only `proposed`, `accepted`, `in-progress`, `deferred`, `implemented`, `rejected`, `withdrawn`, or `superseded by …`, so `make check-records` would fail. Every finished PLAN in this tree uses `implemented`. The error was in this record, not in the checker.
 
 Resolution: the finished status is `implemented`, the repository's word for it. Step 2 and the completion criteria now say so. The checker is unchanged.
+
+### Deviation, 2026-12-13: flaky walk in `TestProxyCallHistoryWriterRetired`
+
+Evidence: CI run 49143556686 on main, job "Go (linux/amd64; release build)", log line about 919: `--- FAIL: TestProxyCallHistoryWriterRetired (0.04s)`, `proxy_call_retired_test.go:32: open .../internal/intelligence/test_badger_prune: no such file or directory`. The walk fails on any walk error. `internal/intelligence/self_correct_test.go` used relative database paths, so a parallel package's test created and deleted a directory under the source tree mid-walk. Introduced with this plan's Phase 1 test; not seen locally.
+
+Resolution chosen by the owner on 2026-12-13 ("Fix both tests, then rerun (Recommended)"), recorded as MADR rows W2 and W3 and an amendment:
+
+* ~~`TestProxyCallHistoryWriterRetired` fails on any walk error.~~ The walk moves into `walkProductionGoFiles`, which skips an entry that fails `errors.Is(err, fs.ErrNotExist)` and returns every other error. The "walked no Go files" guard stays. New file `internal/db/proxy_call_retired_walk_test.go` holds `TestWalkSkipsEntryThatVanishesMidWalk` and `TestWalkStillFailsOnOtherErrors`.
+* Both store tests in `internal/intelligence/self_correct_test.go` use `t.TempDir()`. New `internal/intelligence/no_tree_writes_test.go` holds `TestNoTestOpensStoreInSourceTree`, which parses the package's tests and fails on `NewStore` given a string literal or an identifier assigned from one.
+
+Files added to the scope: the two test files above, `internal/db/proxy_call_retired_test.go` (edited), `internal/intelligence/self_correct_test.go` (edited).
 
 ## Verification
 
@@ -352,3 +365,21 @@ Gates for this pass:
 
 * `make check-records` exit 0.
 * `make markdownlint` exit 0.
+
+### Phase 4, pass 1 (2026-12-13): the flaky walk
+
+Executes the 2026-12-13 deviation, rows W2 and W3. Test files only; no production code. No built binary of this module was run.
+
+Red-first and plants, on a scratch copy of the tree outside this working tree (`internal`, `cmd`, `go.mod`, `go.sum`), discarded after. The old behaviour is the plant: the old walk returned every error, and the old store test used a relative path.
+
+* `walk_fails_on_vanished`: the not-exist branch disabled so `return err` runs. `go test -count=1 -run 'TestWalk|TestNoTest' ./internal/db` exit 1: `TestWalkSkipsEntryThatVanishesMidWalk`, `walk failed on a vanished directory: open .../internal/b: no such file or directory`. CAUGHT.
+* `badger_prune_in_tree`: `dbPath := "test_badger_prune"` restored with its `RemoveAll`. The same command over `./internal/intelligence` exit 1: `TestNoTestOpensStoreInSourceTree`, `self_correct_test.go:148: NewStore with dbPath, assigned from a string literal`. CAUGHT.
+
+Green on this tree: `go test -count=1 ./internal/db ./internal/intelligence` exit 0. `go vet` on both packages exit 0. `gofmt -l` prints nothing after one `gofmt -w` of `proxy_call_retired_test.go` (an import order the first lint run flagged). `golangci-lint run -c .golangci.yml` over both packages exit 0. The Makefile has no `pre-add-check` target.
+
+Other tests that write relative paths into the source tree (not fixed, not walk flakes):
+
+* `internal/db`: `search_test.go` (`test_search_index`), `historical_test.go` (`test_badger_historical`), `index_synthetic_test.go` (`test_index_synthetic`). They share the walk's package and the walk test is not parallel, so they cannot race it. A follow-up can move them to `t.TempDir()`.
+* `internal/handler/minify_golden_test.go:89` creates `testdata` only when updating goldens.
+
+Rerun of CI on main after the push is the owner's.

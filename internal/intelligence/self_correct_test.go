@@ -2,15 +2,13 @@ package intelligence
 
 import (
 	"context"
-	"os"
 	"testing"
 
 	"github.com/maccavelli/mcp-server-magictools/internal/db"
 )
 
 func TestSelfCorrectIntentOutcome(t *testing.T) {
-	dbPath := "test_badger_self_correct"
-	defer os.RemoveAll(dbPath)
+	dbPath := t.TempDir()
 
 	store, err := db.NewStore(dbPath)
 	if err != nil {
@@ -143,8 +141,7 @@ func TestFailureAnchorsNoVector(t *testing.T) {
 }
 
 func TestPruneFailureAnchors(t *testing.T) {
-	dbPath := "test_badger_prune"
-	defer os.RemoveAll(dbPath)
+	dbPath := t.TempDir()
 
 	store, err := db.NewStore(dbPath)
 	if err != nil {
