@@ -16,7 +16,10 @@ evidence E12 to E15, and Phases 9 to 14 below. Its record pass 2 (2026-12-13) ad
 L23, rows L20a to L20l and evidence E16 and E17; L20 is open again (the MADR's "Owner rulings (pass 5 review)"). The MADR
 is `proposed`; Phases 9 to 14 wait for its acceptance, a missing-case review of the pass-5 rows, and the owner's
 `proceed` or `do phase N`, and Phase 13 also for its three dependencies (MADR L20a). L20 and L20k were ruled later
-the same day. Phases 0 to 8 are history as executed.
+the same day. Phases 0 to 8 are history as executed. Its record pass 3 (2026-12-13), the third record pass of one
+amendment and so a record failure, adds the MADR's third pass-5 table (O3 to O5, W2, L25, L11a, L10a, L12a, L10b, P1c,
+P1d, L9a, L13a, L3a, L24, L15a, L20m, L20n, L2a, CL2, RT1) and evidence E18 to E20: Phases 9 to 14 wait first for
+dotfiles 0047's `run-on-host --no-wsl` (O3), and the Windows gate run for a magictools pipe-name record (O4).
 
 ## Goal
 
@@ -70,6 +73,12 @@ The MADR is `accepted` (V6 and K1 are ruled, done); the owner has said `proceed`
 - Nothing committed names a host, an account or a real absolute path.
 - Stage by path; never commit, push or tag; never `stash`, `checkout --`, `restore` or `reset`; `docs/README.md` is
   staged hunk-only (the owner's rows stay unstaged).
+- **Entry gate of Phases 9 to 14 (MADR O3, 2026-12-13, record pass 3).** No pass-5 phase starts until dotfiles
+  `0047-MADR-local-container-sandboxes-for-dev-host-test-runs.md`'s row R1 is built and committed in the dotfiles
+  repository and the installed `run-on-host --help` names `--no-wsl` (both read only). Not met: nothing of pass 5
+  runs, Phase 10 included, and the coordinator reports the gate's state; this is not a deviation.
+- **The Windows gate run (MADR O4, W2).** Phase 12 step 3 and Phase 14's Windows run wait for the magictools record
+  that makes the IPC pipe name overridable by environment to be built and committed (Phase 12 step 3a).
 
 ## Scope
 
@@ -114,6 +123,10 @@ The MADR is `accepted` (V6 and K1 are ruled, done); the owner has said `proceed`
 | `scripts/plants/0045-smokes.json` (pass 5) | R5's workflow case removed (R5 runs as `--only smoke5`); the Go-source cases unchanged | P1b |
 | `CLAUDE.md` (pass 5) | "A built binary beside the live service" as CL1, L21's rule in it, landed in Phase 11 (L23); L22's commit written in by Phase 14 | CL1, L21, L22, L23 |
 | `docs/guides/testing-and-process-safety.md` (pass 5) | the CI smokes section says tag pushes only and gains the local gate (how to run it on each host, exit 3's recovery) | T1, G1 to G3, L10 |
+| `scripts/smoke_gate.py`, `scripts/smoke_gate_test.py` (pass 5, record pass 3) | the detached restorer (`--restore <run id>`, armed before any stop; POSIX new session, Windows intermediate with breakaway), the restore lock, the result file and state directory, `--clear-marker`, `stale-marker`; L9a's classification with L2a's ports, L13a, L3a's auth-file candidates, L24's environment, L15a's evidence blocks; `--plants` with the baseline and the rendered plant file | L25, L11a, L10a, L12a, L10b, L9a, L13a, L3a, L24, L15a, L2a, P1c, P1d |
+| `scripts/magictools_smoke/ci_smokes.py`, `tests/test_ci_smokes.py` (pass 5, record pass 3) | the Windows per-run pipe variable, the binary byte check and the bound-pipe assertion (Phase 12 step 3a, after the pipe-name record); `socket-in-case`; `live-call`'s `model` form, the thinking-model choice and skip, `timeout_seconds` under the call bound; `live-config`'s own claims | W2, L20m, L20n |
+| `scripts/plants/0045-smokes.json` (pass 5, record pass 3) | every command gains `--live-snapshot`, `{live_snapshot}` | P1d |
+| `Makefile` (pass 5, record pass 3) | `smoke-gate` passes `$(GATE_ARGS)` | L15a |
 
 `.gitignore:22` already ignores `__pycache__/`, so no ignore rule is added.
 
@@ -382,7 +395,8 @@ smoke cases on Linux and macOS (D12). Step 5 waits for Phase 14.)
 
 ### Phase 9 (pass 5, Phase 0): re-ground (read-only)
 
-Nothing in this phase runs a binary of this module, stops a service or writes the tree.
+Nothing in this phase runs a binary of this module, stops a service or writes the tree. Entry gate (MADR O3): dotfiles
+0047's `run-on-host --no-wsl` has landed (Prerequisites).
 
 1. `git log -1 --format=%h` is `26f2a04` or later; `python3 scripts/check_records.py --next` prints the next number. The
    owner's uncommitted files, if any, are listed and never touched.
@@ -393,7 +407,11 @@ Nothing in this phase runs a binary of this module, stops a service or writes th
    it, directly or not, unless that job's `if:` uses a status function. A different rule stops the phase and amends
    T2.
 4. G2's pin: `run-on-host --help`, read only, names `--no-wsl`. Absent: stop and prompt (WSL is out by the owner's
-   ruling; `--extra`'s side effect is not a pin).
+   ruling; `--extra`'s side effect is not a pin). (**Amended 2026-12-13, record pass 3, MADR O3: the flag's landing is
+   this phase's entry gate, so the step re-grounds against the landed flag instead: in the installed `run-on-host`, the
+   parser line of `--no-wsl`, its passthrough to `pick-host`, and its refusal with `--distro`, each with file:line, and
+   dotfiles 0047's commit that built it; G2's and CL1's Linux command re-cited against them. A flag that behaves
+   otherwise than dotfiles 0047's row R1 states stops the phase.**)
 5. L1 and L14: where each OS's service definition names the installed binary (the unit `installSystemd` writes,
    `cmd/mcp-server-magictools/service.go:288-373`; the plist of `installLaunchdLocked`, `:504-610`; the Windows task's
    registration, record 0026), and whether `service stop` keeps the manager from restarting the service (record 0012;
@@ -416,8 +434,17 @@ Nothing in this phase runs a binary of this module, stops a service or writes th
    except Phase 13.
 10. E17 and L18: `internal/ipc/ipc.go:28-39` and `cmd/mcp-server-magictools/main.go:548-620` still place the auth file
     from the environment and publish the LLM token there; I2's allowlist still drops `XDG_RUNTIME_DIR`.
+11. Record pass 3 (E18 to E20): `run-heavy`'s group stop and grace (`run-heavy:133`, `:475-513`, `:1236-1240`) as the
+    installed copy has them; `service status`'s output format and the fields L9a reads (`service_status.go:76-98`,
+    `service_task_update.go:237-247`); the Windows task's triggers and `enableBeforeStart` (`service_task_definition.go:101-103`,
+    `service_task.go:273-287`); the 90 s action bound (`service_lifecycle.go:164-168`); the LLM port's resolution
+    (`internal/config/config.go:109-144`); the IPC endpoints and the auth-file candidates (`ipc_windows.go:13-20`,
+    `ipc_unix.go:13-15`, `ipc.go:28-39`); the pool's single attempt, `model` form and bounds (`pool.go:104`, `:163-165`,
+    `:215`, `:252`, `:315`, `:561-566`); `plant.py:129-149`. A changed meaning stops the phase.
+12. The pipe-name record of MADR O4: written or not, its number and status, and its variable's name; when written, a
+    dated amendment of this pair fills in `PIPE_NAME_VAR` (W2). Recorded; only Phase 12 step 3a waits on it.
 
-Exit: no blocker; every cited line held or re-cited; steps 3 to 10 recorded in the execution record.
+Exit: no blocker; every cited line held or re-cited; steps 3 to 12 recorded in the execution record.
 
 ### Phase 10 (pass 5): smoke on tag pushes only (this macOS machine; no binary run)
 
@@ -439,7 +466,8 @@ Exit: no blocker; every T1 and T2 plant caught; the contract check and `actionli
 
 No real service is stopped and no binary of this module runs in this phase: every test drives a fake service
 controller, a fake `ci_smokes.py`, a fake Ollama, a fake `serve` and a temporary "live" tree. Nothing here depends on
-L20's open mechanism.
+L20's open mechanism. (**Amended 2026-12-13, record pass 3, MADR RT1: L20 is decided; nothing here depends on its
+mechanism, which Phase 13 builds.**)
 
 1. Tests first: `scripts/smoke_gate_test.py` (G4's three cases; L1 to L16's cases as the MADR names them; L20i's
    `live-endpoint-loopback-only`), and in `tests/test_ci_smokes.py` `no-escape-local`, `no-escape-ci-unchanged`, F2's
@@ -448,19 +476,34 @@ L20's open mechanism.
    `live-not-in-ci`, `live-windows-skip` (L20c), its four cases' assertions (L20d), `live-uses-case-paths` (L20e),
    `live-no-models` (L20g), `live-slow` (L20h), `live-nondefault` (L20i), `live-other-server` (L20j),
    `live-requests-allowlist` and `live-smallest-model` (L20l); in `ci_contract_check_test.py` `smoke-no-live` (L20c).
-   Run: each FAILs (the gate, the flags and the family do not exist).
+   Record pass 3 adds, in `scripts/smoke_gate_test.py`: `restorer-armed-first`, `restorer-not-armed`,
+   `restorer-breakaway-refused`, `restorer-acts-on-eof`, `state-dir-outside` (L25); `term-then-kill-10s`,
+   `restore-after-gate-killed` (L11a, POSIX); `restore-fails`, `restore-verify-fails` (L10a); `restore-race`,
+   `gate-waits-for-restorer` (L12a); `restore-owner-first`, `stale-marker`, `recover-starts`, `clear-marker-leaves`
+   (L10b); `plant-needs-green-baseline`, `plant-baseline-green`, `plant-baseline-blocked` (P1c); `plants-rendered`,
+   `plants-placeholder-missing`, `plants-unknown-placeholder` (P1d); `stopped-but-listening` (L9a); `enabled-not-running`,
+   `disabled-not-running` (L13a); `auth-file-hashed`, `auth-file-absent` (L3a); `service-env-inherited`,
+   `restorer-env-inherited`, `linux-no-xdg-runtime` (L24); `keep-prints-evidence`, `keep-excludes-auth` (L15a);
+   `llm-port-from-config`, `llm-port-default`, `llm-port-malformed` (L2a); and in `tests/test_ci_smokes.py`:
+   `socket-in-case` (W2), `live-model-field`, `live-thinking-model`, `live-bound-order` (L20m), `live-config-own-claims`
+   (L20n). W2's Windows pipe cases are Phase 12 step 3a's. Run: each FAILs (the gate, the flags and the family do not
+   exist).
 2. Write `scripts/smoke_gate.py` (`--keep`, `--plants`, `--recover`, `--service-binary`, `--live-endpoint`),
    `--live-snapshot`, `--live-endpoint`, `--live-timeout`, `blocked` and the live family in `ci_smokes.py`, the
-   `smoke-no-live` case in `ci_contract_check.py`, and the `smoke-gate` Make target, until the tests pass.
+   `smoke-no-live` case in `ci_contract_check.py`, and the `smoke-gate` Make target, until the tests pass. (Record pass
+   3: also `--restore <run id>`, `--clear-marker`, the restore lock, the result file and the state directory (L25 to
+   L10b), L9a's classification, L2a's ports, L3a, L24, L15a's evidence blocks and `GATE_ARGS`, the baseline and the
+   rendered plant file (P1c, P1d), and in `ci_smokes.py` L20m and L20n.)
 3. Plant each case on a scratch copy of its module, one plant per row as the MADR's check column names it: each test
    FAILs. Record what each failure looked like.
 4. Delete `scripts/plant_branch.py` and its test; remove R5's workflow case from `scripts/plants/0045-smokes.json` and add
    L20d's Go-source plant (`live-config`: the Fast save writes the previous model); `git grep plant_branch` outside
    `docs/decisions/` and `docs/reports/`: none (P1b). The new plant's anchor occurs once at the tree, and the plant
    applied to a scratch copy passes what the `go` job runs (`gofmt -l`, `go vet ./...`, `CGO_ENABLED=0 go test ./...`,
-   golangci-lint for the three targets; heavy, through `run-heavy`), as Phase 3 step 4.
-5. Land CL1 in `CLAUDE.md` (L23), with "not yet started" for L22's commit; read `CLAUDE.md` back whole; `AGENTS.md`
-   still resolves to it. Rewrite the guide's CI smokes section (tag pushes only, the gate per host, the live family and
+   golangci-lint for the three targets; heavy, through `run-heavy`), as Phase 3 step 4. (Record pass 3, P1d: every
+   command of the plant file gains `--live-snapshot`, `{live_snapshot}`; `scripts/plant.py` is not changed.)
+5. Land CL1 in `CLAUDE.md` (L23), with "not yet started" for L22's commit, as amended by CL2 (no instruction for an
+   agent to run `service start`); read `CLAUDE.md` back whole; `AGENTS.md` still resolves to it. Rewrite the guide's CI smokes section (tag pushes only, the gate per host, the live family and
    its skips, `blocked` until L20's redirect, exit 3's recovery).
 6. Gates: `python3 -m unittest discover -s scripts/magictools_smoke/tests`, `python3 scripts/smoke_gate_test.py`,
    `python3 scripts/ci_contract_check_test.py`, `python3 scripts/ci_contract_check.py`, `actionlint
@@ -483,9 +526,22 @@ no magictools MCP tool during a run (L17).
    with its step and reply, not retried blind.
 2. The Linux machine: `run-on-host --need linux --no-wsl -- make smoke-gate`. With no server on a discovery port,
    expect the six `FAIL` lines of E12 with their reasons and the live family skipped; with one, as step 1. The service
-   restored either way.
+   restored either way. (**Amended 2026-12-13, record pass 3, MADR L15a: the command is `run-on-host --need linux
+   --no-wsl -- make smoke-gate GATE_ARGS=--keep`, and its output, with each failed case's evidence block, is saved to
+   the session's scratch; step 4 classifies from those blocks.**)
 3. The Windows laptop: `run-on-host --need windows -- python scripts/smoke_gate.py`. Expect exit 0 on W1's list (as
-   Smoke (windows) in E12), the live family `skip` (no `pty`), and the service restored.
+   Smoke (windows) in E12), the live family `skip` (no `pty`), and the service restored. (**Amended 2026-12-13, record
+   pass 3: only after step 3a.**)
+
+   **Step 3a** (record pass 3, MADR O4, W2, L11a), before step 3's run. Prerequisite: the magictools pipe-name record is built and committed, and this
+   pair names its variable (Phase 9 step 12). This macOS machine, fakes only: tests first in `tests/test_ci_smokes.py`,
+   `pipe-name-per-run`, `pipe-name-distinct`, `pipe-override-absent`, `pipe-bound-per-run`, each FAIL; then W2 in
+   `ci_smokes.py` until they pass; each seen failing on its plant on a scratch copy; Phase 11 step 6's gates; stage by
+   path; the owner commits. Then on the laptop, fakes only and no binary of this module: `run-on-host --need windows --
+   python scripts/smoke_gate_test.py` and `python -m unittest discover -s scripts/magictools_smoke/tests`, exit 0 each,
+   which run the Windows-only cases (`break-then-taskkill`, `restorer-breakaway-refused`, the pipe cases) natively;
+   `break-then-taskkill` is seen failing on its plant there. A refused breakaway on the laptop's session is a
+   deviation, owner first. Only then step 3.
 4. Classify each of the six from the kept case directories of whichever of steps 1 and 2 ran the wizard cases (the
    rendered fixture, the file after, the transcript) into a table in the execution record: case, class (product,
    harness or fixture), the evidence, and whether the MADR's candidate cause held. A case that did not reproduce is
@@ -496,10 +552,16 @@ no magictools MCP tool during a run (L17).
 6. P1b, the plants that need no redirect: `smoke_gate.py --plants scripts/plants/0045-smokes.json` on each host whose
    case list holds a plant's case and does not block it; L20d's `live-config` plant where a live Ollama answers; every
    plant run CAUGHT; `--only smoke5` red as R5 states where it is not blocked. Plants on blocked cases wait for Phase 14.
+   (**Amended 2026-12-13, record pass 3, MADR P1c, P1d: the gate renders the plant file with its manifest and runs the
+   unplanted baseline first; a plant counts CAUGHT only where its case printed `ok` in that host's baseline, and is
+   `not-judged` otherwise. So the plants of cases still red after step 5 (a product defect's cases, and any case not yet
+   fixed) and of blocked cases wait for Phase 14; this step records which were judged and which were not, per host.**)
 
 Exit: no blocker; the six reproduced and classed with evidence where the wizard cases ran; every harness fix tested red
 first; every product defect has a `proposed` record; the live family's result recorded per host; every P1b plant run
-caught. The gate is not yet green on a host with blocked cases; that is Phase 14's exit.
+caught. The gate is not yet green on a host with blocked cases; that is Phase 14's exit. (Record pass 3: "every P1b
+plant run caught" means every plant judged under P1c caught; the not-judged ones are listed for Phase 14. Every gate run
+left a `result-<run id>.json` with `restored` or no marker, L25.)
 
 ### Phase 13 (pass 5): the harness on L20's redirect (waits for its three dependencies)
 
@@ -540,7 +602,8 @@ more.
    under its own approval: exit 0 each, no case blocked, the live state unchanged and the service restored on each,
    the live family `ok` where a live Ollama answers and `skip` with its reason elsewhere (G2, G4, L20c).
 2. P1b, the remaining plants: the plants of the cases Phase 12 found blocked and the redirect's plant, each CAUGHT on
-   each host whose case list holds its case; `--only smoke5` red as R5 states on macOS and Linux.
+   each host whose case list holds its case; `--only smoke5` red as R5 states on macOS and Linux. (Record pass 3, P1c:
+   also every plant Phase 12 left `not-judged`, now that step 1 has its case green; none may remain `not-judged`.)
 3. L22: write that HEAD's commit into CL1 in place of "not yet started"; read `CLAUDE.md` back whole; `make
    check-records` and `make markdownlint` exit 0. Stage by path; the owner commits.
 
@@ -556,7 +619,11 @@ host through its own service manager; a gate that exits 3 has left it stopped, a
 puts the smokes back on every push. Record pass 2: reverting Phase 11 also removes CL1 from `CLAUDE.md`, which then
 forbids every gate run again; reverting Phase 13 returns the deterministic wizard cases to `blocked` on a host with a
 server on a discovery port (the SDK pickup is the separate magictools record's, reverted under that record). The live family changes nothing on a live Ollama that a
-revert would need to undo, beyond the model it loaded for its keep-alive.)
+revert would need to undo, beyond the model it loaded for its keep-alive. Record pass 3: the restore is the detached
+restorer's (MADR L25); a gate that exits 3, or 2 with `stale-marker`, has left the service stopped, and the owner
+restores it with `python scripts/smoke_gate.py --recover`, or with `service start` and `service status` and then
+`--clear-marker` (MADR L10a, L10b); an agent runs nothing more against the service (CL2). The state directory holds
+only the gate's marker, locks, logs and result files, which the owner may delete once no marker is left.)
 
 ## Completion Criteria
 
@@ -580,6 +647,10 @@ revert would need to undo, beyond the model it loaded for its keep-alive.)
 | pass 5: first local runs; the six reproduced and classed where the wizard cases run; harness fixes red first; product defects in their own records; the live family's result per host; the unblocked P1b plants caught (F1, F2, L20c to L20f, P1b) | Phase 12 | proposed |
 | pass 5: the harness on L20's redirect (`v1.36.0` and the magictools record), seen failing on its plants; unsupported servers marked; nothing `blocked` any more (L20, L20a, L20b, L20i, L20k) | Phase 13 | waits for SDK 0102's `v1.36.0` and the magictools record |
 | pass 5: the gate exit 0 on three hosts at one HEAD; every P1b plant caught; CL1 names L22's commit (G2, G4, P1b, L22) | Phase 14 | proposed |
+| pass 5, record pass 3: dotfiles 0047's `--no-wsl` landed before Phase 9, and Phase 9 re-grounded against it (O3) | the entry gate; Phase 9 step 4 | waits for dotfiles 0047 |
+| pass 5, record pass 3: the restorer, the restore lock, the stale-marker refusal, the baseline and rendered plants, L9a, L13a, L3a, L24, L15a, L2a, L20m and L20n built tests first over fakes, each plant caught; CL1 as amended by CL2 (L25, L11a, L10a, L12a, L10b, P1c, P1d, CL2, RT1) | Phase 11 | proposed |
+| pass 5, record pass 3: the pipe-name record built; W2 tests first, plants caught; the Windows-only cases green on the laptop with `break-then-taskkill` seen failing there; then the Windows gate run (O4, W2, L11a) | Phase 12 step 3a | waits for the pipe-name record |
+| pass 5, record pass 3: no plant left `not-judged` (P1c) | Phase 14 step 2 | proposed |
 
 ## Pass history
 
@@ -628,6 +699,19 @@ revert would need to undo, beyond the model it loaded for its keep-alive.)
   ("Discovery + magictools handles pre-fill (Recommended)") and L20k ("option 3, built into the sdk wizard so any
   consumer gets it"), recorded in the MADR; here Phase 13 is written out as the harness's part, its prerequisites
   SDK 0102's `v1.36.0` and a separate magictools record that owns the Go and `go.mod` changes. No row is open.
+- **Pass 5, record pass 3 (2026-12-13, proposed): a record failure.** This is the third record pass of the pass-5
+  amendment, which the coordinator reports to the owner as a record failure: the review of record pass 2 found three
+  blockers (M1, restore against `run-heavy`'s group kill; M2, plant commands refused on an owner machine; M3, plants
+  caught by failures their cases already had), nine more missing cases (M4 to M12) and four contradictions (C1 to C4),
+  each of which a first pass that had read `run-heavy`, `plant.py`, the service status and the pool should have found.
+  The owner ruled the review's Q1 to Q3 the same day (MADR O3 to O5, verbatim). Every finding is now a decided row of the
+  MADR's third pass-5 table, with its tests and plants (M1 in L25 and L11a; M2 in P1d; M3 in P1c; M4 in L9a; M5 in L13a;
+  M6 in W2; M7 in L3a; M8 in L24; M9 in L15a; M10 in L20m, its premise of three pool attempts corrected; M11 in L10b;
+  M12 in L2a; C1 in L20n; C2 in O3; C3 in CL2; C4 in RT1). Here: the introduction, the Prerequisites (the entry gate
+  and the Windows prerequisite), the Scope table, Phase 9 (entry gate, step 4 re-grounded on the landed flag, steps 11
+  and 12), Phase 11 (RT1's correction, the new tests and code, CL2), Phase 12 (step 2's `--keep` evidence, step 3a,
+  step 6's baseline), Phase 14 step 2, the Rollback and the Completion Criteria. No row is open; the MADR stays
+  `proposed`, and nothing of pass 5 runs before its acceptance, dotfiles 0047's flag and the owner's `proceed`.
 
 ## Execution record
 
