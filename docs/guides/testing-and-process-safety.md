@@ -319,14 +319,10 @@ it lists on your own shell is shown by its control line.
 
 The nine configuration smokes of
 [0001-PLAN-make-configure-updates-lossless.md](../decisions/0001-PLAN-make-configure-updates-lossless.md) (WP10)
-run in CI, against the release asset itself, on every push, pull request and tag
+run against a built binary, in CI on tag pushes only and locally through the smoke gate
 ([0045-MADR-automate-the-configure-smokes-and-scan-release-assets-in-ci.md](../decisions/0045-MADR-automate-the-configure-smokes-and-scan-release-assets-in-ci.md)).
-The workflow's `smoke` job downloads the `go` job's assets and, on Linux, macOS and Windows runners, runs the
-harness's own tests and then:
 
-```bash
-python scripts/magictools_smoke/ci_smokes.py --binary dist/<asset> --expect-version <version>
-```
+### The harness
 
 The harness is Python 3.12 standard-library code under `scripts/magictools_smoke/`: `ci_smokes.py` (the cases),
 `pty_session.py` (drives the configure wizard and `init --force` under a pseudo-terminal), `provider_stub.py` (a
@@ -336,16 +332,89 @@ configuration, database, log and serve output, from a committed fixture (`fixtur
 only); the child's environment is an allowlist, never the caller's; and after every case the runner's real default
 configuration path must still not exist. Linux and macOS run every case; Windows runs the seven that need no terminal,
 since the standard library has no Windows pseudo-console. Smoke 5 (an environment credential persisted by name) is
-built and stays out of the lists until record 0002's row E fixes the defect it checks for. Each case prints `ok <case>` or
-`FAIL <case>: <why>`; `--only <case>` runs one, and `--build` builds the platform asset with `go build` and the
-release flags first.
+built and stays out of the lists until record 0002's row E fixes the defect it checks for. Each case prints
+`ok <case>` or `FAIL <case>: <why>`; `--only <case>` runs one, and `--build` builds the platform asset with `go build`
+and the release flags first.
 
-The harness runs a built binary, so it runs only on GitHub's hosted runners, never on a machine that runs or hosts a
-live service: every one of the owner's machines does (record 0045, I3). A smoke is seen failing first on a throwaway
-branch: `python3 scripts/plant_branch.py scripts/plants/0045-smokes.json --all --green --workdir <new empty dir>`
-makes one branch per plant (and one unplanted) in a scratch clone and prints the one `git push` command, and the
-branch's CI run must show the planted case `FAIL`. The owner runs none of these smokes by hand, and no release waits
-on one.
+### In CI: tag pushes only
+
+The workflow's `smoke` job runs on tag pushes only (record 0045, T1): a push to `main`, a pull request or a branch
+runs no smoke. On a tag the job downloads the `go` job's assets and, on Linux, macOS and Windows runners, runs the
+harness's own tests and then:
+
+```bash
+python scripts/magictools_smoke/ci_smokes.py --binary dist/<asset> --expect-version <version>
+```
+
+A tag does not publish unless the `smoke` job succeeded (T2). No `smoke` step passes `--live-snapshot` or
+`--live-endpoint`, so CI never runs the live family (L20c).
+
+### Locally: the gate, per host
+
+The harness runs a built binary, so it never runs by hand on a machine that runs or hosts a live service: every one of
+the owner's machines does (record 0045, I3). There it runs only through the local smoke gate, `scripts/smoke_gate.py`
+(`make smoke-gate`; `GATE_ARGS=--keep` passes extra flags). The gate stops the live service, hashes the live
+configuration and database, runs the harness in a scratch home with explicit `--config`, `--db` and `--log`, re-hashes
+and fails on any difference, and has a detached restorer start the service again (G1, L1 to L6). It prints
+`note gate: HEAD <sha> tree clean` first, and a dirty tree's run does not count for a push (G4).
+
+The gate runs natively on each of the three hosts, one at a time, at the same commit (G2):
+
+- this macOS machine: `run-heavy -- make smoke-gate`;
+- the Linux machine: `run-on-host --need linux --no-wsl -- make smoke-gate`, never a WSL distribution;
+- the Windows laptop: `run-on-host --need windows -- python scripts/smoke_gate.py` (Make is not assumed there).
+
+Linux and macOS run the sixteen-case list; Windows runs W1's list. Exit 0 means all green, 1 means a `FAIL` with the
+service restored, 2 means the gate could not run and touched nothing, and 3 means the service was not restored.
+`--keep` keeps the case directories and, for each case that printed `FAIL` or `blocked`, prints an evidence block (a
+diff of each configuration file against its fixture and the transcript's last 200 lines, never the auth file, the
+database or the log; L15a). `--plants <file>` runs the Go-source plants inside the same window (P1b), and
+`--live-endpoint http://127.0.0.1:<port>`, repeatable, names a live Ollama on a non-default port (L20i).
+
+### The live family and its skips
+
+Only with `--live-snapshot`, which only the gate passes, the harness looks for a live Ollama on the seven default
+ports and on each `--live-endpoint`, with read-only `GET /api/version` and `GET /api/tags`, each bounded by 2 s (L20c).
+If it finds one it runs `live-discover`, `live-models`, `live-config` and `live-call` against the smallest listed chat
+model (L20d, L20l). The family never pulls, deletes or changes a model. A call is bounded at 180 s, overridable by
+`--live-timeout` (L20h). Each live case prints `skip <case>: <reason>`, never `ok`, and the skip does not fail the run,
+when:
+
+- no Ollama answers: `no Ollama on 127.0.0.1 at <ports>`;
+- Ollama lists no chat model: `Ollama at <url> lists no chat model; a pull needs the owner` (L20g);
+- Ollama is only on a non-default port: `<url> is not the default endpoint; waits for L20a` (L20i);
+- the host is Windows: `no pty on Windows`.
+
+A server that answers `GET /v1/models` but not Ollama's `/api/version` is `note live: <port> answers but is not Ollama;
+not exercised` (L20j).
+
+### Blocked wizard cases
+
+While a listener holds a discovery port (the live Ollama on 11434 on the owner's machines), each deterministic wizard
+case prints `blocked <case>: discover-ports <port>; waits for go-llmprovider-sdk 0102 and L20's redirect` (L20f). A
+blocked case is never `ok`: it makes the harness exit 1 and keeps the gate from being green. The cases stay `blocked`
+until L20's redirect is built (the PLAN's Phase 13). In CI the same listener is a `FAIL discover-ports`.
+
+### Exit 3 and `stale-marker`: recovery
+
+A gate that exits 3 has left the service stopped, and a gate that exits 2 with `stale-marker` found a stop no restorer
+finished (L10b). An agent then runs nothing more against the service and tells the owner, quoting the gate's result
+file (CL2). The owner restores with:
+
+```bash
+python scripts/smoke_gate.py --recover
+```
+
+or restores by hand and then clears the marker:
+
+```bash
+mcp-server-magictools service start
+mcp-server-magictools service status
+python scripts/smoke_gate.py --clear-marker
+```
+
+`--recover` starts the service if it is not running. `--clear-marker` removes the marker and leaves the service as it
+is.
 
 ## Not changed here
 

@@ -7,7 +7,8 @@ checked, and a job block is every line from `  <job>:` under `jobs:` to the next
   release-read-only         release has `permissions: contents: read` and no write scope, its checkout sets
                             `persist-credentials: false`, and it references no `secrets.` (C6)
   smoke-no-secrets          the smoke job references no `secrets.` (I2)
-  publish-tag-only          publish runs only on a v* tag (C3)
+  smoke-no-live             no smoke step passes --live-snapshot or --live-endpoint (L20c)
+  publish-tag-only          publish's `if:` starts with the v* tag test as a conjunction, with no `||` (C3, T3)
   smoke-tag-only            smoke's `if:` is exactly the tag expression (T1)
   release-needs-smoke       release needs smoke (C3, C4)
   release-tag-needs-smoke   release needs go, go-native, smoke and race and carries T2's `if:` exactly
@@ -87,17 +88,16 @@ def key_value(block: list[str], key: str) -> str | None:
 
 
 def if_value(block: list[str]) -> str | None:
-    """A job's `if:` as one string; a folded value (`>-`) has its continuation lines joined by single spaces."""
+    """A job's `if:` as one string. Every more-indented line after it continues the value, as YAML continues a
+    plain scalar as well as a folded (`>-`) one, and is joined by a single space (T3 as amended 2026-12-13)."""
 
     for index, line in enumerate(block):
         if not line.startswith("    if:"):
             continue
         rest = line.split(":", 1)[1].strip()
-        if rest not in (">-", ">", "|", "|-"):
-            return rest
-        parts: list[str] = []
+        parts: list[str] = [rest] if rest and rest not in (">-", ">", "|", "|-") else []
         for follower in block[index + 1:]:
-            if follower.startswith("      "):
+            if follower.startswith("     ") and follower.strip():
                 parts.append(follower.strip())
             elif follower.strip():
                 break
@@ -183,7 +183,22 @@ def check_publish_tag_only(all_jobs: dict[str, list[str]]) -> list[str]:
     if block is None:
         return ["no publish job"]
     condition = if_value(block) or ""
-    return [] if TAG_IF in condition else [f"its if is {condition!r}, want {TAG_IF}"]
+    if not condition.startswith(f"{TAG_IF} && ") or "||" in condition:
+        return [f"its if is {condition!r}, want {TAG_IF} && ... with no ||"]
+    return []
+
+
+LIVE_FLAGS = ("--live-snapshot", "--live-endpoint")
+
+
+def check_smoke_no_live(all_jobs: dict[str, list[str]]) -> list[str]:
+    """L20c: the live-provider family never runs in CI, so no smoke step passes its local-mode flags."""
+
+    block = all_jobs.get("smoke")
+    if block is None:
+        return ["no smoke job"]
+    hits = [line.strip() for line in block if any(flag in line for flag in LIVE_FLAGS)]
+    return [f"smoke passes a local-mode flag: {hits}"] if hits else []
 
 
 def needs_check(job: str, wanted: set[str], exact_if: str | None = None) -> Check:
@@ -275,6 +290,7 @@ def check_build_kind_release(all_jobs: dict[str, list[str]]) -> list[str]:
 CASES: dict[str, Check] = {
     "release-read-only": check_release_read_only,
     "smoke-no-secrets": check_smoke_no_secrets,
+    "smoke-no-live": check_smoke_no_live,
     "publish-tag-only": check_publish_tag_only,
     "smoke-tag-only": check_smoke_tag_only,
     "release-needs-smoke": needs_check("release", {"smoke"}),

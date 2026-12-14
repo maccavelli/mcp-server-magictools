@@ -486,7 +486,7 @@ mechanism, which Phase 13 builds.**)
    `restorer-env-inherited`, `linux-no-xdg-runtime` (L24); `keep-prints-evidence`, `keep-excludes-auth` (L15a);
    `llm-port-from-config`, `llm-port-default`, `llm-port-malformed` (L2a); and in `tests/test_ci_smokes.py`:
    `socket-in-case` (W2), `live-model-field`, `live-thinking-model`, `live-bound-order` (L20m), `live-config-own-claims`
-   (L20n). (D13, 2026-12-13: also `live-no-fallback` (L20m) in `tests/test_ci_smokes.py` and `state-file-in-case` (L18) in `scripts/smoke_gate_test.py`, each seen failing on its plant.) W2's Windows pipe cases are Phase 12 step 3a's. Run: each FAILs (the gate, the flags and the family do not
+   (L20n). (D13, 2026-12-13: also `live-no-fallback` (L20m) in `tests/test_ci_smokes.py` and `state-file-in-case` (L18) in `scripts/smoke_gate_test.py`, each seen failing on its plant.) (Owner ruling 2026-12-13, "pull the checker fix into phase 11", MADR T3 as amended: in `scripts/ci_contract_check_test.py`, the plants `smoke-if-plain-continuation` and `publish-if-plain-continuation` and the harness case `checker-timeout`, each FAIL against Phase 10's checker; then `ci_contract_check.py` folds plain-scalar continuation lines and the harness catches a timeout, until they pass.) W2's Windows pipe cases are Phase 12 step 3a's. Run: each FAILs (the gate, the flags and the family do not
    exist).
 2. Write `scripts/smoke_gate.py` (`--keep`, `--plants`, `--recover`, `--service-binary`, `--live-endpoint`),
    `--live-snapshot`, `--live-endpoint`, `--live-timeout`, `blocked` and the live family in `ci_smokes.py`, the
@@ -1285,3 +1285,7 @@ Step 6 (stage, commit, push, read the run) is the coordinator's and the owner's 
    `Workflow contract` step in `go`) unchanged. Left as found, outside step 2's "nothing else": the comment above
    `smoke` and the comment above `release` still read "on every run" and "staged every run", and the `release` job's
    `name:` says "staged every run"; they are now stale for `smoke` (Phase 6 or a record amendment may reword them).
+
+### 2026-12-13 — Phase 10 pushed; the checker fix pulled into Phase 11
+
+The owner committed and pushed Phase 10 (`7a49155`). Phase 10's code review returned READY, with one finding outside the record's cases: the contract checker read only the first line of a plain-scalar `if:`, so a continuation line such as `|| true` passed every case. The owner ruled, verbatim: "pull the checker fix into phase 11". MADR T3 is amended, and Phase 11 step 1 names the two plants and the harness's timeout case. The review's other notes stay follow-ups: the stale comments at `ci.yml:264` and `:308`. Step 6's reading of the push's run is recorded in Phase 11's first entry.

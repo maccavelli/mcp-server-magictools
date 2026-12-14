@@ -16,21 +16,34 @@ Each case prints "ok <case>" or "FAIL <case>: <why>" and the run goes on; exit 1
 cannot run. It never signals a process it did not start.
 
 Never run this on a machine that runs or hosts a live MagicTools service (CLAUDE.md, "A built binary beside the live
-service"): GitHub's hosted CI runners only, never one of the owner's machines (0045-MADR I3).
+service"), except through the local smoke gate (0045-MADR G1, I3 as amended by O2), which stops the service and
+passes --live-snapshot. In CI the harness runs with no local-mode flag, as above.
+
+Local mode (--live-snapshot MANIFEST, 0045-MADR L4): the start check and the after hook compare the live paths with
+the gate's manifest (path, type, size, st_mtime_ns) instead of requiring them absent; a listener on a discovery port
+makes each deterministic wizard case "blocked", never ok (L20f); and the live-provider family runs against a live
+Ollama on loopback, or prints "skip <case>: <why>" (L20c to L20n). --live-endpoint URL (repeatable, loopback http
+only) adds a place to look for Ollama (L20i); --live-timeout S bounds the live call (default 180 s, L20h).
 """
 
 from __future__ import annotations
 
 import argparse
 import difflib
+import hashlib
+import json
 import os
 import re
 import shutil
 import socket
+import stat
 import subprocess
 import sys
 import tempfile
 import time
+import urllib.error
+import urllib.parse
+import urllib.request
 from collections.abc import Callable
 from dataclasses import dataclass, field
 from pathlib import Path
@@ -97,10 +110,37 @@ RESTART_REQUIRED = "intelligence configuration differs from the running process;
 HOT_RELOAD_LINES = ("llm pool: hot-reload", "llm pool: providers reloaded from updated config")
 URL = re.compile(r"\b[a-zA-Z][a-zA-Z0-9+.-]*://[^\s\"'#]+")
 LOOPBACK_HOSTS = ("127.0.0.1", "localhost", "[::1]")
+# Local mode and the live-provider family (0045-MADR L4, L20c to L20n).
+MANIFEST_FORMAT = "magictools-live-snapshot/1"
+LIVE_CASES = ("live-discover", "live-models", "live-config", "live-call")
+OLLAMA_DEFAULT_PORT = 11434  # the Ollama descriptor's pre-filled endpoint, http://localhost:11434 (E16)
+DETECT_TIMEOUT = 2.0  # L20c: each detection request
+LIVE_CALL_TIMEOUT = 180.0  # L20h: the live call, overridable by --live-timeout
+LIVE_SERVER_MARGIN = 30  # L20m (c): the case's timeout_seconds is the call bound minus this
+LIVE_REQUEST = {"prompt": "Reply with the word ok.", "max_tokens": 16, "server_name": "smoke-live"}  # L20d (4)
+LIVE_MODEL_FIELD = "ollama (fast)"  # L20m (a): the pool's reply model, "<provider id> (fast)" (E20)
+REQUEST_COMPLETED = "llm pool: request completed"  # internal/llm/pool.go:311
+ENDPOINT_PROMPT = "Ollama (local) endpoint"
+SEARCH_PROMPT = "Search models: a name, a family, or a feature such as vision, tools, 128k (blank for the recommended)"
+FILTER_ECHO = "[type to search]"  # pty_session.FILTER_PLACEHOLDER, kept here so Windows imports nothing POSIX
+OFFER_WAIT = 5.0
+AUTH_FILE = "magictools_auth.json"
+# L15a: what --keep writes into a case directory for the gate to print (smoke_gate.py reads these names).
+EVIDENCE_DIR = "evidence"
+EVIDENCE_RENDERED = "rendered-"  # evidence/rendered-<fixture file name>: the fixture as installed, to diff
+EVIDENCE_TRANSCRIPT = "transcript.txt"  # evidence/transcript.txt: the cleaned transcript, all sessions
 
 
 class CaseFailure(Exception):
     """A case's assertion failed; the message is the FAIL line's reason."""
+
+
+class CaseSkipped(Exception):
+    """A live case cannot run here; printed "skip <case>: <why>", never ok, and the run does not fail (L20c)."""
+
+
+class CaseBlocked(Exception):
+    """A deterministic wizard case waits on a dependency; printed "blocked <case>: <why>", never ok, exit 1 (L20f)."""
 
 
 @dataclass(frozen=True)
@@ -108,6 +148,7 @@ class CaseSpec:
     name: str
     run: Callable[[Context], None]
     wizard: bool = False
+    live: bool = False
 
 
 # --- the environment and the escape check ----------------------------------------------------------------
@@ -162,6 +203,176 @@ def nonloopback_urls(text: str) -> list[str]:
     return out
 
 
+# --- local mode: the live-snapshot manifest (0045-MADR L3, L3a, L4, L5) -------------------------------------------
+
+
+def _sha256(path: Path) -> str:
+    digest = hashlib.sha256()
+    with path.open("rb") as handle:
+        for chunk in iter(lambda: handle.read(1 << 20), b""):
+            digest.update(chunk)
+    return digest.hexdigest()
+
+
+def _entry(path: Path, rel: str, hashes: bool) -> dict[str, object]:
+    """One manifest entry, from lstat: a symbolic link's target is recorded and never followed."""
+
+    st = path.lstat()
+    entry: dict[str, object] = {"path": rel, "size": st.st_size, "mtime_ns": st.st_mtime_ns}
+    if stat.S_ISLNK(st.st_mode):
+        entry.update(type="symlink", target=os.readlink(path))
+    elif stat.S_ISDIR(st.st_mode):
+        entry["type"] = "dir"
+    elif stat.S_ISREG(st.st_mode):
+        entry["type"] = "file"
+        if hashes:
+            entry["sha256"] = _sha256(path)
+    else:
+        entry["type"] = "other"
+    return entry
+
+
+def root_entries(root: Path, *, hashes: bool) -> list[dict[str, object]] | None:
+    """Every entry at and under root (the root itself is "."), or None when root is absent."""
+
+    if not (root.exists() or root.is_symlink()):
+        return None
+    entries = [_entry(root, ".", hashes)]
+    if root.is_dir() and not root.is_symlink():
+        for dirpath, dirnames, filenames in os.walk(root, followlinks=False):
+            dirnames.sort()
+            for name in sorted([*dirnames, *filenames]):
+                path = Path(dirpath) / name
+                entries.append(_entry(path, path.relative_to(root).as_posix(), hashes))
+    return entries
+
+
+def snapshot_manifest(roots: list[Path], *, hashes: bool = True) -> dict[str, object]:
+    """The manifest the gate writes before the run (L3, L3a) and the harness compares against (L4)."""
+
+    out = []
+    for root in roots:
+        entries = root_entries(root, hashes=hashes)
+        out.append({"path": str(root), "present": entries is not None, "entries": entries or []})
+    return {"format": MANIFEST_FORMAT, "roots": out}
+
+
+def write_manifest(manifest: dict[str, object], path: Path) -> None:
+    path.write_text(json.dumps(manifest, indent=1, sort_keys=True) + "\n", encoding="utf-8")
+
+
+def load_manifest(path: Path) -> dict[str, object]:
+    """Read and check a manifest; SmokeError when it cannot be used."""
+
+    try:
+        data = json.loads(path.read_text(encoding="utf-8"))
+    except (OSError, ValueError) as exc:
+        raise SmokeError(f"cannot read the live snapshot {path}: {exc}") from exc
+    if not isinstance(data, dict) or data.get("format") != MANIFEST_FORMAT or not isinstance(data.get("roots"), list):
+        raise SmokeError(f"{path} is not a {MANIFEST_FORMAT} manifest")
+    for root in data["roots"]:
+        if not (isinstance(root, dict) and isinstance(root.get("path"), str) and isinstance(root.get("present"), bool)
+                and isinstance(root.get("entries"), list)):
+            raise SmokeError(f"{path} has a malformed root: {root!r}")
+        for entry in root["entries"]:
+            if not _entry_ok(entry):
+                raise SmokeError(f"{path} has a malformed entry under {root['path']}: {entry!r}")
+    return data
+
+
+def _entry_ok(entry: object) -> bool:
+    """An entry as _entry writes it: path and type text, size and mtime_ns integers; target and sha256 text when
+    present."""
+
+    if not isinstance(entry, dict):
+        return False
+    for key in ("path", "type"):
+        if not isinstance(entry.get(key), str):
+            return False
+    for key in ("size", "mtime_ns"):
+        if not isinstance(entry.get(key), int) or isinstance(entry.get(key), bool):
+            return False
+    return all(isinstance(entry[key], str) for key in ("target", "sha256") if key in entry)
+
+
+def _norm(path: Path | str) -> str:
+    return os.path.normcase(os.path.abspath(str(path)))
+
+
+def manifest_missing(manifest: dict[str, object], real_paths: list[Path]) -> list[Path]:
+    """The harness's live paths the manifest does not cover (the gate and the harness must agree on them)."""
+
+    covered = {_norm(root["path"]) for root in manifest["roots"]}  # type: ignore[index, union-attr]
+    return [path for path in real_paths if _norm(path) not in covered]
+
+
+def _compare_key(entry: dict[str, object]) -> tuple[object, ...]:
+    return entry.get("type"), entry.get("size"), entry.get("mtime_ns"), entry.get("target")
+
+
+def escape_problem(real_paths: list[Path], manifest: dict[str, object] | None) -> str | None:
+    """CI (no manifest): a default path that exists (I1). Local mode: any difference from the manifest in path,
+    type, size, mtime or link target, under every root it lists (L4)."""
+
+    if manifest is None:
+        found = escaped(real_paths)
+        return f"{found} exist" if found else None
+    problems = []
+    for root in manifest["roots"]:  # type: ignore[union-attr]
+        before = {e["path"]: _compare_key(e) for e in root["entries"]}
+        try:
+            after = {e["path"]: _compare_key(e) for e in root_entries(Path(root["path"]), hashes=False) or []}
+        except OSError as exc:  # a file that vanished during the walk: reported, not a traceback
+            problems.append(f"{root['path']} could not be read: {exc}")
+            continue
+        for rel in sorted(before.keys() | after.keys()):
+            label = root["path"] if rel == "." else f"{root['path']}/{rel}"
+            if rel not in before:
+                problems.append(f"{label} added")
+            elif rel not in after:
+                problems.append(f"{label} removed")
+            elif before[rel] != after[rel]:
+                problems.append(f"{label} changed")
+    if not problems:
+        return None
+    more = f"; and {len(problems) - 20} more" if len(problems) > 20 else ""
+    return "the live paths differ from the manifest: " + "; ".join(problems[:20]) + more
+
+
+# --- discovery ports locally, and the redirect's transcript check (0045-MADR I5, L20b, L20f) -----------------
+
+
+BLOCKED_WHY = "waits for go-llmprovider-sdk 0102 and L20's redirect"
+
+
+def discovery_gate(spec: CaseSpec, *, local: bool, ports_fn: Callable[[], list[int]], out: TextIO) -> None:
+    """Before a deterministic wizard case: a listener on a discovery port is blocked locally (L20f) and FAIL
+    discover-ports in CI (I5). Non-wizard and live cases are not gated."""
+
+    if not spec.wizard or spec.live:
+        return
+    ports = ports_fn()
+    if not ports:
+        return
+    if local:
+        raise CaseBlocked(f"discover-ports {', '.join(map(str, ports))}; {BLOCKED_WHY}")
+    print(f"FAIL discover-ports: {ports}", file=out, flush=True)
+    raise CaseFailure(f"not run: something listens on discovery ports {ports}")
+
+
+_LOOPBACK_ENDPOINT = re.compile(r"(?:[a-zA-Z][a-zA-Z0-9+.-]*://)?(localhost|127\.0\.0\.1)(?::(\d+))?(?!\d)")
+
+
+def redirect_problem(transcript: str, stub_url: str) -> str | None:
+    """L20b: the cleaned transcript names no endpoint on localhost or 127.0.0.1 other than the stub's. Written in
+    Phase 11 and wired into the deterministic cases in the phase that lands L20's redirect (Phase 13)."""
+
+    stub_port = urllib.parse.urlsplit(stub_url).port
+    others = sorted({m.group(0) for m in _LOOPBACK_ENDPOINT.finditer(transcript)
+                     if (int(m.group(2)) if m.group(2) else None) != stub_port})
+    return f"the transcript names loopback endpoints other than the stub's: {others}" if others else None
+
+
 def render_fixture(name: str, stub_url: str) -> bytes:
     text = (FIXTURES / name).read_text(encoding="utf-8")
     return text.replace("{stub}", stub_url).encode("utf-8")
@@ -187,22 +398,30 @@ class Context:
     stub_url: str
     stub: object | None = None
     sink: object | None = None
+    ide_port: int = IDE_PORT
+    llm_port: int = LLM_PORT
+    live: LiveFamily | None = None
     rendered: dict[str, bytes] = field(default_factory=dict)
+    sessions: list[object] = field(default_factory=list)
+    keep: bool = False
 
     @classmethod
     def create(cls, name: str, root: Path, binary_argv: list[str], expect_version: str, stub_url: str,
-               stub: object | None = None, sink: object | None = None) -> Context:
+               stub: object | None = None, sink: object | None = None, *, ide_port: int = IDE_PORT,
+               llm_port: int = LLM_PORT, live: LiveFamily | None = None, keep: bool = False) -> Context:
         testbed = Testbed.resolve(root=root, repo=REPO_ROOT)
         for directory in (testbed.root, testbed.config_dir, testbed.root / "home", testbed.root / "tmp"):
             directory.mkdir(parents=True, exist_ok=True)
             if POSIX:
                 directory.chmod(0o700)
-        return cls(name, testbed, binary_argv, expect_version, stub_url, stub, sink)
+        return cls(name, testbed, binary_argv, expect_version, stub_url, stub, sink, ide_port, llm_port, live,
+                   keep=keep)
 
     @classmethod
     def for_unit_test(cls, root: Path, *, stub_url: str, binary_argv: list[str] | None = None,
-                      expect_version: str = "") -> Context:
-        return cls.create("unit", root, binary_argv or ["/nonexistent"], expect_version, stub_url)
+                      expect_version: str = "", ide_port: int = IDE_PORT, llm_port: int = LLM_PORT) -> Context:
+        return cls.create("unit", root, binary_argv or ["/nonexistent"], expect_version, stub_url,
+                          ide_port=ide_port, llm_port=llm_port)
 
     @property
     def root(self) -> Path:
@@ -210,7 +429,7 @@ class Context:
 
     def env(self, extra: dict[str, str] | None = None) -> dict[str, str]:
         proxy = self.sink.url if self.sink is not None else "http://127.0.0.1:9"
-        return self.testbed.environment(ide_port=IDE_PORT, llm_port=LLM_PORT, proxy_url=proxy, extra=extra)
+        return self.testbed.environment(ide_port=self.ide_port, llm_port=self.llm_port, proxy_url=proxy, extra=extra)
 
     def argv(self, *arguments: str) -> list[str]:
         t = self.testbed
@@ -243,7 +462,39 @@ class Context:
     def terminal(self, *arguments: str, extra: dict[str, str] | None = None) -> PtySession:
         session = PtySession(self.argv(*arguments), env=self.env(extra), cwd=self.root)
         session.start()
+        self.sessions.append(session)
         return session
+
+    def write_evidence(self) -> Path | None:
+        """Under --keep (L15a), write this case's evidence into <case directory>/evidence: the rendered fixtures as
+        rendered-<fixture name> and the cleaned transcript of its terminal sessions as transcript.txt. Never the
+        auth file, the database or the log, and any token the auth files hold is masked in the transcript."""
+
+        if not self.keep:
+            return None
+        directory = self.root / EVIDENCE_DIR
+        directory.mkdir(parents=True, exist_ok=True)
+        for name, data in self.rendered.items():
+            (directory / f"{EVIDENCE_RENDERED}{name}").write_bytes(data)
+        parts = []
+        for number, session in enumerate(self.sessions, 1):
+            parts.append(f"--- terminal session {number} ---\n{session.cleaned()}")  # type: ignore[attr-defined]
+        text = "\n".join(parts) if parts else "(no terminal session)\n"
+        for token in self._auth_tokens():
+            text = text.replace(token, "<redacted>")
+        (directory / EVIDENCE_TRANSCRIPT).write_text(text, encoding="utf-8")
+        return directory
+
+    def _auth_tokens(self) -> list[str]:
+        tokens: list[str] = []
+        for path in self.root.rglob(AUTH_FILE):
+            try:
+                data = json.loads(path.read_text(encoding="utf-8"))
+            except (OSError, ValueError):
+                continue
+            if isinstance(data, dict):
+                tokens.extend(str(v) for v in data.values() if isinstance(v, str) and len(v) >= 4)
+        return tokens
 
     def ollama(self, models: list[str]) -> str:
         """Add this case's Ollama route to the stub; return its endpoint."""
@@ -443,7 +694,7 @@ class Served:
 
     @property
     def health_url(self) -> str:
-        return f"http://127.0.0.1:{IDE_PORT}/health"
+        return f"http://127.0.0.1:{self.ctx.ide_port}/health"
 
     def output_tail(self) -> str:
         try:
@@ -820,6 +1071,394 @@ def case_smoke9(ctx: Context) -> None:
         raise CaseFailure(f"the edit was hot-applied: {hot}")
 
 
+# --- the live-provider family (0045-MADR L20c to L20n) --------------------------------------------------------
+
+_DIRECT = urllib.request.build_opener(urllib.request.ProxyHandler({}))  # loopback only, never through a proxy
+
+
+def _get_json(url: str, timeout: float) -> tuple[int | None, object]:
+    """One read-only GET; (status, parsed body), or (None, None) when nothing answered in time."""
+
+    try:
+        with _DIRECT.open(url, timeout=timeout) as response:
+            raw, status = response.read(), response.status
+    except urllib.error.HTTPError as exc:
+        with exc:
+            return exc.code, None
+    except (urllib.error.URLError, OSError, ValueError):
+        return None, None
+    try:
+        return status, json.loads(raw or b"null")
+    except ValueError:
+        return status, None
+
+
+@dataclass(frozen=True)
+class LiveTarget:
+    url: str
+    port: int
+    millis: int
+    models: list[dict[str, object]]
+
+
+@dataclass
+class Detection:
+    found: list[LiveTarget]
+    notes: list[str]
+    asked: list[int]
+
+
+def detect_live(*, ports: tuple[int, ...] | list[int], endpoints: list[str],
+                timeout: float = DETECT_TIMEOUT) -> Detection:
+    """L20c, L20j: ask each port and endpoint GET /api/version and GET /api/tags, each bounded; a reply to both in
+    Ollama's shapes is a live Ollama. A server that answers GET /v1/models but not /api/version is a note."""
+
+    bases: list[tuple[str, int]] = [(f"http://127.0.0.1:{port}", port) for port in ports]
+    for endpoint in endpoints:
+        split = urllib.parse.urlsplit(endpoint)
+        base = f"http://{split.hostname}:{split.port}"
+        if split.port not in {port for _, port in bases}:
+            bases.append((base, split.port))
+    detection = Detection([], [], [port for _, port in bases])
+    for base, port in bases:
+        started = time.monotonic()
+        status, version = _get_json(base + "/api/version", timeout)
+        if status == 200 and isinstance(version, dict) and isinstance(version.get("version"), str):
+            status, tags = _get_json(base + "/api/tags", timeout)
+            if status == 200 and isinstance(tags, dict) and isinstance(tags.get("models"), list):
+                millis = int((time.monotonic() - started) * 1000)
+                models = [m for m in tags["models"] if isinstance(m, dict)]
+                detection.found.append(LiveTarget(base, port, millis, models))
+            continue
+        if status is None:  # no reply or a timeout: L20l allows this server nothing more
+            continue
+        status, _ = _get_json(base + "/v1/models", timeout)
+        if status in (200, 401, 403):
+            detection.notes.append(f"note live: {port} answers but is not Ollama; not exercised")
+    return detection
+
+
+def _capabilities(entry: dict[str, object]) -> list[str]:
+    caps = entry.get("capabilities")
+    return [c for c in caps if isinstance(c, str)] if isinstance(caps, list) else []
+
+
+def choose_model(models: list[dict[str, object]]) -> dict[str, object] | None:
+    """L20l, L20m (b): the smallest chat model ("completion" capability) by size, without "thinking" when one is
+    listed; None when none can be called (L20g)."""
+
+    chat = [m for m in models if isinstance(m.get("name"), str) and "completion" in _capabilities(m)]
+    plain = [m for m in chat if "thinking" not in _capabilities(m)]
+    pool = plain or chat
+    if not pool:
+        return None
+    return min(pool, key=lambda m: (m["size"] if isinstance(m.get("size"), int) else float("inf"), m["name"]))
+
+
+def _same_endpoint(offered: str, url: str) -> bool:
+    a, b = urllib.parse.urlsplit(offered), urllib.parse.urlsplit(url)
+    loopback = {"localhost", "127.0.0.1"}
+    return (a.scheme == b.scheme == "http" and a.hostname in loopback and b.hostname in loopback
+            and a.port == b.port and a.path.rstrip("/") == "")
+
+
+def loopback_endpoint(endpoint: str) -> bool:
+    """--live-endpoint takes http on 127.0.0.1 or localhost with a port, and nothing else (L20i)."""
+
+    split = urllib.parse.urlsplit(endpoint)
+    try:
+        port = split.port
+    except ValueError:
+        return False
+    return (split.scheme == "http" and split.hostname in ("127.0.0.1", "localhost") and port is not None
+            and split.path in ("", "/") and not split.username and not split.query)
+
+
+def offered_endpoint(session: object, prompt: str, timeout: float = OFFER_WAIT) -> str | None:
+    """The endpoint the input pre-fills: the last "<prompt>: <value>" the session rendered, or None."""
+
+    pattern = re.compile(re.escape(prompt) + r": (\S+)")
+    deadline = time.monotonic() + timeout
+    while True:
+        found = pattern.findall(session.cleaned())  # type: ignore[attr-defined]
+        if found:
+            return found[-1]
+        if time.monotonic() > deadline:
+            return None
+        time.sleep(0.1)
+
+
+def select_exact(session: object, prompt: str, name: str, timeout: float = 30.0) -> None:
+    """H2 (e) with L20d (2): filter by name; Enter only when the highlighted item is exactly that name."""
+
+    session.prompt(prompt)  # type: ignore[attr-defined]
+    session.send(name)  # type: ignore[attr-defined]
+    session.expect(f"{FILTER_ECHO}: {name}")  # type: ignore[attr-defined]
+    exact = re.compile(re.escape(name) + r"(?:\s|$)")
+    deadline = time.monotonic() + timeout
+    while True:
+        current = session.highlighted()  # type: ignore[attr-defined]
+        if current is not None and exact.match(current.strip()):
+            break
+        if time.monotonic() > deadline:
+            raise CaseFailure(f"the search for {name!r} highlights {current!r}, not exactly that name")
+        time.sleep(0.05)
+    session.send("\r")  # type: ignore[attr-defined]
+
+
+def put_intel(path: Path, key: str, value: str) -> None:
+    """Set configuration.intelligence.<key>, inserting it after the provider line when the writer dropped it."""
+
+    editor = ConfigEditor(path)
+    if editor.has((*INTEL, key)):
+        editor.set((*INTEL, key), value)
+        return
+    anchor = editor.mapping().get((*INTEL, "provider"))
+    if anchor is None:
+        raise CaseFailure(f"config.yaml has no configuration.intelligence.provider to place {key} after")
+    lines = editor.read_text().splitlines(keepends=True)
+    indent = lines[anchor.line - 1][: len(lines[anchor.line - 1]) - len(lines[anchor.line - 1].lstrip())]
+    lines.insert(anchor.line, f"{indent}{key}: {value}\n")
+    editor.write_text("".join(lines))
+
+
+def put_empty_list(path: Path, key: str) -> None:
+    """Set configuration.intelligence.<key> to [], removing a block sequence's items if the writer wrote one."""
+
+    editor = ConfigEditor(path)
+    entry = editor.mapping().get((*INTEL, key))
+    if entry is None:
+        put_intel(path, key, "[]")
+        return
+    lines = editor.read_text().splitlines(keepends=True)
+    key_line = lines[entry.line - 1]
+    key_indent = len(key_line) - len(key_line.lstrip())
+    index = entry.line
+    while index < len(lines) and lines[index].strip().startswith("-") \
+            and len(lines[index]) - len(lines[index].lstrip()) >= key_indent:
+        del lines[index]
+    editor.write_text("".join(lines))
+    editor.set((*INTEL, key), "[]")
+
+
+def live_server_timeout(bound: float) -> int:
+    """L20m (c): the case's timeout_seconds, under the harness's bound so the server ends a slow call first."""
+
+    return max(1, int(bound) - LIVE_SERVER_MARGIN)
+
+
+def _quote(raw: bytes) -> str:
+    return repr(raw[:300].decode("utf-8", errors="replace"))
+
+
+class LiveFamily:
+    """The four live cases: one wizard session and one serve in one fresh case directory (L20d). The first live
+    case run takes its case directory; each case reads its own step's outcome."""
+
+    def __init__(self, *, detection: Detection, skip_reason: str | None, target: LiveTarget | None = None,
+                 model: dict[str, object] | None = None, call_timeout: float = LIVE_CALL_TIMEOUT,
+                 open_session: Callable[[Context], object] | None = None) -> None:
+        self.detection = detection
+        self.skip_reason = skip_reason
+        self.target = target
+        self.model = model
+        self.call_timeout = call_timeout
+        self.open_session = open_session or (lambda ctx: ctx.terminal("configure"))
+        self.ctx: Context | None = None
+        self.offered: str | None = None
+        self.outcomes: dict[str, tuple[str, str]] = {}
+
+    @property
+    def model_name(self) -> str:
+        assert self.model is not None
+        return str(self.model["name"])
+
+    def run(self, name: str, ctx: Context) -> None:
+        if self.skip_reason is not None:
+            raise CaseSkipped(self.skip_reason)
+        if self.ctx is None:
+            self.ctx = ctx
+            ctx.install_fixtures()
+        if not self.outcomes:
+            self._wizard()
+        if name == "live-call" and name not in self.outcomes:
+            if self.outcomes["live-config"][0] != "ok":
+                self.outcomes[name] = ("FAIL", "not reached: live-config did not pass")
+            else:
+                self.outcomes[name] = self._outcome(self._call)
+        state, why = self.outcomes[name]
+        if state == "skip":
+            raise CaseSkipped(why)
+        if state == "FAIL":
+            raise CaseFailure(why)
+
+    @staticmethod
+    def _outcome(step: Callable[[], None]) -> tuple[str, str]:
+        try:
+            step()
+        except CaseSkipped as exc:
+            return "skip", str(exc)
+        except CaseFailure as exc:
+            return "FAIL", str(exc)
+        except Exception as exc:  # a PtyError, an OSError: this step's FAIL, never the run's end
+            return "FAIL", f"{type(exc).__name__}: {exc}"
+        return "ok", ""
+
+    def _wizard(self) -> None:
+        assert self.ctx is not None and self.target is not None
+        session = self.open_session(self.ctx)
+        steps = ("live-discover", "live-models", "live-config")
+        actions = (lambda: self._discover(session), lambda: self._models(session), lambda: self._config(session))
+        try:
+            for name, action in zip(steps, actions):
+                self.outcomes[name] = self._outcome(action)
+                if self.outcomes[name][0] != "ok":
+                    for later in steps[steps.index(name) + 1:]:
+                        self.outcomes[later] = ("FAIL", f"not reached: {name} did not pass")
+                    return
+        finally:
+            session.stop()  # type: ignore[attr-defined]
+
+    def _discover(self, session: object) -> None:
+        """L20d (1): the wizard offers the live endpoint without the harness typing it; kept with Enter, no Delete."""
+
+        target = self.target
+        assert target is not None
+        menu(session, "Fast Tier", "1) Fast Tier LLM")  # type: ignore[arg-type]
+        choose_provider(session, "Ollama", "Ollama (local)")  # type: ignore[arg-type]
+        session.prompt(ENDPOINT_PROMPT)  # type: ignore[attr-defined]
+        offered = offered_endpoint(session, ENDPOINT_PROMPT)
+        if offered is None or not _same_endpoint(offered, target.url):
+            shown = f"; it offered {offered!r}" if offered else ""
+            raise CaseFailure(f"{target.url} answered in {target.millis} ms but the wizard did not offer it{shown}")
+        self.offered = offered
+        session.send("\r")  # type: ignore[attr-defined]
+
+    def _models(self, session: object) -> None:
+        """L20d (2): a search for the chosen model highlights exactly that name."""
+
+        session.type_text(SEARCH_PROMPT, self.model_name)  # type: ignore[attr-defined]
+        select_exact(session, "Choose a Ollama (local) model", self.model_name)
+
+    def _config(self, session: object) -> None:
+        """L20d (3) as L20n states it: after Save, provider ollama, the chosen model, the offered endpoint."""
+
+        assert self.ctx is not None
+        finish_tier(session, "Fast Tier staged!")  # type: ignore[arg-type]
+        save(session)  # type: ignore[arg-type]
+        editor = ConfigEditor(self.ctx.testbed.config)
+        got = tuple(unquote(intel(editor, key)) for key in ("provider", "model", "api_url"))
+        want = ("ollama", self.model_name, (self.offered or "").rstrip("/"))
+        if (got[0], got[1], (got[2] or "").rstrip("/")) != want:
+            raise CaseFailure(f"config.yaml names provider, model, api_url {got!r}; want {want!r}")
+
+    def _call(self) -> None:
+        """L20d (4), L20m: one POST /llm/generate through a scratch serve, with no fallback and the server's bound
+        under the harness's."""
+
+        ctx = self.ctx
+        assert ctx is not None
+        config = ctx.testbed.config
+        put_intel(config, "timeout_seconds", str(live_server_timeout(self.call_timeout)))
+        put_empty_list(config, "fallback_models")
+        put_intel(config, "shared_llm_enabled", "true")
+        put_intel(config, "vector_enabled", "false")
+        editor = ConfigEditor(config)
+        for key in ("auth_kind", "vendor_auth_path", *THINKING_KEYS, *EMBEDDING_KEYS):
+            editor.remove((*INTEL, key))
+        with Served(ctx):
+            token = self._token(ctx)
+            status, raw = self._post(ctx, token)
+        if status != 200:
+            raise CaseFailure(f"status {status}: {_quote(raw)}")
+        try:
+            body = json.loads(raw)
+        except ValueError as exc:
+            raise CaseFailure(f"status 200 with a reply that is not JSON: {_quote(raw)}") from exc
+        if not isinstance(body, dict):
+            raise CaseFailure(f"status 200 with a reply that is not an object: {_quote(raw)}")
+        if not body.get("text"):
+            if "thinking" in _capabilities(self.model or {}):
+                raise CaseSkipped(f"{self.model_name} is a thinking model and returned no text; the fast tier sends "
+                                  "no reasoning control")
+            raise CaseFailure(f"status 200 with an empty text: {_quote(raw)}")
+        if body.get("model") != LIVE_MODEL_FIELD:
+            raise CaseFailure(f"the reply's model is {body.get('model')!r}, want {LIVE_MODEL_FIELD!r}: {_quote(raw)}")
+        wait_log(ctx, REQUEST_COMPLETED, timeout=10.0)
+
+    @staticmethod
+    def _token(ctx: Context) -> str:
+        """The bearer token from the case's own auth file (E17, L18); a file outside the case is never read."""
+
+        deadline = time.monotonic() + 10.0
+        while True:
+            for path in sorted(ctx.root.rglob(AUTH_FILE)):
+                try:
+                    token = json.loads(path.read_text(encoding="utf-8")).get("llm_token")
+                except (OSError, ValueError, AttributeError):
+                    token = None
+                if isinstance(token, str) and token:
+                    return token
+            if time.monotonic() > deadline:
+                raise CaseFailure(f"no {AUTH_FILE} with an llm_token appeared in the case directory")
+            time.sleep(0.2)
+
+    def _post(self, ctx: Context, token: str) -> tuple[int, bytes]:
+        request = urllib.request.Request(
+            f"http://127.0.0.1:{ctx.llm_port}/llm/generate", data=json.dumps(LIVE_REQUEST).encode("utf-8"),
+            headers={"Content-Type": "application/json", "Authorization": f"Bearer {token}"}, method="POST")
+        bound = self.call_timeout
+        try:
+            with _DIRECT.open(request, timeout=bound) as response:
+                return response.status, response.read()
+        except urllib.error.HTTPError as exc:
+            with exc:
+                return exc.code, exc.read()
+        except TimeoutError as exc:
+            raise CaseFailure(f"timed out after {bound:g} s") from exc
+        except urllib.error.URLError as exc:
+            if isinstance(exc.reason, TimeoutError):
+                raise CaseFailure(f"timed out after {bound:g} s") from exc
+            raise CaseFailure(f"the call failed: {exc.reason}") from exc
+
+
+def prepare_live(*, local: bool, platform: str, ports: tuple[int, ...] | list[int], endpoints: list[str],
+                 default_port: int, call_timeout: float, out: TextIO, timeout: float = DETECT_TIMEOUT,
+                 open_session: Callable[[Context], object] | None = None) -> LiveFamily | None:
+    """The live family for this run, or None outside local mode, where nothing is asked of any server (L20c)."""
+
+    if not local:
+        return None
+    if platform == "win32":
+        return LiveFamily(detection=Detection([], [], []), skip_reason="no pty on Windows")
+    detection = detect_live(ports=ports, endpoints=endpoints, timeout=timeout)
+    for note in detection.notes:
+        print(note, file=out, flush=True)
+    family = LiveFamily(detection=detection, skip_reason=None, call_timeout=call_timeout, open_session=open_session)
+    if not detection.found:
+        family.skip_reason = f"no Ollama on 127.0.0.1 at {', '.join(map(str, detection.asked))}"
+        return family
+    target = detection.found[0]
+    family.target = target
+    if target.port != default_port:
+        family.skip_reason = f"{target.url} is not the default endpoint; waits for L20a"
+        return family
+    family.model = choose_model(target.models)
+    if family.model is None:
+        family.skip_reason = f"Ollama at {target.url} lists no chat model; a pull needs the owner"
+    return family
+
+
+def live_case(name: str) -> Callable[[Context], None]:
+    def run(ctx: Context) -> None:
+        family = getattr(ctx, "live", None)
+        if family is None:
+            raise CaseFailure("the live family was not prepared (it runs only with --live-snapshot)")
+        family.run(name, ctx)
+
+    return run
+
+
 REGISTRY: dict[str, CaseSpec] = {
     spec.name: spec
     for spec in (
@@ -840,6 +1479,7 @@ REGISTRY: dict[str, CaseSpec] = {
         CaseSpec("smoke7-no-terminal", case_smoke7_no_terminal),
         CaseSpec("smoke8", case_smoke8),
         CaseSpec("smoke9", case_smoke9),
+        *(CaseSpec(name, live_case(name), live=True) for name in LIVE_CASES),
     )
 }
 
@@ -875,22 +1515,35 @@ def run_cases(
         spec = registry.get(name)
         if spec is None:
             continue
+        ctx = None
+        bad = False
         try:
             ctx = make_context(spec)
             spec.run(ctx)  # type: ignore[arg-type]
+        except CaseSkipped as exc:
+            print(f"skip {name}: {exc}", file=out, flush=True)
+        except CaseBlocked as exc:
+            print(f"blocked {name}: {exc}", file=out, flush=True)
+            bad = True
         except CaseFailure as exc:
             print(f"FAIL {name}: {exc}", file=out, flush=True)
-            failed = True
+            bad = True
         except Exception as exc:  # any other error (TimeoutExpired, ValueError, ...) is this case's FAIL, not the run's end
             print(f"FAIL {name}: {type(exc).__name__}: {exc}", file=out, flush=True)
-            failed = True
+            bad = True
         else:
             print(f"ok {name}", file=out, flush=True)
         ran.add(name)
         escape = after(name)
         if escape is not None:
             print(f"FAIL no-escape: after {name}: {escape}", file=out, flush=True)
-            failed = True
+            bad = True
+        failed = failed or bad
+        if bad and ctx is not None:  # L15a: a failed case's evidence, written under --keep
+            try:
+                getattr(ctx, "write_evidence", lambda: None)()
+            except OSError as exc:
+                print(f"note harness: evidence for {name} not written: {exc}", file=out, flush=True)
     for name in names:
         if name not in ran:
             print(f"FAIL {name}: listed but not run (not registered)", file=out, flush=True)
@@ -898,15 +1551,17 @@ def run_cases(
     return 1 if failed else 0
 
 
-def make_after(real_paths: list[Path], sink: object) -> Callable[[str], str | None]:
-    """The hook run after every case (I4, I5): no default path of the machine exists, and the egress sink holds
-    exactly the case's expected records (none, except smoke4-no-endpoint's one CONNECT)."""
+def make_after(real_paths: list[Path], sink: object,
+               manifest: dict[str, object] | None = None) -> Callable[[str], str | None]:
+    """The hook run after every case (I4, I5): no default path of the machine exists (in local mode: the live
+    paths match the gate's manifest, L4), and the egress sink holds exactly the case's expected records (none,
+    except smoke4-no-endpoint's one CONNECT)."""
 
     def after(name: str) -> str | None:
         problems = []
-        found = escaped(real_paths)
-        if found:
-            problems.append(f"{found} exist")
+        escape = escape_problem(real_paths, manifest)
+        if escape is not None:
+            problems.append(escape)
         records = set(sink.records())  # type: ignore[attr-defined]
         expected = EXPECTED_EGRESS.get(name, set())
         if records != expected:
@@ -940,14 +1595,39 @@ def main(argv: list[str] | None = None) -> int:
     if problem is not None:
         print(f"FAIL python-floor: {problem}", flush=True)
         return 2
-    parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
+    # allow_abbrev=False: a prefix such as --live-snap must not reach local mode past the contract check's literal
+    # --live-snapshot match (0045-MADR L20c, C8 smoke-no-live).
+    parser = argparse.ArgumentParser(description=__doc__.splitlines()[0], allow_abbrev=False)
     source = parser.add_mutually_exclusive_group(required=True)
     source.add_argument("--binary", type=Path, help="the release asset to smoke")
     source.add_argument("--build", action="store_true", help="go build this platform's asset first (v0.0.0)")
     parser.add_argument("--expect-version", help="the version --version must print (with --binary)")
     parser.add_argument("--only", action="append", default=[], help="run only this case (repeatable)")
     parser.add_argument("--keep", action="store_true", help="keep the case directories")
+    parser.add_argument("--live-snapshot", type=Path, help="local mode: the gate's manifest of the live paths (L4)")
+    parser.add_argument("--live-endpoint", action="append", default=[],
+                        help="local mode: also look for Ollama at this loopback http URL (repeatable, L20i)")
+    parser.add_argument("--live-timeout", type=float, help="local mode: the live call's bound in seconds (L20h)")
     args = parser.parse_args(argv)
+    local = args.live_snapshot is not None
+    call_timeout = LIVE_CALL_TIMEOUT if args.live_timeout is None else args.live_timeout
+    if not local:
+        if args.live_endpoint or args.live_timeout is not None:
+            print("FAIL harness: --live-endpoint and --live-timeout need --live-snapshot (0045-MADR L20c)", flush=True)
+            return 2
+        live_named = [name for name in args.only if name in LIVE_CASES]
+        if live_named:
+            print(f"FAIL harness: live cases run only with --live-snapshot (0045-MADR L20c): {live_named}", flush=True)
+            return 2
+    else:
+        refused = [endpoint for endpoint in args.live_endpoint if not loopback_endpoint(endpoint)]
+        if refused:
+            print(f"FAIL harness: --live-endpoint takes loopback http only (http://127.0.0.1:<port>): {refused}",
+                  flush=True)
+            return 2
+        if call_timeout <= LIVE_SERVER_MARGIN:
+            print(f"FAIL harness: --live-timeout must exceed {LIVE_SERVER_MARGIN} s (0045-MADR L20m)", flush=True)
+            return 2
     if args.binary is not None:
         if not args.binary.is_file():
             print(f"FAIL harness: --binary {args.binary} is not a file", flush=True)
@@ -964,12 +1644,27 @@ def main(argv: list[str] | None = None) -> int:
     if unknown:
         print(f"FAIL harness: unknown cases {unknown}", flush=True)
         return 2
-    names = list(args.only) or list(CASE_LISTS[platform])
+    names = list(args.only) or [*CASE_LISTS[platform], *(LIVE_CASES if local else ())]
     if not POSIX and any(REGISTRY[name].wizard for name in names):
         print("FAIL harness: terminal cases run on Linux and macOS only (0045-MADR W1)", flush=True)
         return 2
     real_paths = real_default_paths(platform, dict(os.environ), Path.home())
-    if escaped(real_paths):
+    manifest = None
+    if local:
+        try:
+            manifest = load_manifest(args.live_snapshot)
+        except SmokeError as exc:
+            print(f"FAIL harness: {exc}", flush=True)
+            return 2
+        missing = manifest_missing(manifest, real_paths)
+        if missing:
+            print(f"FAIL harness: the live snapshot does not cover {missing}", flush=True)
+            return 2
+        problem = escape_problem(real_paths, manifest)
+        if problem is not None:
+            print(f"FAIL no-escape: before any case: {problem}", flush=True)
+            return 2
+    elif escaped(real_paths):
         print(f"FAIL no-escape: the runner's real default paths exist before any case: {escaped(real_paths)}",
               flush=True)
         return 2
@@ -997,16 +1692,18 @@ def main(argv: list[str] | None = None) -> int:
         stub.start()
         sink.start()
 
+        family = None
+        if local and any(name in LIVE_CASES for name in names):
+            family = prepare_live(local=True, platform=platform, ports=DISCOVER_PORTS, endpoints=args.live_endpoint,
+                                  default_port=OLLAMA_DEFAULT_PORT, call_timeout=call_timeout, out=sys.stdout)
+
         def make_context(spec: CaseSpec) -> Context:
             sink.clear()
-            if spec.wizard:
-                ports = open_discovery_ports()
-                if ports:
-                    print(f"FAIL discover-ports: {ports}", flush=True)
-                    raise CaseFailure(f"not run: something listens on discovery ports {ports}")
-            return Context.create(spec.name, work / spec.name, [str(binary)], expect_version, stub.base, stub, sink)
+            discovery_gate(spec, local=local, ports_fn=open_discovery_ports, out=sys.stdout)
+            return Context.create(spec.name, work / spec.name, [str(binary)], expect_version, stub.base, stub, sink,
+                                  live=family, keep=args.keep)
 
-        after = make_after(real_paths, sink)
+        after = make_after(real_paths, sink, manifest)
 
         try:
             return run_cases(names, REGISTRY, make_context, sys.stdout, after=after)

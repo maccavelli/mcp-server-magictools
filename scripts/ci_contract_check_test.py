@@ -84,16 +84,115 @@ PLANTS: list[tuple[str, str, str, str]] = [
      'make build-all VERSION="$TAG" BUILD_KIND=release', 'make build-all VERSION="$TAG"'),
     ("BUILD_KIND=release dropped from the rehearsal branch", "build-kind-release",
      "make build-all VERSION=v0.0.0 BUILD_KIND=release", "make build-all VERSION=v0.0.0"),
+    # T3 as amended (owner ruling 2026-12-13): a plain one-line if: continued on a more-indented line.
+    ("smoke-if-plain-continuation", "smoke-tag-only",
+     "    needs: [go]\n    if: startsWith(github.ref, 'refs/tags/v')\n    strategy:",
+     "    needs: [go]\n    if: startsWith(github.ref, 'refs/tags/v')\n      || true\n    strategy:"),
+    ("publish-if-plain-continuation", "publish-tag-only",
+     "    if: >-\n      startsWith(github.ref, 'refs/tags/v') && !cancelled() && needs.release.result == 'success' &&\n"
+     "      needs.installer-check.result == 'success'\n",
+     "    if: startsWith(github.ref, 'refs/tags/v') && !cancelled() && needs.release.result == 'success' &&"
+     " needs.installer-check.result == 'success'\n      || true\n"),
+    ("publish-if-negated-tag", "publish-tag-only",
+     "    if: >-\n      startsWith(github.ref, 'refs/tags/v') && !cancelled() && needs.release.result == 'success' &&\n",
+     "    if: >-\n      !startsWith(github.ref, 'refs/tags/v') && !cancelled() && needs.release.result == 'success' &&\n"),
+    # L20c: no smoke step passes the local-mode flags.
+    ("smoke passes --live-snapshot", "smoke-no-live",
+     '--expect-version "$VER"\n', '--expect-version "$VER" --live-snapshot manifest.json\n'),
+    ("smoke passes --live-endpoint", "smoke-no-live",
+     '--expect-version "$VER"\n', '--expect-version "$VER" --live-endpoint http://127.0.0.1:11435\n'),
 ]
 
 
-# Cases of T1 and T2 the checker must print `ok` for on the real workflow.
-REQUIRED_CASES = ["smoke-tag-only", "release-tag-needs-smoke"]
+# Valid YAML rewrites of an `if:` the checker must still accept: (name, case that must stay ok, anchor, replacement).
+EQUIVALENTS: list[tuple[str, str, str, str]] = [
+    ("smoke-if-next-line", "smoke-tag-only",
+     "    needs: [go]\n    if: startsWith(github.ref, 'refs/tags/v')\n    strategy:",
+     "    needs: [go]\n    if:\n      startsWith(github.ref, 'refs/tags/v')\n    strategy:"),
+]
 
 
-def run_check(path: Path) -> subprocess.CompletedProcess[str]:
-    return subprocess.run([sys.executable, str(CHECK), "--workflow", str(path)], capture_output=True, text=True,
-                          timeout=60, check=False)
+def run_equivalents(original: str, equivalents: list[tuple[str, str, str, str]]) -> tuple[int, list[str]]:
+    """Each valid rewrite on a copy of the workflow; its case must still print `ok`. (FAIL count, output lines)."""
+
+    failed = 0
+    lines_out: list[str] = []
+    with tempfile.TemporaryDirectory(prefix="ci-contract-eq-") as directory:
+        target = Path(directory) / "ci.yml"
+        for name, case, anchor, replacement in equivalents:
+            count = original.count(anchor)
+            if count != 1:
+                lines_out.append(f"FAIL {name}: anchor occurs {count} times in ci.yml, want 1")
+                failed += 1
+                continue
+            target.write_text(original.replace(anchor, replacement, 1), encoding="utf-8")
+            result = run_check(target)
+            if f"ok {case}" in result.stdout.splitlines():
+                lines_out.append(f"ok {name}: ok {case}")
+            else:
+                wrong = [line for line in result.stdout.splitlines() if line.startswith(f"FAIL {case}")]
+                lines_out.append(f"FAIL {name}: a valid rewrite fails {case}: {wrong or result.stdout.strip()[-300:]}")
+                failed += 1
+    return failed, lines_out
+
+
+# Cases the checker must print `ok` for on the real workflow (T1, T2, L20c).
+REQUIRED_CASES = ["smoke-tag-only", "release-tag-needs-smoke", "smoke-no-live"]
+CHECK_TIMEOUT = 60.0
+
+
+def run_check(path: Path, checker: Path = CHECK, timeout: float = CHECK_TIMEOUT) -> subprocess.CompletedProcess[str]:
+    """Run the checker; a run past the bound comes back as exit None with a `timed out` line, never an exception."""
+
+    command = [sys.executable, str(checker), "--workflow", str(path)]
+    try:
+        return subprocess.run(command, capture_output=True, text=True, timeout=timeout, check=False)
+    except subprocess.TimeoutExpired:
+        return subprocess.CompletedProcess(command, None, stdout=f"timed out after {timeout:g}s", stderr="")  # type: ignore[arg-type]
+
+
+def run_plants(original: str, plants: list[tuple[str, str, str, str]], *, checker: Path = CHECK,
+               timeout: float = CHECK_TIMEOUT) -> tuple[int, list[str]]:
+    """Each plant on a copy of the workflow in a temporary directory; (FAIL count, output lines)."""
+
+    failed = 0
+    lines_out: list[str] = []
+    with tempfile.TemporaryDirectory(prefix="ci-contract-") as directory:
+        target = Path(directory) / "ci.yml"
+        for name, case, anchor, replacement in plants:
+            count = original.count(anchor)
+            if count != 1:
+                lines_out.append(f"FAIL {name}: anchor occurs {count} times in ci.yml, want 1")
+                failed += 1
+                continue
+            target.write_text(original.replace(anchor, replacement, 1), encoding="utf-8")
+            result = run_check(target, checker, timeout)
+            lines = result.stdout.splitlines()
+            if result.returncode == 1 and any(line.startswith(f"FAIL {case}:") for line in lines):
+                lines_out.append(f"ok {name}: {next(line for line in lines if line.startswith(f'FAIL {case}:'))}")
+            else:
+                lines_out.append(f"FAIL {name}: exit {result.returncode}, no FAIL {case} line: "
+                                 f"{result.stdout.strip()[-400:]}")
+                failed += 1
+    return failed, lines_out
+
+
+def check_timeout_case() -> list[str]:
+    """checker-timeout (T3 as amended): a checker that sleeps past the bound gives a FAIL line per plant, and the
+    loop goes on to the next plant instead of ending the run."""
+
+    plants = [("first", "x", "jobs:", "jobs:"), ("second", "x", "jobs:", "jobs:")]
+    with tempfile.TemporaryDirectory(prefix="ci-contract-timeout-") as directory:
+        sleeper = Path(directory) / "sleeper.py"
+        sleeper.write_text("import time\ntime.sleep(30)\n", encoding="utf-8")
+        try:
+            failed, lines = run_plants("jobs:\n", plants, checker=sleeper, timeout=1.0)
+        except Exception as exc:  # noqa: BLE001 - the case reports what escaped the harness
+            return [f"FAIL checker-timeout: the harness ended on {type(exc).__name__}: {exc}"]
+    wanted = [line for line in lines if line.startswith(("FAIL first:", "FAIL second:")) and "timed out" in line]
+    if failed != 2 or len(wanted) != 2:
+        return [f"FAIL checker-timeout: want a timed-out FAIL line for both plants, got {lines}"]
+    return [f"ok checker-timeout: {wanted[0]}"]
 
 
 def main() -> int:
@@ -109,22 +208,17 @@ def main() -> int:
         if f"ok {case}" not in result.stdout.splitlines():
             print(f"FAIL case-present {case}: the checker prints no `ok {case}` on the unplanted workflow")
             failed += 1
-    with tempfile.TemporaryDirectory(prefix="ci-contract-") as directory:
-        target = Path(directory) / "ci.yml"
-        for name, case, anchor, replacement in PLANTS:
-            count = original.count(anchor)
-            if count != 1:
-                print(f"FAIL {name}: anchor occurs {count} times in ci.yml, want 1")
-                failed += 1
-                continue
-            target.write_text(original.replace(anchor, replacement, 1), encoding="utf-8")
-            result = run_check(target)
-            lines = result.stdout.splitlines()
-            if result.returncode == 1 and any(line.startswith(f"FAIL {case}:") for line in lines):
-                print(f"ok {name}: {next(line for line in lines if line.startswith(f'FAIL {case}:'))}")
-            else:
-                print(f"FAIL {name}: exit {result.returncode}, no FAIL {case} line: {result.stdout.strip()[-400:]}")
-                failed += 1
+    plant_failed, lines = run_plants(original, PLANTS)
+    failed += plant_failed
+    for line in lines:
+        print(line)
+    eq_failed, lines = run_equivalents(original, EQUIVALENTS)
+    failed += eq_failed
+    for line in lines:
+        print(line)
+    for line in check_timeout_case():
+        print(line)
+        failed += line.startswith("FAIL")
     return 1 if failed else 0
 
 

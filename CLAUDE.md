@@ -20,13 +20,34 @@ point. What exists today is described in
 ## A built binary beside the live service
 
 No test of this module can enumerate or signal a real process other than a child it started itself
-([record 0010](docs/decisions/0010-MADR-make-tests-unable-to-signal-real-processes.md)), so the module's tests,
-`go test ./...` included, may run on a machine that runs a live magictools service. What stays forbidden there:
+(record 0010), so the module's tests, `go test ./...` included, may run on a machine that runs a live
+magictools service. What stays forbidden there, except inside the local smoke gate below:
 
-- **Never run a built binary of this module there**: not `make run`, not `serve`, not `go run`, not a bare run. Its
-  default database path is the live service's, and start-up's pid-file cleanup sends SIGTERM, then SIGKILL, to the pid
-  recorded there without checking what it is, until that cleanup's own record adds the check.
+- **Never run a built binary of this module there**: not `make run`, not `serve`, not `go run`, not a bare run.
+  Its default database path is the live service's, and start-up's pid-file cleanup signals the pid recorded there.
 - Never start, stop or signal the running service, or any process you did not start.
+
+**Permitted: the local smoke gate** (record 0045, rows O2, G1 to G4, L1 to L19). `make smoke-gate`
+(`python scripts/smoke_gate.py` on Windows) is the only way a built binary of this module runs on such a machine.
+It stops the service through the installed binary's `service stop` and verifies it stopped, hashes the live
+configuration and database, runs `scripts/magictools_smoke/ci_smokes.py` in a scratch home with explicit
+`--config`, `--db` and `--log`, re-hashes and fails on any difference, and has a detached restorer it armed before
+the stop start the service again through `service start`, also on failure, interrupt or kill. Only the gate and
+the owner stop or start the service. A gate that exits 3 has left the service stopped, and one that exits 2 with
+`stale-marker` found a stop no restorer finished: an agent then runs nothing more against the service and tells
+the owner, quoting the gate's result file. The owner restores with `python scripts/smoke_gate.py --recover`, or
+`mcp-server-magictools service start` and `service status` and then
+`python scripts/smoke_gate.py --clear-marker`.
+
+The gate's live-provider family (record 0045, rows L20c to L20l) may call a real Ollama on loopback through the
+built binary, in the scratch home; it never pulls, deletes or changes a model, and it never runs in CI.
+
+**Before a push to main** that changes any file whose name does not end in `.md` (a push of `.md` files only is
+exempt; a mixed push is not), the gate passes at the commit being pushed, with a clean tree, on this macOS machine
+(`run-heavy -- make smoke-gate`), the Linux machine (`run-on-host --need linux --no-wsl -- make smoke-gate`) and
+the Windows laptop, native (`run-on-host --need windows -- python scripts/smoke_gate.py`). This requirement starts
+at the first commit whose gate passed on all three hosts with no case blocked: not yet started. Until it starts,
+pushes follow the rules above (record 0045, rows L21 and L22).
 
 **Permitted: calling the running service through its MCP tools.** An agent may call the `align_tools` and
 `call_proxy` tools of the live magictools MCP server to reach the downstream servers behind its backplane (for
