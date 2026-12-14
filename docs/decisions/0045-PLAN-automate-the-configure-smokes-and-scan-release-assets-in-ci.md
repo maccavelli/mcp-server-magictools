@@ -76,7 +76,7 @@ The MADR is `accepted` (V6 and K1 are ruled, done); the owner has said `proceed`
 - **Entry gate of Phases 9 to 14 (MADR O3, 2026-12-13, record pass 3).** No pass-5 phase starts until dotfiles
   `0047-MADR-local-container-sandboxes-for-dev-host-test-runs.md`'s row R1 is built and committed in the dotfiles
   repository and the installed `run-on-host --help` names `--no-wsl` (both read only). Not met: nothing of pass 5
-  runs, Phase 10 included, and the coordinator reports the gate's state; this is not a deviation.
+  runs, Phase 10 included, and the coordinator reports the gate's state; this is not a deviation. (**2026-12-13, record pass 4: met.** Dotfiles 0047 Phase 1, row R1 included, was committed as `5d915df`, and the installed `run-on-host --help` names `--no-wsl`.)
 - **The Windows gate run (MADR O4, W2).** Phase 12 step 3 and Phase 14's Windows run wait for the magictools record
   that makes the IPC pipe name overridable by environment to be built and committed (Phase 12 step 3a).
 
@@ -410,7 +410,7 @@ Nothing in this phase runs a binary of this module, stops a service or writes th
    ruling; `--extra`'s side effect is not a pin). (**Amended 2026-12-13, record pass 3, MADR O3: the flag's landing is
    this phase's entry gate, so the step re-grounds against the landed flag instead: in the installed `run-on-host`, the
    parser line of `--no-wsl`, its passthrough to `pick-host`, and its refusal with `--distro`, each with file:line, and
-   dotfiles 0047's commit that built it; G2's and CL1's Linux command re-cited against them. A flag that behaves
+   dotfiles 0047's commit that built it; G2's and CL1's Linux command re-cited against them. (Record pass 4: also re-read E15's and E18's citations against the landed file, as E15's record-pass-4 annotation gives them.) A flag that behaves
    otherwise than dotfiles 0047's row R1 states stops the phase.**)
 5. L1 and L14: where each OS's service definition names the installed binary (the unit `installSystemd` writes,
    `cmd/mcp-server-magictools/service.go:288-373`; the plist of `installLaunchdLocked`, `:504-610`; the Windows task's
@@ -647,7 +647,7 @@ only the gate's marker, locks, logs and result files, which the owner may delete
 | pass 5: first local runs; the six reproduced and classed where the wizard cases run; harness fixes red first; product defects in their own records; the live family's result per host; the unblocked P1b plants caught (F1, F2, L20c to L20f, P1b) | Phase 12 | proposed |
 | pass 5: the harness on L20's redirect (`v1.36.0` and the magictools record), seen failing on its plants; unsupported servers marked; nothing `blocked` any more (L20, L20a, L20b, L20i, L20k) | Phase 13 | waits for SDK 0102's `v1.36.0` and the magictools record |
 | pass 5: the gate exit 0 on three hosts at one HEAD; every P1b plant caught; CL1 names L22's commit (G2, G4, P1b, L22) | Phase 14 | proposed |
-| pass 5, record pass 3: dotfiles 0047's `--no-wsl` landed before Phase 9, and Phase 9 re-grounded against it (O3) | the entry gate; Phase 9 step 4 | waits for dotfiles 0047 |
+| pass 5, record pass 3: dotfiles 0047's `--no-wsl` landed before Phase 9, and Phase 9 re-grounded against it (O3) | the entry gate; Phase 9 step 4 | gate met (dotfiles `5d915df`, 2026-12-13); Phase 9 step 4 proposed |
 | pass 5, record pass 3: the restorer, the restore lock, the stale-marker refusal, the baseline and rendered plants, L9a, L13a, L3a, L24, L15a, L2a, L20m and L20n built tests first over fakes, each plant caught; CL1 as amended by CL2 (L25, L11a, L10a, L12a, L10b, P1c, P1d, CL2, RT1) | Phase 11 | proposed |
 | pass 5, record pass 3: the pipe-name record built; W2 tests first, plants caught; the Windows-only cases green on the laptop with `break-then-taskkill` seen failing there; then the Windows gate run (O4, W2, L11a) | Phase 12 step 3a | waits for the pipe-name record |
 | pass 5, record pass 3: no plant left `not-judged` (P1c) | Phase 14 step 2 | proposed |
@@ -1069,3 +1069,7 @@ Exit: no blocker; every C8 case seen failing on its plant; the contract check, `
   run (Recommended)"). Recorded: the MADR's pass-5 amendment and state table, `proposed` with L20 to L23 open; here,
   Phases 9 to 13 and the Scope table's pass-5 rows. The six are not diagnosed in this pass; the MADR states candidate
   causes as inferred, and Phase 12 classes them.
+
+### 2026-12-13 — Record pass 4 and acceptance
+
+Records only. The coordinator's delta check of record pass 3 (fixed questions; verdict NOT READY on two blockers) found every item of the pass-5 missing-case review resolved and no row open. B1: dotfiles 0047's landing (`5d915df`) made E15, E18's line numbers and G2's record-pass-3 text false. B2: CL1 and CL2 gave the owner a hand restore without `--clear-marker`, which L10b then refuses. Fixed here by dated annotations in the MADR (E15, E18, G2, CL1, CL2), this PLAN's entry gate marked met and its Phase 9 step 4 told to re-read E15's and E18's citations. The coordinator read the landed lines itself: the parser at `run-on-host:2344-2386`, `--no-wsl` at `:2355`, the passthrough at `:1597-1598`, the `--distro` refusal at `:2406-2407`, no `--grace`. The owner accepted the record the same day; the MADR quotes the words. Pass 5's Phases 9 to 14 wait for the owner's `proceed`; Phase 12 step 3 and Phase 14's Windows run still wait for the pipe-name record (O4). No source, test, gate, tag or push.

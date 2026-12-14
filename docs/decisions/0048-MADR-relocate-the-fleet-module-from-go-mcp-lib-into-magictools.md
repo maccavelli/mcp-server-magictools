@@ -1,5 +1,5 @@
 ---
-status: proposed
+status: accepted
 date: 2026-12-13
 decision-makers: repository owner
 consulted: "0043-REPORT (experiments E1-E6, packaging N1, removal and landing inventories, owner direction 2026-12-11); 0036-REPORT (feasibility); 0044-MADR rows P11, P12 and L8 and section 15; 0046-MADR section 14 and row Q27; 0047-MADR; 0045-MADR and PLAN (ci.yml and Makefile as rewritten at 2f795ed); 0042-MADR rows S2, S5, S18, S19, S29 and S35 and scripts/go_pin_check.py; 0010-MADR and internal/testsafety; 0033-MADR row U10; go-mcp-lib fleet/, scripts/gate_common.py, scripts/library_layout.py and docs/decisions/0016-MADR-adopt-go-mcp-lib-in-first-fleet-consumers.md at 8df5892; this repository at 7196cf1; a read-only migration assessment of 2026-12-13 (session scratch, not committed); the owner rulings of 2026-12-13 quoted in Context"
@@ -518,3 +518,7 @@ path in 8 files of go-mcp-lib's `fleet/` (`git grep -c`); this repository's `//g
 
 **PLAN.**
 [0048-PLAN-relocate-the-fleet-module-from-go-mcp-lib-into-magictools.md](0048-PLAN-relocate-the-fleet-module-from-go-mcp-lib-into-magictools.md).
+
+## Acceptance (2026-12-13)
+
+The owner accepted this record on 2026-12-13: "accept these", after record pass 3 and the delta check with the verdict READY. No row is open. Entry gate E1 still holds: Phase 1 waits until go-mcp-lib 0016's fleet relocation amendment is `accepted` and that commit is on go-mcp-lib's `origin/main` (go-mcp-lib FR05). The PLAN stays `proposed` until the owner approves it and says `proceed`.
