@@ -486,7 +486,7 @@ mechanism, which Phase 13 builds.**)
    `restorer-env-inherited`, `linux-no-xdg-runtime` (L24); `keep-prints-evidence`, `keep-excludes-auth` (L15a);
    `llm-port-from-config`, `llm-port-default`, `llm-port-malformed` (L2a); and in `tests/test_ci_smokes.py`:
    `socket-in-case` (W2), `live-model-field`, `live-thinking-model`, `live-bound-order` (L20m), `live-config-own-claims`
-   (L20n). W2's Windows pipe cases are Phase 12 step 3a's. Run: each FAILs (the gate, the flags and the family do not
+   (L20n). (D13, 2026-12-13: also `live-no-fallback` (L20m) in `tests/test_ci_smokes.py` and `state-file-in-case` (L18) in `scripts/smoke_gate_test.py`, each seen failing on its plant.) W2's Windows pipe cases are Phase 12 step 3a's. Run: each FAILs (the gate, the flags and the family do not
    exist).
 2. Write `scripts/smoke_gate.py` (`--keep`, `--plants`, `--recover`, `--service-binary`, `--live-endpoint`),
    `--live-snapshot`, `--live-endpoint`, `--live-timeout`, `blocked` and the live family in `ci_smokes.py`, the
@@ -1073,3 +1073,171 @@ Exit: no blocker; every C8 case seen failing on its plant; the contract check, `
 ### 2026-12-13 — Record pass 4 and acceptance
 
 Records only. The coordinator's delta check of record pass 3 (fixed questions; verdict NOT READY on two blockers) found every item of the pass-5 missing-case review resolved and no row open. B1: dotfiles 0047's landing (`5d915df`) made E15, E18's line numbers and G2's record-pass-3 text false. B2: CL1 and CL2 gave the owner a hand restore without `--clear-marker`, which L10b then refuses. Fixed here by dated annotations in the MADR (E15, E18, G2, CL1, CL2), this PLAN's entry gate marked met and its Phase 9 step 4 told to re-read E15's and E18's citations. The coordinator read the landed lines itself: the parser at `run-on-host:2344-2386`, `--no-wsl` at `:2355`, the passthrough at `:1597-1598`, the `--distro` refusal at `:2406-2407`, no `--grace`. The owner accepted the record the same day; the MADR quotes the words. Pass 5's Phases 9 to 14 wait for the owner's `proceed`; Phase 12 step 3 and Phase 14's Windows run still wait for the pipe-name record (O4). No source, test, gate, tag or push.
+
+### Phase 9, pass 1 (2026-12-13): re-ground (read-only); stopped on D13
+
+The owner, 2026-12-13: "start 0045 phases 9-11 and draft the pipe-name record". A delegated agent ran this phase read
+only: no binary of this module was built or run, no service was stopped, started or signalled, and nothing was written
+but this entry. The raw outputs (with host and account names) are in the session's scratch space under `mt0045-p9/`,
+not committed. The entry gate (MADR O3) is met (step 4).
+
+1. `git log -1 --format=%h` printed `6554e79`, a descendant of `26f2a04` (`688a5b2`, `b684f30`, `157b466`,
+   `6554e79`); `python3 scripts/check_records.py --next` printed `0049`, exit 0. The tree was clean at the start; during
+   the phase the untracked `docs/decisions/0049-MADR-make-the-windows-ipc-pipe-name-overridable.md` appeared, the
+   parallel draft of step 12; it was read for its status line only and not touched.
+2. `git diff --stat 26f2a04 HEAD -- . ':!docs'` and the same from `a663080`: only `.gitignore`, one line `.gobble/`
+   added after line 23 (`.gitignore:22` is still `__pycache__/`). So every source line the pass-5 rows cite is
+   byte-identical to the text they were read at (`26f2a04`, and `688a5b2`, whose sources are `a663080`'s). Re-read all
+   the same, each held: `ci.yml:446`; `ci_smokes.py:123-133`, `:140-150`, `:271`, `:311-317`, `:615`, `:655`,
+   `:901-916`, `:919-935`, `:952-954`, `:971-975`, `:1001-1006`; `tests/test_ci_smokes.py:232-236`;
+   `common.py:27-28`, `:286`, `:361-372`; `service.go:109`, `:266-273`, `:288-373`, `:504-610`, `:715-755`;
+   `service_lifecycle.go:132-162`, `:164-168`; `internal/config/config.go:109-144`, `:175-188`, `:193-209`, `:214-216`;
+   `internal/db/badger.go:527-528`; `cleanup_pidfile.go:19-20`; `main.go:326`, `:548-620`, `:907-908`;
+   `internal/llm/pool.go:46-58`, `:104`, `:163-165`, `:215`, `:252`, `:260`, `:311`, `:315`, `:441-478`, `:561-566`;
+   `internal/llm/provider.go:16-22`, `:34`, `:43`; `hydrator.go:399`; `store.go:79`; `patch_yaml.go:11-97`;
+   `ipc.go:28-39`; `ipc_windows.go:13-20`; `ipc_unix.go:13-15`; `proxy.go:346-365`; `process_reaper.go:213`;
+   `catalog.go:92-157`; `cmd/mcp-server-magictools/config.go:222-224`, `:528-529`, `:657-671`;
+   `fixtures/config.yaml:5`, `:12`, `:24-26`; `plant.py:129-149`; `go.mod:17`; the 0001 MADR's line 23. Outside the
+   tree: E12 (`gh run view 49147661029`: head `a663080`, Smoke (linux) and Smoke (darwin) failure, Smoke (windows) and
+   the Go jobs success, `release`, `installer-check` and `publish` skipped); E15 (`git rev-parse --git-path hooks` is
+   the global hooks directory, whose `pre-push` exists); E16 (go-llmprovider-sdk v1.35.0 in the module cache:
+   `discover.go:23`, `:30`, `:33`, `:93-135`, `:112-118`; `wizard/local_servers.go:19-62`, `:38-40`, `:43-58`,
+   `:64-75`; `ollama.go:126`; `ollama/descriptor.go:16-18`); F1's cause 2 (pterm v0.12.83
+   `interactive_select_printer.go:281`) and cause 3 (`wizard/configure.go:1196`, `:1212`, `:1216-1220`). Re-cited:
+   E15's `Makefile:14-19` is `:14-20` (`.PHONY` at `:14`, the `markdownlint` recipe at `:20`; the file did not move,
+   the range was one short); the plist of step 5 is rendered by `defaultLaunchdDefinition` and
+   `renderLaunchdDefinition` (`service_definition.go:32-48`, `:74-109`), which `installLaunchdLocked` calls at
+   `service.go:548`. Two facts that rows assert do not hold as written: D13 below.
+3. T2's premise. GitHub's workflow syntax, `jobs.<job_id>.needs`: "If a job fails or is skipped, all jobs that need it
+   are skipped unless the jobs use a conditional expression that causes the job to continue." The expressions page:
+   "A default status check of `success()` is applied unless you include one of these functions." Run 49147661029
+   shows it: `smoke` failed, and `release`, `installer-check` and `publish` were skipped. The documentation states the
+   rule for the jobs that need the skipped one; for a longer chain it says "any ancestor job" only of `failure()`.
+   T2's design does not depend on the difference: `release`, `installer-check` and `publish` each carry a status
+   function and explicit result checks. Held; Phase 10 step 6 observes it on a branch push. Quotes:
+   `mt0045-p9/step3-github-docs.txt`.
+4. The landed flag. Dotfiles `5d915df` (2026-12-13) is the last commit that touched `run-on-host`; the installed copy
+   is the dotfiles working copy with no local change (dotfiles HEAD `2fd6bb1`). In it: the parser, `build_parser`, at
+   `:2343-2386` (its `ArgumentParser(` at `:2344`, so `:2344-2386` holds); `--no-wsl` at `:2355-2357`; the
+   passthrough to `pick-host` for any job at `:1597-1598`; the refusal with `--distro` at `:2406-2407`
+   (`parser.error`, exit 2, before anything is claimed); no `--grace` option (the file's other `grace` strings are WSL
+   internals). `pick-host` takes `--no-wsl` (`:845`), refuses it with `--distro` (`:880-881`) and leaves the WSL
+   target out (`:916`). `run-on-host --help` exits 0 and names `--no-wsl`. This is dotfiles 0047's row R1 as stated.
+   E15's and E18's record-pass-4 citations hold, and G2's and CL1's Linux command, `run-on-host --need linux --no-wsl
+   -- make smoke-gate`, parses against them.
+5. L1 and L14, per OS:
+   - Linux: the unit (`service.go:258-286`) names the binary in `ExecStart={{.BinPath}} serve` (`:266`), with
+     `Restart=always` (`:275`), `RestartSec=5` and `WantedBy=default.target`; `installSystemd` (`:288-373`) fills it.
+     `service stop` runs go-selfupdate-lib v1.26.3's `systemd/lifecycle.go:72-112`: `systemctl --user stop
+     --no-block`, then a wait for `inactive` or `failed`; the unit stays enabled. Under systemd's `Restart=` an
+     explicit stop is not restarted, so the manager does not start it during the run; a new login session would.
+   - macOS: the plist names the binary as `Program` and `ProgramArguments[0]`, then `serve`
+     (`service_definition.go:44`), with `RunAtLoad` and `KeepAlive` true (`:96-97`). `service stop` runs
+     `stopLaunchdPersistent` (`service_job_darwin.go:56-70`): `launchctl disable gui/<uid>/<label>`, then the job's
+     `bootout` (go-selfupdate-lib `launchd/lifecycle.go:151-196`); `service start` runs `enable` and `kickstart`
+     (`:278-311`). Disabled and booted out, `KeepAlive` cannot restart it; `service_stop_darwin_test.go:46-85` pins
+     disable before bootout.
+   - Windows: the task names the binary in its `Exec` `Command` (`service_task_definition.go:126`), with a logon
+     trigger and a one-minute `TimeTrigger` (`:101-103`), `RestartOnFailure` every minute three times (`:124`) and
+     `MultipleInstancesPolicy` `IgnoreNew` (`:112`). `service stop` disables the task and `service start` enables it
+     first (`service_task.go:273-287`; the doctor's line, `service_task_update.go:282`), so no trigger starts it
+     during the run.
+   L1, L13, L13a and L14 hold.
+6. L16. Badger v4.9.1 (module cache): the lock file is `LOCK` (`db.go:668`; taken at `:192`, `:210`). On POSIX
+   (`dir_unix.go:35-71`) it is `flock(LOCK_EX|LOCK_NB)` on the directory's descriptor, the pid written after; it can be
+   probed without writing by opening the directory read only and asking `flock(LOCK_SH|LOCK_NB)`, released at once,
+   which a holder refuses. This module's `LOCK.magic` already has that probe shape (`internal/db/cleanup_unix.go:41-54`).
+   On Windows (`dir_windows.go:60-90`) `<db>\LOCK` is created with share mode 0 and `FILE_FLAG_DELETE_ON_CLOSE`, so it
+   exists only while held: its existence is the probe, with no open (`LOCK.magic`'s probe: `cleanup_windows.go:55-66`).
+   So L16's `db-held` probe is admitted on all three OSes; no deviation drops it. The MCP client: the installers write
+   no client configuration (`scripts/install.sh:7`, `scripts/install.ps1:13`). The one template is `README.md:111-120`,
+   `"args": ["serve"]`: a stdio `serve`, an instance of its own on the default database (service mode only under
+   `MCP_SERVICE_MODE`, `main.go:382`), whereas `proxy` waits 30 s for the service's IPC and exits with an error
+   (`proxy.go:319-322`). A client set up as the README shows and started during a gate window opens the live database;
+   L16's re-hash (`FAIL live-state`) and the `db-held` probe are what catch it, and L17 stands. No row changes.
+7. L18, every pid and lock path a built binary uses. From `--db`: `<db>/server.pid` (`badger.go:527-528`,
+   `cleanup_pidfile.go:19-20`), Badger's `<db>/LOCK`, `<db>/LOCK.magic` (`cleanup_unix.go:21`,
+   `cleanup_windows.go:29`, `main.go:319`), the sub-server pid directory `<db>/pids` (`main.go:281-285`, `:323-327`;
+   `process_reaper.go:213`, `internal/client/lifecycle.go:613-620`, `connector.go:46`). From `--config`: the store's
+   `<config>.lock` (`internal/config/store.go:39`) and the reset lock (`reset.go:15`). From neither: the IPC auth file
+   (L18 as amended), the POSIX socket in the temporary directory (`ipc_unix.go:13-15`; I2 points it into the case), the
+   Windows pipe (`ipc_windows.go:13-20`; W2, O4), and two that L18 does not name: `service.state`, which records the
+   pid, in `config.DefaultConfigDir()` (`main.go:986-992`, removed at `:372-375` and `:1075`;
+   `update_service.go:178-179`), and the service lock `service-<label>.lock` in the same directory
+   (`service_lock.go:14-24`, taken only by the `service` subcommands, which in the gate only the installed binary
+   runs). `DefaultConfigDir()` is `MCP_MAGIC_TOOLS_CONFIG_DIR`, else `os.UserConfigDir()`
+   (`internal/config/config.go:175-188`), and I2 sets that variable to the case's configuration directory
+   (`common.py:48`, `:94`) and `HOME`, `APPDATA` and `LOCALAPPDATA` into the case (`:88`, `:105-107`). No path derives
+   from the real home, so step 7's stop does not apply; L18's "one path derives from neither" is incomplete: D13, item 2.
+8. The hosts, read only, with the platforms' tools (`launchctl print`, `lsof`; `systemctl --user`, `ss`; `schtasks
+   /query` and `netstat` spawned from argument lists by a Python wrapper, as D5; a live control, `schtasks /query /fo
+   csv`, answered with 555 lines). On each discovery port that answered, only `GET /api/version` and `GET /api/tags`
+   with `urllib`. Outputs: `mt0045-p9/mac-*`, `linux-*`, `win-*`.
+
+   | Host | Service | Listening among 48080, 48081, 48098, 48099 and I5's seven | Server on I5's ports | Python, Go |
+   | :--- | :--- | :--- | :--- | :--- |
+   | this macOS machine | launchd agent `running` (pid 97980), program `<home>/.local/bin/mcp-server-magictools`, properties `keepalive`, `runatload` | 48080 and 48081 (the service); 11434 (`ollama`, `127.0.0.1`); the rest free | Ollama 0.40.19, 8 models; `/api/tags` carries `capabilities` and `size` on every model, so `POST /api/show` is not needed (L20g, L20l); the smallest chat model without `thinking` is `llama3.2:latest` (2,019,393,189 bytes) | Python 3.14.10, go1.27.5 |
+   | the Linux machine | systemd user unit `active`, `enabled`, `Restart=always`, main pid 906220, `ExecStart` `<home>/.local/bin/mcp-server-magictools serve` | 48080 and 48081 (the service); the rest free | none | Python 3.14.10, go1.27.5 |
+   | the Windows laptop | task `\mcp-server-magictools` `Running`, `Enabled`, interactive only; action `<home>\AppData\Local\Programs\magictools\mcp-server-magictools.exe serve --service-env MCP_SERVICE_MODE=true --service-env MCP_ENDPOINT_IDE_PORT=localhost:48080`; a logon trigger and a `PT1M` time trigger; last result `0x800710E0` | 48080 and 48081 (pid 18504); 11434 on `0.0.0.0` (pid 37408); the rest free | Ollama 0.40.21, 16 models, `capabilities` and `size` on every model; the smallest chat model without `thinking` is `qwen2.5-coder:1.5b` (986,062,089 bytes) | Python 3.14.10, go1.27.5 |
+
+   The Windows laptop's Ollama changes no Phase 12 expectation: W1's list holds no wizard case, I5's check runs only for
+   wizard cases (`ci_smokes.py:1002-1006`), and the live family skips there (L20c). The task's last result,
+   `0x800710E0`, is not in this module's non-failure list (`service_task_update.go:249-253`); recorded, not
+   interpreted. The Linux machine has no server on a discovery port, so Phase 12 step 2 expects E12's six `FAIL` lines
+   and the live family skipped.
+9. L20a. go-llmprovider-sdk `0102-MADR-configurable-local-server-discovery.md` is `accepted` (2026-12-13; its PLAN
+   `proposed`); it is not built or released: the newest tag, local and remote, is `v1.35.2`, and the module cache holds
+   no `v1.36.0`, so its option names could not be read there. The record names them: `chatcompat.WithDiscoveryEndpoints`,
+   `chatcompat.DiscoveryEndpointsFromEnv` (variable `LLMPROVIDER_DISCOVERY_ENDPOINTS`), `wizard.Options.LocalServerEndpoints`,
+   `wizard.Options.LocalServerProviders` (L20k's supported providers), `chatcompat.Family` and `wizard.Choice.Unavailable`;
+   its release is `v1.36.0` (its DE30). The separate magictools record of L20a is not written (no record of this
+   repository covers it). Only Phase 13 waits on them.
+10. E17 and L18: `ipc.go:28-39` places the auth file from `$XDG_RUNTIME_DIR`, the user cache directory or the
+    temporary directory; `main.go:548`, `:585` and `:619-620` generate the LLM token, guard the LLM routes with it and
+    publish it in the auth file; I2's allowlist (`common.py:40-59`) holds no `XDG_RUNTIME_DIR`. Held.
+11. Record pass 3 (E18 to E20): `run-heavy:133` (`GRACE_S = 10.0`), `:475-513` (Ctrl-Break or `killpg`, then
+    `taskkill /T /F` or SIGKILL), `:1236-1240` (`CREATE_NEW_PROCESS_GROUP`, `start_new_session=True`), in the installed
+    copy, the dotfiles working copy; `service_status.go:76-98` (`status` `running` only on a read identity; the fields
+    `registration`, `loaded`, `enabled`, `manager_process`, `readiness`, `stale`) and `:38-42`, `:100-121`;
+    `service_task_update.go:237-247`; `service_task_definition.go:101-103`; `service_task.go:273-287`;
+    `service_lifecycle.go:164-168` (90 s); `internal/config/config.go:109-144`; `ipc_windows.go:13-20`,
+    `ipc_unix.go:13-15`, `ipc.go:28-39`; `pool.go:104`, `:163-165`, `:215`, `:252`, `:315`, `:561-566`;
+    `plant.py:129-149`. Each line holds; E20's sentence "The pool makes one attempt per request" does not: D13, item 1.
+12. The pipe-name record of MADR O4: being drafted, number 0049
+    (`0049-MADR-make-the-windows-ipc-pipe-name-overridable.md`, `status: proposed`, and its PLAN, both untracked
+    drafts), not accepted; its variable is not named, so `PIPE_NAME_VAR` (W2) is not filled in and no amendment of this pair is
+    made. Only Phase 12 step 3a waits on it.
+
+Exit: blocker, D13. Steps 1 to 12 are recorded; every cited line held or is re-cited in step 2.
+
+- **D13 (2026-12-13, Phase 9 steps 7 and 11): two facts the rows assert do not hold as written.** Pre-existing: the
+  code is byte-identical since `a663080`; record pass 2 and record pass 3 read it incompletely. The phase stops here.
+  1. **E20 and L20m: "The pool makes one attempt per request" is incomplete.** After a primary error other than a
+     rate limit, the pool tries each configured fallback model in turn (`internal/llm/pool.go:263-284`), the same
+     provider and credential with another model (`:168-182`), all under the one pool ceiling (`:215`); a fallback
+     success replies `model` `"<provider id> (fallback)"` (`:278`). The wizard's Fast tier asks for fallback models
+     while another model remains (Phase 0, pass 1, step 3) and the writer stores them (`config.go:221`), so the live
+     family's case can hold fallbacks of the owner's Ollama. L20m's bound order still holds (the ceiling covers the
+     loop), and its `model` check already fails a fallback success; what no row names is that a failed primary can make
+     the live Ollama load further models (on this macOS machine the list includes `gpt-oss:20b`, 13,793,441,244 bytes),
+     a side effect beyond L20l's one model. Resolutions: (1, recommended) annotate E20 and L20m with the fallback loop,
+     and have the live case set `fallback_models: []` through `ConfigEditor` beside L20m (c)'s `timeout_seconds`, so a
+     live call can load at most the chosen model; a P2 case `live-no-fallback` (the fake `serve` records an empty
+     `fallback_models`; plant: the list left as the wizard wrote it, FAIL); cost: one MADR annotation and one Phase 11
+     test, before Phase 11's tests are written. (2) Annotate E20 only and name the possible extra model loads in the
+     Consequences; cost: a failed live call can load further models, chosen by the wizard's recommendation and not by the family.
+     (3) Do nothing: Phase 11 builds L20m on a false premise, and a live-call failure can load unplanned models.
+  2. **L18: "one path derives from neither" is incomplete.** `service.state` and `service-<label>.lock` also derive
+     from neither `--config` nor `--db` (step 7); both resolve under `MCP_MAGIC_TOOLS_CONFIG_DIR`, which I2 sets to the
+     case's configuration directory, so neither reaches the real home, and L4 and L5 would catch one that reached the
+     live configuration directory. Resolutions: (1, recommended) annotate L18 with both paths and why they stay in the
+     case, and add a P2 case `state-file-in-case` (a `serve` case's `service.state` is inside its case directory;
+     plant: `MCP_MAGIC_TOOLS_CONFIG_DIR` taken from the parent environment, FAIL); cost: one annotation and one Phase 11
+     test. (2) Annotate only, relying on L4 and L5; cost: no direct pin, detection only at the live paths after the
+     fact. (3) Do nothing: L18 stays false, and Phase 11 writes its L18 test against a list two paths short.
+  The consequence of doing nothing on either item: Phase 11 starts from a record whose asserted facts are wrong. The
+  coordinator takes D13 to the owner; Phase 9's exit is not met by this entry.
+
+### Phase 9: D13 resolved, exit met (2026-12-13)
+
+The owner ruled D13 on 2026-12-13, verbatim. Item 1: "No fallbacks in the live case (Recommended)". Item 2: "Annotate + test (Recommended)". Recorded as follows. The MADR now carries dated annotations on E20 (the fallback loop), L20m (`fallback_models: []` in the live family's rendered config, case `live-no-fallback`) and L18 (`service.state` and `service-<label>.lock` from `MCP_MAGIC_TOOLS_CONFIG_DIR`, case `state-file-in-case`). Phase 11 step 1 lists both new cases. The pipe-name record is drafted as `0049-MADR-make-the-windows-ipc-pipe-name-overridable.md` (`proposed`; its variable is `MCP_MAGIC_TOOLS_PIPE_NAME`). `PIPE_NAME_VAR` is filled in by a dated amendment once 0049 is accepted, as Phase 9 step 12 says. With D13 recorded, Phase 9's exit is met: no blocker, every cited line held or re-cited, and steps 3 to 12 recorded. Phase 9 pass 1's one chained ssh call (three read-only `systemctl` reads joined by `;`) broke the one-command rule; it is noted here and had no effect.
