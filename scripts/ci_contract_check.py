@@ -8,9 +8,11 @@ checked, and a job block is every line from `  <job>:` under `jobs:` to the next
                             `persist-credentials: false`, and it references no `secrets.` (C6)
   smoke-no-secrets          the smoke job references no `secrets.` (I2)
   publish-tag-only          publish runs only on a v* tag (C3)
+  smoke-tag-only            smoke's `if:` is exactly the tag expression (T1)
   release-needs-smoke       release needs smoke (C3, C4)
-  installer-needs-release   installer-check needs release (C3)
-  publish-needs-release     publish needs release and installer-check (C3)
+  release-tag-needs-smoke   release needs go, go-native, smoke and race and carries T2's `if:` exactly
+  installer-needs-release   installer-check needs release (C3) and carries T2's result-checking `if:` exactly
+  publish-needs-release     publish needs release and installer-check (C3) and carries T2's `if:` exactly
   vulncheck-pinned          release installs govulncheck@v1.11.0 and runs scripts/asset_vulncheck.py (V1, V2)
   setup-python-pinned       every setup-python in smoke is pinned by a 40-hex commit, and there is one (H4)
   rehearsal-version-output  the go job's build step runs on every run and writes version=0.0.0 off a tag (C2)
@@ -38,6 +40,17 @@ COMMIT = re.compile(r"[0-9a-f]{40}")
 ANY_SETUP_PYTHON = re.compile(r"uses:\s*actions/setup-python@(\S+)")
 GOVULNCHECK_PIN = "go install golang.org/x/vuln/cmd/govulncheck@v1.11.0"
 TAG_IF = "startsWith(github.ref, 'refs/tags/v')"
+# T1 and T2 of 0045-MADR, pinned as exact strings (T3); a folded `>-` value is compared joined by single spaces.
+RELEASE_IF = (
+    "!cancelled() && needs.go.result == 'success' && needs.go-native.result == 'success' && "
+    "needs.race.result == 'success' && (needs.smoke.result == 'success' || "
+    f"(needs.smoke.result == 'skipped' && !{TAG_IF}))"
+)
+INSTALLER_IF = "\"!cancelled() && needs.go.result == 'success' && needs.release.result == 'success'\""
+PUBLISH_IF = (
+    f"{TAG_IF} && !cancelled() && needs.release.result == 'success' && "
+    "needs.installer-check.result == 'success'"
+)
 
 
 def jobs(text: str) -> dict[str, list[str]]:
@@ -70,6 +83,25 @@ def key_value(block: list[str], key: str) -> str | None:
     for line in block:
         if line.startswith(prefix):
             return line[len(prefix):].strip()
+    return None
+
+
+def if_value(block: list[str]) -> str | None:
+    """A job's `if:` as one string; a folded value (`>-`) has its continuation lines joined by single spaces."""
+
+    for index, line in enumerate(block):
+        if not line.startswith("    if:"):
+            continue
+        rest = line.split(":", 1)[1].strip()
+        if rest not in (">-", ">", "|", "|-"):
+            return rest
+        parts: list[str] = []
+        for follower in block[index + 1:]:
+            if follower.startswith("      "):
+                parts.append(follower.strip())
+            elif follower.strip():
+                break
+        return " ".join(parts)
     return None
 
 
@@ -150,19 +182,34 @@ def check_publish_tag_only(all_jobs: dict[str, list[str]]) -> list[str]:
     block = all_jobs.get("publish")
     if block is None:
         return ["no publish job"]
-    condition = key_value(block, "if") or ""
+    condition = if_value(block) or ""
     return [] if TAG_IF in condition else [f"its if is {condition!r}, want {TAG_IF}"]
 
 
-def needs_check(job: str, wanted: set[str]) -> Check:
+def needs_check(job: str, wanted: set[str], exact_if: str | None = None) -> Check:
+    """The job needs every name in wanted; with exact_if, its `if:` is that string exactly (T3: pinned, not parsed)."""
+
     def check(all_jobs: dict[str, list[str]]) -> list[str]:
         block = all_jobs.get(job)
         if block is None:
             return [f"no {job} job"]
+        problems = []
         missing = sorted(wanted - needs(block))
-        return [f"{job} needs {sorted(needs(block))}, missing {missing}"] if missing else []
+        if missing:
+            problems.append(f"{job} needs {sorted(needs(block))}, missing {missing}")
+        if exact_if is not None and if_value(block) != exact_if:
+            problems.append(f"{job}'s if is {if_value(block)!r}, want {exact_if!r}")
+        return problems
 
     return check
+
+
+def check_smoke_tag_only(all_jobs: dict[str, list[str]]) -> list[str]:
+    block = all_jobs.get("smoke")
+    if block is None:
+        return ["no smoke job"]
+    condition = if_value(block)
+    return [] if condition == TAG_IF else [f"smoke's if is {condition!r}, want {TAG_IF!r}"]
 
 
 def check_vulncheck_pinned(all_jobs: dict[str, list[str]]) -> list[str]:
@@ -229,9 +276,11 @@ CASES: dict[str, Check] = {
     "release-read-only": check_release_read_only,
     "smoke-no-secrets": check_smoke_no_secrets,
     "publish-tag-only": check_publish_tag_only,
+    "smoke-tag-only": check_smoke_tag_only,
     "release-needs-smoke": needs_check("release", {"smoke"}),
-    "installer-needs-release": needs_check("installer-check", {"release"}),
-    "publish-needs-release": needs_check("publish", {"release", "installer-check"}),
+    "release-tag-needs-smoke": needs_check("release", {"go", "go-native", "smoke", "race"}, RELEASE_IF),
+    "installer-needs-release": needs_check("installer-check", {"release"}, INSTALLER_IF),
+    "publish-needs-release": needs_check("publish", {"release", "installer-check"}, PUBLISH_IF),
     "vulncheck-pinned": check_vulncheck_pinned,
     "setup-python-pinned": check_setup_python_pinned,
     "rehearsal-version-output": check_rehearsal_version_output,

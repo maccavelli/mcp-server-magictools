@@ -42,9 +42,34 @@ PLANTS: list[tuple[str, str, str, str]] = [
      "          EXT: ${{ matrix.ext }}\n          KEY: ${{ secrets.OPENAI_API_KEY }}\n"
      "        run: python scripts/magictools_smoke/ci_smokes.py"),
     ("publish without its tag if", "publish-tag-only",
-     "    if: startsWith(github.ref, 'refs/tags/v')\n", ""),
+     "    if: >-\n      startsWith(github.ref, 'refs/tags/v') && !cancelled() && needs.release.result == 'success' &&\n"
+     "      needs.installer-check.result == 'success'\n", ""),
+    # T1 (0045-MADR): smoke runs on a tag push only.
+    ("smoke without its tag if", "smoke-tag-only",
+     "    needs: [go]\n    if: startsWith(github.ref, 'refs/tags/v')\n    strategy:",
+     "    needs: [go]\n    strategy:"),
+    ("smoke widened to every push event", "smoke-tag-only",
+     "    needs: [go]\n    if: startsWith(github.ref, 'refs/tags/v')\n    strategy:",
+     "    needs: [go]\n    if: github.event_name == 'push'\n    strategy:"),
+    # T2: release admits a skipped smoke off a tag only; installer-check and publish check results.
+    ("release admits a skipped smoke on a tag", "release-tag-needs-smoke",
+     "      (needs.smoke.result == 'skipped' && !startsWith(github.ref, 'refs/tags/v')))\n",
+     "      needs.smoke.result == 'skipped')\n"),
+    ("release on a tag without smoke", "release-tag-needs-smoke",
+     "      needs.race.result == 'success' && (needs.smoke.result == 'success' ||\n"
+     "      (needs.smoke.result == 'skipped' && !startsWith(github.ref, 'refs/tags/v')))\n",
+     "      needs.race.result == 'success'\n"),
     ("release does not need smoke", "release-needs-smoke",
      "    needs: [go, go-native, smoke, race]", "    needs: [go, go-native, race]"),
+    ("release does not need smoke (tag case)", "release-tag-needs-smoke",
+     "    needs: [go, go-native, smoke, race]", "    needs: [go, go-native, race]"),
+    ("installer-check !cancelled() without result check", "installer-needs-release",
+     "    if: \"!cancelled() && needs.go.result == 'success' && needs.release.result == 'success'\"\n",
+     "    if: \"!cancelled()\"\n"),
+    ("publish !cancelled() without result check", "publish-needs-release",
+     "    if: >-\n      startsWith(github.ref, 'refs/tags/v') && !cancelled() && needs.release.result == 'success' &&\n"
+     "      needs.installer-check.result == 'success'\n",
+     "    if: startsWith(github.ref, 'refs/tags/v') && !cancelled()\n"),
     ("installer-check does not need release", "installer-needs-release",
      "    needs: [go, release]", "    needs: [go]"),
     ("publish does not need release", "publish-needs-release",
@@ -62,6 +87,10 @@ PLANTS: list[tuple[str, str, str, str]] = [
 ]
 
 
+# Cases of T1 and T2 the checker must print `ok` for on the real workflow.
+REQUIRED_CASES = ["smoke-tag-only", "release-tag-needs-smoke"]
+
+
 def run_check(path: Path) -> subprocess.CompletedProcess[str]:
     return subprocess.run([sys.executable, str(CHECK), "--workflow", str(path)], capture_output=True, text=True,
                           timeout=60, check=False)
@@ -76,6 +105,10 @@ def main() -> int:
         failed += 1
     else:
         print("ok unplanted")
+    for case in REQUIRED_CASES:
+        if f"ok {case}" not in result.stdout.splitlines():
+            print(f"FAIL case-present {case}: the checker prints no `ok {case}` on the unplanted workflow")
+            failed += 1
     with tempfile.TemporaryDirectory(prefix="ci-contract-") as directory:
         target = Path(directory) / "ci.yml"
         for name, case, anchor, replacement in PLANTS:

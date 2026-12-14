@@ -1241,3 +1241,47 @@ Exit: blocker, D13. Steps 1 to 12 are recorded; every cited line held or is re-c
 ### Phase 9: D13 resolved, exit met (2026-12-13)
 
 The owner ruled D13 on 2026-12-13, verbatim. Item 1: "No fallbacks in the live case (Recommended)". Item 2: "Annotate + test (Recommended)". Recorded as follows. The MADR now carries dated annotations on E20 (the fallback loop), L20m (`fallback_models: []` in the live family's rendered config, case `live-no-fallback`) and L18 (`service.state` and `service-<label>.lock` from `MCP_MAGIC_TOOLS_CONFIG_DIR`, case `state-file-in-case`). Phase 11 step 1 lists both new cases. The pipe-name record is drafted as `0049-MADR-make-the-windows-ipc-pipe-name-overridable.md` (`proposed`; its variable is `MCP_MAGIC_TOOLS_PIPE_NAME`). `PIPE_NAME_VAR` is filled in by a dated amendment once 0049 is accepted, as Phase 9 step 12 says. With D13 recorded, Phase 9's exit is met: no blocker, every cited line held or re-cited, and steps 3 to 12 recorded. Phase 9 pass 1's one chained ssh call (three read-only `systemctl` reads joined by `;`) broke the one-command rule; it is noted here and had no effect.
+
+### Phase 10, pass 1 (2026-12-13): smoke on tag pushes only, steps 1 to 5
+
+Step 6 (stage, commit, push, read the run) is the coordinator's and the owner's and was not done.
+
+1. Tests first. `scripts/ci_contract_check_test.py` gained T1's plants (`smoke`'s `if:` removed; widened to
+   `github.event_name == 'push'`), T2's plants (`release`'s `if:` admitting a skipped `smoke` on a tag; a `release` with
+   no `smoke` clause; `smoke` dropped from `needs`, also for the new case; `installer-check` and `publish` with
+   `!cancelled()` and no result check), the `publish` tag-only plant re-anchored on T2's folded `if:`, and a
+   `case-present` check that the checker prints `ok smoke-tag-only` and `ok release-tag-needs-smoke` on the real
+   workflow. Run against the unedited `ci.yml` and checker (`python3 scripts/ci_contract_check_test.py`, exit 1), the
+   first failure lines:
+   `FAIL case-present smoke-tag-only: the checker prints no ok smoke-tag-only on the unplanted workflow`,
+   `FAIL case-present release-tag-needs-smoke: the checker prints no ok release-tag-needs-smoke on the unplanted workflow`,
+   `FAIL smoke without its tag if: anchor occurs 0 times in ci.yml, want 1` (the same for the widened, release,
+   installer-check and publish plants), and `FAIL release does not need smoke (tag case): exit 1, no FAIL
+   release-tag-needs-smoke line`.
+2. `ci.yml`: the four `if:` lines exactly as the MADR's block, each placed after its job's `needs:` (`publish`'s
+   replaced in place). Diff: `smoke` gains `if: startsWith(github.ref, 'refs/tags/v')`; `release` gains the folded
+   `!cancelled() && needs.go.result == 'success' && needs.go-native.result == 'success' && needs.race.result ==
+   'success' && (needs.smoke.result == 'success' || (needs.smoke.result == 'skipped' &&
+   !startsWith(github.ref, 'refs/tags/v')))`; `installer-check` gains `if: "!cancelled() && needs.go.result ==
+   'success' && needs.release.result == 'success'"`; `publish`'s `if:` becomes the folded
+   `startsWith(github.ref, 'refs/tags/v') && !cancelled() && needs.release.result == 'success' &&
+   needs.installer-check.result == 'success'`. Nothing else changed (+10 -1 lines).
+3. `scripts/ci_contract_check.py`: an `if_value` reader (a folded value joined by single spaces), the case
+   `smoke-tag-only`, the case `release-tag-needs-smoke` (needs set and exact `if:`), and `installer-needs-release` and
+   `publish-needs-release` extended to pin their `if:` exactly (T3). `python3 scripts/ci_contract_check.py`: exit 0,
+   twelve `ok` lines. `python3 scripts/ci_contract_check_test.py`: exit 0 (every line `ok`). Each plant failed its
+   case on a planted copy in a temporary directory: `smoke without its tag if` gave `FAIL smoke-tag-only: smoke's if
+   is None`; `smoke widened` gave `smoke's if is "github.event_name == 'push'"`; `release admits a skipped smoke on a
+   tag` and `release on a tag without smoke` each gave `FAIL release-tag-needs-smoke: release's if is ..., want ...`;
+   `release does not need smoke` gave `FAIL release-needs-smoke` and `FAIL release-tag-needs-smoke: ... missing
+   ['smoke']`; `installer-check !cancelled()` gave `FAIL installer-needs-release: installer-check's if is
+   '"!cancelled()"'`; `publish !cancelled()` gave `FAIL publish-needs-release: publish's if is "startsWith(...) &&
+   !cancelled()"`; `publish without its tag if` gave `FAIL publish-tag-only: its if is ''`.
+4. `actionlint .github/workflows/ci.yml` (installed in the Go bin directory): exit 0, no output.
+   `python3 scripts/go_pin_check.py`: exit 0, eleven `ok` lines.
+5. The edited `ci.yml` read whole against T1, T2 and C1 to C8: T1 and T2 hold as the MADR's block; C2 (build step, no
+   `if:`, `version=0.0.0`) and C6 (`release` read-only token, `persist-credentials: false`, no `secrets.`) unchanged;
+   C3 and C4 hold (`publish` tag-only; `release` needs `smoke`); C5 (no setup-go in `smoke`) and C8 (the
+   `Workflow contract` step in `go`) unchanged. Left as found, outside step 2's "nothing else": the comment above
+   `smoke` and the comment above `release` still read "on every run" and "staged every run", and the `release` job's
+   `name:` says "staged every run"; they are now stale for `smoke` (Phase 6 or a record amendment may reword them).
