@@ -1,5 +1,5 @@
 ---
-status: in-progress
+status: implemented
 date: 2026-12-15
 associated-madr: "0048-MADR-relocate-the-fleet-module-from-go-mcp-lib-into-magictools.md"
 ---
@@ -1128,3 +1128,133 @@ together).
   - `fleet/orchestrator/orchestrator.go:5` and `fleet/recall/recall_test.go:572,645` cite "0016", which is
     go-mcp-lib's record. In this repository 0016 is another record.
   - Phase 3 updates the 0048 PLAN row in `docs/README.md`, which reads "Phase 2 staged".
+
+### Phase 3, pass 1 (2026-12-15): CI green, tag `fleet/v0.2.0` published and read; P2, P3, P7, P8 and C10 ok
+
+The owner pushed `main` at `f26781a36b6cee19a2210a8d9d19d90294e6e753` (Phase 2's commit) and then the annotated tag
+(`git tag -a fleet/v0.2.0 f26781a… -m "fleet v0.2.0: moved from go-mcp-lib's fleet module"`, `git push origin
+fleet/v0.2.0`). Nothing in this pass committed, pushed, moved or deleted anything; the tag was only read. Scratch files
+are in the session scratchpad, `mt0048-p3/` (`zipread.py`, `mkplant.py`) and `mt0048-p2/` (`p8_plant.py`,
+`tools/c10_compare.py`).
+
+**Step 0, CL1.** `CLAUDE.md:48-50` at HEAD: "This requirement starts at the first commit whose gate passed on all three
+hosts with no case blocked: not yet started. Until it starts, pushes follow the rules above (record 0045, rows L21
+and L22)." It reads "not yet started", so the push needed no `smoke-gate` run, and none was made.
+
+**Step 1, CI (G19).** Run 49608319021, `headSha` `f26781a36b6cee19a2210a8d9d19d90294e6e753` (Phase 2's commit, equal to
+`git rev-parse HEAD` and `origin/main`), `event` `push`, `main`, created 2026-12-15T17:54:52Z: `completed`/`success`;
+every job `success` except `smoke` and `publish`, `skipped`; the fleet steps of G20 ran and passed in the `go`, both
+`go-native` and the `release` jobs. **E7 held:** `git log --format=%h 476af4c..origin/main` lists `f26781a`,
+`f64863c`, `4a9dcf0` and nothing else (the Phase 0 head was `476af4c`).
+
+**Step 2, P8's plant (before the tag) and G8/G19.** `p8_plant.py`, four scratch clones, the P8 comparison of step 6
+(tag object type `tag`, peeled commit equal to `headSha`, ancestor of `origin/main`):
+
+| Case | Result |
+| :--- | :--- |
+| control: annotated tag on the green commit | pass |
+| annotated tag on the parent `f64863c` | FAIL (`peeled … != headSha`) |
+| lightweight tag on the parent | FAIL (not annotated; peeled differs) |
+| lightweight tag on the green commit | FAIL (not annotated) |
+
+All three plants failed and the control passed: **CAUGHT**. G8/G19: `gh run list --limit 5 --json
+headSha,event,headBranch,createdAt`, read 2026-12-15T18:33:59Z, after the tag object was created (18:32:53Z), lists
+five runs, newest first, all `event` `push` on `main`: `f26781a…` (17:54:52Z), `476af4c…` (15:36:08Z), `dcf4d44…`
+(14:56:31Z), `7a49155…` (2026-12-14T03:45:46Z), `26f2a04…` (2026-12-13T18:55:13Z). No run was created for the tag push
+and none has the tag as `headBranch`. **G8 and G19 ok.** No root `v*` tag was placed.
+
+**Step 3, the P2 evidence** (empty scratch module, `GOPROXY=https://proxy.golang.org`, `GOSUMDB=sum.golang.org`,
+`GOFLAGS=-mod=mod`, `GOWORK=off`, `GOPRIVATE`, `GONOPROXY`, `GONOSUMDB` empty, and a fresh scratch `GOMODCACHE` so no
+cached answer served any read):
+
+- (1) The two-line `ls-remote`, step 6 below: two lines, ok.
+- (2) 2026-12-15T18:34:09Z, `go list -m …/fleet@v0.2.0` printed exactly `github.com/maccavelli/mcp-server-magictools/fleet
+  v0.2.0`, exit 0 (no wait). `go list -m -retracted -json …@v0.2.0`: exit 0, no `Retracted` field; `Time`
+  2026-12-15T17:54:44Z, `GoVersion` 1.27.5, `Origin` `Ref` `refs/tags/fleet/v0.2.0`, `Hash` `f26781a…`.
+  `@latest`, **one read** at 2026-12-15T18:34:38Z: `Version` `v0.2.0`, exit 0. It named `v0.2.0` at the first read, so
+  **no 300-second wait was made**; the second read does not exist.
+- (3) `python3 scripts/fleet_consumer_smoke.py --version fleet/v0.2.0`: exit 0, `ok consumer-tagged`.
+- Plant `--version fleet/v0.9.9`: exit 1, printing ``FAIL consumer-tagged: `go list -m …/fleet@v0.9.9` exited 1: …
+  reading https://proxy.golang.org/…/fleet/@v/v0.9.9.info: 404 Not Found | … invalid version: unknown revision
+  fleet/v0.9.9``. It fails in resolution and names `v0.9.9`. **CAUGHT.**
+
+**Step 4, the zip (P3, M6).** `go mod download -json …/fleet@v0.2.0`: exit 0; `Sum`
+`h1:ykUNQHFnr6DWUyqsW33x0C+47iysjp+yONtFKcinfus=`, `GoModSum` `h1:OXlrSsuziOIHPRiuEMYms2Z/mkjA1YF0G0WlYD+X8lU=`; `Origin`
+`Hash` `f26781a…`, `Subdir` `fleet`. `python3 -I zipread.py <Zip> <repo> f26781a…`: exit 0, `ok p3: 19 files = LICENSE + 18
+of fleet/ (17 moved + CHANGELOG.md); LICENSE 11357 bytes equal to root LICENSE at f26781a; none outside fleet/`. The 19
+entries: `LICENSE`, `CHANGELOG.md`, `doc.go`, `go.mod`, `go.sum`, and `diagnostics/` (6), `orchestrator/` (2), `recall/`
+(4), `stdio/` (2) Go files; the set equals `git ls-tree -r fleet` at `f26781a` plus `LICENSE`, and every entry sits under
+the module prefix. P3's plant, the same read over a scratch copy of the zip with `LICENSE` removed (`mkplant.py`):
+exit 1, `FAIL p3: LICENSE is missing at the module's top`. **CAUGHT.**
+
+**Step 5, M2.** `git tag --list 'fleet/*'`: exactly `fleet/v0.2.0`.
+
+**Step 6, P7, C10, P8.**
+
+| Read | Value |
+| :--- | :--- |
+| `git ls-remote --tags origin refs/tags/fleet/v0.2.0 'refs/tags/fleet/v0.2.0^{}'` | exit 0, two lines |
+| tag object, on `refs/tags/fleet/v0.2.0` | `3f478f972ecb699cdc8f80541bd80c811f9df7ce` |
+| peeled commit, on `refs/tags/fleet/v0.2.0^{}` | `f26781a36b6cee19a2210a8d9d19d90294e6e753` |
+| `git cat-file -t fleet/v0.2.0` | `tag` |
+| `git rev-parse 'fleet/v0.2.0^{commit}'` | `f26781a36b6cee19a2210a8d9d19d90294e6e753`, equal to the peeled SHA and to the G19 run's `headSha` |
+| `git merge-base --is-ancestor f26781a… origin/main` | exit 0 |
+| `Sum` / `GoModSum` | as in step 4 |
+
+The tag object's `creatordate` is 2026-12-15T12:32:53-06:00 (18:32:53Z). The tag was not moved, re-pointed or
+deleted. **P7's two SHAs are recorded (tag object `3f478f9…`, commit `f26781a…`); P8's comparison ok.** C10,
+re-run against the tag (`git archive fleet/v0.2.0 fleet` into scratch, source the C9 archive): `c10_compare.py`
+exit 0, `ok c10: 35 tests, equal to the source's 40 minus ['TestCoreClosureExcludesFleet',
+'TestFleetModuleRequiresRoot', 'TestLegacyServerCalls', 'TestLegacyServerRestart', 'TestMain']`.
+
+**Step 7, E7.** The tag is pushed: created 18:32:53Z, and read on the remote at 2026-12-15T18:34Z. **The E7 freeze on
+other streams ended at the tag push.** The coordinator releases the held commits and pushes, against a `main` that
+carries the move.
+
+**Phase 3 exit:** met. CI green on `main` (G19); P2 and P3 ok; the tag published and annotated; P7's two SHAs recorded
+and P8's comparison ok; the freeze lifted. Deviation count for Phase 3: zero. Phase 4 (close-out and hand-offs) remains.
+
+### Phase 4, pass 1 (2026-12-15): close-out and hand-offs, by the coordinator
+
+**Step 1, P4's notice for mcp-server-duckduckgo**, handed to the coordinator's follow-ups (`ledger/follow-ups.md` in the
+coordinator repository):
+
+* The fleet module now lives at `github.com/maccavelli/mcp-server-magictools/fleet`, version `v0.2.0` (tag object
+  `3f478f972ecb699cdc8f80541bd80c811f9df7ce`, commit `f26781a36b6cee19a2210a8d9d19d90294e6e753`).
+* The API is unchanged. The six C12 fixes change no exported identifier or behaviour (the `panic` is unreachable).
+* duckduckgo imports the old path from 7 files and requires it at `go.mod:11-12`
+  (`github.com/maccavelli/go-mcp-lib/fleet v0.1.0`). The old tag stays resolvable through the proxy after go-mcp-lib
+  removes its copy (FR59).
+* duckduckgo declares `go 1.27.0` and `toolchain go1.27.4`, against v0.2.0's `go 1.27.5`. Its move is its own record,
+  with no backward-compatibility work (the owner's greenfield ruling).
+
+**Step 2, P6's hand-off**: the entry gate of go-mcp-lib's removal phase (0016 Phase 9), handed to the coordinator:
+
+* P2 evidence: `@v0.2.0` resolved at 18:34:09Z and `@latest` named `v0.2.0` on its first read at 18:34:38Z, so no
+  wait was needed. `fleet_consumer_smoke.py --version fleet/v0.2.0` printed `ok consumer-tagged`, and the `fleet/v0.9.9`
+  plant failed in resolution. The P3 zip holds `LICENSE` (11,357 bytes, equal to the root `LICENSE` at `f26781a`)
+  and the 18 files of `fleet/`, and nothing else. `Sum` is `h1:ykUNQHFnr6DWUyqsW33x0C+47iysjp+yONtFKcinfus=`;
+  `GoModSum` is `h1:OXlrSsuziOIHPRiuEMYms2Z/mkjA1YF0G0WlYD+X8lU=`.
+* The C9 SHA (FR56) is `ce43c6728f33e2293aef3927bf221a194060f0b0`.
+* P7 and P8's two tag SHAs (FR59): the tag object `3f478f972ecb699cdc8f80541bd80c811f9df7ce` and the peeled commit
+  `f26781a36b6cee19a2210a8d9d19d90294e6e753`.
+* C10 (FR57): 35 carried tests, `ok c10: 35 tests`. That is the source's 40 minus the two closure tests and the three
+  legacy recall tests; `TestMain` is not carried.
+* P5's ruling: no deprecation tag in go-mcp-lib ("No tag; remove directly", FR60).
+* Phase 9 also waits for go-mcp-lib 0022 built and committed (FR62). This plan neither checks nor waits for it. For
+  the coordinator's record, 0022 was committed as `c070de7`, and its close-out as `b647f88`, before this hand-off.
+* Phase 9 starts only on the owner's `do phase 9`.
+
+**Step 3.** Every completion criterion above holds, by the execution records of Phases 0 to 3, so this PLAN is
+`implemented`, the status this repository's record check accepts for a finished plan. The `docs/README.md` row is
+updated.
+
+Follow-ups from this plan's run, all outside its rows:
+
+* The contract does not read `continue-on-error:`, `if:` or `shell:`, and does not pin CI's `make race` or the three
+  GOOS lint calls. These belong to 0045.
+* The root half of the indented-`toolchain` fix belongs to 0042.
+* C10's comparison is a scratch helper, not a committed script.
+* `fleet/orchestrator/orchestrator.go:5` and `fleet/recall/recall_test.go:572,645` cite go-mcp-lib's "0016".
+
+**Phase 4 exit:** met. Both hand-offs are made and the PLAN's status is updated.
