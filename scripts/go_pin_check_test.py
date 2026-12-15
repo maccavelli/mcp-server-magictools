@@ -235,6 +235,32 @@ def second_go_mod(root: Path) -> None:
     write(root, "internal/forks/hnsw/go.mod", "module github.com/coder/hnsw\n\ngo 1.26.11\n")
 
 
+FLEET_GO_MOD = f"module example.com/m/fleet\n\ngo {PIN}\n\nrequire github.com/maccavelli/go-mcp-lib v0.1.0\n"
+
+
+def fleet_module(go_line: str = PIN, toolchain: str = "") -> Callable[[Path], None]:
+    """0048-MADR G14: the nested fleet module beside the root one."""
+    def mutate(root: Path) -> None:
+        text = FLEET_GO_MOD.replace(f"go {PIN}\n", f"go {go_line}\n" + (f"\ntoolchain {toolchain}\n" if toolchain else ""))
+        write(root, "fleet/go.mod", text)
+    return mutate
+
+
+def fleet_toolchain_indented(root: Path) -> None:
+    """Pass 2 review: Go accepts an indented toolchain line, so no-toolchain must see one in fleet/go.mod."""
+    write(root, "fleet/go.mod", FLEET_GO_MOD.replace(f"go {PIN}\n", f"go {PIN}\n\n  toolchain go{PIN}\n"))
+
+
+def third_go_mod(root: Path) -> None:
+    fleet_module()(root)
+    write(root, "fleet/sub/go.mod", f"module example.com/m/fleet/sub\n\ngo {PIN}\n")
+
+
+def fleet_file_old_go(root: Path) -> None:
+    fleet_module()(root)
+    write(root, "fleet/doc.go", f"// Package fleet was built with go {OLD}.\npackage fleet\n")
+
+
 def old_import(root: Path) -> None:
     edit(root, "internal/vector/store.go", '"example.com/m/internal/forks/hnsw"', '"github.com/coder/hnsw"')
 
@@ -252,6 +278,13 @@ CASES: dict[str, Callable[[Path], str | None]] = {
     "go-line": tree_case(lambda root: edit(root, "go.mod", f"go {PIN}", f"go {OLD}"), {"go-line", "stray-version"}),
     "no-toolchain": tree_case(lambda root: edit(root, "go.mod", f"go {PIN}\n", f"go {PIN}\ntoolchain go{PIN}\n"), {"no-toolchain"}),
     "one-go-mod": tree_case(second_go_mod, {"one-go-mod", "stray-version"}),
+    # 0048-MADR G14: fleet/go.mod is the one go.mod allowed besides the root's.
+    "fleet-go-mod-ok": tree_case(fleet_module(), set()),
+    "fleet-go-line-old": tree_case(fleet_module(go_line="1.27.0"), {"go-line", "stray-version"}),
+    "fleet-toolchain": tree_case(fleet_module(toolchain=f"go{PIN}"), {"no-toolchain"}),
+    "fleet-toolchain-indented": tree_case(fleet_toolchain_indented, {"no-toolchain"}),
+    "one-go-mod-third": tree_case(third_go_mod, {"one-go-mod"}),
+    "fleet-file-stray-version": tree_case(fleet_file_old_go, {"stray-version"}),
     "no-replace": tree_case(lambda root: append(root, "go.mod", "\nreplace github.com/coder/hnsw v0.6.1 => ./internal/forks/hnsw\n"), {"no-replace", "no-old-import"}),
     "no-old-import": tree_case(old_import, {"no-old-import"}),
     "makefile-version": tree_case(lambda root: edit(root, "Makefile", f"MOD_VERSION := {PIN}", f"MOD_VERSION := {OLD}"), {"makefile-version"}),

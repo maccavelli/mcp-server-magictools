@@ -107,6 +107,7 @@ This tree holds three kinds of document:
 | 0048 | PLAN | [0048-PLAN-relocate-the-fleet-module-from-go-mcp-lib-into-magictools.md](decisions/0048-PLAN-relocate-the-fleet-module-from-go-mcp-lib-into-magictools.md) | in-progress — approved 2026-12-15; re-grounded in record pass 4, amended in record pass 5; Phase 0 running |
 | 0049 | MADR | [0049-MADR-make-the-windows-ipc-pipe-name-overridable.md](decisions/0049-MADR-make-the-windows-ipc-pipe-name-overridable.md) | accepted |
 | 0049 | PLAN | [0049-PLAN-make-the-windows-ipc-pipe-name-overridable.md](decisions/0049-PLAN-make-the-windows-ipc-pipe-name-overridable.md) | in-progress |
+| 0050 | REPORT | [0050-REPORT-remove-the-execute-pipeline-and-dag-orchestration.md](reports/0050-REPORT-remove-the-execute-pipeline-and-dag-orchestration.md) | complete |
 
 ## I want to…
 
@@ -136,6 +137,7 @@ This tree holds three kinds of document:
 | assess moving go-mcp-lib's fleet helpers into MagicTools | [0036-REPORT-move-fleet-integration-into-magictools.md](reports/0036-REPORT-move-fleet-integration-into-magictools.md) |
 | know exactly what relocating go-mcp-lib's `/fleet` module into this repository touches, with the build and test evidence and the effort | [0043-REPORT-relocate-the-fleet-module-from-go-mcp-lib-into-magictools.md](reports/0043-REPORT-relocate-the-fleet-module-from-go-mcp-lib-into-magictools.md) |
 | know how the fleet module moves here as a nested module, starting at `fleet/v0.2.0`, which gates cover it, and what stays in go-mcp-lib | [0048-MADR-relocate-the-fleet-module-from-go-mcp-lib-into-magictools.md](decisions/0048-MADR-relocate-the-fleet-module-from-go-mcp-lib-into-magictools.md) |
+| assess what it would take to remove the `execute_pipeline` DAG orchestration and its tools | [0050-REPORT-remove-the-execute-pipeline-and-dag-orchestration.md](reports/0050-REPORT-remove-the-execute-pipeline-and-dag-orchestration.md) |
 | assess CSSA as the shared fleet logging, telemetry, and dashboard engine | [0038-REPORT-redesign-cssa-as-the-fleet-telemetry-engine.md](reports/0038-REPORT-redesign-cssa-as-the-fleet-telemetry-engine.md) |
 | know how CSSA carries logs, metrics, spans and dashboard state through the fleet module, and how its numbers stay truthful | [0046-MADR-build-cssa-into-fleet-as-the-telemetry-and-logging-engine.md](decisions/0046-MADR-build-cssa-into-fleet-as-the-telemetry-and-logging-engine.md) |
 | know who may change a server's log level, from the dashboard or through the agent's tools, and how the change reverts and is audited | [0047-MADR-control-fleet-log-levels-from-the-dashboard-and-the-agent.md](decisions/0047-MADR-control-fleet-log-levels-from-the-dashboard-and-the-agent.md) |

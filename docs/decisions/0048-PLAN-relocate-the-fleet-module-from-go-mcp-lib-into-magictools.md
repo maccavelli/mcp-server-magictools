@@ -7,7 +7,7 @@ associated-madr: "0048-MADR-relocate-the-fleet-module-from-go-mcp-lib-into-magic
 # Implement: relocate the fleet module from go-mcp-lib into MagicTools
 
 Associated MADR: [0048-MADR-relocate-the-fleet-module-from-go-mcp-lib-into-magictools.md](0048-MADR-relocate-the-fleet-module-from-go-mcp-lib-into-magictools.md)
-(option N1). Row ids (M1 to M6, C1 to C12, B1 to B5, G1 to G21, R1 to R4, E1 to E7, P1 to P8, H1) are that record's;
+(option N1). Row ids (M1 to M6, C1 to C12, B1 to B5, G1 to G21 (*record pass 7:* G22), R1 to R4, E1 to E7, P1 to P8, H1) are that record's;
 experiment ids (E1 to E6, written "0043 E1" here to keep them apart from the entry-gate rows) are
 [0043-REPORT-relocate-the-fleet-module-from-go-mcp-lib-into-magictools.md](../reports/0043-REPORT-relocate-the-fleet-module-from-go-mcp-lib-into-magictools.md)'s.
 Nothing here runs until the MADR is `accepted`, ~~rows M6, C7 and P5 are ruled~~ (ruled in record pass 2), and the
@@ -16,7 +16,8 @@ E6; ~~G21 is open, and Phase 1 does not start until the owner rules it and accep
 2026-12-15:* the owner ruled G21 and added C11, E7 and P8 (MADR section 12); no row is open, the whole MADR is
 `accepted`, and this PLAN stays `proposed` until the owner approves it and says `proceed`. *Record pass 6, 2026-12-15:*
 the owner approved this PLAN (status `in-progress`, see Approval), Phase 0 pass 1 stopped at G12, and the owner ruled
-Deviation 1: "Fix at the copy, in 0048 (Recommended)" (MADR section 13, row C12). No row is open.
+Deviation 1: "Fix at the copy, in 0048 (Recommended)" (MADR section 13, row C12). No row is open. *Record pass 7,
+2026-12-15:* the owner ruled Deviation 2: "Amend (a), automate (b)" (MADR section 14, row G22). No row is open.
 
 ## Goal
 
@@ -121,7 +122,8 @@ For every phase:
 | `scripts/fleet_consumer_smoke.py`, `scripts/fleet_consumer_smoke_test.py` | new: cases `consumer-build` (temporary module, `replace` to the checkout) and `consumer-tagged` (`--version`, proxy, no `replace`; record pass 2: maps `fleet/vX.Y.Z` to `vX.Y.Z`, refuses other forms, asserts the exact `go list -m` line; *record pass 5:* `@latest` is read once and, if stale, once more after one injected wait of 300 seconds, and stale twice is `FAIL`) | G7, P2 |
 | `scripts/ci_contract_check.py`, `scripts/ci_contract_check_test.py` | new cases `fleet-gofmt`, `fleet-tidy`, `fleet-vet-test`, `fleet-native`, `fleet-consumer-smoke`, `fleet-boundary-step`, `tags-v-only`; record pass 2: `fleet-vulncheck`, `fleet-gowork-off` | G1 to G3, G6 to G8, G11, G16, G17 |
 | `scripts/go_pin_check.py`, `scripts/go_pin_check_test.py` | `one-go-mod` allows exactly `fleet/go.mod`; `go-line`, `no-toolchain` read both `go.mod` files~~; `stray-version` allows the fixture's exact line~~ (struck, record pass 2). *Record pass 4:* `go-line` and `no-toolchain` read `fleet/go.mod` only when it exists; the test case at `go_pin_check_test.py:254` keeps its expected set; new cases as MADR row G14; ~~`--toolchain` reads `fleet/go.mod` too only if the owner rules G21 (b)~~ *record pass 5:* `--toolchain` stays root-only (G21 ruled (a), not (b)) | M4, G14, G21 |
-| `scripts/plants/0048-fleet-move.json` | new: one `plant.py` case per decided row's plant | all decided rows with a plant |
+| `scripts/plants/0048-fleet-move.json` | new: one `plant.py` case per decided row's plant. *Record pass 7 (G22):* no `by_hand` list; its five plants (C12 (b), C11, P2, G10, G17's `go.work`) are `plant.py` cases | all decided rows with a plant |
+| `scripts/plant.py`, `scripts/plant_test.py` | *record pass 7 (G22), new to the Scope; `plant.py` is shared with 0045:* `plant.py` gains the optional `expect` judge, the no-edit case (`"edits": []` with a `command`), the new-file edit (`"create": true`, `"content"`), `cwd` and `env` (MADR section 14); a case without them is loaded, planted and judged as before. `plant_test.py` (new) tests each over temporary trees, red first against the unextended `plant.py`, and pins the existing command and anchor behaviour; 0045's plant file is not edited | G22 |
 | ~~`internal/testsafety/allowlist.go`~~ | ~~one entry: `fleet/recall/legacy_test.go`, `test-exec-nonliteral`, count 1, with the MADR's reason~~ struck, record pass 2: no entry (C7) | ~~G13~~ |
 | `Makefile` | `:25` gains `--match 'v[0-9]*'`; `test`, `race`, `fmt`, `vet`, `lint` each gain one `fleet/` line, run with `GOWORK=off`. *Record pass 4:* the lines of MADR section 11 "Fleet legs", each after the root recipe line (`:64`, `:67`, `:70`, `:73`, `:81` at `dcf4d44`) | G4, G5, G10, G17, G20 |
 | `.github/workflows/ci.yml` | `go` job: gofmt names `fleet`; fleet tidy, vet, test and consumer-smoke steps; the boundary check step after "Workflow contract". `go-native`: fleet build, vet, test and consumer smoke. Record pass 2: `release` job, a source-mode `govulncheck ./...` step in `fleet/` (G16); every fleet step sets `GOWORK: off` (G17). No new job, no new setup-go step. *Record pass 4:* the steps, names and commands of MADR section 11 "Fleet legs": `go` job Gofmt `:63`, a fleet tidy step after `:70-81`, "Vet (fleet)" and "Test (fleet, cgo-free)" and "Fleet consumer smoke" after `:86-87`, "Fleet boundary check" after `:125-129`; `go-native` build, vet, test and the two consumer-smoke steps after `:251-252`; `release` "Fleet source has no called vulnerable code" after `:350-355` | G1 to G3, G6, G7, G9, G11, G16 to G18, G20 |
@@ -134,7 +136,9 @@ For every phase:
 Out of scope: any root import of a fleet package; `go.mod` and `go.sum` at the root; any production Go logic in
 `fleet/` (*record pass 6:* beyond C12's six behaviour-preserving fixes); HFSC, CSSA, `fleet/internal/*`, `fleet/presentation`; anything in go-mcp-lib or duckduckgo; the 0040 files.
 *Record pass 4:* also `CLAUDE.md` (0045 Phase 14 owns CL1), `scripts/magictools_smoke/`, `scripts/smoke_gate.py` and
-`scripts/plants/0045-smokes.json` (0045's), and any root `v*` tag.
+`scripts/plants/0045-smokes.json` (0045's), and any root `v*` tag. *Record pass 7 (G22):* `scripts/plant.py`, which
+0045's gate runs, is in scope for G22's additive keys only; 0045's plant file and `scripts/smoke_gate.py` stay out of
+scope and unchanged.
 
 ## Row-to-check map (record pass 4)
 
@@ -153,12 +157,12 @@ One line per decided row of the MADR's state table; each check is first seen fai
 | C2 | B1 to B3's checks | B1 to B3's plants | 2 |
 | C3 | `no-old-path` (`FA16 option A`); `gofmt -l fleet` empty | the old comment restored | 2 |
 | C4 | `git diff --no-index --stat` against `git archive <C9> fleet` less C7's files, reviewed line by line; *record pass 5:* the review accepts exactly the 4 moved import lines of C11 beside C1's and C3's changes; *record pass 6:* mechanical, `fleet_copy_diff_check.py` (C12), which also accepts C12's six fixes and nothing else | C12's two diff plants (review otherwise) | 2 |
-| C12 | *record pass 6:* (a) `python3 scripts/fleet_copy_diff_check.py --source <git archive of C9's fleet> --target fleet` prints `ok copy-diff`, exit 0; (b) `make lint` (G4) exit 0 under linux, windows and darwin, status captured; (c) the 35 carried tests pass and C10's comparison prints no difference | (b) one site restored to the source text (`_ = session.Close()` at `recall.go:264`) so that lint FAILs naming it; (a) one unrelated extra edit in a carried file so that `FAIL copy-diff` names it; a site fixed another way (`logger.Debug` for `ignoreErr`) so that (a) FAILs | 1 (scratch, red/green), 2 |
+| C12 | *record pass 6:* (a) `python3 scripts/fleet_copy_diff_check.py --source <git archive of C9's fleet> --target fleet` prints `ok copy-diff`, exit 0; (b) `make lint` (G4) exit 0 under linux, windows and darwin, status captured; (c) the 35 carried tests pass and C10's comparison prints no difference | (b) one site restored to the source text (`_ = session.Close()` at `recall.go:264`) so that lint FAILs naming it (*record pass 7:* a `plant.py` case with `expect`, `cwd` and `env`); (a) one unrelated extra edit in a carried file so that `FAIL copy-diff` names it; a site fixed another way (`logger.Debug` for `ignoreErr`) so that (a) FAILs | 1 (scratch, red/green), 2 |
 | C5 | the 0043 E5a rerun; no go-mcp-lib script copied | an `internal/` import refused by the compiler | 0 |
 | C7 | `git ls-files fleet` names no `legacy_test.go`, no `testdata/legacyrecall` | `legacy_test.go` restored makes C10 FAIL | 2 |
 | C9 | `changelog-source`; CHANGELOG SHA equals the record; `merge-base --is-ancestor` | 7-character SHA; no "at commit "; old path; a SHA not on `origin/main` | 1, 2 |
 | C10 | the Python carried-test comparison | one carried test deleted | 2, 3 |
-| C11 | `gofmt -l fleet` empty (status captured, then read); C4's diff names only the 4 moved import lines (plus C1's rewrite) in those files | an unsorted import block restored in a scratch copy, so that `gofmt -l` lists it | 0, 2 |
+| C11 | `gofmt -l fleet` empty (status captured, then read); C4's diff names only the 4 moved import lines (plus C1's rewrite) in those files | an unsorted import block restored in a scratch copy, so that `gofmt -l` lists it (*record pass 7:* a `plant.py` case with `expect`) | 0, 2 |
 | B1 | `requires-core-tag`, `no-replace` | M3's | 1, 2 |
 | B2 | `no-host-import` | 0043 E5b's `require`, `replace` and import of `internal/redact` | 1, 2 |
 | B3 | `root-not-requiring-fleet` | M5's | 1, 2 |
@@ -173,18 +177,19 @@ One line per decided row of the MADR's state table; each check is first seen fai
 | G7 | `fleet-consumer-smoke`; `consumer-build` | a fleet package dropped from the consumer; a broken `replace` target | 1, 2 |
 | G8 | `tags-v-only`; `publish-tag-only` | `fleet/v*` added to the tags list | 1, 2 |
 | G9 | `ci-go-source` counts 4 | a fifth setup-go step | 2 |
-| G10 | `describe-match`; the scratch-repository experiment | `--match` removed | 1 |
+| G10 | `describe-match`; the scratch-repository experiment (*record pass 7:* the test case `describe-nearer-fleet-tag` of `scripts/fleet_boundary_check_test.py`) | `--match` removed; *record pass 7:* the check's `git describe` command weakened, a `plant.py` case | 1 |
 | G11 | each `fleet-*` case | each case's plant above | 1, 2 |
 | G12 | `golangci-lint` in the scratch move, three GOOS, 0 findings. *Record pass 6:* Phase 0 counted 6 (Deviation 1); 0 is read after C12's fixes, in Phase 1 step 1 (scratch) and Phase 2 (`make lint`) | — (a finding is a deviation); C12's lint plant | 0 (6 found), 1, 2 |
 | G13 | `TestModuleSafety` with `fleet/` present, allowlist unchanged | a scratch fleet test calling `exec.Command(name)` | 0, 2 |
 | G14 | `go_pin_check_test.py` cases (pass 4) | a third `go.mod`; a fleet file naming `go 1.27.4` | 1 |
 | G15 | `TestModuleSafety`; the Prerequisites | — | 2 |
 | G16 | `fleet-vulncheck`; Phase 0 `govulncheck ./...` | the step removed; its `working-directory` dropped | 0, 1, 2 |
-| G17 | `no-go-work`; `makefile-modules`; `fleet-gowork-off` | a scratch `go.work`; `GOWORK=off` dropped from the `race` fleet line; `GOWORK: off` dropped from the fleet test step | 1, 2 |
+| G17 | `no-go-work`; `makefile-modules`; `fleet-gowork-off` | a scratch `go.work` (*record pass 7:* a `plant.py` new-file case); `GOWORK=off` dropped from the `race` fleet line; `GOWORK: off` dropped from the fleet test step | 1, 2 |
 | G18 | every existing contract case unchanged; `ci-go-source` | a `fleet` job in `release.needs` and its `if:` | 1, 2 |
 | G19 | the E2 read of the run for the SHA; no run from the tag push; *record pass 5:* the peeled tag commit equals the run's `headSha` and is an ancestor of `origin/main` | the read against run 49149837542; P8's tag on the parent commit | 0, 3 |
 | G20 | `makefile-modules`; G11's cases; the whole-file read against the table | G1 to G7, G16, G17's plants | 1, 2 |
 | G21 | `fleet-go-line` (record pass 5) in `scripts/fleet_boundary_check.py`, its test in `scripts/fleet_boundary_check_test.py` | fleet at `go 1.27.6` against the root's `go 1.27.5`; a `toolchain go1.27.6` line in `fleet/go.mod`; the root raised to `go 1.27.6` with fleet unchanged | 1 (red on HEAD: no `fleet/go.mod`), 2 |
+| G22 | *record pass 7:* `scripts/plant_test.py`, red first against the unextended `plant.py`; 0045's plant file through the extended `plant.py` against a stub command; `smoke_gate_test.py` | each new mode's check weakened in a scratch copy of `plant.py`; the former `by_hand` plants, now `plant.py` cases, each CAUGHT | 1, 2 |
 | R2 | `make check-records`; the note quotes U10 and names the new path | — | 2 |
 | R3 | `make check-records`; G14's tests | — | 2 |
 | R4 | the amendments' text (already in the tree) | — | 0 (read back) |
@@ -196,7 +201,7 @@ One line per decided row of the MADR's state table; each check is first seen fai
 | E6 | CL1 read back; the three gate result files when started | — (CLAUDE.md's own gate) | 3 |
 | E7 | `git log <Phase 0 head>..origin/main` names only the move's commits; the G19 run's `headSha` equals Phase 2's commit | a scratch clone with another commit between Phase 0's head and the move's | 3 |
 | P1 | the Phase 3 checklist; G19; *record pass 5:* the tag is annotated (`git cat-file -t fleet/v0.2.0` prints `tag`) | — | 3 |
-| P2 | the section 7 commands; `consumer-tagged`; *record pass 5:* (1) is the two-line read, (2)'s `@latest` has one 300-second wait | `--version fleet/v0.9.9`; the smoke's mapping tests; a stub stale once (passes) and stale twice (`FAIL`) | 1, 3 |
+| P2 | the section 7 commands; `consumer-tagged`; *record pass 5:* (1) is the two-line read, (2)'s `@latest` has one 300-second wait | `--version fleet/v0.9.9` (*record pass 7:* a `plant.py` case with no edit); the smoke's mapping tests; a stub stale once (passes) and stale twice (`FAIL`) | 1, 3 |
 | P3 | the zip read | M6's | 3 |
 | P4 | the notice text in the execution record | — | 0, 4 |
 | P5 | `git ls-remote --tags <go-mcp-lib origin> 'refs/tags/fleet/*'` lists only `fleet/v0.1.0` | — | 4 |
@@ -312,7 +317,11 @@ C9 SHA and the Phase 0 head are recorded. No Phase 0 pass 2 is needed unless `ma
    restore `_ = session.Close()` at `recall.go:264` in a throwaway copy and the lint exits 1 naming it (record the text).
 1. Write `scripts/fleet_boundary_check.py` and its test. Run it on HEAD (no `fleet/`): `module-path` FAIL, the others
    FAIL or report the missing file; record the output. *Record pass 5 (G21):* `fleet-go-line` is among them and FAILs
-   on HEAD naming the missing `fleet/go.mod`.
+   on HEAD naming the missing `fleet/go.mod`. *Record pass 7 (Deviation 2 (a), owner ruling "Amend (a), automate
+   (b)"):* "the others FAIL or report the missing file" holds for every case but two: `root-not-requiring-fleet` (B3,
+   M5) and `no-go-work` (G17) print `ok` on HEAD by design, since each asserts an absence that already holds and
+   neither reads `fleet/`. Their failing evidence comes from their plants (M5's `require`; G17's `go.work`), not
+   from HEAD.
 2. Write `scripts/fleet_consumer_smoke.py` and its test (the test runs over a temporary stand-in module, not the tree).
    *Record pass 6 (C12):* write `scripts/fleet_copy_diff_check.py` and its test. The script takes `--source` (a directory
    holding `git archive <C9 SHA> fleet`, less C7's files) and `--target`, compares each file, and holds the allowed
@@ -398,6 +407,13 @@ both of C12's plants.
      `python3 scripts/go_pin_check.py` `ci-go-source` counts 4 (G9, G18); `git diff --exit-code -- CLAUDE.md` exit 0.
 5. Plants: `python3 scripts/plant.py` over `scripts/plants/0048-fleet-move.json` in a scratch clone of the staged
    tree (*record pass 6:* including C12's two: a lint site restored, and an unrelated extra edit); every case CAUGHT, with its failure text in the execution record.
+   *Record pass 7 (G22):* before `plant.py`, the baseline: `python3 scripts/fleet_copy_diff_check.py --source <git archive
+   of the C9 commit's fleet, less C7's files> --target fleet` in that scratch clone prints `ok copy-diff` once, naming
+   the resolved source directory it compared, so that the copy-diff plants are judged against the C9 source and not
+   another. Then `plant.py` runs with `FLEET_COPY_SOURCE` set to that same directory, through
+   `~/.agents/skills/available-dev-hosts/scripts/run-heavy --` (the C12 (b) case runs golangci-lint). There is no
+   `by_hand` list: C12 (b), C11, P2 (which reads the public proxy), G10 and G17's `go.work` are `plant.py` cases, and
+   none is run by hand.
 6. Stage by path: the files of the Scope table, `docs/README.md` hunk-only. The owner commits. Record the C9 SHA in
    this phase's execution entry as well. *Record pass 4:* **no push**; Phase 3 pushes Phase 1's and Phase 2's commits
    together.
@@ -543,6 +559,11 @@ No build pass yet.
   Phase 2 steps 4 and 5, row C12 and annotations on C1, C4 and G12 in the row-to-check map, and Deviation 1's resolution.
   Annotated "byte for byte" claims: MADR section 2, rows C1, C4, G1, G12 and the Neutral consequence. The status stays
   `in-progress`.
+- Record pass 7, 2026-12-15 (records, written with Phase 1 pass 2). The owner ruled Deviation 2: "Amend (a), automate
+  (b)". MADR section 14 and row G22 add `scripts/plant.py`'s five optional keys and remove the `by_hand` list; 0045's
+  row P1d is annotated. This PLAN gains the `plant.py` Scope row and the out-of-scope note, Phase 1 step 1's
+  annotation, Phase 2 step 5's baseline and `run-heavy`, row G22 and five annotations in the row-to-check map, and
+  Deviation 2's resolution. No row is open; the status stays `in-progress`.
 
 ## Execution record
 
@@ -719,3 +740,261 @@ step 0 (new: the scratch lint over the fixed copy, which re-runs Phase 0's step 
 4 and 5, the row-to-check map (C12 new; C1, C4, G12 annotated), the Completion Criteria. Phase 0 is complete apart from the
 G12 count, which Phase 1 step 0 closes. Deviation count for Phase 0: one. No go-mcp-lib change (its `fleet/` is the
 source, read only; the go-mcp-lib 0016 "Moved bytes" row may gain a line citing C12, under that repository's own record).
+
+### Phase 1, pass 1 (2026-12-15): checks written, red on HEAD, plants caught; Deviation 2 open for the owner
+
+Heads: this repository `4a9dcf0` (one `.md`-only commit ahead of `origin/main`, the record pass 6 commit; nothing pushed
+since the Phase 0 head `476af4c`, E7); go-mcp-lib read only at the C9 commit
+`ce43c6728f33e2293aef3927bf221a194060f0b0` with `git archive`. Tools: `go1.27.5`, `golangci-lint` 2.15.0, `actionlint`.
+Scratch: a clone of this repository at HEAD and an extracted archive of the C9 `fleet/`, under the session scratchpad.
+Nothing in the tree was written outside `scripts/` and this entry; no `fleet/` in the tree; no binary of this module ran.
+
+**Step 0 (C12, G12; Phase 0's open exit), in the scratch clone.**
+
+- The move as Phase 0 step 5: archive less C7's files, 17 files, 6 rewrites (`go.mod`, `diagnostics/buffer_test.go`,
+  `diagnostics/tool_test.go`, `orchestrator/orchestrator_test.go`, `recall/recall_test.go`, `stdio/stdio_test.go`),
+  `go.mod`'s blank line, three-line comment and `replace` removed, `doc.go`'s "(0016 FA16 option A)" now "(0048-MADR)".
+  `gofmt -l fleet` before `gofmt -w`: exactly the 4 files of C11; after it, empty.
+- C12's six fixes applied exactly as the MADR's row C12 and section 13 word them (the `Buffer.init` comment extended with
+  the reason; `schemaTypeKey` declared before `RegisterTool`'s comment). `gofmt -l fleet` exit 0, empty: the fixes are
+  gofmt-clean as written.
+- `GOWORK=off`: `go mod tidy` exit 0 (`go.mod` unchanged; `go.sum` gains exactly the two go-mcp-lib `v0.1.0` lines), a
+  second `go mod tidy` changes nothing; `go build ./...` and `go vet ./...` (`GOFLAGS=-mod=readonly`) exit 0; `go mod
+  verify` "all modules verified".
+- `run-heavy -- env GOWORK=off GOFLAGS=-mod=readonly CGO_ENABLED=0 go -C <scratch>/fleet test -count=1 -v ./...`: exit 0,
+  35 `--- PASS`, 0 `--- FAIL`, no `TestMain`; `ok` for `diagnostics`, `orchestrator`, `recall`, `stdio`.
+- `run-heavy -- env GOWORK=off GOOS=<os> CGO_ENABLED=0 golangci-lint run -c ../.golangci.yml ./...` in `fleet/`: linux
+  exit 0 "0 issues.", windows exit 0 "0 issues.", darwin exit 0 "0 issues.". Status captured before any filter. **G12
+  holds: no finding, `ignoreErr`'s empty body and the `panic` included.**
+- C12 lint plant, in a throwaway copy with `_ = session.Close()` restored at `recall.go:264`: exit 1, "fleet/recall/recall.go:264:3:
+  Error return value of `session.Close` is not checked (errcheck)", 1 issue. **CAUGHT.**
+- `python3 scripts/fleet_copy_diff_check.py --source <archive> --target <scratch>/fleet`: `ok copy-diff`, exit 0. On the
+  unsorted, unfixed move it exits 1 naming each of the four import moves and the six sites.
+
+**Checks written and their first failure on HEAD** (red first; the tree as it is, no `fleet/`, no legs):
+
+| Check | Run on HEAD | First failure line |
+| :--- | :--- | :--- |
+| `scripts/fleet_boundary_check.py` (12 cases) | exit 1; 10 FAIL, 2 ok (see Deviation 2 (a)) | `FAIL module-path: fleet/go.mod is absent`; also `FAIL fleet-go-line: fleet/go.mod is absent` (G21) |
+| `scripts/ci_contract_check.py` (9 new cases) | exit 1; the 13 existing cases ok, the 8 `fleet-*` cases FAIL, `tags-v-only` ok | `FAIL fleet-gofmt: the Gofmt step does not run gofmt -l cmd internal fleet` |
+| `scripts/fleet_consumer_smoke.py` | exit 1 | `FAIL consumer-build: the replace target <repo>/fleet holds no go.mod` |
+| `scripts/fleet_copy_diff_check.py --target fleet` | exit 2 | `FAIL target: <repo>/fleet holds no go.mod` |
+| `scripts/go_pin_check.py` default mode, amended | exit 0, every case ok: the same result as Phase 0's baseline | — (G14: `go-line` and `no-toolchain` read `fleet/go.mod` only when it exists) |
+| G14's new test cases against HEAD's unamended `go_pin_check.py` | `fleet-go-mod-ok`, `fleet-go-line-old`, `fleet-toolchain`, `fleet-file-stray-version` FAIL; `one-go-mod-third` and `one-go-mod` ok (both FAIL `one-go-mod` either way) | `FAIL fleet-go-mod-ok: failed ['one-go-mod'], want []` |
+
+Each script's tests pass: `fleet_boundary_check_test.py` 28 ok, `ci_contract_check_test.py` 46 ok,
+`go_pin_check_test.py --real` 35 ok (34 cases and `real-tree`), `fleet_consumer_smoke_test.py` 16 ok,
+`fleet_copy_diff_check_test.py` 21 ok (with `--source`/`--target` on the step 0 move, so `real-move` ran); 0 FAIL in each.
+0042's plants still hold against the amended `go_pin_check.py` (its anchors were kept): `plant.py
+scripts/plants/0042-phase-1.json`, 29/29 caught.
+
+**What the tests do that the PLAN text does not spell out.**
+
+- `ci_contract_check_test.py` tests on a base workflow: the repository's `ci.yml` once it carries every fleet leg (Phase
+  2), and until then a copy with `FLEET_LEGS` inserted, the exact steps of MADR section 11 "Fleet legs". So the test file
+  passes (step 6) while `ci_contract_check.py` stays red on HEAD (steps 3 and 7). A workflow with some legs and not
+  others fails it (seen on a scratch copy with only the gofmt leg: `FAIL fleet-legs: the workflow has some fleet legs
+  and not others`). The inserted legs are Phase 2's template; `actionlint` on the preview `ci.yml` exits 0.
+- The new test and plant files write a Go version other than the pin apart from the word "go" (`NEWER` in the boundary
+  test; a JSON `.` escape in the plants file), so `stray-version`, which reads them and allows them nothing, stays ok
+  without a new allowance (G14: `stray-version` unchanged).
+- `fleet_copy_diff_check.py` takes its source from `FLEET_COPY_SOURCE` when `--source` is absent, so a `plant.py` case
+  can run it; with neither it prints `FAIL source` (never `FAIL copy-diff`) and exits 2 (tested). Its `go.sum` rule is
+  the E2a fact: only go-mcp-lib `v0.1.0`'s two lines may be added and none removed. `doc.go`'s new comment text is fixed
+  by its table: "(0048-MADR)".
+
+**Plants.** A Phase 2 preview in the scratch clone (the move, `fleet/CHANGELOG.md` with the pass 3 and pass 6 wording,
+G20's five `Makefile` lines and `--match`, the `ci.yml` legs, these scripts) first passed every check: boundary 12/12 ok
+(also on a copy without `.git`, as `plant.py` copies it), contract 22/22 ok, `go_pin_check.py` 11/11 ok (also without
+`.git`), `copy-diff` ok, `consumer-build` ok, `make -n test race fmt vet lint` printing each root line and then its fleet
+line. Then `FLEET_COPY_SOURCE=<archive> python3 scripts/plant.py scripts/plants/0048-fleet-move.json --repo <preview>`:
+exit 0, **44/44 caught**. One line each, as printed (abridged):
+
+- M1 `FAIL module-path: fleet/go.mod declares module ['github.com/maccavelli/go-mcp-lib/fleet']`; M3 pseudo-version `FAIL
+  requires-core-tag: … want a released vMAJOR.MINOR.PATCH tag`; M3 `FAIL no-replace: … replace directive`; M5 `FAIL
+  root-not-requiring-fleet: go.mod:5 names the fleet module`; B2 `FAIL no-host-import: go list -deps -test ./... in fleet
+  exited 1` (the require-and-list path is the test's `no-host-import-required`); C1 `FAIL no-old-path:
+  fleet/diagnostics/buffer_test.go:9`; C3 `FAIL no-old-path: fleet/doc.go:2 contains 'FA16 option A'`.
+- G4, G5, G17 (`Makefile`) `FAIL makefile-modules: lint: no fleet line …` / `race: no fleet line …`; G10 `FAIL
+  describe-match`; B5 ×3 `FAIL no-direct-go-sdk: GOOS=linux …/fleet/stdio imports …/go-sdk/jsonrpc (XTestImports)` (plain
+  and under `magictoolstestseam`) and `… names build tag ['somenewtag']`; B5 check weakened (no `-tags`) `FAIL
+  go-sdk-import-tagged`; G17 check weakened `FAIL go-work-present`.
+- C9 ×3 `FAIL changelog-source` (7-character SHA; no "at commit "; old path) and `FAIL no-old-path:
+  fleet/CHANGELOG.md:9`; G21 ×3 `FAIL fleet-go-line: fleet/go.mod says go 1.27.6, go.mod says go 1.27.5` / `has a
+  toolchain line: toolchain go1.27.6` / `says go 1.27.5, go.mod says go 1.27.6`.
+- M4, G14 `FAIL go-line: fleet/go.mod says go 1.27.0`, `FAIL no-toolchain: fleet/go.mod has a toolchain line`, `FAIL
+  stray-version: fleet/doc.go:15 names Go 1.27.4`; G9 `FAIL ci-go-source`; G14 checks weakened ×3 `FAIL one-go-mod-third`,
+  `FAIL fleet-go-line-old`, `FAIL fleet-toolchain`.
+- G1, G2, G3, G6, G7, B1 to B5 step, G8, G16, G17, G18 on `ci.yml`: `FAIL fleet-gofmt`, `FAIL fleet-tidy`, `FAIL
+  fleet-vet-test`, `FAIL fleet-native`, `FAIL fleet-consumer-smoke`, `FAIL fleet-boundary-step`, `FAIL tags-v-only: on.push.tags
+  is ['v*', 'fleet/v*']`, `FAIL fleet-vulncheck`, `FAIL fleet-gowork-off`, `FAIL release-tag-needs-smoke` (the `fleet` job).
+- G7 ×2 `FAIL consumer-build: the consumer's build does not list fleet packages ['stdio']` / `go mod tidy exited 1: …
+  replacement directory … does not exist`; C12 (a) ×2 `FAIL copy-diff: fleet/stdio/stdio.go:1 changed beyond the table`
+  / `fleet/recall/recall.go:284 changed beyond the table: 'if err := session.Close(); err != nil {'`.
+
+By hand (the plants file's `by_hand` list; see Deviation 2 (b)): C12 (b) the lint plant above, **CAUGHT**; C11, one of the
+4 import blocks restored unsorted in a copy of the preview's `fleet/`: `gofmt -l` lists `stdio/stdio_test.go`, the
+unplanted copy lists nothing, **CAUGHT**; P2, `fleet_consumer_smoke.py --version fleet/v0.9.9` against the public proxy:
+exit 1, `FAIL consumer-tagged: go list -m …/fleet@v0.9.9 exited 1: … 404 Not Found | … invalid version: unknown revision
+fleet/v0.9.9`, **CAUGHT** (in resolution, naming `v0.9.9`); G10, a scratch repository with annotated `v1.0.0`, one
+commit, annotated `fleet/v0.2.0`: `git describe --tags --always --dirty` prints `fleet/v0.2.0`, the `--match 'v[0-9]*'`
+form prints `v1.0.0-1-g959d3d2`, as the record says. Total: 44 by `plant.py` and 4 by hand, 48 of 48 caught.
+
+**Red at the Phase 1 commit, as the PLAN says** (Prerequisites, commit and push boundaries): CI's "Workflow contract" step
+(`ci.yml:125-129`) runs `ci_contract_check_test.py` (passes) and then `ci_contract_check.py`, which exits 1 on the 8
+`fleet-*` cases until Phase 2 adds the legs. So Phase 1 is not pushed alone. Nothing else in CI changes: the boundary
+check, the consumer smoke and the copy-diff check are not wired until Phase 2 (the copy-diff check never is), and
+`go_pin_check.py --toolchain` is unchanged.
+
+**Staged** (step 8, by path, `scripts/` only): `scripts/ci_contract_check.py`, `scripts/ci_contract_check_test.py`,
+`scripts/go_pin_check.py`, `scripts/go_pin_check_test.py`, `scripts/fleet_boundary_check.py`,
+`scripts/fleet_boundary_check_test.py`, `scripts/fleet_consumer_smoke.py`, `scripts/fleet_consumer_smoke_test.py`,
+`scripts/fleet_copy_diff_check.py`, `scripts/fleet_copy_diff_check_test.py`, `scripts/plants/0048-fleet-move.json`.
+This entry is left unstaged. Not committed, not pushed.
+
+**Phase 1 exit:** met for every step, with Deviation 2 open for the owner before the commit.
+
+### Deviation 2 (2026-12-15): two Phase 1 expectations the PLAN's text states and the checks cannot meet as written
+
+(a) **Two boundary cases are ok on HEAD.** Step 1 says the boundary check on HEAD prints "`module-path` FAIL, the others
+FAIL or report the missing file". `root-not-requiring-fleet` (B3, M5) and `no-go-work` (G17) print `ok`: each asserts an
+absence (the root names no fleet module and lists no fleet package; no `go.work`) that already holds before the move, and
+neither reads `fleet/`. Their red-first evidence is their plants: `root-not-requiring-fleet` on M5's plant, and `no-go-work`
+through the test case `go-work-present` and the weakened-check plant. Not pre-existing; a wording gap in step 1.
+
+Resolutions: (1) *recommended:* amend step 1 to name these two as green on HEAD by design, red on their plants; cost: one
+record line, no code. (2) Make both cases FAIL when `fleet/go.mod` is absent; cost: a case that reports a file it does not
+check, a workaround. Doing nothing: the record says something the run does not show.
+
+(b) **Plants `plant.py` cannot judge.** `plant.py` counts a plant caught on a `FAIL <case>` line or a `--- FAIL` test line,
+and plants only by replacing text in an existing file. Four planned plants have neither: C12 (b) (golangci-lint prints
+findings, not `FAIL`), C11 (`gofmt -l` prints file names), P2 (`--version fleet/v0.9.9`, no edit) and G10 (a scratch
+repository). They are held in the plants file under `by_hand`, which `plant.py` ignores, with the command and the failure
+text above, and were run by hand here. Phase 2 step 5 says `plant.py` catches "C12's two"; one (the unrelated edit) is a
+`plant.py` case, the lint one is `by_hand`. G17's go.work plant needs a new file, so it runs as a test case and as a
+weakened-check plant.
+
+Resolutions: (1) *recommended:* amend Phase 2 step 5 to run the `by_hand` list by hand beside `plant.py` (the lint one
+is `make lint` with one site restored, in the scratch clone); cost: one record line, four manual runs in Phase 2. (2) Extend
+`plant.py` with an output-match judge and a create-file edit; cost: a change to a shared harness outside this PLAN's
+Scope, needing its own amendment. Doing nothing: Phase 2 step 5's "every case CAUGHT" through `plant.py` would silently
+omit the lint and gofmt plants.
+
+Neither item changes a decision of the MADR or a check's behaviour; both are wording in this PLAN. ~~Waiting for the
+owner's choice before the Phase 1 commit.~~
+
+**Resolution (record pass 7, 2026-12-15).** The owner ruled, verbatim: "Amend (a), automate (b)". So (a) takes
+resolution (1): Phase 1 step 1 is annotated to name `root-not-requiring-fleet` and `no-go-work` as `ok` on HEAD by
+design, with their plants as the red-first evidence. (b) takes resolution (2), not the recommended (1):
+`scripts/plant.py` is extended (MADR section 14, row G22) with an `expect` judge for output with no `FAIL <case>` line,
+a no-edit case, a new-file edit, `cwd` and `env`; each new mode is tested red first in a new `scripts/plant_test.py`,
+and the plants are caught. The `by_hand` list is removed and its five plants are `plant.py` cases. G10's experiment
+becomes a test case of `scripts/fleet_boundary_check_test.py`, planted through the existing command mode. Files added
+to the scope: `scripts/plant.py`, `scripts/plant_test.py` (Scope, record pass 7). Steps changed: Phase 1 step 1
+(annotated), Phase 2 step 5 (the copy-diff baseline, `FLEET_COPY_SOURCE`, `run-heavy`, no hand runs), the row-to-check map
+(G22 new; C11, C12, G10, G17, P2 annotated). The MADR gains section 14, row G22 and a Confirmation line; 0045's row P1d
+gains a dated annotation, since its words "`scripts/plant.py` is unchanged" are true of 0045's change but no longer of
+the file. Deviation count for Phase 1: one.
+
+### Phase 1, pass 2 (2026-12-15): Deviation 2 ruled and automated, the review's blockers and fail-closed findings fixed
+
+Heads: this repository `4a9dcf0`, pass 1's scripts staged; go-mcp-lib read only, through pass 1's extracted archive of
+the C9 commit `ce43c6728f33e2293aef3927bf221a194060f0b0`. Scratch: pass 1's Phase 2 preview copied, with this pass's
+`scripts/` copied over it (`diff -rq` against the tree: no difference), the pre-pass scripts kept as the "old code",
+and red-first trees pairing each new test file with the old script beside it. No `fleet/` in the tree; no binary of this
+module ran (0045's plants ran against a stub command, below). Nothing committed or pushed.
+
+**Ruling.** The owner, 2026-12-15, verbatim: "Amend (a), automate (b)". Recorded as record pass 7: MADR section 14 and
+row G22, a Confirmation line, 0045 row P1d annotated; this PLAN's Scope, Phase 1 step 1, Phase 2 step 5, the
+row-to-check map and Deviation 2's resolution. The brief named "the Scope rows that say `scripts/plant.py` is
+unchanged"; no 0048 row said so. The sentence is 0045's row P1d, so that row carries the annotation, and 0045's PLAN
+execution record (`:1811`, history) is left as written.
+
+**`plant.py`, extended (G22), tests first.** New `scripts/plant_test.py`, 30 cases over temporary trees and a probe
+script (no Go, git or network). Against the unextended `plant.py` (`--plant <old>`): exit 1, the 8 cases pinning the
+existing behaviour `ok` (a command case CAUGHT on `FAIL <test>`, not caught when it passes or prints another case's
+line, a bad anchor fails its case and the run goes on, plants restored between cases, several edits, a missing key),
+and the 22 new-mode cases FAIL, for one `FAIL expect-any-exit-caught: exit 1, want 0; … 'FAIL c1: listing passed with
+the plant in place'`, `FAIL no-edit-caught: exit 2, want 0; … 'FAIL case file: case 1 has no edits'`, `FAIL
+create-caught: … 'case 1 has an edit that lacks anchor, replacement'`. After the change: 30 ok, exit 0. The new keys:
+`expect` (`exit` `nonzero` or `any`, `line` a regular expression), `"edits": []` with a command, a new-file edit
+(`create`, `content`; must not exist; removed after the case), `cwd` (relative, inside the copy) and `env`.
+
+**0045's plants through the extended `plant.py`** (no binary built or run, 0045 I3): `scripts/plants/0045-smokes.json`
+rendered with each `command` replaced by a stub, every edit unchanged, and run with `--repo` on the tree: failing stub,
+exit 0, `9/9 plants caught`, and the output is byte-identical to the unextended `plant.py`'s (`diff` exit 0); passing
+stub, exit 1, `0/9`, each `… passed with the plant in place`. So every 0045 edit still applies and is judged as before.
+`smoke_gate_test.py` (0045's gate over fakes, including `plants-rendered`, `plants-placeholder-missing`,
+`plants-unknown-placeholder`): exit 0, 79 ok, 0 FAIL. 0042's plants: `29/29 plants caught`.
+
+**Fixes, each with its red-first line against the old script and its CAUGHT line through `plant.py`.**
+
+| Fix | Where | Red first (new test, old script) | CAUGHT (check weakened, a `plant.py` case) |
+| :--- | :--- | :--- | :--- |
+| 1 `fleet-gofmt`: `gofmt -l` must name exactly `cmd internal fleet`, `fleet` last and whole | `ci_contract_check.py:400`, `:413` | `FAIL gofmt names a fleet subdirectory: exit 0, no FAIL fleet-gofmt line`; also `… another directory after fleet` | `FAIL gofmt names a fleet subdirectory` (substring match restored) |
+| 2 `fleet-tidy`: the backups, `go mod tidy`, both `diff -q` comparisons and `exit 1`, in order (G20's "same script") | `ci_contract_check.py:404`, `:430` | `FAIL fleet tidy comparison disabled: exit 0, no FAIL fleet-tidy line` (`if false && ! diff -q …`); also `… no longer compares go.sum`, `… reports drift without failing` | `FAIL fleet tidy comparison disabled` (the `if` line dropped from the table) |
+| 3 an indented `toolchain` line | `fleet_boundary_check.py:53`; `go_pin_check.py:172` (fleet half) | `FAIL fleet-go-line-toolchain-indented: exit 0, want 1 … 'ok fleet-go-line'`; `FAIL fleet-toolchain-indented: failed [], want ['no-toolchain']` | `FAIL fleet-go-line-toolchain-indented`; `FAIL fleet-toolchain-indented` |
+| 4 CRLF: lines split on LF only, in carried files and `go.sum` | `fleet_copy_diff_check.py:171` | `FAIL crlf-carried-file: exit 0 … 'ok copy-diff'`; also `crlf-one-line`, `crlf-go-sum` | `FAIL crlf-carried-file` (`splitlines()` restored) |
+| 5 the `ok` line names the resolved source | `fleet_copy_diff_check.py:253` | `FAIL good-move: … 'ok copy-diff'` (and `good-move-fleet-dir`, `source-from-env`) | `FAIL good-move` (bare `ok copy-diff` restored) |
+| 6 `go list -json` output that is not JSON | `fleet_boundary_check.py:321` | `FAIL go-list-not-json: the check ended on JSONDecodeError: Expecting property name enclosed in double quotes: line 2 column 2 (char 21); printed ''` | `FAIL go-list-not-json` (the `except` narrowed to `KeyError`) |
+
+Test cases added beside the fixes that pass on the old script as well, pinning behaviour: a `toolchain` line with a
+trailing comment (FAIL), `go 1.27` against `go 1.27.5` (FAIL naming both), a missing `go` line in either file (FAIL, "has
+0 go lines"), a trailing comment on the `go` line (FAIL, "has 0 go lines": it fails closed, though Go accepts it), and
+equal lines with trailing spaces (`ok`). Fix 1 and 2's checker on the review's scratch workflows: `p48-gofmtsub.yml` exit
+1, `p48-tidynodiff.yml` exit 1, `base48.yml` exit 0; `p48-iffalse.yml` (a step-level `if: false`) exit 0, the first
+follow-up below.
+
+**G10 and the former `by_hand` plants.** G10's experiment is now `describe-nearer-fleet-tag` in
+`fleet_boundary_check_test.py`: a temporary repository built with plumbing only (`commit-tree`, annotated tags, no hook,
+global config off), `v1.0.0`, one commit, a nearer `fleet/v0.2.0`; the check's own `DESCRIBE` prints `v1.0.0-1-g…`, and
+the premise (no `--match`: `fleet/v0.2.0`) is asserted too. The plants file has no `by_hand` list.
+
+**Baseline before the plants (Phase 2 step 5's rule, applied to the preview).** `fleet_copy_diff_check.py --source
+<archive> --target <preview>/fleet`: exit 0, one line, `ok copy-diff: <preview>/fleet against source <archive>/fleet`.
+Also green on the preview: boundary 12/12 ok, contract 22/22 ok, `go_pin_check.py --root <preview>` every case ok,
+`gofmt -l fleet` empty.
+
+**Plants.** `run-heavy -- env FLEET_COPY_SOURCE=<archive> python3 scripts/plant.py scripts/plants/0048-fleet-move.json
+--repo <preview>`: exit 0, **63/63 caught** (25 s). Pass 1's 44, all still caught, plus 19:
+
+- the former `by_hand` five: C12 (b) ``fleet/recall/recall.go:264:3: Error return value of `session.Close` is not
+  checked (errcheck)`` (golangci-lint in `fleet/`, `GOOS=linux`, `expect`); C11 `fleet/stdio/stdio_test.go` (`gofmt -l`, `expect`);
+  P2 `FAIL consumer-tagged: … @v0.9.9 … 404 Not Found | … invalid version: unknown revision fleet/v0.9.9` (no edit); G10
+  `FAIL describe-nearer-fleet-tag: git describe --tags --always --dirty printed 'fleet/v0.2.0'`; G17 `FAIL no-go-work:
+  go.work exists` (new file);
+- the seven weakened checks of the table above, each CAUGHT as listed (fix 3 has two);
+- seven weakened `plant.py` modes (G22), each making its `plant_test.py` case FAIL: `expect` ignoring the exit
+  (`expect-nonzero-but-exit-0`), `expect` taking any line (`expect-no-matching-line`), no-edit refused
+  (`no-edit-caught`), a new file left behind (`create-removed-after`), an existing file overwritten
+  (`create-existing-refused`), `cwd` ignored (`cwd-runs-there`), `env` ignored (`env-passed`).
+
+**Tests, all on the tree's scripts, 0 FAIL each:** `plant_test.py` 30 ok; `fleet_boundary_check_test.py` 37 ok (28 + 9);
+`ci_contract_check_test.py` 51 ok (46 + 5); `go_pin_check_test.py --real` 36 ok (35 + 1); `fleet_consumer_smoke_test.py`
+16 ok; `fleet_copy_diff_check_test.py` 23 ok, and 24 with `--source`/`--target` on the preview move (`real-move`).
+
+**Red on HEAD, re-run** (unchanged from pass 1): `fleet_boundary_check.py` exit 1, 10 cases FAIL, `root-not-requiring-fleet`
+and `no-go-work` `ok` (by design, Phase 1 step 1 as annotated); `ci_contract_check.py` exit 1, the 13 existing cases ok,
+the 8 `fleet-*` FAIL (`FAIL fleet-gofmt: the Gofmt step runs ['gofmt -l cmd internal'], want exactly gofmt -l cmd internal
+fleet`), `tags-v-only` ok; `go_pin_check.py` exit 0; `fleet_consumer_smoke.py` exit 1 (`FAIL consumer-build: the replace
+target <repo>/fleet holds no go.mod`); `fleet_copy_diff_check.py --target fleet` exit 2 (`FAIL target`).
+
+**Staged** (by path): `scripts/` (the five checks and their tests, `plant.py`, the new `plant_test.py`) and
+`scripts/plants/0048-fleet-move.json`. These records (this PLAN, the 0048 MADR, the 0045 MADR's P1d annotation) are left
+unstaged for the coordinator.
+
+**Follow-ups (not changed in this pass).**
+
+- The contract cases read a step's name, `working-directory`, `env` and `run`, and ignore `continue-on-error:`, `if:` and
+  `shell:`, so a fleet step can be disabled by one of them (`p48-iffalse.yml`). Root steps have the same gap: a 0045
+  follow-up.
+- No contract case pins `make race` or the three `GOOS=… make lint` calls in CI (`ci.yml:89-96`, `:217`), for root or
+  fleet; the fleet lines are reached only through the `Makefile` (`makefile-modules`).
+- `fleet_copy_diff_check.py` compares `go.sum` as a set of lines (order and duplicates not read); `go mod tidy` (G2) and
+  `go mod verify` catch what that misses.
+- `go_pin_check.py`'s root `no-toolchain` line (`:167`) still reads `^toolchain\b`, so an indented root `toolchain` line is
+  missed. It is 0042's line and 0042's plant (`scripts/plants/0042-phase-1.json`, "toolchain line check disabled")
+  anchors on its text, so it is left for a 0042 amendment.
+- A trailing comment on a `go` line fails `fleet-go-line` with "has 0 go lines" (fails closed; pinned by a test).
+
+*Delta (2026-12-15, the review's one blocker):* `fleet-tidy` now requires the step's `run: |` body to equal `FLEET_TIDY` exactly (`ci_contract_check.py` `FLEET_TIDY_BODY`, `run_block`; only the block's ten-space indent, trailing whitespace including a CR, and trailing blank lines are normalised), so the review's plants (`exit 0` before the compare, the backups restored before it, `exit 1` moved under `if false`) each FAIL (red first on the in-order check: `FAIL fleet tidy exits 0 before the comparison: exit 0, no FAIL fleet-tidy line`, and the same for the other two); contract test 55 ok, plants 64/64. Kept failing closed, not loosened: a trailing comment such as `exit 1  # drift` in the tidy body, and a quoted `"fleet"` in `$(gofmt -l cmd internal "fleet")`.

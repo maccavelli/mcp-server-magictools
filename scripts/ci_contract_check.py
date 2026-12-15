@@ -19,6 +19,22 @@ checked, and a job block is every line from `  <job>:` under `jobs:` to the next
   rehearsal-version-output  the go job's build step runs on every run and writes version=0.0.0 off a tag (C2)
   build-kind-release        every `make build-all` in that step passes BUILD_KIND=release, on both branches (K1)
 
+The nested fleet module's legs (0048-MADR G1 to G3, G6 to G8, G11, G16, G17, G20; section 11, "Fleet legs"):
+
+  fleet-gofmt               the go job's Gofmt step runs `gofmt -l cmd internal fleet` (G1)
+  fleet-tidy                the go job has "Go mod tidy is clean (fleet)" in fleet/, after the root tidy step (G2)
+  fleet-vet-test            the go job has "Vet (fleet)" and "Test (fleet, cgo-free)" in fleet/, after the root test
+                            step (G3)
+  fleet-native              go-native has "Build (fleet)", "Vet (fleet)" and "Test (fleet)" in fleet/ (G6)
+  fleet-consumer-smoke      the go job runs scripts/fleet_consumer_smoke.py, and go-native runs it on both runner
+                            families with the interpreter name of each (G7)
+  fleet-boundary-step       the go job has "Fleet boundary check" after "Workflow contract", running the boundary
+                            check's tests and then the check (B1 to B5, G21)
+  tags-v-only               on.push.tags is exactly v*, so a fleet/v* tag starts no run (G8)
+  fleet-vulncheck           release has "Fleet source has no called vulnerable code" in fleet/, after the asset scan,
+                            running the installed govulncheck in source mode (G16)
+  fleet-gowork-off          every step with `working-directory: fleet` sets GOWORK off, and there is one (G17)
+
 Each prints `ok <case>` or `FAIL <case>: <why>` and the run goes on; exit 1 on any FAIL, 2 when the file cannot be
 read or holds no jobs.
 
@@ -287,6 +303,287 @@ def check_build_kind_release(all_jobs: dict[str, list[str]]) -> list[str]:
     return problems
 
 
+FLEET_DIR = "fleet"
+GOWORK_OFF = {"off", "\"off\"", "'off'"}
+FLEET_SMOKE = "scripts/fleet_consumer_smoke.py"
+FLEET_VULNCHECK = "\"$(go env GOPATH)/bin/govulncheck\" ./..."
+
+
+def step_name(step: list[str]) -> str | None:
+    first = step[0].strip()
+    return first[len("- name:"):].strip() if first.startswith("- name:") else None
+
+
+def steps_named(block: list[str], name: str) -> list[tuple[int, list[str]]]:
+    """Every step of the block with this exact name, with its position among the block's steps."""
+
+    return [(index, step) for index, step in enumerate(steps(block)) if step_name(step) == name]
+
+
+def step_value(step: list[str], key: str) -> str | None:
+    """A step-level key's inline value (eight spaces in)."""
+
+    prefix = f"        {key}:"
+    for line in step:
+        if line.startswith(prefix):
+            return line[len(prefix):].strip()
+    return None
+
+
+def step_env(step: list[str]) -> dict[str, str]:
+    out: dict[str, str] = {}
+    collecting = False
+    for line in step:
+        if line.startswith("        env:"):
+            collecting = True
+            continue
+        if collecting:
+            if line.startswith("          ") and ":" in line:
+                key, value = line.strip().split(":", 1)
+                out[key.strip()] = value.strip()
+                continue
+            if line.strip():
+                break
+    return out
+
+
+def step_run(step: list[str]) -> list[str]:
+    """The step's run commands: the inline value, or each line of a `run: |` block."""
+
+    for index, line in enumerate(step):
+        if not line.startswith("        run:"):
+            continue
+        rest = line.split(":", 1)[1].strip()
+        if rest not in ("|", "|-", ">", ">-"):
+            return [rest]
+        out = []
+        for follower in step[index + 1:]:
+            if follower.startswith("          "):
+                out.append(follower.strip())
+            elif follower.strip():
+                break
+        return [cmd for cmd in out if cmd]
+    return []
+
+
+def one_step(block: list[str], job: str, name: str, problems: list[str]) -> tuple[int, list[str]] | None:
+    found = steps_named(block, name)
+    if len(found) != 1:
+        problems.append(f"{job} has {len(found)} steps named {name!r}, want one")
+        return None
+    return found[0]
+
+
+def fleet_step(all_jobs: dict[str, list[str]], job: str, name: str, command: str,
+               after: str | None = None) -> list[str]:
+    """The job has exactly one step called name, in fleet/, whose run includes command, after the step `after`."""
+
+    block = all_jobs.get(job)
+    if block is None:
+        return [f"no {job} job"]
+    problems: list[str] = []
+    found = one_step(block, job, name, problems)
+    if found is None:
+        return problems
+    index, step = found
+    if step_value(step, "working-directory") != FLEET_DIR:
+        problems.append(f"{job} step {name!r} does not set working-directory: {FLEET_DIR}")
+    if command not in step_run(step):
+        problems.append(f"{job} step {name!r} does not run {command!r}")
+    if after is not None:
+        anchor = steps_named(block, after)
+        if not anchor or anchor[0][0] >= index:
+            problems.append(f"{job} step {name!r} is not after {after!r}")
+    return problems
+
+
+GOFMT_ARGS = ["cmd", "internal", FLEET_DIR]
+GOFMT_CALL = re.compile(r"\bgofmt\s+-l\b([^)\"';|&\n]*)")
+# G20: the root tidy step's script over fleet/'s go.mod and go.sum, with fleet-named backups: the exact body of the
+# step's `run: |` block (ci_contract_check_test.py's FLEET_TIDY, which Phase 2 writes). Lines between these are not
+# allowed, so nothing can exit, restore the backups or skip the exit before or around the comparison.
+FLEET_TIDY_BODY = [
+    "set -euo pipefail",
+    "cp go.mod /tmp/fleet-go.mod.bak",
+    "cp go.sum /tmp/fleet-go.sum.bak",
+    "go mod tidy",
+    "if ! diff -q go.mod /tmp/fleet-go.mod.bak >/dev/null || ! diff -q go.sum /tmp/fleet-go.sum.bak >/dev/null; then",
+    "  echo \"error: fleet/go.mod/go.sum are not tidy — run 'go mod tidy' in fleet/ and commit\" >&2",
+    "  diff -u /tmp/fleet-go.mod.bak go.mod || true",
+    "  diff -u /tmp/fleet-go.sum.bak go.sum || true",
+    "  exit 1",
+    "fi",
+]
+RUN_BLOCK_INDENT = " " * 10
+
+
+def run_block(step: list[str]) -> list[str] | None:
+    """The step's `run: |` body, line for line. The only normalisation: each line loses the block's own ten-space
+    indentation and its trailing whitespace (str.rstrip, so a CR of a CRLF line end goes too), and blank lines at the
+    end of the block are dropped. Leading indentation beyond the block's, blank lines inside it, and comments are
+    compared as written. None when the step has no literal `run: |` block."""
+
+    for index, line in enumerate(step):
+        if not line.startswith("        run:"):
+            continue
+        if line.split(":", 1)[1].strip() != "|":
+            return None
+        body: list[str] = []
+        for follower in step[index + 1:]:
+            text = follower.rstrip()
+            if not text:
+                body.append("")
+                continue
+            if not text.startswith(RUN_BLOCK_INDENT):
+                break
+            body.append(text[len(RUN_BLOCK_INDENT):])
+        while body and body[-1] == "":
+            body.pop()
+        return body
+    return None
+
+
+def check_fleet_gofmt(all_jobs: dict[str, list[str]]) -> list[str]:
+    """The Gofmt step's gofmt -l names exactly cmd, internal and fleet, fleet last and whole (G1, G20)."""
+
+    block = all_jobs.get("go")
+    if block is None:
+        return ["no go job"]
+    problems: list[str] = []
+    found = one_step(block, "go", "Gofmt", problems)
+    if found is None:
+        return problems
+    calls = [match.group(1).split() for cmd in step_run(found[1]) for match in GOFMT_CALL.finditer(cmd)]
+    if calls != [GOFMT_ARGS]:
+        shown = [" ".join(["gofmt -l", *args]) for args in calls] or "no gofmt -l"
+        problems.append(f"the Gofmt step runs {shown}, want exactly gofmt -l {' '.join(GOFMT_ARGS)}")
+    return problems
+
+
+def check_fleet_tidy(all_jobs: dict[str, list[str]]) -> list[str]:
+    problems = fleet_step(all_jobs, "go", "Go mod tidy is clean (fleet)", "go mod tidy", after="Go mod tidy is clean")
+    block = all_jobs.get("go") or []
+    for _, step in steps_named(block, "Go mod tidy is clean (fleet)"):
+        body = run_block(step)
+        if body is None:
+            problems.append("the fleet tidy step has no literal `run: |` block")
+            continue
+        if body != FLEET_TIDY_BODY:
+            first = next((n for n, (got, want) in enumerate(zip(body, FLEET_TIDY_BODY)) if got != want),
+                         min(len(body), len(FLEET_TIDY_BODY)))
+            got = body[first] if first < len(body) else "<end of block>"
+            want = FLEET_TIDY_BODY[first] if first < len(FLEET_TIDY_BODY) else "<end of block>"
+            problems.append(f"the fleet tidy step's run block differs at its line {first + 1}: {got!r}, want {want!r}")
+    return problems
+
+
+def check_fleet_vet_test(all_jobs: dict[str, list[str]]) -> list[str]:
+    return (fleet_step(all_jobs, "go", "Vet (fleet)", "go vet ./...", after="Test (cgo-free, all packages)")
+            + fleet_step(all_jobs, "go", "Test (fleet, cgo-free)", "CGO_ENABLED=0 go test ./...", after="Vet (fleet)"))
+
+
+def check_fleet_native(all_jobs: dict[str, list[str]]) -> list[str]:
+    return (fleet_step(all_jobs, "go-native", "Build (fleet)", "go build ./...", after="Test")
+            + fleet_step(all_jobs, "go-native", "Vet (fleet)", "go vet ./...", after="Build (fleet)")
+            + fleet_step(all_jobs, "go-native", "Test (fleet)", "go test ./...", after="Vet (fleet)"))
+
+
+def check_fleet_consumer_smoke(all_jobs: dict[str, list[str]]) -> list[str]:
+    problems: list[str] = []
+    go_block = all_jobs.get("go")
+    if go_block is None:
+        problems.append("no go job")
+    else:
+        found = one_step(go_block, "go", "Fleet consumer smoke", problems)
+        if found is not None and step_run(found[1]) != [f"python3 {FLEET_SMOKE}"]:
+            problems.append(f"the go job's consumer smoke runs {step_run(found[1])}, want python3 {FLEET_SMOKE}")
+    native = all_jobs.get("go-native")
+    if native is None:
+        return [*problems, "no go-native job"]
+    wanted = {"runner.os != 'Windows'": f"python3 {FLEET_SMOKE}", "runner.os == 'Windows'": f"python {FLEET_SMOKE}"}
+    got = {step_value(step, "if"): step_run(step) for _, step in steps_named(native, "Fleet consumer smoke")}
+    if len(steps_named(native, "Fleet consumer smoke")) != 2:
+        problems.append(f"go-native has {len(steps_named(native, 'Fleet consumer smoke'))} consumer smoke steps, want 2")
+    for condition, command in wanted.items():
+        if got.get(condition) != [command]:
+            problems.append(f"go-native has no consumer smoke step with if: {condition} running {command}")
+    return problems
+
+
+def check_fleet_boundary_step(all_jobs: dict[str, list[str]]) -> list[str]:
+    block = all_jobs.get("go")
+    if block is None:
+        return ["no go job"]
+    problems: list[str] = []
+    found = one_step(block, "go", "Fleet boundary check", problems)
+    if found is None:
+        return problems
+    index, step = found
+    commands = step_run(step)
+    want = ["python3 scripts/fleet_boundary_check_test.py", "python3 scripts/fleet_boundary_check.py"]
+    if [cmd for cmd in commands if cmd in want] != want:
+        problems.append(f"the boundary step runs {commands}, want the test and then the check")
+    contract = steps_named(block, "Workflow contract")
+    if not contract or contract[0][0] >= index:
+        problems.append("the boundary step is not after Workflow contract")
+    return problems
+
+
+def check_fleet_vulncheck(all_jobs: dict[str, list[str]]) -> list[str]:
+    return fleet_step(all_jobs, "release", "Fleet source has no called vulnerable code", FLEET_VULNCHECK,
+                      after="Release assets carry no linked vulnerable code")
+
+
+def check_fleet_gowork_off(all_jobs: dict[str, list[str]]) -> list[str]:
+    problems: list[str] = []
+    seen = 0
+    for job, block in all_jobs.items():
+        for step in steps(block):
+            if step_value(step, "working-directory") != FLEET_DIR:
+                continue
+            seen += 1
+            if step_env(step).get("GOWORK") not in GOWORK_OFF:
+                problems.append(f"{job} step {step_name(step)!r} runs in fleet/ without GOWORK: off")
+    if not seen:
+        problems.append("no step runs in fleet/")
+    return problems
+
+
+def push_tags(text: str) -> list[str] | None:
+    """on.push.tags as a list of patterns, quotes dropped; None when the workflow has no such list."""
+
+    section = None
+    in_push = False
+    tags: list[str] | None = None
+    for line in text.splitlines():
+        if TOP.match(line):
+            section = line.split(":", 1)[0]
+            continue
+        if section != "on":
+            continue
+        if re.match(r"^  \S", line):
+            in_push = line.strip() == "push:"
+            continue
+        if not in_push:
+            continue
+        if line.startswith("    tags:"):
+            inline = line.split(":", 1)[1].strip()
+            tags = [t.strip().strip("'\"") for t in inline.strip("[]").split(",") if t.strip()] if inline else []
+            continue
+        if tags is not None and re.match(r"^      - ", line):
+            tags.append(line.strip()[2:].strip().strip("'\""))
+        elif tags is not None and re.match(r"^    \S", line):
+            break
+    return tags
+
+
+def check_tags_v_only(text: str) -> list[str]:
+    tags = push_tags(text)
+    if tags is None:
+        return ["on.push has no tags list"]
+    return [] if tags == ["v*"] else [f"on.push.tags is {tags}, want exactly ['v*']"]
+
+
 CASES: dict[str, Check] = {
     "release-read-only": check_release_read_only,
     "smoke-no-secrets": check_smoke_no_secrets,
@@ -301,6 +598,19 @@ CASES: dict[str, Check] = {
     "setup-python-pinned": check_setup_python_pinned,
     "rehearsal-version-output": check_rehearsal_version_output,
     "build-kind-release": check_build_kind_release,
+    "fleet-gofmt": check_fleet_gofmt,
+    "fleet-tidy": check_fleet_tidy,
+    "fleet-vet-test": check_fleet_vet_test,
+    "fleet-native": check_fleet_native,
+    "fleet-consumer-smoke": check_fleet_consumer_smoke,
+    "fleet-boundary-step": check_fleet_boundary_step,
+    "fleet-vulncheck": check_fleet_vulncheck,
+    "fleet-gowork-off": check_fleet_gowork_off,
+}
+
+# Cases that read the workflow's text outside jobs:.
+TEXT_CASES: dict[str, Callable[[str], list[str]]] = {
+    "tags-v-only": check_tags_v_only,
 }
 
 
@@ -318,8 +628,9 @@ def main(argv: list[str]) -> int:
         print(f"FAIL workflow: no jobs in {args.workflow}")
         return 2
     failed = False
-    for name, check in CASES.items():
-        problems = check(all_jobs)
+    results = [(name, check(all_jobs)) for name, check in CASES.items()]
+    results += [(name, check(text)) for name, check in TEXT_CASES.items()]
+    for name, problems in results:
         if problems:
             print(f"FAIL {name}: {'; '.join(problems)}")
             failed = True

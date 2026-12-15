@@ -633,6 +633,35 @@ source) and FR57 (test names) read nothing that C12 changes; C10's 35 test names
 removed or renamed). Exported API: none changes. The module's behaviour: none changes. `fleet/CHANGELOG.md` records the
 six fixes (section 1).
 
+### 14. Record pass 7, 2026-12-15: plants `plant.py` could not judge (Deviation 2)
+
+Phase 1 pass 1 of the PLAN found two gaps between the PLAN's text and what the checks can show (PLAN Deviation 2):
+two boundary cases assert absences that already hold on HEAD, and five plants could not be judged by
+`scripts/plant.py`, which counted a plant caught only on a `FAIL <case>` line or a `--- FAIL` test line and planted only
+by replacing an anchor in an existing file. They were held in the plants file under `by_hand`. The owner ruled,
+2026-12-15: "Amend (a), automate (b)".
+
+* **(a)** The PLAN's Phase 1 step 1 is amended: `root-not-requiring-fleet` and `no-go-work` are `ok` on HEAD by design,
+  and their red-first evidence is their plants. No check changes.
+* **(b)** This widens the record's scope by one shared harness: `scripts/plant.py` (shared with 0045, whose plant file
+  `scripts/plants/0045-smokes.json` must keep working unchanged, 0045 row P1d) gains five additions, each optional and
+  each leaving every existing case's meaning as it was:
+  * an `expect` judge, `{"exit": "nonzero" | "any", "line": "<regular expression>"}`, for a command that prints no
+    `FAIL <case>` line: caught when an output line matches and, unless `exit` is `any`, the command exited non-zero
+    (gofmt's file list, golangci-lint's findings);
+  * `"edits": []` with a `command`: a plant with no edit, where the plant is the command's own arguments (P2's
+    `--version fleet/v0.9.9`);
+  * a new-file edit, `{"file": "<path>", "create": true, "content": "<text>"}`: the file must not exist in the scratch
+    copy, is written for the case and removed after it (G17's `go.work`);
+  * `cwd`, a directory of the scratch copy to run the command in, and `env`, extra environment variables (the fleet
+    lint, which runs in `fleet/` with `GOWORK=off` and a `GOOS`).
+
+  The five `by_hand` plants become `plant.py` cases and `by_hand` is removed: C12 (b) and C11 through `expect`, P2 with no
+  edit, G17's `go.work` as a new file, and G10's nearer-tag experiment as a test case of
+  `scripts/fleet_boundary_check_test.py` (a temporary repository with `v1.0.0`, one commit and a nearer `fleet/v0.2.0`,
+  where the check's own `git describe` command must print `v1.0.0-1-g…`), planted by weakening that command. Row G22
+  decides it.
+
 ### State table
 
 Every decided row names its test or check. The PLAN sees each fail on a planted defect, in a scratch copy, before it
@@ -702,6 +731,7 @@ counts. An open row keeps this record `proposed`.
 | C12 | Six lint findings in the moved code (record pass 6; PLAN Deviation 1) | decided (owner ruling, record pass 6: "Fix at the copy, in 0048 (Recommended)") — the six sites of section 13 are fixed in the copy, behaviour-preserving, after the path rewrite and `gofmt`: (1) `fleet/diagnostics/buffer.go` `Buffer.init`: `options, err := BufferOptions{}.resolved()`, `panic(err)` on a non-nil error, then `b.options = options` (the branch is unreachable: the zero options resolve, section 13), the comment kept and extended with the reason; (2) `fleet/diagnostics/tool.go`: `const schemaTypeKey = "type"`, used at the 3 schema-literal keys (`:97`, `:100`, `:104`); (3), (4) and (5) `fleet/recall/recall.go` `Client.serve` (`:264`, `:273`, `:284`): `ignoreErr(session.Close())`, `ignoreErr(session.Wait(ctx))`, `ignoreErr(session.Close())`, with `func ignoreErr(error) {}` and a comment that these are best-effort cleanup calls on a finished or failed session whose error nobody can act on (`_ =` is itself a finding under `check-blank`); (6) `fleet/recall/recall_test.go` `chainMentions`: the type switch becomes `var multi interface{ Unwrap() []error }` and `if errors.As(err, &multi) { for _, inner := range multi.Unwrap() { if chainMentions(inner, text) { return true } }; return false }`, then `return chainMentions(errors.Unwrap(err), text)`. No other line of any carried file changes beyond C1, C3 and C11. Names `ignoreErr` and `schemaTypeKey` collide with no identifier in `diagnostics` or `recall` at `ce43c67` (read with `git grep`); Phase 1 or 2's compile confirms. `fleet/CHANGELOG.md` names the six fixes (section 1). Site 1 hides no real failure (proved in section 13), so no row is open | (a) the copy's diff against the source: `scripts/fleet_copy_diff_check.py --source <git archive of C9's fleet> --target fleet` prints `ok copy-diff` and exits 0 only when the changed lines are exactly C1's rewrites, C3's comment and `go.mod` edit, C11's four moved import lines, `go.sum`, `CHANGELOG.md`, and C12's six fixes, each as the exact lines above (a table in the script, tested in `scripts/fleet_copy_diff_check_test.py` over temporary trees); (b) `golangci-lint run -c ../.golangci.yml ./...` in `fleet/` (`make lint`, G4) exit 0 under linux, windows and darwin, status captured before any filter; (c) the 35 carried tests pass (`CGO_ENABLED=0 go test -count=1 ./...` in `fleet/`, and C10's comparison). Plants, each in a scratch copy: one site restored to the source text (for example `_ = session.Close()` back at `recall.go:264`) makes (b) FAIL naming that file and line; one unrelated extra edit in a carried file (one comment line changed in the non-test file of `fleet/stdio/`) makes (a) print `FAIL copy-diff` naming the file and line; a site fixed some other way than the table (`logger.Debug` added in place of `ignoreErr`) makes (a) FAIL |
 | P8 | The type of `fleet/v0.2.0` (record pass 5) | decided (owner ruling, record pass 5: "Annotated (Recommended)") — an annotated tag, as the root tags are. Every comparison peels it: `git rev-parse fleet/v0.2.0^{commit}` equals the G19 run's `headSha` and is an ancestor of `origin/main`; Phase 3 records both the tag object's SHA and the commit's SHA | Phase 3: the two-line `ls-remote` read of section 7 (1); `git cat-file -t fleet/v0.2.0` prints `tag`; plant: in a scratch clone, a tag (annotated or lightweight) on the parent commit makes the peeled-SHA comparison print `FAIL`; a lightweight tag makes `git cat-file -t` print `commit` and the two-line read fail |
 | E5 | `main` ahead of or behind `origin/main` at Phase 0 (record pass 4) | decided — Phase 0 stops until `main` is level with `origin/main` after `git fetch origin`; the owner pushes unpushed commits first (a `.md`-only push is exempt from CL1; any other follows E6). At `dcf4d44` it is level | Phase 0 step 1: `git status --short --branch` prints `## main...origin/main` and nothing else |
+| G22 | Plants `scripts/plant.py` cannot judge: no `FAIL <case>` line, no edit, a new file (record pass 7, 2026-12-15; PLAN Deviation 2 (b)) | decided (owner ruling, record pass 7: "Amend (a), automate (b)") — `scripts/plant.py` gains the `expect` judge, the no-edit case, the new-file edit, `cwd` and `env` of section 14; a case without them runs and is judged exactly as before, so 0045's and the older plant files are unchanged; the plants file's `by_hand` list is removed and its five plants are `plant.py` cases | `scripts/plant_test.py` (new) over temporary trees, run against the unextended `plant.py` first: each new judging mode and key FAILs there (red first) and passes on the extended one, and the existing command and anchor behaviour is pinned; 0045's plants: `scripts/plants/0045-smokes.json` loads and every edit applies through the extended `plant.py`, judged against a stub command (no binary of this module runs, 0045 I3), and `smoke_gate_test.py` passes; plants: each new mode's check weakened in a scratch copy of `plant.py` makes its `plant_test.py` case FAIL, and every case of `scripts/plants/0048-fleet-move.json` is CAUGHT |
 | E6 | 0045's smoke-gate push requirement (CL1) starting before or during the move (record pass 4) | decided (`CLAUDE.md` CL1; 0045 L21, L22) — each push follows `CLAUDE.md` as it reads then; Phase 1 and Phase 2 are pushed together at Phase 3; if CL1 names a commit, the three-host `make smoke-gate` passes at the commit being pushed, clean tree, before the push; a failure is a deviation for the owner; exit 3 or `stale-marker` stops all work against the service. No heavy run of this plan shares a host with a running gate | Phase 3 step 0: CL1's sentence read back and quoted in the execution record; if started, the three gate result files (`result-<run id>.json`) named, each exit 0 |
 
 ## Consequences
@@ -726,6 +756,9 @@ counts. An open row keeps this record `proposed`.
 
 ### Confirmation
 
+* *Record pass 7 (G22):* every plant of `scripts/plants/0048-fleet-move.json` is judged by `scripts/plant.py`, none by
+  hand; each new judging mode of `plant.py` is seen failing first against the unextended harness, and 0045's plant file
+  still loads and plants through it.
 * *Record pass 6 (C12):* the copy's diff against the source names only C1's rewrites, C3, C11's moves and C12's six fixes
   (`fleet_copy_diff_check.py`); the root lint config exits 0 on `fleet/` under linux, windows and darwin; the 35 carried tests
   pass; the check is seen to fail on both of C12's plants before it counts.

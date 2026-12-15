@@ -2,7 +2,9 @@
 """Check that every statement of the Go version agrees with go.mod, and what Go built an asset.
 
 docs/decisions/0042-MADR-move-the-go-pin-to-1-27-5-and-check-the-go-version-of-release-assets.md
-(S1 to S3, S11, S16 to S19, S24, S35) and its PLAN. Three modes:
+(S1 to S3, S11, S16 to S19, S24, S35) and its PLAN; one-go-mod, go-line and no-toolchain as amended by
+docs/decisions/0048-MADR-relocate-the-fleet-module-from-go-mcp-lib-into-magictools.md (G14): fleet/go.mod is
+allowed, and its go line and toolchain line are checked when it exists. --toolchain stays root-only (G21). Three modes:
 
   (default)         tree agreement. Reads prose (README, the install guide, comments), so it
                     is run by path in a pin record's PLAN and is never wired into CI, a make
@@ -34,6 +36,9 @@ EXPECTED_PIN = "1.27.5"
 PRODUCT = "mcp-server-magictools"
 ASSETS = (f"{PRODUCT}-linux-amd64", f"{PRODUCT}-darwin-arm64", f"{PRODUCT}-windows-amd64.exe")
 EXPECTED_SETUP_GO_STEPS = 4
+# The nested fleet module's go.mod, the one go.mod allowed besides the root's (0048-MADR G14; 0042 S5, S29, S35 as
+# amended by 0048 R3). go-line and no-toolchain read it too, when it exists.
+FLEET_GO_MOD = "fleet/go.mod"
 
 # A Go version, as `go1.X.Y`, `go 1.X.Y` or `Go 1.X.Y`, even before a period (`go1.27.4.` or
 # `go1.27.4.linux-amd64`). A letter or digit before the `go` rules out words that end in it. A
@@ -134,23 +139,43 @@ def go_line_of(tree: Tree) -> list[str]:
     return [m.group(1) for line in tree.lines("go.mod") if (m := GO_LINE.match(line))]
 
 
+def fleet_go_line_problems(tree: Tree, pin: str) -> list[str]:
+    """0048-MADR G14: fleet/go.mod's go line, read only when the file exists (its absence is the fleet boundary
+    check's module-path FAIL, not this script's)."""
+    if tree.text(FLEET_GO_MOD) is None:
+        return []
+    found = [m.group(1) for line in tree.lines(FLEET_GO_MOD) if (m := GO_LINE.match(line))]
+    if len(found) != 1:
+        return [f"{FLEET_GO_MOD} has {len(found)} go lines, want exactly one"]
+    return [] if found == [pin] else [f"{FLEET_GO_MOD} says go {found[0]}, want go {pin}"]
+
+
 def check_go_line(tree: Tree, pin: str, report: Report) -> None:
+    fleet = fleet_go_line_problems(tree, pin)
     found = go_line_of(tree)
     if len(found) != 1:
         report.fail("go-line", f"go.mod has {len(found)} go lines, want exactly one")
     elif found[0] != pin:
         report.fail("go-line", f"go.mod says go {found[0]}, want go {pin}")
-    else:
+    elif not fleet:
         report.ok("go-line")
+    for why in fleet:
+        report.fail("go-line", why)
 
 
 def check_no_toolchain(tree: Tree, pin: str, report: Report) -> None:
     bad = [line for line in tree.lines("go.mod") if re.match(r"^toolchain\b", line)]
-    report.result("no-toolchain", [f"go.mod has a toolchain line: {line}" for line in bad])
+    problems = [f"go.mod has a toolchain line: {line}" for line in bad]
+    # Go reads go.mod by tokens, so an indented toolchain line counts (0048 pass 2 review). The root line above is
+    # 0042's, its plant anchored on its text; its indented form is a 0048 PLAN follow-up.
+    problems += [f"{FLEET_GO_MOD} has a toolchain line: {line.strip()}"
+                 for line in tree.lines(FLEET_GO_MOD) if re.match(r"^\s*toolchain\b", line)]
+    report.result("no-toolchain", problems)
 
 
 def check_one_go_mod(tree: Tree, pin: str, report: Report) -> None:
     extra = [f for f in tree.files if Path(f).name == "go.mod" and f != "go.mod"]
+    extra = [f for f in extra if f != FLEET_GO_MOD]
     report.result("one-go-mod", [f"{f} is a second go.mod" for f in extra])
 
 
