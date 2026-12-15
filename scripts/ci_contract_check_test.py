@@ -306,6 +306,19 @@ PLANTS += [
     ("CC9 layout: a tagged anchor on Vet", "layout", ROOT_VET, ROOT_VET.replace("run: go vet", "run: !!str &v go vet")),
 ]
 
+# Phase 15 pass 3 (the PLAN's D14; MADR CC9, record pass 7): a new job's steps written as a flow sequence, which
+# steps() and the item reads never see (CC1, CC9). On the steps: line, or on the next line six spaces in.
+RACE_COMMENT = "  # The race detector needs cgo."
+FLOW_STEPS = "[{name: Extra, run: make race, continue-on-error: true}]"
+
+PLANTS += [
+    ("CC9 layout: a new job's steps as an inline flow sequence", "layout", RACE_COMMENT,
+     "  extra:\n    runs-on: ubuntu-24.04\n    steps: " + FLOW_STEPS + "\n\n" + RACE_COMMENT),
+    ("CC9 layout: a new job's steps as a flow sequence on the next line", "layout", RACE_COMMENT,
+     "  extra:\n    runs-on: ubuntu-24.04\n    steps:\n      " + FLOW_STEPS.replace("}]", ", shell: sh}]") + "\n\n"
+     + RACE_COMMENT),
+]
+
 # 0048-MADR section 11, "Fleet legs" (G20): (anchor in the workflow before the move, replacement). Phase 2 writes these.
 FLEET_ENV = "        working-directory: fleet\n        env:\n          GOWORK: off\n"
 FLEET_TIDY = (

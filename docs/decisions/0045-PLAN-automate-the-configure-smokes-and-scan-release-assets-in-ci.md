@@ -742,7 +742,7 @@ only the gate's marker, locks, logs and result files, which the owner may delete
 | pass 5, record pass 3: the restorer, the restore lock, the stale-marker refusal, the baseline and rendered plants, L9a, L13a, L3a, L24, L15a, L2a, L20m and L20n built tests first over fakes, each plant caught; CL1 as amended by CL2 (L25, L11a, L10a, L12a, L10b, P1c, P1d, CL2, RT1) | Phase 11 | proposed |
 | pass 5, record pass 3: the pipe-name record built; W2 tests first, plants caught; the Windows-only cases green on the laptop with `break-then-taskkill` seen failing there; then the Windows gate run (O4, W2, L11a) | Phase 12 step 3a | waits for the pipe-name record |
 | pass 5, record pass 3: no plant left `not-judged` (P1c) | Phase 14 step 2 | proposed |
-| pass 6: the contract reads `continue-on-error:`, `if:`, `shell:`, `defaults:` and its layout on every step and job, and pins `make race` and the three-GOOS Lint body; every workflow plant FAILs, every checker plant CAUGHT, 0048's plant file still CAUGHT; `ci.yml` unchanged; the four layout bypasses of the review (M1 to M4) FAIL `layout` (CC1 to CC20) | Phase 15 | built (Phase 15, pass 2, 2026-12-15, after the review of pass 1); awaiting review and the owner's commit |
+| pass 6: the contract reads `continue-on-error:`, `if:`, `shell:`, `defaults:` and its layout on every step and job, and pins `make race` and the three-GOOS Lint body; every workflow plant FAILs, every checker plant CAUGHT, 0048's plant file still CAUGHT; `ci.yml` unchanged; the four layout bypasses of the review (M1 to M4) FAIL `layout` (CC1 to CC20) | Phase 15 | built (Phase 15, pass 3, 2026-12-15, after the delta review of pass 2; deviation D14); awaiting the delta check and the owner's commit |
 
 ## Pass history
 
@@ -1167,6 +1167,20 @@ Exit: no blocker; every C8 case seen failing on its plant; the contract check, `
   run (Recommended)"). Recorded: the MADR's pass-5 amendment and state table, `proposed` with L20 to L23 open; here,
   Phases 9 to 13 and the Scope table's pass-5 rows. The six are not diagnosed in this pass; the MADR states candidate
   causes as inferred, and Phase 12 classes them.
+- **D14 (2026-12-15, Phase 15, after pass 2): steps written as a flow sequence on a new job; a third build pass.**
+  Found by the delta review of pass 2, under decided rows CC9 (the layout the line reader cannot see) and CC1 (every
+  step). A new job `extra` (`runs-on: ubuntu-24.04`) with `steps: [{name: Extra, run: make race, continue-on-error:
+  true}]` on the `steps:` line, or the same list on the line after `steps:` (four spaces in), six spaces in, with
+  `shell: sh` added, gives checker exit 0 and `actionlint` exit 0. Cause: `steps()` and `layout` read only list items
+  six spaces in (six spaces, a dash and a space); `KEY_LINE`
+  accepts `steps: [...]`, and a non-item line six spaces in is never checked. Pre-existing in pass 1 and pass 2. This
+  is the third build pass of Phase 15, a deviation under `CLAUDE.md`. The owner ruled, 2026-12-15: "Fix pass 3,
+  recorded (Recommended)", the option put as: "Record a dated deviation, then a small pass 3: `layout` FAILs a `steps:`
+  key with an inline value and any non-item line in the steps region, with plants for both inputs; then a delta check
+  and your commit. Closes this hole cheaply; the line-reader class may still yield more later." The risk the owner
+  accepted: a line reader, not a YAML parser, may still miss further layouts later. Pass 3 is the last pass; if it
+  cannot close the bypass it stops and is recorded. The MADR's CC9 carries the annotation (record pass 7). No file is
+  added to the phase's scope.
 
 ### 2026-12-13 — Record pass 4 and acceptance
 
@@ -2121,7 +2135,9 @@ the `if` call's comparison. The CC3 fold plant now reads the `if` values inline 
 before it wrote the file). 0048's three contract anchors (CC11) were not edited.
 
 **Step 2, red first.** `ci_contract_check_test.py` gained 23 `PLANTS` entries. Against the pass-1 checker (the staged
-copy) the test exited 1 with 23 `FAIL` lines, all of them new plants and nothing else (565 `ok`). Each read
+copy) the test exited 1 with 23 `FAIL` lines, all of them new plants and nothing else, and 105 test-case `ok`
+lines. (Corrected 2026-12-15, pass 3: this said "565 `ok`", which counted the 460 checker `ok` lines quoted inside the
+23 `FAIL` lines as well.) Each read
 `FAIL <plant>: exit 0, no FAIL <case> line`:
 
 | Workflow plant (red on pass 1, `exit 0`) | Case |
@@ -2240,3 +2256,92 @@ Three more were found here:
   the same as `GOWORK: off`.
 
 **Status.** Built; awaiting review and the owner's commit. The staged set is the three script files and this PLAN.
+
+### Phase 15, pass 3 (2026-12-15)
+
+The third build pass of Phase 15, a deviation: D14 above records the finding, the owner's ruling "Fix pass 3, recorded
+(Recommended)" and the risk the owner accepted. The MADR's CC9 carries the annotation (record pass 7). This is the last
+pass. A delegated agent built it on this macOS machine at HEAD `f7aa23c`, over the staged pass-2 files; during the pass
+the owner committed pass 2 as `69f0985` (the staged set only), so pass 3 is the working-tree delta on it. No built binary
+of this module ran, and no service was touched. Logs are in the session's scratch space under the `mt0045-p15c` prefix
+(not committed). `ci.yml` is unchanged (CC13). The files are the same four, plus the MADR for the CC9 annotation.
+
+**Step 1, recorded first.** D14 and the CC9 annotation were written before any test or checker change.
+
+**Step 2, red first.** `ci_contract_check_test.py` gained two `PLANTS` entries, both on the anchor `RACE_COMMENT` (the
+comment line `# The race detector needs cgo.`, two spaces in), which occurs once in `ci.yml`. Applied to `ci.yml`, each gives a file byte-identical to the delta
+review's planted input (`e5-flowseq-steps.yml`, `e5b-flowseq-nextline.yml`; compared by a scratch script). Against the
+pass-2 checker (the staged copy) the test exited 1 with 2 `FAIL` lines, both new plants and nothing else, and 128
+test-case `ok` lines:
+
+* `FAIL CC9 layout: a new job's steps as an inline flow sequence: exit 0, no FAIL layout line: …`
+* `FAIL CC9 layout: a new job's steps as a flow sequence on the next line: exit 0, no FAIL layout line: …`
+
+**Step 3, the checker.** `layout_problems()` now FAILs, outside block-scalar bodies (which `structural()` still drops):
+
+* a `steps:` key four spaces in with anything after its colon (`a steps: key with an inline value`);
+* any non-item structural line in a job's steps region that does not belong to a step: one before the region's first
+  step, or one fewer than two spaces past the step's dash (`a line in the steps region that is not a step or a line of
+  one`). For a step six spaces in that is eight or more spaces, which every key line of a step in `ci.yml` is.
+
+"Belongs to a step" is measured from the step's own indent, not fixed at eight, so that the pass-1 plant `CC9 race steps
+re-indented to four spaces` stays caught by the list-item test alone. A first build that fixed it at eight also FAILed
+that plant, and the plant run then printed `FAIL CC9 check weakened: the list-item indent test skipped: CC9 race steps
+re-indented to four spaces passed with the plant in place` (24/25 caught). A step at any indent other than six already
+FAILs `layout` by the list-item test, so the relative measure FAILs no fewer workflows. The docstring's `layout` entry
+names both refusals. `ci_contract_check.py` on the tree: exit 0, 30 cases `ok`, under `python3` 3.14.10 and under
+`/usr/bin/python3` 3.9.6. `ci_contract_check_test.py`: exit 0, 130 test-case `ok`, no line starting `FAIL`. That is 128
+from pass 2 plus the 2 new plants, which print:
+
+* `ok CC9 layout: a new job's steps as an inline flow sequence: FAIL layout: extra: a steps: key with an inline value: …`
+* `ok CC9 layout: a new job's steps as a flow sequence on the next line: FAIL layout: extra: a line in the steps region
+  that is not a step or a line of one: …`
+
+Each input trips only its own refusal, so each checker plant below weakens one check.
+
+**Step 4, checker plants (CC12).** Two cases were added to `0045-ci-contract.json`, each `if False:` over its own
+check's `if` line, which no other case runs: `CC9 check weakened (pass 3): a steps: key's inline value not read` (test:
+the inline plant) and `CC9 check weakened (pass 3): non-item lines of the steps region not read` (test: the next-line
+plant). All 25 anchors occur once in the checker, and no two cases share one. 0048's three CC11 anchors (`if calls !=
+[GOFMT_ARGS]:`, `if body != FLEET_TIDY_BODY:`, `text = follower.rstrip()`) were not edited and each occurs once.
+`run-heavy -- python3 scripts/plant.py scripts/plants/0045-ci-contract.json` exited 0 with `25/25 plants caught` (298
+s). The two new lines:
+
+* `CAUGHT CC9 check weakened (pass 3): a steps: key's inline value not read: FAIL CC9 layout: a new job's steps as an
+  inline flow sequence: exit 0, no FAIL layout line`
+* `CAUGHT CC9 check weakened (pass 3): non-item lines of the steps region not read: FAIL CC9 layout: a new job's steps
+  as a flow sequence on the next line: exit 0, no FAIL layout line`
+
+**Step 5, 0048's plants (CC11).** A fresh scratch clone of HEAD had the three script files overlaid, with `fleet/`
+replaced by `git archive fleet/v0.2.0 fleet` (18 files), and `FLEET_COPY_SOURCE` set to the `fleet/` of go-mcp-lib's
+`git archive ce43c6728f33e2293aef3927bf221a194060f0b0 fleet` (22 files; `fleet_copy_diff_check.py --target fleet`
+printed `ok copy-diff` on the unplanted clone). `run-heavy -- env FLEET_COPY_SOURCE=… python3 scripts/plant.py
+scripts/plants/0048-fleet-move.json --repo <clone>` exited 0 with `64/64 plants caught` (51 s), the three contract
+plants (G1 substring, G2 subset, G2 trailing whitespace) among them.
+
+**Step 6, hosts.** `ci_contract_check_test.py` exit 0, 130 test-case `ok`, no line starting `FAIL`, on each of:
+
+* this macOS machine, under Homebrew's `python3` 3.14.10 and under `/usr/bin/python3` 3.9.6 (Xcode's), each log
+  opening with the interpreter's path and version;
+* the Linux machine, through `run-on-host --need linux --no-wsl` (15 s);
+* the Windows laptop, natively, through `run-on-host --need windows` with `python` (28 s).
+
+**Step 7, the planted inputs.** The delta review's 13 inputs: 10 now exit 1, against 7 on the pass-2 checker. The two
+flow-sequence inputs (`e5`, `e5b`) now FAIL `layout`, and so does `e1b-key6` (a key six spaces in under `steps:`), which
+`actionlint` also rejects as YAML. Three exit 0: `ctl-base` and `ok-newstep`, the valid controls, and `e1-key10`, which
+`actionlint` rejects as YAML (`mapping values are not allowed in this context`). `ok-newstep-inline` FAILs
+`fleet-gowork-off` on both checkers: `step_env()` does not read a flow mapping `env: { GOWORK: off }`, a false positive
+the pass-2 checker already had (follow-up below). The review's 35 inputs of pass 1: 30 exit 1 and 5 exit 0, the same
+files as in pass 2 (`crlf-base`, `comment-name-run`, `coe-in-run-body`, `race-makeflags`, `upper-key`).
+
+**Step 8, checks.** From the repository root: `python3 scripts/ci_contract_check.py` exit 0 (30 `ok`); `actionlint
+.github/workflows/ci.yml` exit 0; `python3 scripts/check_records.py --check-all` exit 0; markdownlint over this PLAN and
+the MADR exit 0. No Go file changed, so no `go test`, `make race` or fuzz ran.
+
+**Step 9.** The pass-2 entry's red-run count is corrected in place (105 test-case `ok` lines).
+
+**Follow-up.** One more, found here: a step whose `env:` is a flow mapping (`env: { GOWORK: off }`) FAILs
+`fleet-gowork-off` though it sets `GOWORK` off. Today's `ci.yml` writes every `env:` in block form.
+
+**Status.** Built; awaiting the delta check and the owner's commit. The staged set is the three script files, this PLAN
+and the MADR.

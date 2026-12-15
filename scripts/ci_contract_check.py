@@ -55,9 +55,11 @@ CC1 to CC20):
                             block-scalar bodies: no line is under four spaces in but a bare job key, every key line
                             four or eight spaces in is a key and a colon (so `key :`, `key<TAB>:`, `? key` and
                             `!!str key:` FAIL), a list item is six spaces in (a step) or ten under include: (a matrix
-                            row), no step is a flow mapping, and no line holds an anchor or alias, tagged or not,
-                            whatever its name (CC9); each job's first line, and its steps:, if:, continue-on-error:,
-                            defaults: and needs:, are four spaces in (CC17); each step line is six spaces, a dash, one
+                            row), no step is a flow mapping, no line holds an anchor or alias, tagged or not,
+                            whatever its name, a steps: key holds no inline value, and every other line of a steps
+                            region is a step's, after its first line and eight or more spaces in (CC9); each
+                            job's first line, and its steps:, if:, continue-on-error:, defaults: and needs:, are four
+                            spaces in (CC17); each step line is six spaces, a dash, one
                             space and a key, and no step opens with a lone dash (CC18); no key at job or step level is
                             quoted (CC19); each matrix row is a one-line { ... } (CC20)
 
@@ -977,6 +979,7 @@ def layout_problems(job: str, block: list[str]) -> list[str]:
     if off_indent:
         problems.append(f"{job}: job keys not four spaces in: {off_indent}")
     region = sub = None
+    step_indent: int | None = None
     for line in lines:
         indent = indent_of(line)
         text = line.strip()
@@ -988,9 +991,18 @@ def layout_problems(job: str, block: list[str]) -> list[str]:
         elif indent in KEY_INDENTS and not item and not KEY_LINE.match(text):
             problems.append(f"{job}: a key line {indent} spaces in that is not a key and a colon: {text!r}")
         if indent == 4 and not item and key:
-            region, sub = key.group(2), None
+            region, sub, step_indent = key.group(2), None, None
         elif indent == 8 and not item and key and region == "strategy":
             sub = key.group(2)
+        if item and region == "steps":
+            step_indent = indent
+        # Pass 3 (the PLAN's D14): steps() reads only six-space items, so the steps: key holds nothing on its own line,
+        # and every other line of the steps region belongs to a step: after a step's first line and two or more spaces
+        # past its dash, eight or more for a step six spaces in. A step at any other indent FAILs the item test.
+        if indent == 4 and not item and key and region == "steps" and head[key.end():].strip():
+            problems.append(f"{job}: a steps: key with an inline value: {text!r}")
+        if region == "steps" and indent > 4 and not item and (step_indent is None or indent < step_indent + 2):
+            problems.append(f"{job}: a line in the steps region that is not a step or a line of one: {text!r}")
         if item and indent != 6 and not (indent == 10 and region == "strategy" and sub == "include"):
             problems.append(f"{job}: a list item {indent} spaces in: {text!r}")
         if item and indent == 6 and head.startswith("{"):
