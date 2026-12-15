@@ -22,7 +22,7 @@ markdownlint:
 MOD_VERSION := 1.27.5
 BINARY_NAME=mcp-server-magictools
 DIST_DIR=dist
-GIT_VERSION=$(shell git describe --tags --always --dirty 2>/dev/null)
+GIT_VERSION=$(shell git describe --tags --match 'v[0-9]*' --always --dirty 2>/dev/null)
 VERSION?=$(GIT_VERSION)
 # BUILD_KIND is "release" only when a build passes it: CI's tag build and its per-push release rehearsal do (MADR
 # 0005; 0045 K1). The assets keep their symbol table (no -s) so govulncheck reads them at symbol precision (0045 V6).
@@ -62,15 +62,19 @@ clean: ## Removes all build artifacts
 
 test: ## Runs all tests with verbose output (magictoolstestseam enables the pipeline test seams)
 	go test -v -tags magictoolstestseam ./...
+	cd fleet && GOWORK=off go test -v -tags magictoolstestseam ./...
 
 race: ## Runs every test under the race detector (needs cgo and a C compiler; heavy: run through run-on-host or run-heavy)
 	CGO_ENABLED=1 go test -race -count=1 -tags magictoolstestseam ./...
+	cd fleet && CGO_ENABLED=1 GOWORK=off go test -race -count=1 -tags magictoolstestseam ./...
 
 fmt: ## Formats all Go source files
 	go fmt ./...
+	cd fleet && GOWORK=off go fmt ./...
 
 vet: ## Runs go vet on the project
 	go vet ./...
+	cd fleet && GOWORK=off go vet ./...
 
 lint: ## Runs golangci-lint from $(go env GOPATH)/bin (override with GOLANGCI_LINT=)
 	@if [ ! -x "$(GOLANGCI_LINT)" ]; then \
@@ -79,6 +83,7 @@ lint: ## Runs golangci-lint from $(go env GOPATH)/bin (override with GOLANGCI_LI
 		exit 1; \
 	fi
 	$(GOLANGCI_LINT) run -c $(FLEET_LINT_CFG) ./...
+	cd fleet && GOWORK=off $(GOLANGCI_LINT) run -c ../$(FLEET_LINT_CFG) ./...
 
 smoke-gate: ## Runs the local smoke gate: stops the live service, runs the smokes, restores it (0045 G1; heavy: run-heavy or run-on-host)
 	python3 scripts/smoke_gate.py $(GATE_ARGS)

@@ -32,6 +32,7 @@ opencode.json                                    tells OpenCode to read .opencod
 .gitignore                                       Python caches and scratch output, merged with this repository's own entries
 scripts/check_records.py                         record and documentation checks; see Gates
 scripts/magictools_smoke/                        configuration smokes CI runs against each release asset (0045)
+fleet/                                           the nested fleet helper module; see The fleet module
 docs/
   README.md                                      ToC and the "I want to…" matrix
   architecture.md                                this file
@@ -58,6 +59,41 @@ Run before every commit. A file that fails is not committed.
 Git-ignored paths, and any directory whose name starts with `_` (a tree kept as a fallback after it was deprecated or moved), are outside every gate, including `--next`.
 
 No gate checks links in `CLAUDE.md`, or in any `README.md` or `architecture.md` below the root tree.
+
+## The fleet module
+
+`fleet/` holds a second Go module, `github.com/maccavelli/mcp-server-magictools/fleet`, with its own `go.mod` and
+`go.sum`. It is a library for the fleet's MCP servers, not part of the MagicTools binary: the root module does not
+require it and imports none of its packages.
+
+| Package | Holds |
+| :--- | :--- |
+| `fleet` | the module's package comment only |
+| `fleet/diagnostics` | a bounded, redacted copy of a server's own logs, served through the `get_internal_logs` tool |
+| `fleet/orchestrator` | detection of orchestrator-owned processes, and the orchestrator signal on tool results |
+| `fleet/recall` | the client for mcp-server-recall |
+| `fleet/stdio` | the classification of how a stdio MCP server's run ended |
+
+Versioning. The module is tagged on its own, as `fleet/vX.Y.Z`, starting at `fleet/v0.2.0`; it is pre-1.0, so a minor
+version may break its API. [fleet/CHANGELOG.md](../fleet/CHANGELOG.md) has an entry per tag. A `fleet/v*` tag starts
+no CI run and publishes nothing; only root `v*` tags do, and the `Makefile`'s version string reads root tags only
+(`git describe --match 'v[0-9]*'`).
+
+Dependencies. `fleet/go.mod` requires `github.com/maccavelli/go-mcp-lib` at a released tag with no `replace`, and has
+the same `go` line as the root `go.mod` and no `toolchain` line. go-sdk reaches it only through go-mcp-lib.
+
+Boundary. `scripts/fleet_boundary_check.py` holds the rules the compiler does not: the module path, the tagged core
+requirement, no `replace`, no import of a MagicTools package outside `fleet/`, the root not requiring the module, no
+direct go-sdk import under any build tag or GOOS, no `go.work`, the `go` line equal to the root's, and the `Makefile`
+fleet lines. An import of a go-mcp-lib `internal/` package is refused by the compiler.
+
+Gates. `./...` at the root does not descend into `fleet/`, so every root gate has a fleet line beside it: the
+`Makefile` `test`, `race`, `fmt`, `vet` and `lint` targets each run their command a second time in `fleet/` with
+`GOWORK=off`; CI's `go` job runs gofmt over `fleet`, a fleet tidy check, fleet vet and cgo-free tests, the consumer
+smoke (`scripts/fleet_consumer_smoke.py`, a temporary module outside the tree that builds all four packages) and the
+boundary check; the `go-native` job builds, vets and tests `fleet/` on macOS and Windows and runs the consumer smoke;
+the `release` job runs `govulncheck ./...` over the fleet source. `scripts/ci_contract_check.py` fails if a later
+edit drops one of these steps.
 
 ## Proxy response path
 

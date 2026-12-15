@@ -60,7 +60,7 @@ jobs:
       - name: Gofmt
         run: |
           set -euo pipefail
-          unformatted="$(gofmt -l cmd internal)"
+          unformatted="$(gofmt -l cmd internal fleet)"
           if [ -n "$unformatted" ]; then
             echo "error: gofmt drift — run 'make fmt':" >&2
             echo "$unformatted" >&2
@@ -80,11 +80,42 @@ jobs:
             exit 1
           fi
 
+      - name: Go mod tidy is clean (fleet)
+        working-directory: fleet
+        env:
+          GOWORK: off
+        run: |
+          set -euo pipefail
+          cp go.mod /tmp/fleet-go.mod.bak
+          cp go.sum /tmp/fleet-go.sum.bak
+          go mod tidy
+          if ! diff -q go.mod /tmp/fleet-go.mod.bak >/dev/null || ! diff -q go.sum /tmp/fleet-go.sum.bak >/dev/null; then
+            echo "error: fleet/go.mod/go.sum are not tidy — run 'go mod tidy' in fleet/ and commit" >&2
+            diff -u /tmp/fleet-go.mod.bak go.mod || true
+            diff -u /tmp/fleet-go.sum.bak go.sum || true
+            exit 1
+          fi
+
       - name: Vet
         run: go vet ./...
 
       - name: Test (cgo-free, all packages)
         run: CGO_ENABLED=0 go test ./...
+
+      - name: Vet (fleet)
+        working-directory: fleet
+        env:
+          GOWORK: off
+        run: go vet ./...
+
+      - name: Test (fleet, cgo-free)
+        working-directory: fleet
+        env:
+          GOWORK: off
+        run: CGO_ENABLED=0 go test ./...
+
+      - name: Fleet consumer smoke
+        run: python3 scripts/fleet_consumer_smoke.py
 
       - name: Lint
         run: |
@@ -127,6 +158,12 @@ jobs:
           set -euo pipefail
           python3 scripts/ci_contract_check_test.py
           python3 scripts/ci_contract_check.py
+
+      - name: Fleet boundary check
+        run: |
+          set -euo pipefail
+          python3 scripts/fleet_boundary_check_test.py
+          python3 scripts/fleet_boundary_check.py
 
       # Every run builds the release assets (0045 C2): a tag stamps its version; any other run is the per-push
       # release rehearsal at 0.0.0, which is smoked, scanned and staged but never published (C3). Both stamp
@@ -251,6 +288,32 @@ jobs:
       - name: Test
         run: go test ./...
 
+      - name: Build (fleet)
+        working-directory: fleet
+        env:
+          GOWORK: off
+        run: go build ./...
+
+      - name: Vet (fleet)
+        working-directory: fleet
+        env:
+          GOWORK: off
+        run: go vet ./...
+
+      - name: Test (fleet)
+        working-directory: fleet
+        env:
+          GOWORK: off
+        run: go test ./...
+
+      - name: Fleet consumer smoke
+        if: runner.os != 'Windows'
+        run: python3 scripts/fleet_consumer_smoke.py
+
+      - name: Fleet consumer smoke
+        if: runner.os == 'Windows'
+        run: python scripts/fleet_consumer_smoke.py
+
       # The offline cases on Windows, including the running-.prev case (R12), under both shells
       # install.ps1 supports. The harness's whatif case replaces the former dry-run step.
       - name: Installer (PowerShell harness, pwsh)
@@ -353,6 +416,13 @@ jobs:
           GOVULNCHECK_BIN="$(go env GOPATH)/bin/govulncheck"
           "$GOVULNCHECK_BIN" -version
           GOVULNCHECK_BIN="$GOVULNCHECK_BIN" python3 scripts/asset_vulncheck.py go-bin
+
+      - name: Fleet source has no called vulnerable code
+        working-directory: fleet
+        env:
+          GOWORK: off
+        run: |
+          "$(go env GOPATH)/bin/govulncheck" ./...
 
       - name: Stage the release
         run: |

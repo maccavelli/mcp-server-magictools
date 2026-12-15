@@ -230,6 +230,17 @@ Pros and Cons.
 * **SC** (U11): "A tool that declares a 'format' enum owns its presentation; the
   gateway passes it through (Recommended)".
 
+*Note, 2026-12-15
+([0048-MADR-relocate-the-fleet-module-from-go-mcp-lib-into-magictools.md](0048-MADR-relocate-the-fleet-module-from-go-mcp-lib-into-magictools.md)
+row R2):* U10 chose "Propose a package under go-mcp-lib to its owning session,
+without editing it (Recommended)", in the module go-mcp-lib's FA16 made the home of
+the fleet helpers. FA16 is superseded and that module now lives in this
+repository, so the proposed `fleet/presentation` package's home becomes
+`github.com/maccavelli/mcp-server-magictools/fleet/presentation`. "Propose … to
+its owning session" lapses: this repository owns the module, and the package is
+built under its own later record. The proposal's contents below, and U9 and U11,
+are unchanged (owner direction 2026-12-11, 0043 D7 item 5).
+
 ### Proposal to the go-mcp-lib session (for forwarding)
 
 This repository does not edit go-mcp-lib. The text below is the proposal the

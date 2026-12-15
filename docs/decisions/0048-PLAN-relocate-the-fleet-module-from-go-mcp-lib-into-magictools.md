@@ -998,3 +998,133 @@ unstaged for the coordinator.
 - A trailing comment on a `go` line fails `fleet-go-line` with "has 0 go lines" (fails closed; pinned by a test).
 
 *Delta (2026-12-15, the review's one blocker):* `fleet-tidy` now requires the step's `run: |` body to equal `FLEET_TIDY` exactly (`ci_contract_check.py` `FLEET_TIDY_BODY`, `run_block`; only the block's ten-space indent, trailing whitespace including a CR, and trailing blank lines are normalised), so the review's plants (`exit 0` before the compare, the backups restored before it, `exit 1` moved under `if false`) each FAIL (red first on the in-order check: `FAIL fleet tidy exits 0 before the comparison: exit 0, no FAIL fleet-tidy line`, and the same for the other two); contract test 55 ok, plants 64/64. Kept failing closed, not loosened: a trailing comment such as `exit 1  # drift` in the tidy body, and a quoted `"fleet"` in `$(gofmt -l cmd internal "fleet")`.
+
+### Phase 2, pass 1 (2026-12-15): the move landed and staged; every check green, every plant caught
+
+Heads: this repository `f64863c` (the Phase 1 commit, 2 ahead of `origin/main`, tree clean at the start; the E7 freeze
+in force); go-mcp-lib read only, at the **C9 commit `ce43c6728f33e2293aef3927bf221a194060f0b0`** (`git archive ce43c67
+fleet | tar -x` into the session scratchpad; 22 files). go-mcp-lib's `origin/main` is still that SHA, and `git -C
+<go-mcp-lib> merge-base --is-ancestor ce43c67… origin/main` exits 0. `git -C <go-mcp-lib> status --short` was empty
+before and after (E4). No binary of this module was built or run; `make smoke-gate` was not run. Nothing committed,
+pushed or tagged.
+
+**Step 1, the move, in the tree.**
+
+- The archive's `fleet/` copied in, then C7's `closure_test.go`, `recall/legacy_test.go` and `recall/testdata/` removed
+  from the copy: 17 files. Six rewrites (C1), each one line: `go.mod`'s `module`, `diagnostics/buffer_test.go`,
+  `diagnostics/tool_test.go`, `orchestrator/orchestrator_test.go`, `recall/recall_test.go`, `stdio/stdio_test.go`.
+  C3: `go.mod`'s blank line, three-line FA16 comment and `replace` removed; `doc.go`'s "(0016 FA16 option A)" now
+  "(0048-MADR)".
+- C11: `gofmt -l fleet` exit 0, listing exactly `fleet/diagnostics/tool_test.go`, `fleet/orchestrator/orchestrator_test.go`,
+  `fleet/recall/recall_test.go`, `fleet/stdio/stdio_test.go`; `gofmt -w` over those four.
+- C12's six fixes, each as row C12 and `fleet_copy_diff_check.py`'s table word them: `buffer.go` `Buffer.init`
+  (`options, err :=`, unreachable `panic`, comment extended); `tool.go` `const schemaTypeKey = "type"` at its 3 keys;
+  `recall.go` `ignoreErr` at `:264`, `:273`, `:284` with `func ignoreErr(error) {}` and its comment; `recall_test.go`
+  `chainMentions` with `errors.As`. Then `gofmt -l fleet`: exit 0, empty.
+- `GOWORK=off go mod tidy` in `fleet/`: exit 0; `go.mod` unchanged by it; `go.sum` gains exactly
+  `github.com/maccavelli/go-mcp-lib v0.1.0 h1:…` and `…/go.mod h1:…`. A second tidy: exit 0, `go.mod` and `go.sum`
+  unchanged (`diff` empty).
+- `fleet/go.mod`: `module github.com/maccavelli/mcp-server-magictools/fleet`, `go 1.27.5` (the root's), no `toolchain`, no
+  `replace`, `require github.com/maccavelli/go-mcp-lib v0.1.0` and the 11 `// indirect` lines of MADR section 1
+  unchanged.
+- `fleet/CHANGELOG.md`: the pre-1.0 policy and the v0.2.0 entry, "moved from go-mcp-lib's fleet module at commit
+  ce43c6728f33e2293aef3927bf221a194060f0b0, which is `fleet/v0.1.0` with no API change and the six lint fixes …" (MADR
+  section 1, record passes 3 and 6). The SHA equals this record's C9 SHA.
+- Production code after the fixes: **1,175 lines in 8 files** (source 1,162: `buffer.go` 208 to 213, `tool.go` 185 to 188,
+  `recall.go` 501 to 506).
+- Cross-check, not a gate: `diff -r` of this `fleet/` against Phase 1 pass 2's independently built preview: no difference.
+
+**Copy-diff baseline (first, before any other check).** `python3 scripts/fleet_copy_diff_check.py --source <archive>
+--target fleet`: exit 0, `ok copy-diff: <repo>/fleet against source <scratch>/mt0048-p2/src/fleet`. The source is the
+whole archive; the script drops C7's paths itself (its `DROPPED`).
+
+**Step 2, the legs (G20).** `Makefile:25` gains `--match 'v[0-9]*'`; one `cd fleet && … GOWORK=off …` line after each of
+the `test`, `race`, `fmt`, `vet` and `lint` recipe lines. `ci.yml`: Gofmt names `fleet`; "Go mod tidy is clean (fleet)"
+after the root tidy step; "Vet (fleet)", "Test (fleet, cgo-free)", "Fleet consumer smoke" after "Test (cgo-free, all
+packages)"; "Fleet boundary check" after "Workflow contract"; in `go-native`, "Build (fleet)", "Vet (fleet)", "Test
+(fleet)" and the two "Fleet consumer smoke" steps after "Test"; in `release`, "Fleet source has no called vulnerable
+code" after the asset scan. No new job, no new setup-go step. Read whole against MADR section 11's table: each line and
+step as given. `make -n test race fmt vet lint`: exit 0, each root line followed by its fleet line.
+
+**Step 3, the records.** 0033: a dated note under "Owner rulings, 2026-12-05" quoting U10 and naming
+`github.com/maccavelli/mcp-server-magictools/fleet/presentation` (R2). 0042: "Amendment A2 (2026-12-15)" on S1, S5, S29,
+S35, with S2 and S18 unchanged (R3). `docs/architecture.md`: `fleet/` in the tree and a section "The fleet module" (path,
+packages, versioning, dependencies, boundary, gates). `docs/README.md`: the two 0048 rows' status, and the 0048 "I want
+to" row now points at that section first, then the MADR (no second row).
+
+**Step 4, checks** (status captured before any filter; logs in the session scratchpad, `mt0048-p2/`):
+
+| Check | Command | Result |
+| :--- | :--- | :--- |
+| C9 | CHANGELOG SHA against this record; `merge-base --is-ancestor` | equal; exit 0 |
+| C10, C7 | carried-test comparison (a scratch helper, as Phase 0's were) | exit 0, `ok c10: 35 tests, equal to the source's 40 minus` the five names |
+| Boundary | `python3 scripts/fleet_boundary_check.py` | exit 0, 12/12 ok (`fleet-go-line` included) |
+| Contract | `python3 scripts/ci_contract_check.py` | exit 0, 22/22 ok |
+| Go pin | `python3 scripts/go_pin_check.py` | exit 0, 11/11 ok (`one-go-mod`, `ci-go-source` among them); no case failed at Phase 0's baseline |
+| M5 | `git diff --exit-code -- go.mod go.sum CLAUDE.md` | exit 0 |
+| Consumer | `python3 scripts/fleet_consumer_smoke.py` | exit 0, `ok consumer-build` |
+| actionlint | `actionlint .github/workflows/ci.yml` | exit 0, no output |
+| gofmt | `gofmt -l cmd internal fleet` | exit 0, empty |
+| vet | `make vet` | exit 0 (root and fleet lines) |
+| Fleet tests | `run-heavy -- env GOWORK=off GOFLAGS=-mod=readonly CGO_ENABLED=0 go -C fleet test -count=1 -v ./...` | exit 0, 35 `--- PASS`, 0 FAIL, no `TestMain`; 4 packages `ok` |
+| Test, both modules | `run-heavy -- make test` (this macOS machine) | exit 0; every package `ok`, fleet's 4 included; 994 top-level `--- PASS` (959 root, 35 fleet), 2 `--- SKIP` (`TestOrchestratorAppBasic`, `TestOSTableHelperChild`), 0 FAIL; `TestModuleSafety` passes with `fleet/` present and `internal/testsafety` unchanged (G13, G15) |
+| Race, both modules | `run-on-host --need linux --race -- make race` (H1: placed on the Linux machine, WSL excluded) | exit 0; every root and fleet package `ok` (176 s) |
+| Lint, three GOOS | `run-heavy -- env GOOS=<os> CGO_ENABLED=0 make lint`, linux, windows, darwin, one at a time | each exit 0; root `0 issues.` and fleet `0 issues.` under all three (G4, G12, C12 (b)) |
+| govulncheck | `GOWORK=off go run golang.org/x/vuln/cmd/govulncheck@v1.11.0 ./...` in `fleet/` (CI's pinned version; module cache only) | exit 0, "Your code is affected by 0 vulnerabilities"; 0 in imported packages, 3 in required modules not called |
+| Records | `make check-records`, `make markdownlint` | exit 0 each; 123 files, 0 issues |
+| Script tests | each `scripts/*_test.py` of the move | contract 55 ok, boundary 37 ok, go pin `--real` 36 ok, copy-diff 24 ok (with `--source`/`--target`, `real-move`), consumer 16 ok, `plant_test.py` 30 ok; 0 FAIL |
+
+C7 and C10 plants, each in a scratch copy of `fleet/`: `legacy_test.go` restored, exit 1, `FAIL c10: TestMain
+(recall/legacy_test.go) is not a carried test` and the same for `TestLegacyServerCalls` and `TestLegacyServerRestart`;
+`TestRunShutdownClassified` renamed out of the test set, exit 1, `FAIL c10: TestRunShutdownClassified is missing from the
+copy`. **CAUGHT.**
+
+**Step 5, plants**, in a scratch clone of the staged tree (`git clone` at `f64863c`, then `git apply --index` of the
+staged diff; its `fleet/` equal to the tree's). Baseline there: `fleet_copy_diff_check.py --source <archive> --target
+fleet`, exit 0, one line, `ok copy-diff: <scratch>/mt0048-p2/clone/fleet against source <scratch>/mt0048-p2/src/fleet`.
+Then `run-heavy -- env FLEET_COPY_SOURCE=<archive> python3 scripts/plant.py scripts/plants/0048-fleet-move.json --repo
+<clone>`: exit 0, **64/64 caught** (30 s), among them, as printed: C12 (b) ``fleet/recall/recall.go:264:3: Error return
+value of `session.Close` is not checked (errcheck)``; C11 `fleet/stdio/stdio_test.go`; C12 (a) `FAIL copy-diff:
+fleet/stdio/stdio.go:1 changed beyond the table` and `fleet/recall/recall.go:284 changed beyond the table: 'if err :=
+session.Close(); err != nil {'`; P2 `FAIL consumer-tagged: … @v0.9.9 … 404 Not Found | … invalid version: unknown
+revision fleet/v0.9.9`; G17 `FAIL no-go-work: go.work exists`; M1 `FAIL module-path: fleet/go.mod declares module
+['github.com/maccavelli/go-mcp-lib/fleet']`; G21 `FAIL fleet-go-line: fleet/go.mod says go 1.27.6, go.mod says go
+1.27.5`. No case ran by hand.
+
+0045's plant set, unchanged, through the same `plant.py` (rendered with stub commands as in Phase 1 pass 2, so no
+binary of this module runs, 0045 I3): failing stub exit 0, **9/9 caught**, output identical to Phase 1 pass 2's apart
+from the `run-heavy` lines; passing stub exit 1, 0/9. `smoke_gate_test.py` exit 0. 0042's plants: `plant.py
+scripts/plants/0042-phase-1.json --repo <clone>`, exit 0, **29/29 caught**.
+
+**Step 6, staged by path:** `fleet/` (18 files: the 17 carried and `CHANGELOG.md`; `git ls-files fleet` names no
+`legacy_test.go`, no `testdata/legacyrecall`, no `closure_test.go`), `Makefile`, `.github/workflows/ci.yml`,
+`docs/architecture.md`, `docs/README.md` (whole file: the tree held no other rows, so hunk-only selects all), the 0033 and
+0042 MADRs. 24 files, 3,033 insertions, 5 deletions. The staged diff names no host, account or real path (scanned for the
+account name, the home prefix and the host names). This entry is left unstaged for the coordinator, as in Phase 1.
+
+**Where this pass differs from the PLAN's text, none a deviation:** the C10 comparison is a scratch helper, since the
+Scope names no committed script for it (Phase 3 step 6 re-runs it; a committed script would need a Scope amendment, a
+follow-up); root `make test` ran on this macOS machine through `run-heavy`, as the coordinator's brief directed, rather
+than through `run-on-host` on a picked host (step 4's sixth bullet), while `make race` went through `run-on-host --need
+linux --race` as step 4 says; `make fmt` was not run because it rewrites files, and `gofmt -l cmd internal fleet` (step 4)
+plus `make -n fmt` stand for it; G13's plant was not re-run (Phase 0 caught it; `internal/testsafety` is unchanged).
+
+**Phase 2 exit:** met. Every decided row's Phase 2 check is ok and its plant caught; the root `go.mod` and `go.sum` are
+unchanged; deviation count for Phase 2: zero. Waiting for the owner's commit, not pushed (Phase 3 pushes Phases 1 and 2
+together).
+
+**Coordinator additions, 2026-12-15.**
+
+- **Native Windows tests.** The owner's local-first rule asks for the three local hosts before a push, so the staged
+  tree also ran natively on the Windows laptop through `run-on-host --need windows` (no WSL), one run after the other:
+  - root `CGO_ENABLED=0 go test ./...`: exit 0, 26 packages `ok`, 0 FAIL;
+  - `cd fleet && CGO_ENABLED=0 go test ./...`: exit 0, 4 packages `ok`, 0 FAIL.
+
+  With this macOS machine (`make test`) and the Linux machine (`make race`), all three hosts are green before Phase 3.
+- **Code review.** The fresh code review of the staged Phase 2 returned READY with no blockers. It ran an independent
+  `git diff --no-index` against the C9 archive; it checked `go list -mod=readonly`, `go mod tidy -diff` and
+  `go mod verify` in `fleet/`; it compared G20 character for character; and it found no CRLF and no tag ambiguity.
+- **Follow-ups** (outside this record's cases):
+  - `fleet/orchestrator/orchestrator.go:5` and `fleet/recall/recall_test.go:572,645` cite "0016", which is
+    go-mcp-lib's record. In this repository 0016 is another record.
+  - Phase 3 updates the 0048 PLAN row in `docs/README.md`, which reads "Phase 2 staged".

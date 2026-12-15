@@ -338,3 +338,19 @@ this amendment.
   v1.7.0, is unchanged.
 
 Because v1.7.0 waits for record 0045's build, no release reaches the withdrawn steps.
+
+### Amendment A2 (2026-12-15): record 0048 adds the nested fleet module's `go.mod`
+
+Under [0048-MADR-relocate-the-fleet-module-from-go-mcp-lib-into-magictools.md](0048-MADR-relocate-the-fleet-module-from-go-mcp-lib-into-magictools.md)
+(rows R3, M4 and G14), the fleet helper module moves into `fleet/` as a nested module with its own `go.mod`. Four rows
+of this record change; their text in the state table stays as written and is read through this amendment.
+
+- **S5, S29, S35.** "No `go.mod` but the root's" becomes "no `go.mod` but the root's and `fleet/go.mod`". The script's
+  `one-go-mod` case allows exactly `fleet/go.mod` besides the root's and still fails on any other, the fork's restored
+  `go.mod` included.
+- **S1.** The `go-line` and `no-toolchain` cases also read `fleet/go.mod` when it exists: its `go` line must be the
+  pin, `go 1.27.5`, and it has no `toolchain` line. The `--toolchain` mode CI runs stays root-only; in CI,
+  `fleet/go.mod`'s `go` line is held equal to the root's by 0048's boundary case `fleet-go-line`.
+
+S2's four setup-go steps are unchanged: the fleet steps run inside the existing jobs. S18 is unchanged: no file under
+`fleet/` gets a `stray-version` allowance.
