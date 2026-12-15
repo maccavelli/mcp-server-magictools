@@ -32,7 +32,10 @@ GOPATH_BIN     := $(shell go env GOPATH)/bin
 GOLANGCI_LINT  ?= $(GOPATH_BIN)/golangci-lint
 FLEET_LINT_CFG := .golangci.yml
 
-.PHONY: all build clean test race run install version build-all linux darwin-arm64 windows-amd64 help fmt vet lint
+.PHONY: all build clean test race run install version build-all linux darwin-arm64 windows-amd64 help fmt vet lint smoke-gate
+
+# Arguments for the local smoke gate, for example GATE_ARGS=--keep (0045 L15a).
+GATE_ARGS ?=
 
 all: help build-all
 
@@ -76,6 +79,9 @@ lint: ## Runs golangci-lint from $(go env GOPATH)/bin (override with GOLANGCI_LI
 		exit 1; \
 	fi
 	$(GOLANGCI_LINT) run -c $(FLEET_LINT_CFG) ./...
+
+smoke-gate: ## Runs the local smoke gate: stops the live service, runs the smokes, restores it (0045 G1; heavy: run-heavy or run-on-host)
+	python3 scripts/smoke_gate.py $(GATE_ARGS)
 
 run: build ## Builds and executes the local binary
 	@BIN_NAME=$(DIST_DIR)/$(BINARY_NAME)-$(shell go env GOOS)-$(shell go env GOARCH)$(if $(filter windows,$(shell go env GOOS)),.exe,) ; \

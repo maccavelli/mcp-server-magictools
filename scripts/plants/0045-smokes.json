@@ -1,5 +1,5 @@
 {
-  "record": "docs/decisions/0045-PLAN-automate-the-configure-smokes-and-scan-release-assets-in-ci.md, Phase 3. Each case breaks one outcome a smoke pins that no Go unit test pins (D11, 2026-12-12: R4 and R6's clear have no plant; their unit tests are the red-first evidence) and names the case that must then FAIL. No agent runs these on an owner machine (0045-MADR I3): scripts/plant_branch.py makes one throwaway branch per case, and its CI run must show FAIL <test> in the smoke job. The last case turns smoke5 red in CI by adding an --only smoke5 step, since smoke5 is in no case list until record 0002's row E (R5).",
+  "record": "docs/decisions/0045-PLAN-automate-the-configure-smokes-and-scan-release-assets-in-ci.md, Phase 3. Each case breaks one outcome a smoke pins that no Go unit test pins (D11, 2026-12-12: R4 and R6's clear have no plant; their unit tests are the red-first evidence) and names the case that must then FAIL. No agent runs these on an owner machine (0045-MADR I3): scripts/smoke_gate.py --plants renders this file (every command carries --live-snapshot, {live_snapshot}, P1d) and runs each case through plant.py in the local gate; each must show FAIL <test>. The last case (live-config, L20d) is judged only where a live Ollama answers. R5 runs as --only smoke5 and has no case here (P1b).",
   "cases": [
     {
       "name": "R2 exit branch replaces the file with the same bytes and the same mtime (new inode)",
@@ -9,7 +9,9 @@
         "scripts/magictools_smoke/ci_smokes.py",
         "--build",
         "--only",
-        "smoke2"
+        "smoke2",
+        "--live-snapshot",
+        "{live_snapshot}"
       ],
       "file": "cmd/mcp-server-magictools/config.go",
       "anchor": "\t\tcase 6:\n\t\t\tpterm.Info.Println(\"Exited wizard. No changes were written to config.yaml\")",
@@ -23,7 +25,9 @@
         "scripts/magictools_smoke/ci_smokes.py",
         "--build",
         "--only",
-        "smoke3-fast"
+        "smoke3-fast",
+        "--live-snapshot",
+        "{live_snapshot}"
       ],
       "file": "cmd/mcp-server-magictools/config.go",
       "anchor": "\t\t\tconfigureFastTier(cmd.Context(), cfg, &stagedPatch.Fast)\n",
@@ -37,7 +41,9 @@
         "scripts/magictools_smoke/ci_smokes.py",
         "--build",
         "--only",
-        "smoke4-no-endpoint"
+        "smoke4-no-endpoint",
+        "--live-snapshot",
+        "{live_snapshot}"
       ],
       "file": "cmd/mcp-server-magictools/config.go",
       "anchor": "\tpatch.APIURL = config.Set(res.BaseURL)\n",
@@ -51,7 +57,9 @@
         "scripts/magictools_smoke/ci_smokes.py",
         "--build",
         "--only",
-        "smoke6-serve"
+        "smoke6-serve",
+        "--live-snapshot",
+        "{live_snapshot}"
       ],
       "file": "internal/vector/init_helpers.go",
       "anchor": "\tif !cfg.Intelligence.VectorEnabled {\n\t\tvectorInitDisabledEngine()",
@@ -65,7 +73,9 @@
         "scripts/magictools_smoke/ci_smokes.py",
         "--build",
         "--only",
-        "smoke6-serve"
+        "smoke6-serve",
+        "--live-snapshot",
+        "{live_snapshot}"
       ],
       "file": "internal/llm/pool.go",
       "anchor": "\tvar thinking Provider\n\tif thinkingConfigured(ie.ThinkingProvider, ie.ThinkingAPIKey, ie.ThinkingModel, ie.ThinkingAuthKind) {",
@@ -79,7 +89,9 @@
         "scripts/magictools_smoke/ci_smokes.py",
         "--build",
         "--only",
-        "smoke7"
+        "smoke7",
+        "--live-snapshot",
+        "{live_snapshot}"
       ],
       "file": "cmd/mcp-server-magictools/init.go",
       "anchor": "\t\t\tif !proceed {\n",
@@ -93,7 +105,9 @@
         "scripts/magictools_smoke/ci_smokes.py",
         "--build",
         "--only",
-        "smoke8"
+        "smoke8",
+        "--live-snapshot",
+        "{live_snapshot}"
       ],
       "file": "internal/config/reset.go",
       "anchor": "\t\tfull, err := writeResetBackup(dir, target.Path, data)\n",
@@ -107,25 +121,38 @@
         "scripts/magictools_smoke/ci_smokes.py",
         "--build",
         "--only",
-        "smoke9"
+        "smoke9",
+        "--live-snapshot",
+        "{live_snapshot}"
       ],
       "file": "internal/config/watcher.go",
       "anchor": "\tnoteRestartRequired(runningIntel, desiredIntel)\n",
       "replacement": "\tif runningIntel.Model == \"smoke-plant-never\" {\n\t\tnoteRestartRequired(runningIntel, desiredIntel)\n\t}\n\tslog.Info(\"llm pool: hot-reload\", \"component\", \"config\", \"running\", runningIntel.Model, \"desired\", desiredIntel.Model)\n"
     },
     {
-      "name": "R5 smoke5 run in CI against today's binary",
-      "test": "smoke5",
+      "name": "L20d the Fast save writes the previous model, not the chosen one",
+      "test": "live-config",
       "command": [
         "{python}",
         "scripts/magictools_smoke/ci_smokes.py",
         "--build",
         "--only",
-        "smoke5"
+        "live-config",
+        "--live-snapshot",
+        "{live_snapshot}"
       ],
-      "file": ".github/workflows/ci.yml",
-      "anchor": "        run: python scripts/magictools_smoke/ci_smokes.py --binary \"dist/mcp-server-magictools-${SUFFIX}${EXT}\" --expect-version \"$VER\"\n",
-      "replacement": "        run: python scripts/magictools_smoke/ci_smokes.py --binary \"dist/mcp-server-magictools-${SUFFIX}${EXT}\" --expect-version \"$VER\"\n\n      # 0045 R5's red run, on its throwaway branch only: smoke5 is in no case list until record 0002's row E.\n      - name: Smoke 5 (0045 R5; red until record 0002 row E)\n        if: runner.os != 'Windows'\n        shell: bash\n        env:\n          EXT: ${{ matrix.ext }}\n          SUFFIX: ${{ matrix.suffix }}\n          VER: ${{ needs.go.outputs.version }}\n        run: python scripts/magictools_smoke/ci_smokes.py --binary \"dist/mcp-server-magictools-${SUFFIX}${EXT}\" --expect-version \"$VER\" --only smoke5\n"
+      "edits": [
+        {
+          "file": "cmd/mcp-server-magictools/config.go",
+          "anchor": "\tres, err := configureTier(ctx, provider.TierFast, wizard.Result{\n",
+          "replacement": "\tpreviousModel := cfg.Intelligence.Model\n\tres, err := configureTier(ctx, provider.TierFast, wizard.Result{\n"
+        },
+        {
+          "file": "cmd/mcp-server-magictools/config.go",
+          "anchor": "\tpatch.Model = config.Set(res.Model)\n",
+          "replacement": "\tpatch.Model = config.Set(previousModel)\n"
+        }
+      ]
     }
   ]
 }

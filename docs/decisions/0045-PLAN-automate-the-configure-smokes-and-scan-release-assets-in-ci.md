@@ -442,7 +442,7 @@ Nothing in this phase runs a binary of this module, stops a service or writes th
     `ipc_unix.go:13-15`, `ipc.go:28-39`); the pool's single attempt, `model` form and bounds (`pool.go:104`, `:163-165`,
     `:215`, `:252`, `:315`, `:561-566`); `plant.py:129-149`. A changed meaning stops the phase.
 12. The pipe-name record of MADR O4: written or not, its number and status, and its variable's name; when written, a
-    dated amendment of this pair fills in `PIPE_NAME_VAR` (W2). Recorded; only Phase 12 step 3a waits on it.
+    dated amendment of this pair fills in `PIPE_NAME_VAR` (W2). *(2026-12-14: filled in. 0049 was accepted, so `PIPE_NAME_VAR = "MCP_MAGIC_TOOLS_PIPE_NAME"` and the case auth file `<per-run name>_auth.json` (MADR W2 as amended). Phase 12 step 3a still waits for 0049's build.)* Recorded; only Phase 12 step 3a waits on it.
 
 Exit: no blocker; every cited line held or re-cited; steps 3 to 12 recorded in the execution record.
 
@@ -1289,3 +1289,574 @@ Step 6 (stage, commit, push, read the run) is the coordinator's and the owner's 
 ### 2026-12-13 — Phase 10 pushed; the checker fix pulled into Phase 11
 
 The owner committed and pushed Phase 10 (`7a49155`). Phase 10's code review returned READY, with one finding outside the record's cases: the contract checker read only the first line of a plain-scalar `if:`, so a continuation line such as `|| true` passed every case. The owner ruled, verbatim: "pull the checker fix into phase 11". MADR T3 is amended, and Phase 11 step 1 names the two plants and the harness's timeout case. The review's other notes stay follow-ups: the stale comments at `ci.yml:264` and `:308`. Step 6's reading of the push's run is recorded in Phase 11's first entry.
+
+### Phase 10, step 6 (2026-12-13): the push's run, read only
+
+`gh run view 49207562485 --json headSha,conclusion,jobs` (read only, exit 0): head `7a49155`, conclusion `success`.
+`Go (darwin/arm64)`, `Go (windows/amd64)`, `Go (linux/amd64; release build)`, `Go race detector (linux/amd64)`,
+`Release assets (staged every run; published on a tag)` and the three `Installer check` legs (linux `install.sh`,
+windows `install.ps1` under powershell and pwsh): `success`. `Smoke`: `skipped`. `Publish self-update release`:
+`skipped`. T1 and T2 hold on a non-tag push as stated; Phase 10's exit is met.
+
+### Phase 11, pass 1 (2026-12-13): stopped at a unit boundary; the contract-check unit done
+
+The owner, 2026-12-13: "start 0045 phases 9-11". A delegated agent on this macOS machine, fakes only: no binary of
+this module was built or run, no service was stopped, started or signalled, no request went to the live Ollama, and
+nothing was staged or committed. Logs: the session's scratch space under `mt0045-p11/`, not committed.
+
+**Why the pass stops.** Phase 11 holds about 85 named cases across three test files, the gate itself (the detached
+restorer, two locks, the marker and result files, L9a's classification, the rendered plants), the live-provider
+family, about 85 plants, the plant file, a heavy Go-source check and the `CLAUDE.md` and guide text. That does not fit
+one agent's context with its red-first and plant evidence. The pass stopped after one complete unit, so no
+half-written gate or harness code is in the tree. This is a stop at a clean boundary, not a deviation: no step failed
+and no fact differed from the records.
+
+Done, the `ci_contract_check` unit of steps 1 to 3 (T3 as amended; L20c's `smoke-no-live`):
+
+1. Tests first. `scripts/ci_contract_check_test.py` gained the plants `smoke-if-plain-continuation` and
+   `publish-if-plain-continuation` (a plain one-line `if:` followed by a more-indented `|| true` line), the plants
+   `smoke passes --live-snapshot` and `smoke passes --live-endpoint` (`smoke-no-live`), `smoke-no-live` in
+   `REQUIRED_CASES`, and the harness case `checker-timeout`: a fake checker that sleeps 30 s under a 1 s bound, with
+   two plants, must give a timed-out `FAIL` line for each plant. The plant loop moved into `run_plants`, and
+   `run_check` takes the checker and the bound. Run against Phase 10's checker and harness
+   (`python3 scripts/ci_contract_check_test.py`, exit 1). The red-first lines:
+   `FAIL case-present smoke-no-live: the checker prints no ok smoke-no-live on the unplanted workflow`;
+   `FAIL smoke-if-plain-continuation: exit 0, no FAIL smoke-tag-only line`;
+   `FAIL publish-if-plain-continuation: exit 0, no FAIL publish-tag-only line`;
+   `FAIL smoke passes --live-snapshot: exit 0, no FAIL smoke-no-live line` (and the same for `--live-endpoint`);
+   `FAIL checker-timeout: the harness ended on TimeoutExpired: ... timed out after 1.0 seconds`.
+2. Code. `ci_contract_check.py`: `if_value` folds every more-indented continuation line of any `if:` into the value,
+   plain or folded, so the exact pins see it. `publish-tag-only` now requires the value to start with the tag test as
+   a conjunction (the tag test followed by `&&`) and to hold no `||`. Before, it was a substring
+   test, which the folded `... || true` still passed. The new case `smoke-no-live` checks that no `smoke` line passes
+   `--live-snapshot` or `--live-endpoint`. In the harness, `run_check` returns a timeout as exit `None` with a
+   `timed out after <s>s` line, so the loop goes on. `python3 scripts/ci_contract_check_test.py`: exit 0, 26 lines
+   all `ok`. The new plants: `FAIL smoke-tag-only: smoke's if is "startsWith(github.ref, 'refs/tags/v') || true"`,
+   `FAIL publish-tag-only: its if is "... needs.installer-check.result == 'success' || true", want ... with no ||`,
+   `FAIL smoke-no-live: smoke passes a local-mode flag: [...--live-snapshot manifest.json]` (and `--live-endpoint`),
+   and `ok checker-timeout: FAIL first: exit None, no FAIL x line: timed out after 1s`.
+3. Plants of the new code, each on a scratch copy of the two scripts and `ci.yml` (helper
+   `mt0045-p11/plant_cc.py`), each run of the test exit 1. 4 of 4 CAUGHT: the fold dropped gave
+   `FAIL smoke-if-plain-continuation`; `publish-tag-only` put back to the substring test gave
+   `FAIL publish-if-plain-continuation`; `smoke-no-live` dropped from `CASES` gave
+   `FAIL case-present smoke-no-live`; the harness's timeout catch disabled gave
+   `FAIL checker-timeout: the harness ended on TimeoutExpired`.
+
+Gates run in this pass: `python3 scripts/ci_contract_check.py` exit 0, 13 `ok` lines; `python3
+scripts/ci_contract_check_test.py` exit 0; `actionlint .github/workflows/ci.yml` exit 0, no output; `python3 -m
+unittest discover -s scripts/magictools_smoke/tests` exit 0, `Ran 42 tests`, `OK` (unchanged code); `make
+check-records` exit 0; `make markdownlint` exit 0. The first `make markdownlint` run exited 2, on MD038 in this
+entry (a code span ending in a space). The entry was reworded and the second run exited 0.
+
+Remaining, for later passes, each a fresh agent:
+
+- **Unit B, the harness's local mode** (`ci_smokes.py`, `tests/test_ci_smokes.py`, and a fake Ollama and a fake
+  `serve` under `tests/`): `--live-snapshot` and its manifest comparison, with `no-escape-local` and
+  `no-escape-ci-unchanged`; F2's captured line; `auth-file-in-case` and `socket-in-case`; `redirect-holds`, not wired
+  into any case; `blocked` with `blocked-not-ok` and `blocked-local-only`; the live family with `--live-endpoint`
+  and `--live-timeout`, and the cases of L20c to L20n, `live-no-fallback` included. Steps 1 to 3 for these files.
+  The manifest format is shared with Unit C and is decided in whichever unit comes first.
+- **Unit C, the gate** (`scripts/smoke_gate.py`, `scripts/smoke_gate_test.py`, the Makefile's `smoke-gate` target
+  with `GATE_ARGS`): G4, L1 to L16, L20i's `live-endpoint-loopback-only`, `state-file-in-case`, and record pass 3's
+  cases (L25, L11a POSIX, L10a, L12a, L10b, P1c, P1d, L9a, L13a, L3a, L24, L15a, L2a). Steps 1 to 3.
+- **Unit D, step 4**: delete `scripts/plant_branch.py` and its test; remove R5's workflow case from the plant file and
+  add `live-config`; give every command `--live-snapshot`, `{live_snapshot}`; `git grep plant_branch` outside the
+  records gives nothing; the new anchor occurs once; the `go`-job check on a scratch copy through `run-heavy`.
+- **Unit E, step 5**: CL1 as CL2 amends it, word for word, in `CLAUDE.md`, with "not yet started"; the guide's CI
+  smokes section rewritten.
+- **Step 6**, all gates, after Units B to E.
+
+### 2026-12-13 — Phase 11 split into units (coordinator)
+
+Phase 11 pass 1 stopped at a clean boundary after unit A, the contract checker: the T3 continuation fold, `publish-tag-only` tightened, `smoke-no-live`, the harness timeout, red first and 4 of 4 plants caught. Its stated reason was that one context cannot hold the phase with its evidence. The coordinator re-ran `python3 scripts/ci_contract_check_test.py` (exit 0, 26 `ok`) and `python3 scripts/ci_contract_check.py` (exit 0). The rest of Phase 11 runs as units, each a fresh agent and each with its own red-first, plant and gate evidence in this record:
+
+* **Unit B:** `ci_smokes.py`'s local mode and live family, and their `tests/test_ci_smokes.py` cases, steps 1 to 3. Unit B decides and documents the `--live-snapshot` manifest format.
+* **Unit C:** `scripts/smoke_gate.py`, its `scripts/smoke_gate_test.py` cases and the `smoke-gate` Make target, steps 1 to 3. It runs after unit B and reads B's manifest format.
+* **Unit D:** step 4, the plant file, the `plant_branch.py` deletion and the Go-source plant's check through `run-heavy`. It runs after unit C.
+* **Unit E:** step 5, CL1 as CL2 amends it, landed in `CLAUDE.md`, and the guide section. Its text depends on no unit and runs beside unit B.
+
+Step 6's gates and Phase 11's exit come after all five units. This changes no step's content, row or test; it splits the execution only.
+
+### Phase 11, unit B (2026-12-13): the harness's local mode and the live-provider family
+
+A delegated agent on this macOS machine, working only against fakes. No binary of this module was built or run. No
+service was stopped, started or signalled. No request went to the live Ollama: every server was a fake on a free
+loopback port, the "default port" in the tests was a fake's port standing in for 11434, and every "live" tree was a
+temporary directory. Nothing was staged or committed. Logs went to the session's scratch space under `mt0045-p11b/` and
+are not committed.
+
+Files: `scripts/magictools_smoke/ci_smokes.py`, `scripts/magictools_smoke/tests/test_ci_smokes.py`, and the new
+`scripts/magictools_smoke/tests/live_fakes.py`. That file is not a test module. It holds a fake Ollama, a fake Chat
+Completions server, a fake `serve` script and a scripted wizard session. The fake `serve` records its argv and
+environment, and the auth-file and socket paths it derives from that environment as `ipc.go:28-39` and
+`ipc_unix.go:13-15` do. It never writes outside its case directory.
+
+Cases (33 new, and one changed). These cases run in `test_ci_smokes.py`:
+
+- `no-escape-local`, `no-escape-ci-unchanged`, and the manifest's format (L4);
+- F2's captured line (`test_exit_cannot_run`);
+- `auth-file-in-case` (L18) and `socket-in-case` (W2, POSIX);
+- `redirect-holds` (L20b), as a text case and as a fake child under a terminal; not wired into any case until Phase 13;
+- `blocked-not-ok` and `blocked-local-only` (L20f);
+- `live-detect`, `live-skip-not-ok`, `live-not-in-ci` and `live-windows-skip` (L20c);
+- the four cases' assertions (L20d): the four `ok` lines, the endpoint kept with Enter alone, a server not offered, and the
+  reply status;
+- `live-uses-case-paths` (L20e), `live-no-models` (L20g), `live-slow` (L20h; the call, and detection's bound),
+  `live-nondefault` (L20i) and `live-other-server` (L20j);
+- `live-requests-allowlist` (L20l; detection, and the whole family) and `live-smallest-model` (L20l);
+- `live-model-field`, `live-thinking-model` (the choice, and the skip), `live-bound-order` and `live-no-fallback` (L20m
+  and D13; inline and block fallback lists);
+- `live-config-own-claims` (L20n);
+- `live-flag-no-abbrev`, added at the coordinator's request from unit A's review: `--live-snap` is refused by argparse
+  with exit 2.
+
+The local-mode refusals are a further case: `--live-endpoint`, `--live-timeout` or a live case without
+`--live-snapshot` exits 2, and a non-loopback `--live-endpoint` exits 2. `state-file-in-case` is unit C's, in
+`scripts/smoke_gate_test.py`. W2's pipe cases are Phase 12 step 3a's.
+
+1. Tests first. Run: `python3 -m unittest discover -s scripts/magictools_smoke/tests -p test_ci_smokes.py`, exit 1.
+   The first run failed as a whole module at import, on a default argument that read `ci_smokes.LIVE_CASES`. That
+   lookup was moved into the function body and the run repeated: `Ran 52 tests`, `FAILED (failures=1, errors=31)`.
+   Every new case was red except two. The first failure lines:
+   - `AttributeError: module 'magictools_smoke.ci_smokes' has no attribute 'snapshot_manifest'` (`no-escape-local`,
+     the manifest format);
+   - `... no attribute 'escape_problem'` (`no-escape-ci-unchanged`);
+   - `... no attribute 'redirect_problem'` (both `redirect-holds`);
+   - `... no attribute 'detect_live'`, `'prepare_live'`, `'choose_model'` and `'LIVE_CASES'` (every live case);
+   - `TypeError: Context.for_unit_test() got an unexpected keyword argument 'ide_port'` (`auth-file-in-case`,
+     `socket-in-case`, `live-config-own-claims`);
+   - `TypeError: CaseSpec.__init__() got an unexpected keyword argument 'live'` (`blocked-local-only`);
+   - `SystemExit: 2` (the local-mode refusals);
+   - `FAIL: test_blocked_not_ok ... ["FAIL smoke2: AttributeError: ..."] != ["blocked smoke2: discover-ports <port>;
+     waits for go-llmprovider-sdk 0102 and L20's redirect"]`.
+
+   Green on the first run: F2's captured line, because the harness already prints the line and F2 needs no code, and
+   `live-flag-no-abbrev`, because before the flags existed argparse refused `--live-snap` as unknown. Three cases pin
+   behaviour the record says is unchanged, and were red only on the missing API: `no-escape-ci-unchanged` (CI's
+   refusal), `auth-file-in-case` (L18: I2 drops `XDG_RUNTIME_DIR`) and `socket-in-case` (W2: POSIX unchanged). The
+   plants in step 3 are what show these five catch a fault.
+2. Code, in `ci_smokes.py`:
+   - `--live-snapshot`, `--live-endpoint` and `--live-timeout`, with `allow_abbrev=False` on the parser;
+   - the manifest, which the next section specifies, and `escape_problem`, used by the start check and the `after`
+     hook;
+   - `CaseSkipped` (`skip <case>: <why>`, which does not fail the run) and `CaseBlocked` (`blocked <case>: <why>`,
+     exit 1);
+   - `discovery_gate`: `blocked` locally and `FAIL discover-ports` in CI, for deterministic wizard cases only;
+   - `redirect_problem`, not wired in;
+   - `Context` takes its ports from per-case fields (default 48099 and 48098), so tests use free ports;
+   - the live family: `detect_live`, `choose_model`, `prepare_live` and `LiveFamily`.
+
+   The live family runs one wizard session and one `serve` in the first live case's directory. The four steps are:
+   - `live-discover`: the pre-filled endpoint is read and kept with Enter, and no Delete is sent;
+   - `live-models`: an exact-name highlight;
+   - `live-config`: provider, model and `api_url` only (L20n);
+   - `live-call`. Before the call, `ConfigEditor` sets `timeout_seconds` to the bound minus 30,
+     `fallback_models: []` (any block items removed), the backplane on and vector off. The call is one
+     `POST /llm/generate` with the case's `llm_token`, on the case's LLM port, bounded by `--live-timeout`. It checks
+     status 200, a non-empty `text`, `model` equal to `ollama (fast)`, and `llm pool: request completed` in the log.
+     A thinking model's empty text is a `skip`.
+
+   Every live HTTP request uses a direct opener with no proxy. Run: `Ran 52 tests`, `OK`, exit 0, on the first
+   implementation pass.
+3. Plants, each on a scratch copy of `scripts/magictools_smoke/` (helper `mt0045-p11b/plant_b.py`; each anchor
+   asserted to occur exactly once; each named test run alone). 25 of 25 CAUGHT, each run exit 1. The CAUGHT lines,
+   shortened:
+   - L4, the comparison skipped: `test_no_escape_local: unexpectedly None : a file added to the live tree must be
+     reported`.
+   - L18, `XDG_RUNTIME_DIR` passed through: `test_auth_file_in_case: False is not true : <tmp>/parent-runtime/
+     magictools_auth.json`.
+   - W2, `TMPDIR` passed through: `test_socket_in_case: False is not true : <tmp>/parent-tmp/magictools.sock`.
+   - L20b, the transcript check skipped: `test_redirect_holds_fake_child: unexpectedly None : Ollama (local)
+     endpoint: http://localhost:11434`.
+   - L20c, a skip printed `ok`: `test_live_skip_not_ok: ['ok live-discover', ...] != ['skip live-discover: no Ollama
+     on 127.0.0.1 at <port>', ...]`.
+   - L20c, detection without the flag: `test_live_not_in_ci: [('GET', '/api/version'), ('GET', '/api/tags')] !=
+     []`.
+   - L20d, the pre-fill cleared and retyped: `test_live_four_cases: ['\x1b[3~', 'http://localhost:<port>', '\r'] !=
+     ['\r']`.
+   - L20d, the reply status ignored: `test_live_call_status: ... "FAIL live-call: <case>/smoke.log did not contain
+     'llm pool: request completed' within 10s"` (no status in the line).
+   - L20m (a), the model field not compared (also L20d's model plant): `test_live_model_field: ... 'ok live-call']`.
+   - L20e, `--db` omitted: `test_live_uses_case_paths: '--db' not found in ['--config', ..., '--log', ..., 'serve']`.
+   - L20f, a blocked case printed `ok`: `test_blocked_not_ok: ['ok smoke2'] != ["blocked smoke2: ..."]`.
+   - L20f, a blocked case exiting 0: `test_blocked_not_ok: 0 != 1`.
+   - L20f, `blocked` in CI mode: `test_blocked_local_only: 'FAIL discover-ports: [<port>]' not found in ["blocked
+     smoke2: ...", ...]`.
+   - L20g, the embedding model chosen: `test_live_no_models: {'name': 'nomic-embed-text', ...} is not None`.
+   - L20h, an unbounded wait (`timeout=None`): `test_live_slow: 'ok live-call' != 'FAIL live-call: timed out after 1
+     s'`. The fake answered after its 5 s delay, inside the test's own 60 s bound.
+   - L20i, run as if offered: `test_live_nondefault: None != 'http://127.0.0.1:<port> is not the default endpoint;
+     waits for L20a'`.
+   - L20j, the other server exercised: `test_live_other_server: 'note live: <port> answers but is not Ollama; not
+     exercised' not found in []`.
+   - L20l, a `POST /api/pull` when no model is listed: `test_live_requests_allowlist_detection: {('POST',
+     '/api/pull'), ...} not less than or equal to {...}`.
+   - L20l, the first listed chosen: `test_live_smallest_model: 'big' != 'small'`.
+   - L20m (b), the thinking model chosen first: `test_live_thinking_model_choice: 'think' != 'plain'`.
+   - L20m (c), `timeout_seconds` equal to the bound: `test_live_bound_order: 180 != 150`.
+   - D13, a fallback model left in the rendered config: `test_live_no_fallback: ['smoke-fallback-model'] != []`.
+   - L20n, the model not compared in `live-config`: `test_live_config_own_claims: False is not true : ['ok
+     live-config']`.
+   - F2, the line not printed: `FAIL: test_exit_cannot_run`.
+   - `allow_abbrev` left at its default: `test_live_flag_no_abbrev: SystemExit not raised`.
+
+Gates: `python3 -m unittest discover -s scripts/magictools_smoke/tests` exit 0, `Ran 75 tests`, `OK` (42 before the
+unit). `make check-records` and `make markdownlint` follow this entry.
+
+**The `--live-snapshot` manifest (for unit C).** The gate writes it into its scratch, never beside the live files, and
+passes its path as `--live-snapshot <path>`. It is UTF-8 JSON:
+
+```json
+{
+  "format": "magictools-live-snapshot/1",
+  "roots": [
+    {"path": "<absolute path>", "present": true, "entries": [
+      {"path": ".", "type": "dir", "size": 96, "mtime_ns": 1765600000000000000},
+      {"path": "config.yaml", "type": "file", "size": 1024, "mtime_ns": 1765600000000000000, "sha256": "<64 hex>"},
+      {"path": "db/link", "type": "symlink", "size": 9, "mtime_ns": 1765600000000000000, "target": "<readlink>"}
+    ]},
+    {"path": "<absolute path of an auth-file candidate>", "present": false, "entries": []}
+  ]
+}
+```
+
+- **Roots.** The two live directories `real_default_paths(platform, environ, home)` returns (L3), and each candidate
+  path of the live auth file (L3a), recorded as absent when absent. A root that is a file has one entry, `"."`.
+- **Entries.** One for the root (`"."`) and one for every path under it, its path relative and POSIX-style. Each is
+  read with `lstat`, so a link is never followed. Directories are walked with `os.walk(followlinks=False)`, sorted.
+  `type` is `file`, `dir`, `symlink` or `other`. `size` and `mtime_ns` come from `lstat`. `sha256` is on files only,
+  and `target` (from `readlink`) on links only.
+- **What the harness checks.** It refuses with exit 2 a manifest of another `format`, a malformed root, or one that
+  leaves out any of its own `real_default_paths`, compared after `abspath` and `normcase`
+  (`FAIL harness: the live snapshot does not cover [...]`). At start and after every case, for every root the
+  manifest lists, it compares `type`, `size`, `mtime_ns` and `target`, without hashing (L4). Any path added, removed
+  or changed is `FAIL no-escape`: exit 2 before any case, and `FAIL no-escape: after <case>: the live paths differ
+  from the manifest: <path> added|removed|changed` after one. The gate's re-hash (L5) also compares `sha256`.
+- **Shared code.** `ci_smokes.py` holds `snapshot_manifest(roots, hashes=True)`, `write_manifest`, `load_manifest`,
+  `escape_problem`, `manifest_missing` and `real_default_paths`. Unit C may import them, so the writer and the reader
+  cannot drift.
+
+**Implementation choices, for review.** None of these sets a rule the record leaves open:
+
+- The harness compares every root in the manifest, the auth-file candidates included. L4 names only the live
+  directories, so this is a superset of it.
+- Without `--only`, local mode runs the host's list and then the four live cases. With `--only`, only the cases
+  named run, so a plant's `--only <case>` command never runs the live family.
+- `--live-timeout` must exceed 30 s, because L20m (c) would otherwise give a `timeout_seconds` of zero or less.
+- A "chat model" is one whose Ollama `capabilities` list holds `completion`.
+- On Windows no detection request is sent.
+- `/v1/models` is asked only of a port whose `/api/version` is not Ollama's. Status 200, 401 or 403 counts as
+  answering, as E16's discovery counts a server.
+- "Highlights exactly that name" means the highlighted label equals the name, or starts with it followed by
+  whitespace.
+
+### Phase 11, units A (review follow-up) and E (2026-12-13, recorded by the coordinator)
+
+**Unit A, review follow-up.** Unit A's code review returned READY. It had two findings, both fixed:
+
+* The plant `publish-if-negated-tag` pins the tightened `publish-tag-only` rule. It is caught by that rule and not by the old substring rule. MADR T3 carries the dated note.
+* The fold no longer adds a leading space when an `if:` value starts on the next line. `smoke-if-next-line` is a valid rewrite that must stay `ok`.
+
+2 of 2 plants were caught on scratch copies. The coordinator re-ran `python3 scripts/ci_contract_check_test.py` (exit 0, 28 `ok`) and `python3 scripts/ci_contract_check.py` (exit 0). Follow-ups: the harness's uncaught file errors in `main` (partly pre-existing), and a trailing YAML comment folded into a value. Both fail closed.
+
+**Unit E (step 5).** CL1, as CL2 amends it, is in `CLAUDE.md` lines 20-50, word for word. The comparison script reports `CL1 verbatim in CLAUDE.md: True`, 1 occurrence; it has "not yet started" for L22's commit, and the only `service start` is the owner's recovery command. `AGENTS.md` still resolves to `CLAUDE.md`. The guide `docs/guides/testing-and-process-safety.md` keeps the H2 "Configuration smokes in CI" and its anchor, and its new H3 sections are: the harness; in CI, tag pushes only; locally, the gate per host; the live family and its skips; blocked wizard cases; and exit 3 and `stale-marker` recovery. The old `plant_branch.py` paragraph is removed (P1b). `make markdownlint` and `make check-records` exit 0. The coordinator staged `CLAUDE.md` and the guide. By L23, no local run starts before that commit.
+
+The coordinator re-ran unit B's suite: `python3 -m unittest discover -s scripts/magictools_smoke/tests` exits 0, `Ran 75 tests`. Unit C starts on unit B's manifest format.
+
+### Phase 11, unit C (2026-12-13): the gate, its tests and the `smoke-gate` target
+
+A delegated agent on this macOS machine, working only against fakes. No binary of this module was built or run. No
+service was stopped, started or signalled. Every service command went to a fake installed binary in a temporary home.
+`launchctl`, `systemctl`, `schtasks` and the real installed binary were never run. No request went to a live port
+(48080, 48081, 48098, 48099 or a discovery port, 11434 included). `make smoke-gate` and `scripts/smoke_gate.py` were
+run only by the test harness, and `make -n smoke-gate` only as a dry run. Nothing was staged or committed. Logs are in
+the session's scratch space under `mt0045-p11c/`, and are not committed.
+
+Files:
+
+- the new `scripts/smoke_gate.py`;
+- the new `scripts/smoke_gate_test.py`;
+- the `Makefile`: `smoke-gate` in `.PHONY`, `GATE_ARGS ?=`, and the target `python3 scripts/smoke_gate.py
+  $(GATE_ARGS)`, listed in `help`.
+
+The gate imports `snapshot_manifest`, `write_manifest`, `real_default_paths`, `loopback_endpoint`, `FIXTURE_FILES`
+and the `EVIDENCE_*` constants from `ci_smokes.py`, so the writer and the reader cannot drift.
+
+**How the tests are kept off the real service.**
+
+- Every case builds a sandbox under the system temporary directory, named `smoke-gate-test-*`. It holds a home, a live
+  tree, a state directory, a work root and a git repository. The repository's `scripts/magictools_smoke/ci_smokes.py`
+  is a fake harness, and its `scripts/plant.py` is a copy of the real one.
+- The fake installed binary answers `service status --json`, `stop` and `start` from a state file. It records each
+  call's argv and environment, and exits 9 on any other subcommand. A thread of the test process opens and closes the
+  fake's IDE port (with `/health`) and LLM port as the state file says.
+- The gate takes its paths only from `--seams FILE`, a hidden option for tests. With it, the gate refuses (exit 2)
+  when:
+  - the sandbox is not named `smoke-gate-test-*`;
+  - the sandbox and the real home (from `pwd`) overlap;
+  - any seam path, live root, auth-file candidate, the service binary or a marker's binary lies outside the sandbox;
+  - any port is a live one.
+- `smoke_gate_test.py` sets `MAGICTOOLS_SMOKE_GATE_TESTING=1` before anything else. With it set, the gate refuses to
+  run without `--seams`, and the restorer inherits that guard.
+
+**Cases.** There are 63, all in `scripts/smoke_gate_test.py`. 62 of them are the record's:
+
+- G4: `gate-head-clean`, `gate-head-dirty`, `gate-no-git`.
+- L1 to L16: `stop-uses-installed-binary`, `stop-not-verified`, `snapshot-detects`, `rehash-detects`,
+  `restart-on-success`, `restart-on-fail`, `restart-on-interrupt`, `ports-in-use`, `no-definition-change`,
+  `found-stopped-left-stopped`, `not-installed`, `restart-fails-exit-3`, `marker-recovers`, `interrupt-restarts`,
+  `kill-leaves-marker`, `second-gate-queues`, `windows-port-from-task`, `came-back`, `scratch-removed`,
+  `serve-left-running`, `db-changed-by-other` and `db-held` (admitted by Phase 9 step 6).
+- L20i: `live-endpoint-loopback-only`.
+- Record pass 3:
+  - L25: `restorer-armed-first`, `restorer-not-armed`, `restorer-breakaway-refused`, `restorer-acts-on-eof`,
+    `state-dir-outside`;
+  - L11a: `term-then-kill-10s`, `restore-after-gate-killed`, `break-then-taskkill`;
+  - L10a: `restore-fails`, `restore-verify-fails`;
+  - L12a: `restore-race`, `gate-waits-for-restorer`;
+  - L10b: `restore-owner-first`, `stale-marker`, `recover-starts`, `clear-marker-leaves`;
+  - P1c: `plant-needs-green-baseline`, `plant-baseline-green`, `plant-baseline-blocked`;
+  - P1d: `plants-rendered`, `plants-placeholder-missing`, `plants-unknown-placeholder`;
+  - L9a: `stopped-but-listening`;
+  - L13a: `enabled-not-running`, `disabled-not-running`;
+  - L3a: `auth-file-hashed`, `auth-file-absent`;
+  - L24: `service-env-inherited`, `restorer-env-inherited`, `linux-no-xdg-runtime`;
+  - L15a: `keep-prints-evidence`, `keep-excludes-auth`;
+  - L2a: `llm-port-from-config`, `llm-port-default`, `llm-port-malformed`.
+- D13: `state-file-in-case`.
+
+The 63rd case, `make-target-gate-args`, is L15a's and G3's check, `make -n smoke-gate GATE_ARGS=--keep`, written as a
+case. It is skipped where there is no `make`.
+
+1. Tests first. `python3 scripts/smoke_gate_test.py` before the gate existed: exit 1. 61 cases printed
+   `FAIL <case>: CaseError: smoke_gate.py does not exist`. `make-target-gate-args` printed `FAIL make-target-gate-args:
+   make -n exit 2: make: *** No rule to make target 'smoke-gate'.  Stop.` `break-then-taskkill` printed `skip
+   break-then-taskkill: needs native Windows (Ctrl-Break and taskkill /T); runs in PLAN Phase 12 step 3a`.
+   `state-file-in-case` printed `ok`. It was green before this unit's code, because it pins existing code:
+   `common.child_environment` already sets `MCP_MAGIC_TOOLS_CONFIG_DIR` to the case directory (I2). Its plant (step 3)
+   is what shows it catches a fault.
+2. Code. The gate is `smoke_gate.py`, with `--keep`, `--plants`, `--recover`, `--clear-marker`, `--service-binary`,
+   `--live-endpoint` and the internal `--restore <run id>` and `--spawn-restorer <run id>`. It runs in this order:
+   - G4's HEAD line;
+   - preflight, which touches no service: L20i, L24's `XDG_RUNTIME_DIR`, the state directory outside the repository and
+     the live paths, P1d's plant-file check, the definition (plist, unit, or the task's XML from `schtasks /query /xml`),
+     and L2a's ports;
+   - the run lock (L12);
+   - under the restore lock, the stale-marker refusal (L10b, L12a);
+   - L9a's classification, from `service status --json` and the ports;
+   - only when the service is running, the marker and the detached restorer (L25): on POSIX a new session; on Windows an
+     intermediate with `CREATE_NEW_PROCESS_GROUP | DETACHED_PROCESS | CREATE_BREAKAWAY_FROM_JOB`. The gate waits up to
+     10 s for `armed <run id>`;
+   - signal handlers (L6);
+   - `service stop` and its verification (L2);
+   - the `db-held` probe (L16) and `ports-in-use` (L7);
+   - the snapshot (L3, L3a), written to the work directory;
+   - `ci_smokes.py --build --live-snapshot <manifest>`, or `--plants` with the baseline and the rendered copy (P1c, P1d);
+   - `service-came-back` (L14) and the re-hash with SHA-256 (L5);
+   - the evidence blocks under `--keep` (L15a);
+   - in `finally`: the children stopped, the restorer told to act, its `result-<run id>.json` awaited up to 180 s (exit 3
+     without it), the work directory removed, and the scratch ports checked (L15).
+
+   The restorer holds the restore lock for its whole life. It checks under the lock that the marker is its own run's,
+   writes `armed`, and acts on a line or on end of file: the running check, then one `service start`, then status
+   running and `/health` within 60 s. It removes the marker only on `restored` or `already-running`. `--recover` and
+   `--clear-marker` take the same lock.
+
+   The first full run: 61 `ok`, 1 `skip`, and 1 `FAIL serve-left-running: TimeoutExpired ... timed out after 120
+   seconds`. The fake harness's leftover listener held the harness's output pipe, so the gate's line reader never saw end
+   of file. The fix: a reader thread, joined for a bounded grace after the child exits. A `serve` left running can no
+   longer hang the gate, and L15 then reports it. The second full run: exit 0, 62 `ok`, 1 `skip`.
+3. Plants, each on a fresh scratch copy of `scripts/` and the `Makefile` (helper `mt0045-p11c/plant_c.py`; each anchor
+   asserted to occur exactly once; the named case of the copy's `smoke_gate_test.py` run alone, exit 1 with its `FAIL`
+   line). 54 of 54 CAUGHT. The `interrupt-restarts` plant was first caught for a wrong reason: an `UnboundLocalError` in
+   the test's own liveness check. The test was fixed, and both interrupt plants were re-run: 2 of 2 CAUGHT for the
+   intended reason. The CAUGHT lines, shortened:
+   - G4, the dirty flag dropped: `gate-head-dirty: first line [... tree clean], want ... tree dirty`.
+   - L1, the tree's binary used: `stop-uses-installed-binary: exit 1, want 0`.
+   - L2, the port check skipped: `stop-not-verified: 'FAIL stop-not-verified' not in the output`.
+   - L3, SHA-256 replaced by size: `snapshot-detects: the change to db/000001.vlog was not detected: []`.
+   - L5, the re-hash skipped: `rehash-detects: exit 0, want 1`.
+   - L6, the restart only on success: `restart-on-fail` and `restart-on-interrupt`, `'ok service-restored' not in the
+     output`.
+   - L7, the check skipped: `ports-in-use: 'FAIL ports-in-use' not in the output`.
+   - L8, `service restart` used: `no-definition-change: exit 3, want 0`.
+   - L9, start always: `found-stopped-left-stopped: service commands ['status', 'stop', ..., 'start', ...]`.
+   - L10, the marker removed before the verification: `restart-fails-exit-3: the marker was removed after a failed
+     restore`, and `marker-recovers: setup: ...`.
+   - L11, no SIGTERM handler: `interrupt-restarts: exit -15, want 1`.
+   - L11 and L11a, act only on a line: `kill-leaves-marker` and `restore-after-gate-killed: timed out ... waiting for the
+     restorer's result`, and `restorer-acts-on-eof: results []`.
+   - L12, the run lock skipped: `second-gate-queues: found stopped: the second harness ran while the first was running`.
+   - L13, the port fixed at the default: `windows-port-from-task: ports (48080, 48081), want (48555, 48081)`.
+   - L14, the re-check skipped: `came-back: exit 0, want 1`.
+   - L15, the removal skipped: `scratch-removed: left in the work root: [...magictools-gate-...]`. Extra: the port check
+     skipped, `serve-left-running: exit 0, want 1`.
+   - L16, the re-hash skipped: `db-changed-by-other: exit 0, want 1`. Extra: the probe skipped, `db-held: exit 0, want
+     1`.
+   - L20i, a public host accepted: `live-endpoint-loopback-only: http://example.com:11434: exit 0, want 2`.
+   - L25, five plants:
+     - the stop before arming: `restorer-armed-first: the stop came before the restorer was armed`;
+     - the gate stops anyway: `restorer-not-armed: exit 3, want 2`;
+     - the spawn error ignored: `restorer-breakaway-refused: exit 3, want 2`;
+     - act only on a line: `restorer-acts-on-eof`, as above;
+     - the state directory under the configuration directory: `state-dir-outside: darwin {}: state directory
+       .../Application Support/mcp-server-magictools/magictools-smoke-gate, want ...`.
+   - L11a, the restorer spawned in the gate's group: `term-then-kill-10s: timed out after 60s waiting for the restorer's
+     result; service calls ['status', 'stop', 'status', 'status']`.
+   - L10a, the marker removed on failure: `restore-fails: the marker was removed after a failed restore`. The
+     verification skipped: `restore-verify-fails: exit 0, want 3`.
+   - L12a, the restore lock skipped: `restore-race: 2 starts`. The marker read without the lock:
+     `gate-waits-for-restorer: exit 2, want 0: ... FAIL stale-marker`.
+   - L10b, three plants:
+     - start always: `restore-owner-first: results ['restored']`;
+     - the gate starts the service from the marker: `stale-marker: exit 0, want 2`;
+     - `--clear-marker` starts: `clear-marker-leaves: the gate ran service commands: ['status', 'start', ...]`.
+   - P1c, the baseline skipped: `plant-needs-green-baseline` and `plant-baseline-blocked`, `exit 0, want 1`.
+   - P1d, the rendering skipped: `plants-rendered: exit 1, want 0`. The fake harness refused the literal placeholder, as
+     the real one does. The check skipped: `plants-placeholder-missing: exit 1, want 2`. Extra: the unknown-placeholder
+     check skipped, `plants-unknown-placeholder: exit 1, want 2`.
+   - L9a, the port check skipped for a stopped service: `stopped-but-listening: exit 1, want 2`.
+   - L13a, classed stopped: `enabled-not-running: calls ['status']`.
+   - L3a, the candidates left out: `auth-file-hashed` and `auth-file-absent`, `exit 0, want 1`.
+   - L24, the allowlist builder used: `service-env-inherited: status: HOME is '.../state/home', want the gate's
+     '.../home'`. For the restorer's spawn: `restorer-env-inherited: start: HOME is ...`. The check skipped:
+     `linux-no-xdg-runtime: unset: exit 0, want 2`.
+   - L15a, the block omitted: `keep-prints-evidence: no evidence block`. The whole directory printed:
+     `keep-excludes-auth: 'smoke-gate-kept-auth-token' in the output`. `GATE_ARGS` dropped from the recipe:
+     `make-target-gate-args: lines ['python3 scripts/smoke_gate.py']`.
+   - L2a, the default LLM port fixed: `llm-port-from-config: exit 0, want 1`. Extra: the malformed check skipped,
+     `llm-port-malformed: exit 1, want 2`.
+   - D13, `MCP_MAGIC_TOOLS_CONFIG_DIR` taken from the parent (in a scratch `common.py`): `state-file-in-case:
+     service.state would be .../parent-config/service.state, outside .../case`.
+
+   No plant was written for `restart-on-success`, `not-installed`, `recover-starts`, `plant-baseline-green`,
+   `disabled-not-running` or `llm-port-default`. Their rows name no plant, and each is a positive control beside a case
+   that has one.
+
+Gates:
+
+- `python3 scripts/smoke_gate_test.py`, the final run after the test fix: exit 0, 62 `ok`, 1 `skip`
+  (`break-then-taskkill`), no `FAIL`.
+- `python3 -m unittest discover -s scripts/magictools_smoke/tests`: exit 0, `Ran 84 tests`, `OK`.
+- `make -n smoke-gate GATE_ARGS=--keep` prints `python3 scripts/smoke_gate.py --keep`.
+- `make check-records` and `make markdownlint` follow this entry.
+
+**Choices the record is silent on, for the owner's veto.**
+
+1. `--seams FILE` and `MAGICTOOLS_SMOKE_GATE_TESTING`, as above: a hidden, test-only option.
+2. The seams' platform decides what the service looks like: the definition's format, `enabled`, the `XDG_RUNTIME_DIR`
+   check and the state directory. The host OS decides the mechanisms: the spawn, the locks and the `db-held` probe. So
+   L13 and L13a run on macOS with Windows semantics.
+3. `restorer-breakaway-refused` runs on every OS against an injected spawn, because the record defines it as a fake
+   (the spawn raising access denied). `break-then-taskkill` is written, and is skipped off Windows with its reason.
+4. On Windows, both spawns carry the three creation flags: the gate's spawn of the intermediate, and the intermediate's
+   spawn of the restorer. A refusal at either is exit 2, with nothing stopped.
+5. When the restorer arms, it checks under the restore lock that the marker is its own run's. This closes a race with
+   an owner's `--recover` during the gate's start.
+6. At act time, the restorer counts the service as running when `status` is `running`, when there is a manager pid,
+   or when it is a Windows task that is enabled. Otherwise it runs one `service start`, even if a port listens; a
+   failed health check then reports to the owner.
+7. `--plants` renders and runs only the plants whose baseline case printed `ok`; the not-judged plants are not run,
+   which shortens the service window. A plant case without a command, or zero judged plants, is FAIL or refused.
+   Rendering replaces an argument exactly equal to `{live_snapshot}`, as `plant.py` does for its own placeholders.
+8. The harness runs with `TMPDIR`, `TMP` and `TEMP` set to the gate's work directory, so its case directories sit
+   under that one directory (L15). The gate passes `--keep` to the harness only under its own `--keep`.
+9. L14's `service-came-back` check applies whether the gate found the service running or stopped.
+10. L2a's ports:
+    - an absent `config.yaml`, an absent key, or `llm_port: 0` gives the default, as `main.go:573` does;
+    - a value that is not digits, or is above 65535, is exit 2, and so is an unreadable file;
+    - a malformed `MCP_ENDPOINT_IDE_PORT` or `MCP_ENDPOINT_LLM_PORT` in the definition is exit 2.
+11. `db-held` is `FAIL`: no case runs, the service is restored, and the gate exits 1.
+12. A `FAIL live-state` line names at most 30 paths, then a count of the rest.
+13. A port counts as accepting on 127.0.0.1 or ::1.
+14. L15a's diff uses `common.unified_diff`, which redacts API keys. A missing rendered fixture or transcript is noted
+    in the block, not fetched from anywhere else.
+15. `second-gate-queues` has two variants. In the running variant the restorer holds the restore lock for its whole
+    life, so L12a also keeps the two gates apart. L12's own plant is therefore caught by the found-stopped variant.
+16. `kill-leaves-marker` follows L11 as amended: the gate is killed after the stop, the restorer restores, and the next
+    gate run exits 0, not `stale-marker`. A marker left by a dead restorer is `stale-marker`'s case.
+17. The test timeouts are shortened through the seams, except `term-then-kill-10s`, which keeps the record's 10 s and
+    30 s. `make-target-gate-args` and five extra plants are additions; they are named above.
+
+**Open for Phase 12 step 3a.** The test harness's Windows paths are written but have never run:
+
+- the fake binary as a `.cmd` wrapper;
+- the `msvcrt` locks;
+- the `<db>\LOCK` probe;
+- `break-then-taskkill`.
+
+The POSIX signal cases skip there with a stated reason.
+
+**Follow-up, outside this unit.** `real_default_paths` (unit B's shared function) does not honour `XDG_CONFIG_HOME` on
+Linux, but Go's `os.UserConfigDir` does. On a Linux host that sets it, the manifest would cover the wrong configuration
+directory. The Linux machine's value is not known.
+
+### Phase 11, unit B pass 2 (2026-12-13, recorded by the coordinator)
+
+Unit B's code review returned NOT READY with two blockers. B1: L20l's allowlist broke on a slow `/api/version`, because `/v1/models` was asked on a timeout. B2: L15a's evidence existed only in memory. A fresh agent fixed both, and four non-blocking findings with them.
+
+* **B1** (`ci_smokes.py:1133`): `/v1/models` is asked only when `/api/version` returned an HTTP status. No reply, or a timeout, ends detection for that port. Test `test_live_requests_allowlist_slow_version` was red first (`[('GET','/api/version'),('GET','/v1/models')] != [('GET','/api/version')]`), and its plant was caught.
+* **B2** (`Context.write_evidence`, `:468`): for each failed case (FAIL, blocked, or a no-escape FAIL) under the existing `--keep`, the harness writes `evidence/rendered-<fixture>` and `evidence/transcript.txt`, with tokens masked. It never copies the auth file, database or log. The names are the constants `EVIDENCE_DIR`, `EVIDENCE_RENDERED` and `EVIDENCE_TRANSCRIPT`. The tests are `test_keep_writes_evidence`, `test_keep_evidence_no_auth` and `test_no_keep_no_evidence`, all red first. Three plants were caught: no transcript, the auth file copied, and the token not masked. This settles the split between the PLAN's file table and L15a: the harness writes the evidence and the gate prints it (unit C).
+* **N1:** every manifest entry is validated (malformed gives exit 2), and an `OSError` during the walk is a reported problem. Both were red first and their plants caught.
+* **N2:** `test_live_call_status` asserts the exact `FAIL live-call: status 503` prefix, and a `TMPDIR` containing `503` no longer satisfies it. Plant caught.
+* **N3:** the fake `serve`'s process group is killed in cleanup on every path. Plant caught.
+* **N4:** both `HTTPError` paths are closed. Plants caught.
+
+N2, N3 and N4 had their code fixed before their tests ran, so their plants are their failing evidence. The coordinator re-ran `python3 -m unittest discover -s scripts/magictools_smoke/tests` (exit 0, 84 tests) and read B1's code. Four `ResourceWarning` lines remain from `tests/test_provider_stub.py:32` (pre-existing, outside the unit), a follow-up. The coordinator staged unit B. Unit C's entry precedes this one, and unit C read the evidence through the constants.
+
+### Phase 11, unit D (2026-12-13): the plant file and the `live-config` plant's `go`-job check
+
+A delegated agent on this macOS machine. No binary of this module was built or run; the checks ran in a scratch copy.
+
+* **Plant file** (`scripts/plants/0045-smokes.json`, step 4, P1b, P1d): R5's workflow case removed (9 cases remain); every command gained `--live-snapshot`, `{live_snapshot}` (the placeholder `smoke_gate.py:84` and `:799` use); the `record` text reworded to the gate; the file round-trips unchanged through `json.dumps(indent=2)` before the edit. Added the `live-config` case (L20d) with two edits to `cmd/mcp-server-magictools/config.go`: `previousModel := cfg.Intelligence.Model` before `configureTier(ctx, provider.TierFast, ...)`, and `patch.Model = config.Set(previousModel)` in place of `config.Set(res.Model)`, so the Fast save writes the previous model. `scripts/plant.py` is unchanged.
+* **Anchors:** a Python check by path (scratchpad `check_anchor.py`) gave a count of 1 for each of the two `live-config` anchors and 1 for every other case's anchor; exit 0. Every command of the real plant file holds `live_snapshot` and no unknown placeholder (`check_real.py`).
+* **Scratch copy** (`shutil.copytree`, no `.git`), plant applied: `gofmt -l cmd/mcp-server-magictools/config.go` empty, exit 0. Through `run-heavy`, one at a time: `go vet ./...` exit 0; `CGO_ENABLED=0 go test ./...` exit 0; `env GOOS=linux CGO_ENABLED=0 make lint` exit 0; `GOOS=windows` exit 0; `GOOS=darwin` exit 0 (`make lint` runs golangci-lint v2 with `.golangci.yml`, as the CI `Lint` step).
+* **Gate:** `python3 scripts/smoke_gate_test.py` exit 0; `ok plants-rendered`, `ok plants-placeholder-missing`, `ok plants-unknown-placeholder`.
+* **Deviation, deletion not done:** `git rm scripts/plant_branch.py scripts/plant_branch_test.py` was refused by the permission classifier, so step 1 is open. `git grep plant_branch` outside `docs/decisions/` and `docs/reports/` still finds exactly those two files (`scripts/plant_branch.py:19,20`; `scripts/plant_branch_test.py:2,5,11,26`) and nothing else. The coordinator or owner deletes the two files; the grep then gives nothing.
+
+### Phase 11, unit C passes 2 to 4, and the Phase 11 close (2026-12-14 and 2026-12-15, recorded by the coordinator)
+
+The gate is safety code, so every pass went to a fresh code review and then to delta checks. Four build passes were needed. The owner approved the third and the fourth, verbatim: "Approve pass 3, all three (Recommended)" (2026-12-14) and "Approve pass 4, all three (Recommended)" (2026-12-15).
+
+* **Pass 2** (safety review NOT READY). The exit mapping was skipped on any unexpected exception after the stop, so a failed restore exited 1, not 3. Routes: a malformed plant case, a full disk, a file vanishing at the re-hash, the evidence diff, a child wait. Now:
+  * `except Exception` sits inside the window, and every `finally` step runs through `guarded()`.
+  * `arm` catches `SubprocessError` (the Windows timeout) and removes the marker.
+  * Plant-case fields are checked before the stop.
+  * A first signal during the `finally` is deferred.
+  * L1 refuses a `--service-binary` inside the repository.
+  * Every status call in the act is bounded by L25's deadline.
+
+  Each fix was red first; 12 of 12 plants were caught.
+* **Pass 3** (delta check NOT READY).
+  * L1 was case-sensitive and bypassable on macOS; it now uses `os.path.samefile` over the resolved path's parents.
+  * Logging can no longer raise. A run whose output was lost exits 1, not 0.
+  * Signal handlers are in place before arming. A pre-stop signal disarms and exits 2.
+  * The gate waits `restore_result` plus a 5 s margin, so it reports the restorer's real result.
+
+  4 of 4 plants were caught.
+* **Pass 4** (final delta check NOT READY).
+  * A relative `--service-binary` was recorded relative in the marker, so the restorer could not start the service, leaving exit 3 with the service stopped. The path is now made absolute in preflight (`smoke_gate.py:803-806`).
+  * Handlers are installed at the start of `run()`, so any signal before the stop exits 2 with nothing touched.
+  * L1 fails closed on a stat error (`:166-169`).
+
+  3 of 3 plants were caught. The coordinator re-ran the gate suite (79 `ok`, 1 skip) and read both changes, instead of a fifth review.
+
+Follow-ups, outside the rows:
+* On Windows the gate waits the full 195 s when a restorer dies without a result.
+* A restorer can wait up to 300 s for a contended restore lock, past `disarm`'s bound; it then finds the service running and stops nothing.
+* A green Windows run whose console cannot print a harness character reports 1.
+* `real_default_paths` ignores `XDG_CONFIG_HOME` and `XDG_CACHE_HOME`.
+* `tests/test_provider_stub.py:32` leaks an `HTTPError`.
+
+Phase 12 readings already made:
+* The Linux machine has `Linger=yes` and no `KillUserProcesses` override, so the detached restorer outlives the ssh session.
+* On the Windows laptop, step 3a must first show that the restorer can break away from the OpenSSH session's job.
+
+**Step 6, coordinator, 2026-12-15:** all exit 0, and no `__pycache__` in `git status --porcelain`.
+* `python3 -m unittest discover -s scripts/magictools_smoke/tests` (84 tests).
+* `python3 scripts/smoke_gate_test.py` (79 `ok`, 1 skip: `break-then-taskkill`, native Windows, Phase 12 step 3a).
+* `python3 scripts/ci_contract_check_test.py` and `python3 scripts/ci_contract_check.py`.
+* `actionlint .github/workflows/ci.yml`.
+* `make check-records` and `make markdownlint`.
+
+**Exit.** No blocker remains. Every G, L and L20 case passes. Every plant run in units A to D was caught. `CLAUDE.md` carries CL1 (committed `9261832`). One item is open: step 4's deletion of `scripts/plant_branch.py` and its test. The session's permission check refused `git rm`, and the owner runs it. Phase 11 closes with the owner's commit of that deletion and of this staged set. By L23, no local gate run (Phase 12) starts before that commit.
