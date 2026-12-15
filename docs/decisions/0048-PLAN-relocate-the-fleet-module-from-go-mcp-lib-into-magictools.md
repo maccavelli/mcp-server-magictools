@@ -18,6 +18,9 @@ E6; ~~G21 is open, and Phase 1 does not start until the owner rules it and accep
 the owner approved this PLAN (status `in-progress`, see Approval), Phase 0 pass 1 stopped at G12, and the owner ruled
 Deviation 1: "Fix at the copy, in 0048 (Recommended)" (MADR section 13, row C12). No row is open. *Record pass 7,
 2026-12-15:* the owner ruled Deviation 2: "Amend (a), automate (b)" (MADR section 14, row G22). No row is open.
+*Record pass 8, 2026-12-15 (accepted):* MADR section 15 adds rows AF1 to AF11 and this PLAN's Phase 5; the owner
+ruled AF2 and AF6 on 2026-12-15 and no row is open, the owner accepted the pass on 2026-12-15 ("Accept all; I commit (Recommended)"),
+and Phase 5 is approved and waits for the owner's `do phase 5`.
 
 ## Goal
 
@@ -487,6 +490,102 @@ freeze lifted.
 
 Exit: both hand-offs made; the PLAN's status updated.
 
+### Phase 5 (record pass 8, 2026-12-15; approved): C10 as a committed script, and the stale "0016" comments
+
+Rows AF1 to AF11 of the MADR's section 15, all decided; no row is open. The owner's rulings, 2026-12-15: AF2, "C9 source
+vs the tag (Recommended)"; AF6, "Fix with AF5 (Recommended)". Prerequisites: the owner has accepted record pass 8,
+approved this phase and said `do phase 5`. Phases 0 to 4 stay as executed; this PLAN's status moves from `implemented`
+to `in-progress` when this phase's build starts (the `docs/README.md` row then changes with it) and back to
+`implemented` at this phase's exit. No built binary of this module runs; no tag is cut (AF7); stage by path; never
+commit, push or tag. The steps are the ruled ones (AF2: the tag's copy against C9's source, by hand, never the working
+tree; AF6: all six citations).
+
+**Files.** `fleet/orchestrator/orchestrator.go`, `fleet/recall/recall_test.go` (AF5); `fleet/doc.go` and
+`fleet/orchestrator/orchestrator_test.go` (AF6); `scripts/fleet_carried_tests_check.py` and
+`scripts/fleet_carried_tests_check_test.py` (new, AF1); `scripts/plants/0048-phase-5.json` (new); the docstring of
+`scripts/fleet_copy_diff_check.py` (AF8); this PLAN's execution record. Not `fleet/CHANGELOG.md`, not `ci.yml`.
+
+1. **Re-ground (read only).** At HEAD, re-read `fleet/orchestrator/orchestrator.go:1-9` and `:27`,
+   `fleet/recall/recall_test.go:572-575` and `:645-647`, `fleet/doc.go:11`, `fleet/orchestrator/orchestrator_test.go:71`,
+   `scripts/fleet_copy_diff_check.py:1-26`, `scripts/plants/0048-fleet-move.json:96-99`, and the scratch helper if it
+   is still present (its logic is restated in section 15 either way; the committed script compares pairs, AF1). In go-mcp-lib: `git fetch origin`, then
+   `git merge-base --is-ancestor ce43c6728f33e2293aef3927bf221a194060f0b0 origin/main` exit 0, and extract
+   `git archive ce43c67… fleet` into the session scratch (AF4). Extract `git archive fleet/v0.2.0 fleet` into the
+   scratch too. `git tag --list 'fleet/*'` prints only `fleet/v0.2.0`. Make the **scratch clone T**: a clone of the staged tree whose
+   `fleet/` is replaced by the tag extraction (steps 4 and 6 use it). A difference from section 15 stops the phase:
+   deviation, owner first.
+2. **Tests first (AF1).** Write `scripts/fleet_carried_tests_check_test.py` with the cases AF1 names (`good-copy`,
+   `missing-test`, `legacy-restored`, `duplicate`, `moved-between-packages`, `source-not-c9`, `source-fleet-subdir`,
+   `source-from-env`, `unreadable-target`, `non-test-file-ignored`), over temporary trees, each printing `ok <case>` or
+   `FAIL <case>: <why>` and going on. Run it with no script present: every case FAILs ("the script under test is
+   absent"), exit 2.
+3. **The script (AF1, AF2).** Write `scripts/fleet_carried_tests_check.py` until the tests pass. Then the one real
+   run, status captured before any filter: `--source <C9 extraction> --target <tag extraction>`, exit 0, `ok
+   carried-tests: 35 tests (diagnostics 12, orchestrator 6, recall 15, stdio 2)`. There is no run against the working
+   tree (AF2).
+4. **Plants (AF1, AF4).** Write `scripts/plants/0048-phase-5.json`, one case per weakened check AF1 names (nine), each
+   an anchor in `scripts/fleet_carried_tests_check.py` that occurs once, its replacement, the command
+   `["{python}", "scripts/fleet_carried_tests_check_test.py", "--case", "<case>"]` and the case that must FAIL as
+   `test`: the missing-pair loop skipped (`missing-test`); the not-carried loop skipped (`legacy-restored`); the
+   duplicate check skipped (`duplicate`); the source-count check skipped (`source-not-c9`); the pair reduced to the
+   name alone (`moved-between-packages`, N2); the `fleet/` subdirectory fallback removed (`source-fleet-subdir`); the
+   `FLEET_COPY_SOURCE` read removed (`source-from-env`); the read-error handler removed (`unreadable-target`, which
+   then ends in a traceback or exit 1, not exit 2 with a FAIL line); the `*_test.go` filter dropped
+   (`non-test-file-ignored`, N1). Plus C10's own plant, a tenth case: a carried test renamed out of the test set in
+   T's `fleet/` (the one occurrence of `func TestRunShutdownClassified(` becomes `func xTestRunShutdownClassified(`),
+   with the command `["{python}", "scripts/fleet_carried_tests_check.py", "--target", "fleet"]` and `test`
+   `carried-tests`. Run in T: `~/.agents/skills/available-dev-hosts/scripts/run-heavy -- env
+   FLEET_COPY_SOURCE=<C9 extraction> python3 scripts/plant.py scripts/plants/0048-phase-5.json --repo <T>`: exit 0, all
+   ten CAUGHT. AF4's plant: the script with `--source <tag extraction>` (35 pairs, not 40), exit 1, `FAIL source`.
+   Record each failure's text.
+5. **The comments (AF5, AF6).** Edit only the six comment paragraphs AF5 and AF6 name, to the texts in the MADR,
+   re-wrapped (`orchestrator.go:5` and `:27`, `recall_test.go:572` and `:645`, `doc.go:11`, `orchestrator_test.go:71`).
+   A read with the file-search tool: every `0016` and every `FA17` under `fleet/` sits in a comment that holds
+   `0016-MADR-adopt-go-mcp-lib-in-first-fleet-consumers.md` (six citations, six names). Plant: the same read on a
+   scratch copy with each of the six old texts restored in turn lists that bare citation (six runs).
+6. **C12's copy-diff (AF8).** Add to `fleet_copy_diff_check.py`'s docstring the sentence that its target is the tag's
+   `fleet/` from record pass 8 on (AF8), with the row cited. Runs: `--source <C9 extraction> --target <tag
+   extraction>`, exit 0, `ok copy-diff`; `--target fleet` on the edited working tree, exit 1, `FAIL copy-diff` lines
+   naming only the lines of step 5's six paragraphs. Plant: in a scratch copy of the edited `fleet/`, one extra edit
+   outside those paragraphs (`fleet/stdio/stdio.go:1`), and the working-tree run names it too. Then, in T, `run-heavy -- env FLEET_COPY_SOURCE=<C9 extraction> python3
+   scripts/plant.py scripts/plants/0048-fleet-move.json --repo <clone>`: exit 0, every case CAUGHT (64 at the move).
+7. **Gates (AF10).** Status captured before any filter:
+
+   | Gate | Host and command | Expect |
+   | :--- | :--- | :--- |
+   | `gofmt -l cmd internal fleet` | this macOS machine | exit 0, empty |
+   | `make lint` under linux, windows, darwin | this macOS machine, `run-heavy -- env GOOS=<os> CGO_ENABLED=0 make lint`, one at a time | each exit 0, root and fleet `0 issues.`; plant: `recieve` in the new `orchestrator.go` comment in a scratch copy, `misspell` names it |
+   | fleet tests | this macOS machine `run-heavy -- env GOWORK=off CGO_ENABLED=0 go -C fleet test -count=1 ./...`; the Linux machine `run-on-host --need linux --no-wsl -- env GOWORK=off CGO_ENABLED=0 go -C fleet test -count=1 ./...`; the Windows laptop `run-on-host --need windows -- go -C fleet test -count=1 ./...` with `GOWORK=off` | exit 0 each, 4 packages `ok` |
+   | boundary, contract, go pin | `python3 scripts/fleet_boundary_check.py`, `python3 scripts/ci_contract_check.py`, `python3 scripts/go_pin_check.py` | exit 0 each (`no-old-path`, `changelog-source` ok) |
+   | tag and CHANGELOG (AF7) | `git tag --list 'fleet/*'`; the diff | only `fleet/v0.2.0`; `fleet/CHANGELOG.md` absent; plant: a lightweight `fleet/v0.2.1` in a scratch clone, two lines |
+   | records | `python3 scripts/check_records.py --check-all`, `npx --yes markdownlint-cli2@0.23.2 --no-globs <this PLAN>` | exit 0 each |
+
+   `git status --porcelain` lists only the phase's files and no `__pycache__`. Stage by path; the owner commits. The
+   push follows `CLAUDE.md` as it reads then (CL1).
+
+| Row | Test or check | Plant |
+| :--- | :--- | :--- |
+| AF1 | the script's ten test cases (step 2); the real run of step 3 | the nine weakened checks, among them one for each of `source-fleet-subdir`, `source-from-env`, `unreadable-target`, `non-test-file-ignored` and the moved-test pair check (N1, N2); C10's deleted test |
+| AF2 | the one real run against the tag's copy (step 3); no working-tree run | as AF1 |
+| AF3 | `ci.yml` absent from the diff | none (no check added) |
+| AF4 | the go-mcp-lib ancestry read and archive (step 1) | the tag extraction as source, `FAIL source`; the residual risk (history rewrite) is recorded in AF4 and has no check beyond the ancestry read |
+| AF5 | the citation read (step 5); the copy-diff scope (step 6) | `:572`'s old text restored |
+| AF6 | the same read over all six citations (step 5); the copy-diff scope (step 6), whose expected lines name all six | each of the six restored in turn |
+| AF7 | the tag list; CHANGELOG absent from the diff | a lightweight `fleet/v0.2.1` |
+| AF8 | copy-diff over the tag (ok) and the working tree (only step 5's six paragraphs); 0048's plant file in T | an extra edit outside the paragraphs |
+| AF10 | step 7's gates | `recieve` caught by `misspell` |
+| AF11 | the diff names only the phase's files | none (no check) |
+
+AF9 is out of scope and has no test.
+
+**Ordering.** Independent of go-mcp-lib's 0016 Phase 9 (AF4: the source is read from history), of 0045's paused Phase 12
+and its Phase 15, of 0042's Phase 5 and of 0049's deferred build: none edits these files. 0045's Phase 15 step 5 and
+this phase's step 6 both run `0048-fleet-move.json` in a scratch tree whose `fleet/` is the tag's. No freeze: the commit
+changes no CI file and is green alone.
+
+Exit: no blocker; every decided row AF1, AF3 to AF8, AF10 and AF11 checked as the table says; every plant caught; the
+copy-diff over the working tree names only step 5's six paragraphs.
+
 ## Rollback
 
 - **Before the tag:** the change is one staged or committed set; reverting it restores HEAD. go-mcp-lib's copy and its
@@ -514,6 +613,12 @@ Exit: both hand-offs made; the PLAN's status updated.
 - *Record pass 5:* C11's `gofmt -l fleet` empty with its plant caught; E7's `git log` read names only the move's
   commits and the freeze lifted; the tag annotated (P8), both SHAs recorded, the peeled commit equal to the run's
   `headSha` and an ancestor of `origin/main`, its plants caught.
+- *Record pass 8 (accepted), Phase 5:* AF2 and AF6 ruled; `scripts/fleet_carried_tests_check.py` committed with its
+  tests (ten cases, among them the four untested behaviours and the moved test), every plant caught (nine weakened
+  checks and C10's deleted test), `ok carried-tests` against the tag; the six citations (the three "0016" and the three
+  `FA17`) name go-mcp-lib's record by repository and full filename; the copy-diff green over the tag and naming only
+  those six paragraphs over the working tree; no `fleet/v0.2.1` tag and no CHANGELOG entry; gofmt, lint under three GOOS and the fleet
+  tests on three hosts green (AF1 to AF11).
 
 ## Pass history
 
@@ -564,6 +669,14 @@ No build pass yet.
   row P1d is annotated. This PLAN gains the `plant.py` Scope row and the out-of-scope note, Phase 1 step 1's
   annotation, Phase 2 step 5's baseline and `run-heavy`, row G22 and five annotations in the row-to-check map, and
   Deviation 2's resolution. No row is open; the status stays `in-progress`.
+- Record pass 8, 2026-12-15 (records only, no run; reads at this repository `c3bb6b2`). After the build, the owner
+  asked to scope and spec its follow-ups: "scope and spec these". MADR section 15 adds rows AF1 to AF11 (C10's
+  comparison committed; the "0016" comments; the tag, CHANGELOG and copy-diff consequences). Later the same day the owner
+  ruled AF2, "C9 source vs the tag (Recommended)" (the tag's copy against C9's source, by package directory and test
+  name, by hand, no working-tree run; the residual risk of a go-mcp-lib history rewrite recorded in AF4), and AF6, "Fix
+  with AF5 (Recommended)" (all six citations); the missing-case review's corrections N1 and N2 are in AF1 and the
+  step 4 plants. No row is open. This PLAN gains Phase 5 and its completion bullet. The status stays `implemented`
+  until Phase 5's build starts (the owner approved Phase 5 on 2026-12-15; the build waits for `do phase 5`).
 
 ## Execution record
 

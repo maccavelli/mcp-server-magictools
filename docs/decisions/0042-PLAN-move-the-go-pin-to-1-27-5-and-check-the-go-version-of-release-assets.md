@@ -1,6 +1,6 @@
 ---
 status: in-progress
-date: 2026-12-11
+date: 2026-12-15
 associated-madr: "0042-MADR-move-the-go-pin-to-1-27-5-and-check-the-go-version-of-release-assets.md"
 ---
 
@@ -243,6 +243,87 @@ reinstall` and restarts. The decision change is recorded in the MADR as Amendmen
 through which the MADR's rows S12 and S14 are read; their text in the MADR's state table stays as written. The guide
 paragraph (`docs/guides/platform-installation.md`, "Upgrade or remove") is rewritten in record 0045's build, not here.
 
+### Phase 5 (Amendment A3, 2026-12-15; approved): the root `no-toolchain` case reads an indented line
+
+Rows S43 to S51 of the MADR's Amendment A3 (evidence E19 to E25; S51 ruled by the owner, 2026-12-15: "Accept as
+fail-closed (Recommended)"). No row is open. Prerequisites: A3 `accepted`, this phase approved and the owner's
+`do phase 5`. Phase 4 is the owner's and does not gate this phase, nor this phase it. The Prerequisites above hold
+(no built binary runs; stage by path; never commit, push or tag).
+
+**Files.** `scripts/go_pin_check.py` (`:167` and the comment at `:169-170` only), `scripts/go_pin_check_test.py` (six
+new cases), `scripts/plants/0042-phase-1.json` (one anchor re-pointed, five cases added), this PLAN's execution record.
+Nothing else.
+
+1. **Re-ground (read only).** At HEAD, re-read `go_pin_check.py:166-173` (E19), `go_pin_check_test.py:276-290` (E22),
+   `0042-phase-1.json:5` (E21), `0048-fleet-move.json:68-71` (S48), and `ALLOWED_FILES` (`go_pin_check.py:53`) with
+   `verdict_tree` (`go_pin_check_test.py:167`) (E25). Re-run E20's four probes and E24's fifth in a scratch directory
+   (`GOTOOLCHAIN=local go mod edit -json` on the indented, tab, commented, block and `ignore`-block forms) and record
+   each output and exit status. A line that differs from the MADR, or a probe that answers otherwise, stops the phase: deviation, owner
+   first.
+2. **Tests first.** Add to `go_pin_check_test.py`'s `CASES`, each a `tree_case` that edits the root `go.mod` of the
+   fixture tree after its `go` line. Every fixture writes the pin's own version, `go{PIN}` (`go1.27.5`), as the existing
+   cases at `:251` and `:279` do, never `go1.27.6`: a `go.mod` outside `ALLOWED_FILES` holding another Go version also
+   trips `stray-version` and the verdict would be `{no-toolchain, stray-version}` (E25). The cases: `root-toolchain-indented`
+   (`toolchain go{PIN}` after two spaces, want `{"no-toolchain"}`, S43), `root-toolchain-tab` (a tab, want
+   `{"no-toolchain"}`, S43), `root-toolchain-comment` (`toolchain go{PIN} // local`, want `{"no-toolchain"}`, S44),
+   `root-toolchain-commented-out` (`// toolchain go{PIN}`, want no failed case, S45), `root-toolchain-block`
+   (`toolchain (`, a tab and `go{PIN}`, `)`, want `{"no-toolchain"}`, S46) and `root-toolchain-ignore-block`
+   (`ignore (`, a tab, `toolchain`, `)`, want `{"no-toolchain"}`, S51). Run `python3 scripts/go_pin_check_test.py`
+   against the unchanged script: `root-toolchain-indented`, `-tab` and `-ignore-block` print
+   `FAIL … failed [], want ['no-toolchain']` (the intended red); `-comment`, `-commented-out` and `-block` print `ok`,
+   because each puts its text in column 0, where the old pattern already decides it (S44 to S46 pin behaviour the
+   change must keep; their red-first evidence is their plants, step 4). Record each line.
+3. **The change.** `:167` becomes `bad = [line for line in tree.lines("go.mod") if re.match(r"^\s*toolchain\b", line)]`;
+   the message at `:168` names `line.strip()`; the comment at `:169-170` cites `0042-MADR` Amendment A3 S43 for the
+   root and 0048 for the fleet half, and no longer calls the root form a follow-up. `:171-172` unchanged (S48). Run the
+   test file: every case `ok`, the six new ones included, `fleet-toolchain` and `fleet-toolchain-indented` included;
+   then `python3 scripts/go_pin_check_test.py --real` and `python3 scripts/go_pin_check.py`: exit 0 each.
+4. **Plants.** In `0042-phase-1.json`, re-point "toolchain line check disabled" to the new `:167` text (S47) and add
+   five cases, each weakening one thing in `go_pin_check.py` and naming the test case that must FAIL:
+   - "root toolchain pattern back to column 0": the root pattern `^toolchain\b`; test `root-toolchain-indented` (S43);
+   - "root toolchain pattern misses a trailing comment": `^\s*toolchain\s+go\S+\s*$`; test `root-toolchain-comment`
+     (S44);
+   - "root toolchain test searches the whole line": `re.search(r"toolchain\b", line)`; test
+     `root-toolchain-commented-out` (S45);
+   - "root toolchain pattern needs a go version": `^\s*toolchain\s+go`; test `root-toolchain-block` (S46);
+   - "root toolchain pattern needs an argument": `^\s*toolchain\s+\S`; test `root-toolchain-ignore-block` (S51), and
+     `root-toolchain-block` must still print `ok` under it.
+
+   A read (the file-reading tool, not a shell filter) shows each anchor of the file, and the two `:172` anchors of
+   `0048-fleet-move.json`, occurring exactly once in `go_pin_check.py`. Then
+   `~/.agents/skills/available-dev-hosts/scripts/run-heavy -- python3 scripts/plant.py scripts/plants/0042-phase-1.json`
+   (heavy: three of its cases run `go test` on packages): exit 0, 34 of 34 CAUGHT. Record what each new plant's failure
+   printed.
+5. **Other hosts.** The script is Python over `go.mod` text and runs in CI's Linux jobs only (MADR "Not verified"): run
+   `run-on-host --need linux --no-wsl -- python3 scripts/go_pin_check_test.py`, exit 0. No Windows run is claimed, as
+   before (its stubs are executable Python files). No suite-level `go test`, `make race` or fuzz run: no Go file
+   changes.
+6. **Gates.** `python3 scripts/check_records.py --check-all` and `npx --yes markdownlint-cli2@0.23.2 --no-globs <this
+   PLAN>`: exit 0 each; `git status --porcelain` lists only the four files above and no `__pycache__`. Stage by path;
+   the owner commits. The push follows `CLAUDE.md` as it reads at that push (a non-`.md` push: the smoke gate on three
+   hosts once CL1 names a commit).
+
+| Test (step 2) | Row | Plant (step 4) |
+| :--- | :--- | :--- |
+| `root-toolchain-indented`, `root-toolchain-tab` | S43 | root pattern back to column 0 |
+| `no-toolchain` (existing), `root-toolchain-comment` | S44 | the re-pointed "toolchain line check disabled"; pattern misses a trailing comment |
+| `root-toolchain-commented-out` | S45 | test searches the whole line |
+| `root-toolchain-block` | S46 | pattern needs a go version |
+| `root-toolchain-ignore-block` (fail-closed, the owner's ruling) | S51 | pattern needs an argument |
+| the plant file run, 34 CAUGHT | S47 | the re-pointed case CAUGHT |
+| `fleet-toolchain`, `fleet-toolchain-indented` `ok` | S48 | 0048's `:172` plants still apply (anchor read) |
+| `ci.yml` absent from the diff | S50 | none (no check) |
+
+S49 is out of scope and has no test.
+
+**Ordering.** Independent of record 0045's paused Phase 12 and of record 0049's deferred build: neither edits these
+files. Record 0048's Phase 5 (comment fix and carried-test script) and record 0045's Phase 15 (contract attributes)
+edit other files; the three may land in any order, one commit each. No freeze: this phase changes no CI file, and its
+commit is green on its own.
+
+Exit: no blocker; every row S43 to S48, S50 and S51 checked as the table says; every new plant and the re-pointed one
+CAUGHT; the six new cases seen red or `ok` first as step 2 states.
+
 ## Final check and contingency
 
 CI on the owner's push is the final check: the `go` job's "Go version matches go.mod" step (S3), the four setup-go steps
@@ -273,6 +354,7 @@ released, installed, restarted or tagged by this plan, so the live service and i
 | no built binary was run; the live service untouched (S21) | the command list of the execution record | done (execution record) |
 | the owner-side pre-install check is documented (S12) | the guide edit | done (execution record) |
 | CI on the owner's push is green with go1.27.5 (S27) | the run logs | waits for the owner's push |
+| Amendment A3: an indented root `toolchain` line FAILs `no-toolchain`; the column-0, trailing-comment, block and `ignore`-block forms FAIL (S51, fail-closed) and a commented-out line passes; the fixtures write `go{PIN}` so only `no-toolchain` fails; the `:167` plant re-pointed and five plants added, all CAUGHT; the fleet half unchanged (S43 to S48, S50, S51) | Phase 5 | approved; build waits for the owner's "do phase 5" |
 | the release and the install (S13, S14, Phase 4) | the owner's tag and the owner's `go version -m` and `govulncheck -mode=binary` on the asset (amended 2026-12-11, Phase 4's amendment and MADR A1: the owner's tag after record 0045's build is green in CI; the two commands run in the `release` job) | the owner's |
 
 ## Deviations

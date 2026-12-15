@@ -1,6 +1,6 @@
 ---
 status: in-progress
-date: 2026-12-13
+date: 2026-12-15
 associated-madr: "0045-MADR-automate-the-configure-smokes-and-scan-release-assets-in-ci.md"
 ---
 
@@ -20,6 +20,10 @@ the same day. Phases 0 to 8 are history as executed. Its record pass 3 (2026-12-
 amendment and so a record failure, adds the MADR's third pass-5 table (O3 to O5, W2, L25, L11a, L10a, L12a, L10b, P1c,
 P1d, L9a, L13a, L3a, L24, L15a, L20m, L20n, L2a, CL2, RT1) and evidence E18 to E20: Phases 9 to 14 wait first for
 dotfiles 0047's `run-on-host --no-wsl` (O3), and the Windows gate run for a magictools pipe-name record (O4).
+
+Pass 6 (2026-12-15, accepted) adds the MADR's rows CC1 to CC20 and evidence E21 to E25, and Phase 15: the workflow
+contract reads every step's and job's `continue-on-error:`, `if:` and `shell:`, and pins `make race` and the three-GOOS
+Lint step. It is independent of Phases 12 to 14 (CC16).
 
 ## Goal
 
@@ -609,6 +613,93 @@ more.
 
 Exit: no blocker; the three gate runs exit 0 at one HEAD; every P1b plant caught; CL1 names the commit.
 
+### Phase 15 (pass 6, 2026-12-15; approved): the contract reads step and job attributes, and pins race and lint
+
+Rows CC1 to CC20 of the MADR's pass-6 table, evidence E21 to E25. No row is open. Prerequisites: pass 6 `accepted`, this phase
+approved and the owner's `do phase 15`. It does not wait for Phases 12 to 14 and they do not wait for it (CC16). No
+built binary of this module runs, no service is touched, and no local smoke gate runs in this phase. Stage by path;
+never commit, push or tag.
+
+**Files.** `scripts/ci_contract_check.py`, `scripts/ci_contract_check_test.py`, `scripts/plants/0045-ci-contract.json`
+(new), this PLAN's execution record. Not `ci.yml` (CC13).
+
+1. **Re-ground (read only).** At HEAD, re-read `ci_contract_check.py` `:106-121`, `:150-166`, `:323-366`, `:420-443`,
+   `:491-510` and `CASES` (E21); `ci.yml` `:120-127`, `:156-160`, `:237-325`, `:330-370`, `:374-424`, `:480-536` (E23);
+   `Makefile:67-85` (E24); `scripts/plants/0048-fleet-move.json:113-118` (CC11's three anchors). Re-run E22's six
+   planted copies and E25's four layout plants (M1 to M4) in a scratch directory against the checker at HEAD, and
+   `actionlint` over the four: each exit 0 with no `FAIL` line (E25 is recorded as observed by the review, so this is
+   its first run here). A line that
+   differs from the MADR stops the phase: deviation, owner first.
+2. **Tests first.** In `ci_contract_check_test.py`: every workflow plant CC1 to CC9 and CC17 to CC20 name, as one `PLANTS` entry each
+   (plant name, case, anchor, replacement), and the equivalents of CC1, CC9, CC17 and CC20 as `EQUIVALENTS`; `REQUIRED_CASES` gains
+   `no-continue-on-error`, `step-if-pinned`, `job-if-pinned`, `step-shell-pinned`, `defaults-pinned`,
+   `race-make-race`, `lint-three-goos` and `layout`. Run against the unchanged checker: every new plant prints
+   `FAIL <plant>: exit …, no FAIL <case> line` (its case does not exist yet; E22 expects exit 0 for its six), and every
+   new `case-present` line FAILs. Record the lines.
+3. **The checker.** Add the eight cases until the tests pass:
+   - a step-attribute reader: a step key eight spaces in or on the step's first line after its dash, the key's quotes dropped,
+     the value folded over more-indented continuation lines (CC1, CC3, CC5);
+   - a job-attribute reader for `continue-on-error:` and `if:` four spaces in, `if:` through the existing `if_value()`
+     (CC2, CC4);
+   - the allowlists of CC3 and CC5 as constants of (job, step name, value), each required to match exactly one step;
+   - `defaults-pinned` over the workflow's top level and each job, `go-native`'s matrix rows, and the rule that its
+     `matrix:` holds no key but `include` (CC6);
+   - `race-make-race` and `lint-three-goos`, the latter a `LINT_BODY` constant compared through `run_block()` (CC7,
+     CC8);
+   - `layout` (CC9 and CC17 to CC20), which reads `run:` block bodies as opaque: the list-item indents and flow
+     mappings and anchors of CC9; each job's first key line and job keys at four spaces (CC17); each step line as
+     six spaces, a dash, one space and a key, and no lone dash (CC18); no quoted key at job or step level (CC19); each matrix
+     item a one-line `{ … }` (CC20).
+   - `LINT_BODY` is the third place a golangci-lint bump must change, beside `ci.yml` and the `Makefile` hint (CC8's
+     maintenance cost); the docstring says so.
+
+   The docstring lists the new cases with their rows. The three anchors of CC11 keep occurring exactly once (a read).
+   Then `python3 scripts/ci_contract_check_test.py` exit 0 (every plant, equivalent, `case-present` and the timeout
+   case `ok`); `python3 scripts/ci_contract_check.py` exit 0 on the tree, 30 cases `ok`.
+4. **Checker plants.** Write `scripts/plants/0045-ci-contract.json` with one case per checker plant CC1 to CC9 and CC17 to CC20 name,
+   each an anchor in `ci_contract_check.py` that occurs once, its weakened replacement, the command
+   `["{python}", "scripts/ci_contract_check_test.py"]` and as `test` the name of the workflow plant that must then
+   print `FAIL` (CC12). Run `~/.agents/skills/available-dev-hosts/scripts/run-heavy -- python3 scripts/plant.py
+   scripts/plants/0045-ci-contract.json`: exit 0, every case CAUGHT. Record what each printed.
+5. **0048's plants still apply (CC11).** In a scratch clone of the staged tree whose `fleet/` is replaced by the tag's
+   (`git archive fleet/v0.2.0 fleet`, extracted; the copy-diff plants of that file judge against the tag's copy, as
+   0048's Phase 5 decides), `run-heavy -- env FLEET_COPY_SOURCE=<extraction of git -C <go-mcp-lib> archive
+   ce43c6728f33e2293aef3927bf221a194060f0b0 fleet> python3 scripts/plant.py scripts/plants/0048-fleet-move.json --repo
+   <clone>`: exit 0, every case CAUGHT, the 0048 contract plants among them.
+6. **Other hosts and gates.** `run-on-host --need linux --no-wsl -- python3 scripts/ci_contract_check_test.py` and
+   `run-on-host --need windows -- python scripts/ci_contract_check_test.py`: exit 0 each (Python only; no Go). No
+   suite-level `go test`, `make race` or fuzz run: no Go file changes. Then `actionlint .github/workflows/ci.yml`,
+   `python3 scripts/check_records.py --check-all`, `npx --yes markdownlint-cli2@0.23.2 --no-globs <this PLAN>`: exit 0
+   each; `git status --porcelain` lists only the four files and no `__pycache__`. Stage by path; the owner commits. The
+   push follows `CLAUDE.md` as it reads then; on that push's CI run, the "Workflow contract" step prints the eight new
+   cases `ok` (CC14), read only.
+
+| Row | Case (step 3) | Workflow plants (step 2) | Checker plant (step 4) |
+| :--- | :--- | :--- | :--- |
+| CC1 | `no-continue-on-error` | fleet test, root Vet, Race, first key of Lint, `${{ true }}`, quoted key; equivalent `false` | step-level read skipped |
+| CC2 | `no-continue-on-error` | `race` job, `go-native` job expression | job-level read skipped |
+| CC3 | `step-if-pinned` | fleet test `false`, Vet `false`, Race `${{ false }}`, first key of Lint, pwsh harness `Linux`, continuation `&& false` | name-only allowlist; no fold |
+| CC4 | `job-if-pinned` | `race` `false`, `go-native` pull request, new job `extra` | `go` read only |
+| CC5 | `step-shell-pinned` | Vet `true {0}`, fleet test `pwsh`, Smokes `sh` | job-only allowlist |
+| CC6 | `defaults-pinned` | top-level defaults, Windows row `pwsh`, `installer-check` defaults, `working-directory` added, second matrix key `shell: [pwsh]` | matrix rows not read; `matrix:` key check skipped |
+| CC7 | `race-make-race` | step removed, `make test`, `\|\| true`, renamed, a second "Race" | substring compare |
+| CC8 | `lint-three-goos` | Windows line deleted, darwin line deleted, `\|\| true`, `set -euo pipefail` removed, `GOOS=linux`, `@latest` | subset compare |
+| CC9 | `layout` | flow-mapping step, four-space steps, anchor and alias; equivalent: the base | indent test skipped |
+| CC17 | `layout` | `race` keys at six spaces with job-level `continue-on-error: true` and compact `steps:` (M1); equivalent: the base | first-key indent test skipped |
+| CC18 | `layout` | a step with three spaces after its dash (`name: Vet`) and `continue-on-error: true` at ten; a lone dash (M2) | one-space test skipped; lone-dash test skipped |
+| CC19 | `layout` | `"if": false` on `race`; `'shell': pwsh` on a step (M3); CC1's quoted-key plant still prints its own FAIL | quoted-key test skipped |
+| CC20 | `layout` | a block-form `go-native` Windows row with `shell: pwsh` (M4); equivalent: the one-line rows | one-line test skipped |
+| CC10 | the T cases | the T1 to T3 plants still FAIL; `REQUIRED_CASES` `ok` | covered by CC3 to CC4's |
+| CC11 | the `fleet-*` cases | `FLEET_PLANTS` still FAIL; 0048's plant file CAUGHT (step 5) | the three anchors read once |
+| CC12 | — | — | the new plant file CAUGHT |
+| CC13, CC14 | the checker on the tree | exit 0; `ci.yml` and the "Workflow contract" step absent from the diff | none (no check) |
+| CC16 | — | the diff names only the phase's files | none (no check) |
+
+CC15 is out of scope and has no test; its four items go to the execution record as follow-ups when this phase closes.
+
+Exit: no blocker; every row CC1 to CC14 and CC16 to CC20 checked as the table says; every new workflow plant seen to FAIL its
+case, and every checker plant CAUGHT; the checker exit 0 on the unchanged `ci.yml`.
+
 ## Rollback
 
 Before a commit the owner reverts the named files (the agent does not). After a commit, a revert commit; reverting the
@@ -651,6 +742,7 @@ only the gate's marker, locks, logs and result files, which the owner may delete
 | pass 5, record pass 3: the restorer, the restore lock, the stale-marker refusal, the baseline and rendered plants, L9a, L13a, L3a, L24, L15a, L2a, L20m and L20n built tests first over fakes, each plant caught; CL1 as amended by CL2 (L25, L11a, L10a, L12a, L10b, P1c, P1d, CL2, RT1) | Phase 11 | proposed |
 | pass 5, record pass 3: the pipe-name record built; W2 tests first, plants caught; the Windows-only cases green on the laptop with `break-then-taskkill` seen failing there; then the Windows gate run (O4, W2, L11a) | Phase 12 step 3a | waits for the pipe-name record |
 | pass 5, record pass 3: no plant left `not-judged` (P1c) | Phase 14 step 2 | proposed |
+| pass 6: the contract reads `continue-on-error:`, `if:`, `shell:`, `defaults:` and its layout on every step and job, and pins `make race` and the three-GOOS Lint body; every workflow plant FAILs, every checker plant CAUGHT, 0048's plant file still CAUGHT; `ci.yml` unchanged; the four layout bypasses of the review (M1 to M4) FAIL `layout` (CC1 to CC20) | Phase 15 | approved; build waits for the owner's "do phase 15" |
 
 ## Pass history
 
@@ -712,6 +804,12 @@ only the gate's marker, locks, logs and result files, which the owner may delete
   and 12), Phase 11 (RT1's correction, the new tests and code, CL2), Phase 12 (step 2's `--keep` evidence, step 3a,
   step 6's baseline), Phase 14 step 2, the Rollback and the Completion Criteria. No row is open; the MADR stays
   `proposed`, and nothing of pass 5 runs before its acceptance, dotfiles 0047's flag and the owner's `proceed`.
+- **Pass 6 (2026-12-15, accepted).** The owner, 2026-12-15, on the follow-ups of the 0048 build: "scope and spec these".
+  The MADR's pass-6 table (CC1 to CC20, evidence E21 to E25; CC17 to CC20 and the CC6 and CC8 amendments from the
+  missing-case review of the same day) closes the contract's attribute gaps and pins `make race`
+  and the Lint body. Here: the introduction, Phase 15 and its Completion Criteria row. No row is open. Pass 6 was
+  accepted on 2026-12-15 ("Accept all; I commit (Recommended)"); Phase 15 is approved and waits for the owner's
+  `do phase 15`, and for nothing in Phases 12 to 14.
 
 ## Execution record
 

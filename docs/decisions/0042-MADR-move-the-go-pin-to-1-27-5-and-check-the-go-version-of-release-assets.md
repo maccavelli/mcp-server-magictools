@@ -1,6 +1,6 @@
 ---
 status: accepted
-date: 2026-12-11
+date: 2026-12-15
 decision-makers: repository owner
 consulted: "govulncheck v1.9.0 (database updated 2026-12-11 21:51 UTC) under go1.27.4, go1.27.5, go1.26.11 and go1.26.12 on scratch copies of HEAD; govulncheck -mode=binary on binaries built into a scratch directory and never run; actions/setup-go v7.0.0 README at the pinned commit; the reusable publish workflow this repository calls, at its pinned commit; the coordinator's fleet measurements of 2026-12-11; a scratch trial of the hnsw fold (a `git archive` copy of HEAD, offline `go mod tidy`, `go build`, `go vet`, golangci-lint v2.15.0) and a prototype of the Go-version sweep on scratch copies, 2026-12-11; the delta review of 2026-12-11 and the owner's rulings of that day"
 informed: "the owner, whose live service runs an installed build of this server; the fleet coordinator"
@@ -354,3 +354,67 @@ of this record change; their text in the state table stays as written and is rea
 
 S2's four setup-go steps are unchanged: the fleet steps run inside the existing jobs. S18 is unchanged: no file under
 `fleet/` gets a `stray-version` allowance.
+
+### Amendment A3 (2026-12-15; accepted): the root `no-toolchain` case reads an indented `toolchain` line
+
+**Status of this amendment: `accepted`.** The decision of 2026-12-11 and Amendments A1 and A2 stay `accepted`; rows S43
+to S51 below were accepted by the owner on 2026-12-15 ("Accept all; I commit (Recommended)"), and the PLAN's Phase 5 is
+approved and waits for the owner's `do phase 5`.
+
+The owner, 2026-12-15, on the follow-ups of the 0048 build: "scope and spec these". One of them is this record's: the
+root half of the indented-`toolchain` check. Records only: nothing was built, staged or committed for this amendment.
+
+The owner's ruling on S51, 2026-12-15: "Accept as fail-closed (Recommended)". The missing-case review of the same day
+found one blocker, B1 (E25), and its correction is written into S43 to S46, S47 and Phase 5; no row is open.
+
+**Evidence, read at HEAD `c3bb6b2` on 2026-12-15.**
+
+- **E19, the root line [read].** `scripts/go_pin_check.py:167`, in `check_no_toolchain`, is
+  `bad = [line for line in tree.lines("go.mod") if re.match(r"^toolchain\b", line)]`, so only a `toolchain` line that
+  starts in column 0 is found. Its fleet half at `:171-172` already reads `^\s*toolchain\b`
+  (`0048-MADR-relocate-the-fleet-module-from-go-mcp-lib-into-magictools.md` row G14, its PLAN's Phase 1 pass 2, fix 3),
+  and `:169-170` says the root form "is a 0048 PLAN follow-up". `check_no_replace` at `:183` already reads
+  `^\s*replace\b`.
+- **E20, what Go accepts [observed].** Four scratch modules under the session's scratch directory, each `go 1.27.5`,
+  read with `GOTOOLCHAIN=local go mod edit -json` under go1.27.5 darwin/arm64: `toolchain go1.27.6` indented by two spaces and a
+  tab-indented `toolchain go1.27.6` both print `"Toolchain": "go1.27.6"`, exit 0; `// toolchain go1.27.6` prints no
+  `Toolchain` key, exit 0; a block `toolchain (` / `go1.27.6` / `)` exits 1 with `unknown block type: toolchain`. So Go
+  reads an indented line as a `toolchain` directive, and the root check passes a `go.mod` that Go reads as pinning
+  another toolchain.
+- **E21, the plant [read].** `scripts/plants/0042-phase-1.json:5`, "toolchain line check disabled", anchors on the
+  exact text of `:167` and replaces it with `bad = []` at the same indent; its command is `go_pin_check_test.py --case no-toolchain`.
+  Changing `:167` without re-pointing that anchor leaves the plant unable to apply. The fleet-half plants are
+  `scripts/plants/0048-fleet-move.json:68-71`; they anchor on `:172`, which this amendment does not change.
+- **E22, the tests [read].** `go_pin_check_test.py:279`, case `no-toolchain`, writes a column-0 `toolchain go1.27.5`
+  into the root `go.mod` and expects `{"no-toolchain"}`; `:285`, `fleet-toolchain-indented`, is the fleet form. No
+  root case writes an indented, tab-indented, commented or block `toolchain` line.
+- **E23, the `go` line [read].** `GO_LINE` (`:47`) is `^go[ \t]+(\S+)[ \t]*$`, so an indented `go` line is not read;
+  `go-line` then reports "go.mod has 0 go lines" and fails. That fails closed (a FAIL, never a silent pass).
+- **E24, an `ignore` block [observed].** The owner's review of 2026-12-15, under go1.27.5 with
+  `GOTOOLCHAIN=local go mod edit -json`: a `go.mod` holding `ignore (`, a tab, `toolchain`, `)` exits 0 and prints
+  `"Ignore":[{"Path":"toolchain"}]`. Go accepts a line `toolchain` there as an ignored path, not a directive, so
+  `^\s*toolchain\b` (S43) flags it. Neither `go.mod` of this repository (root, `fleet/`) has an `ignore` directive.
+- **E25, why the fixtures write the pin's own version [read; review B1].** `ALLOWED_FILES` (`go_pin_check.py:53`)
+  does not hold `go.mod`, and `verdict_tree` (`go_pin_check_test.py:167`) compares the failed set exactly. A fixture
+  `go.mod` holding `toolchain go1.27.6` also trips `stray-version` (any `go1.26`/`go1.27` text other than the pin
+  matches `GO_VERSION`), so the verdict is `{no-toolchain, stray-version}`, not `{no-toolchain}`. The existing cases
+  at `go_pin_check_test.py:279` and `:251` write `go{PIN}` (`go1.27.5`) for that reason. Every new fixture does the
+  same; E20's probes keep `go1.27.6`, which is what Go was asked to read, not a fixture.
+
+| ID | Condition | Outcome | Check or test |
+| :--- | :--- | :--- | :--- |
+| S43 | an indented `toolchain` line in the root `go.mod` (spaces or a tab; E20) | decided: `check_no_toolchain`'s root line reads `^\s*toolchain\b`, the fleet half's pattern, so an indented line FAILs `no-toolchain`; its message names the line stripped (`go.mod has a toolchain line: toolchain go1.27.5`), as the fleet half's does. The fleet line at `:171-172` is not changed. The comment at `:169-170` loses "its indented form is a 0048 PLAN follow-up" and cites this row | new test cases `root-toolchain-indented` (two spaces) and `root-toolchain-tab` (a tab), each writing `toolchain go{PIN}` (E25, so `stray-version` does not also fail) and expecting `{"no-toolchain"}`; red first: both FAIL on the unchanged script (`failed [], want ['no-toolchain']`); plant: the root pattern back to `^toolchain\b`, both cases FAIL |
+| S44 | the column-0 form, and a `toolchain` line with a trailing comment | decided: still FAIL `no-toolchain` | the existing case `no-toolchain` unchanged; new case `root-toolchain-comment` (`toolchain go{PIN} // local`, E25) expecting `{"no-toolchain"}`; plant: the root pattern `^\s*toolchain\s+go\S+\s*$` (a line with a trailing comment missed), `root-toolchain-comment` FAIL |
+| S45 | a comment line that names a toolchain (`// toolchain go{PIN}`; E20 probed it with `go1.27.6`), which Go ignores (E20) | decided: not a `toolchain` line; `no-toolchain` stays `ok` | new case `root-toolchain-commented-out` expecting no failed case; plant: the root test loosened to `re.search(r"toolchain\b", line)`, the case FAIL |
+| S46 | a `toolchain (` block, which Go refuses (E20) | decided: FAIL `no-toolchain`; the check fails closed on a form Go cannot read | new case `root-toolchain-block` expecting `{"no-toolchain"}`; plant: the root pattern `^\s*toolchain\s+go`, the case FAIL |
+| S47 | the plant that anchors on `:167` (E21) | decided: `scripts/plants/0042-phase-1.json`'s "toolchain line check disabled" re-points its anchor to the new root line, text for text, with the same replacement (`bad = []`) and the same command; S43 to S46's and S51's plants are added to that file as five cases in its existing form. The anchor occurs once in `go_pin_check.py` (the fleet line names `FLEET_GO_MOD`, not `"go.mod"`) | `plant.py scripts/plants/0042-phase-1.json` reports every case CAUGHT (29 before, 34 after); the re-pointed case is seen CAUGHT, not `anchor not found`; a read shows each anchor occurs exactly once |
+| S48 | the fleet half and its plants (0048 G14) | decided: unchanged. `:171-172` keeps its text, so `0048-fleet-move.json:68-71` still apply | `go_pin_check_test.py` cases `fleet-toolchain` and `fleet-toolchain-indented` still `ok`; a read shows the two `:172` anchors occur exactly once after the edit |
+| S49 | an indented `go` line (E23) | out of scope: it already fails closed (`go-line`: "0 go lines"); reading it would change S1's case for a form no tool writes. Recorded, not changed | none |
+| S50 | CI | decided: no change. S24's ruling stands: the default mode, where `no-toolchain` lives, runs by path in a pin record's PLAN, never in CI. In CI a root `toolchain` line is expected to surface through S3's `--toolchain` step, since setup-go and Go's default `GOTOOLCHAIN=auto` would select the newer toolchain; that is not verified (no run) and this amendment claims nothing from it | `ci.yml` unchanged in the Phase 5 diff |
+| S51 | a line `toolchain` inside an `ignore ( … )` block (E24), which Go accepts as an ignored path | decided. The owner, 2026-12-15: "Accept as fail-closed (Recommended)". `^\s*toolchain\b` flags the line and `no-toolchain` FAILs, though Go reads no directive there. The same holds for the fleet half (`go_pin_check.py:172`) and for `fleet_boundary_check.py`'s `TOOLCHAIN_LINE`, neither changed. Neither `go.mod` has an `ignore` directive; a later `ignore toolchain…` forces a change of the check at that time, by an amendment here | new case `root-toolchain-ignore-block` (`ignore (`, a tab, `toolchain`, `)`, written after the `go` line, no version text) expecting `{"no-toolchain"}`; red first: the line is indented, so on the unchanged script it prints `FAIL … failed [], want ['no-toolchain']`; plant: the root pattern `^\s*toolchain\s+\S` (a bare `toolchain` line missed), the case FAIL while `root-toolchain-block` still passes |
+
+Consequences of the amendment: Good, because a `go.mod` that Go reads as pinning a toolchain no longer passes
+`go_pin_check.py`, at the root as in `fleet/`. Bad, because a fifth `no-toolchain` form (the block) now fails on a
+file Go itself refuses, which only matters to someone editing `go.mod` by hand. Bad, because a line `toolchain` in an `ignore` block also
+FAILs (S51): recorded as fail-closed, and a future `ignore toolchain…` directive changes the check. Neutral: no CI, `Makefile` or `go.mod`
+change.
