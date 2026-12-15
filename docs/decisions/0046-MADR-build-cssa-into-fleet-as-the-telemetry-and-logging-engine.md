@@ -1,8 +1,8 @@
 ---
-status: proposed
-date: 2026-12-13
+status: accepted
+date: 2026-12-15
 decision-makers: repository owner
-consulted: "a fresh full review of this record as split (2026-12-12, findings F1-F39 and owner questions OQ1-OQ5; F1-F24 folded 2026-12-13 with the owner's rulings Q23-Q27, F25-F39 kept as follow-ups); a delta check of that fold (2026-12-13, D-1 to D-6, folded with the owner's ruling Q28, its other follow-ups kept); 0038-REPORT (CSSA redesign, its web research W1-W11 and review amendments G1-G6, H1-H5, C1-C7); 0025-MADR and 0025-PLAN (observability truthfulness; dead-dispatcher deletion; the owner's B6 token-ledger ruling); 0033-MADR (declared schemas); 0043-REPORT (fleet relocation and owner direction 2026-12-11); 0044-MADR (HFSC, its handshake Appendix A.6 and its cryptographic review); an independent review of this record's first draft (2026-12-11, findings R1-R49, folded 2026-12-12); a focused cryptographic review of Appendix A.9 (2026-12-12, findings K1-K17, folded); a delta-only re-check (2026-12-12, folded with its 11 follow-ups); a second, confirming delta re-check (2026-12-12, failed; log-level control split into 0047-MADR-control-fleet-log-levels-from-the-dashboard-and-the-agent.md by owner ruling, the rest folded); 0046-REPORT (Q6 and Q10 research); MCP 2026-07-28 and SEP-2577 (Logging deprecated); MCP SEP-414; this repository at 2508239; go-mcp-lib at 9695072; the Go 1.27.5 standard library (log/slog, testing/slogtest, hash/crc32, encoding/json/v2, net, os) read through go doc and a build probe; golang.org/x/sys v0.50.0"
+consulted: "a fresh full review of this record as split (2026-12-12, findings F1-F39 and owner questions OQ1-OQ5; F1-F24 folded 2026-12-13 with the owner's rulings Q23-Q27, F25-F39 kept as follow-ups); a delta check of that fold (2026-12-13, D-1 to D-6, folded with the owner's ruling Q28, its other follow-ups kept); 0038-REPORT (CSSA redesign, its web research W1-W11 and review amendments G1-G6, H1-H5, C1-C7); 0025-MADR and 0025-PLAN (observability truthfulness; dead-dispatcher deletion; the owner's B6 token-ledger ruling); 0033-MADR (declared schemas); 0043-REPORT (fleet relocation and owner direction 2026-12-11); 0044-MADR (HFSC, its handshake Appendix A.6 and its cryptographic review); an independent review of this record's first draft (2026-12-11, findings R1-R49, folded 2026-12-12); a focused cryptographic review of Appendix A.9 (2026-12-12, findings K1-K17, folded); a delta-only re-check (2026-12-12, folded with its 11 follow-ups); a second, confirming delta re-check (2026-12-12, failed; log-level control split into 0047-MADR-control-fleet-log-levels-from-the-dashboard-and-the-agent.md by owner ruling, the rest folded); 0046-REPORT (Q6 and Q10 research); MCP 2026-07-28 and SEP-2577 (Logging deprecated); MCP SEP-414; this repository at 2508239; go-mcp-lib at 9695072; the Go 1.27.5 standard library (log/slog, testing/slogtest, hash/crc32, encoding/json/v2, net, os) read through go doc and a build probe; golang.org/x/sys v0.50.0; record pass 2 (2026-12-15): the owner's request and scope ruling of 2026-12-15 (quoted in Context), this repository re-read at f7aa23c (the labels 2508239, 2f795ed, 9695072 and 8df5892 above and below are the first pass's), go-mcp-lib at 23c8bca and at its tag v0.1.0, the fleet module as published at fleet/v0.2.0 (f26781a), 0048-MADR (accepted) and its PLAN (implemented), scripts/fleet_boundary_check.py and scripts/fleet_consumer_smoke.py, golang.org/x/sys v0.41.0 (the fleet module's) beside v0.50.0 (the root's), 0044-MADR after its own record pass 2 (2026-12-15), 0025-PLAN (proposed, not executed), and 0050-REPORT as context only; record pass 3 (2026-12-15): the owner's rulings of 2026-12-15 on this record's row J1, on 0044's rows F5, F7, U3 and U6, and on a missing-case review's items M1, M2 and M4 (quoted in Context), that review's items M5 and M6 decided under standing rules (this repository's CLAUDE.md, 0010, and 0048's PLAN row H1), 0044-MADR after its record pass 3 of the same day, 0025-MADR (accepted) and its PLAN (proposed, not executed), 0049-MADR (accepted) and its PLAN (in progress), and this repository at 69f0985 for the lines rows K1 and K3 cite"
 informed: "every fleet MCP server that will import github.com/maccavelli/mcp-server-magictools/fleet; mcp-server-duckduckgo as the first downstream adopter, under its own record (row Q29, owner ruling 2026-12-13, which removed mcp-server-recall, mcp-server-socratic-thinker and mcp-server-magicdev as following adopters of this work)"
 ---
 
@@ -30,6 +30,9 @@ On 2026-12-11 the owner also directed that `/fleet` house the CSSA redesign
 and be adopted by the other servers
 ([0043-REPORT-relocate-the-fleet-module-from-go-mcp-lib-into-magictools.md](../reports/0043-REPORT-relocate-the-fleet-module-from-go-mcp-lib-into-magictools.md),
 "Owner direction 2026-12-11"). The owner then asked to "move [CSSA] forward".
+*(Record pass 2, 2026-12-15: that move, 0043's stage S1, is done under
+[0048-MADR-relocate-the-fleet-module-from-go-mcp-lib-into-magictools.md](0048-MADR-relocate-the-fleet-module-from-go-mcp-lib-into-magictools.md),
+`accepted`, with its PLAN `implemented`; `fleet/v0.2.0` is published.)*
 This record turns the report into a decision, in the same shape as the HFSC
 record,
 [0044-MADR-build-hfsc-into-fleet-as-the-large-content-engine.md](0044-MADR-build-hfsc-into-fleet-as-the-large-content-engine.md),
@@ -201,18 +204,73 @@ and ignores the legacy ones. "Cut over" means that the server's current
 instance has opened a CSSA session (section 6, "Signaling"). More
 Information, "Delta check disposition", says where each finding went.
 
+**Owner request, 2026-12-15 (record pass 2).** Quoted: "hold the duckduckgo
+work, we need to focus on the CSSA and HFSC refactoring now that /fleet is
+migrated to magictools." Scope ruling: "0044, 0046 and 0047 (Recommended)".
+This pass follows 0044's own record pass 2 of the same day, which left 0044's
+Appendix A.6 and its section 7 handshake parameters unchanged, so Appendix
+A.9 here still extends a stable contract. It re-grounds this record at
+`f7aa23c` after the fleet move (0048, implemented 2026-12-15), rewrites
+sections 2 and 14 for it, fixes the citations that moved or changed, and adds
+rows Y1 to Y9 (the move, the tag, the duckduckgo hold and the LLM-trace
+ownership 0044 hands here), I1 to I4 (0050-REPORT) and J1 to J2 (0025's
+PLAN). Where CSSA needs the root module's consumption mechanism or a tag
+order, it references 0044's rows F5 and F6 instead of deciding them again.
+The owner's
+[0050-REPORT-remove-the-execute-pipeline-and-dag-orchestration.md](../reports/0050-REPORT-remove-the-execute-pipeline-and-dag-orchestration.md)
+is context only: a report decides nothing, so every I row holds whether or
+not its removal lands first. ~~One row is open, J1.~~ *(Record pass 3: J1
+was ruled on 2026-12-15, below.)* The pass is summarised in
+More Information, "Amendment 2026-12-15: record pass 2".
+
+**Owner rulings, 2026-12-15 (record pass 3).** The owner ruled this record's
+open row J1, 0044's open rows, and three items of a missing-case review of
+0044 and this record (review items M1 to M6; review IDs, not state-table
+rows). Those that bind this record, verbatim and dated, each a decided row:
+
+* Row J1, 2026-12-15: "Split: 0025 keeps 6-8 (Recommended)". 0025 keeps
+  Phases 6, 7 and 8, the live-defect fixes, with Phase 7's HFSC half dropped
+  (0044 rows U3 and U8), and runs soon; this record supersedes 0025's Phases
+  12 and 13.
+* Review item M1, 2026-12-15: "S4+P6, then CS4, CS5 (Recommended)". The
+  ruling's text: "One S4 change carries the runtime move, the root require,
+  HFSC P6 and the shared handler deletion; then CSSA CS4, then CS5. 0046
+  reworded to 'with or after P6'." Row K1.
+* Review item M2, 2026-12-15: "Label unfinished packages (Recommended)".
+  Row K2.
+* Review item M4, 2026-12-15: "Split the cutover (Recommended)". Row Y10.
+* 0044's rows F5 ("Root replace + tag gate (Recommended)") and F7
+  ("go-mcp-lib v0.2.0 first"), both 2026-12-15, settle what rows Y5 and Y7
+  referenced as open.
+
+Review items M5 (live-service isolation) and M6 (hosts) are decided under
+standing rules, rows K3 and K4. No row is open. The pass is summarised in
+More Information, "Amendment 2026-12-15: record pass 3".
+
 ### Grounding facts
 
 These were re-read on 2026-12-11 at HEAD `2508239`. The report's findings
 are cited by their IDs (F1–F6), with line numbers as recorded there.
 
+*Record pass 2, 2026-12-15:* re-read at this repository's HEAD `f7aa23c` and
+go-mcp-lib's `23c8bca`. Of 50 citations in this table and in the numbered
+sections and More Information, 36 held, 2 moved (`fleet/diagnostics` and
+`fleet/orchestrator`, now in this repository), 7 changed (the two revision
+labels, the `go` directive in section 2, the x/sys version below, the
+"re-encodes every text block" claim of section 13, and the move's status in
+section 14 and in the go-sdk amendment), none is gone, and 5 are unverified
+(listed after the second table, with what would verify each). Each moved or
+changed one is fixed in place, struck or annotated. The labels `2508239`,
+`2f795ed`, `9695072` and `8df5892` are the first pass's. Facts the move added
+are in the second table, "Grounding added in record pass 2".
+
 | Subject | Fact | Evidence |
 | :--- | :--- | :--- |
 | Dead dispatcher | `CSSAPacket`, eight channels of 2,048, `cssaWorker` executes `_ = packet`; `CSSASyncOperations` has no writer but is read into `cssa_sync` and shown on two dashboard views | `internal/telemetry/telemetry.go:33,47,54-57`; `optimization_metrics.go:17`; `internal/client/snapshot_helpers.go:100`; `cmd/mcp-server-magictools/dashboard_views_mid.go:36`, `dashboard_views_ext.go:31` |
-| Accepted deletion | 0025 E3 (accepted) deletes the dispatcher and `cssa_sync`; its PLAN Phase 6 ("Delete the CSSA dispatcher") is `proposed` and not executed | `0025-MADR-…:104`; `0025-PLAN-…:241` |
+| Accepted deletion | 0025 E3 (accepted) deletes the dispatcher and `cssa_sync`; its PLAN Phase 6 ("Delete the CSSA dispatcher") is `proposed` and not executed | `0025-MADR-…:104`; `0025-PLAN-…:241` (*record pass 2:* held at `f7aa23c`; the PLAN's "Execution record" at `:456` is still empty; rows J1, J2) |
 | Ring | 128 MiB mmap, 64 KiB gauge header, a process-local mutex; no per-record length, checksum, sequence, or cursor; the reader copies the whole region | `internal/telemetry/ringbuffer.go:18-20`; 0038 F2 |
 | Ring log records | A 2-byte tool-ID prefix before JSON, newline-split by the reader. `WithAttrs` and `WithGroup` are lost to the ring. Attributes can overwrite `time`, `level`, `msg`. The ring bypasses sink redactors | 0038 F3; `internal/telemetry/ringbuffer_handler.go` |
-| LLM trace | `HFSC_LLM_TRACE\|` log notifications decoded by `handleLLMTrace`; no producer found in sibling sources | `internal/client/lifecycle.go:297-298,821`; 0038 F4 |
+| LLM trace | `HFSC_LLM_TRACE\|` log notifications decoded by `handleLLMTrace`; no producer found in sibling sources | `internal/client/lifecycle.go:297-298,821`; 0038 F4 (*record pass 2:* the code held at `f7aa23c`, and `handleLLMTrace` is also the only writer of `hfsc_trace` documents, `lifecycle.go:854` calling `db.FlushHFSCTrace`; the "no producer" claim is unverified, because no sibling source was searched in this pass; row Y9) |
 | Signals in results | The proxy parses text JSON for `token_spend` and `__orchestrator_signal`; the `_meta` signal from `fleet/orchestrator` is not read | `internal/handler/proxy_postprocess_helpers.go:17-64`; 0038 F5 |
 | Dashboard transport | UDP loopback ports 49166–49170, every 500 ms, `BudgetBytes` 8,192 that the trim does not enforce; direct Recall `get_metrics` pulls | `internal/telemetry/udp_server.go:18,22,143`; `internal/client/snapshot_helpers.go:48-63`; 0038 F6 |
 | Sibling telemetry | Recall, Socratic Thinker and MagicDev each run their own UDP payload, units, and history. Socratic sums cumulative samples into a 30-day total (a source-proven arithmetic bug). DuckDuckGo has no dashboard transport | 0038 "Cross-repository telemetry inventory" |
@@ -227,16 +285,53 @@ are cited by their IDs (F1–F6), with line numbers as recorded there.
 | MagicTools log sinks | File, stderr, a Badger sink with a 4 h TTL, `GlobalLogBuffer`, the MCP log bridge, all wrapped by the ring handler. The Badger log store's reader, `Store.GetLogs`, has no production caller, so that sink is written and never read | `internal/logging/logging.go:97-122`; `internal/db/badger.go:2360,2371` (search of non-test Go files, 2026-12-12) |
 | Proxy processes | Each harness runs a `proxy` process that bridges its stdio to the service over IPC; the service does not spawn it. 0025 PLAN Phase 8 adds relay samples in it | `cmd/mcp-server-magictools/proxy.go:297-330`; 0025-PLAN Phase 8 |
 | Bulk text detour | `interceptTier1Native` parks results over 8 KB in `GlobalRingBuffer` | `internal/handler/proxy_handlers.go:584-587` |
-| Other "CSSA" names | `cssa_offload` counts raw-response cache bytes; `cssa_hash` is a DAG node field | `internal/handler/proxy_service.go:578`; `internal/telemetry/dag_metrics.go:233` |
+| Other "CSSA" names | `cssa_offload` counts raw-response cache bytes; `cssa_hash` is a DAG node field | `internal/handler/proxy_service.go:578`; `internal/telemetry/dag_metrics.go:233` (*record pass 2:* both held; 0050-REPORT would delete `dag_metrics.go`, and the dashboard also labels it "CSSA Matrix Hash" at `dashboard_views_mid.go:80`; rows I1, I3) |
 | go-mcp-lib observation slot | `Server.Observation` installs one observation layer around every operation; a second install is an error | go-mcp-lib `mcp/middleware.go:142-159` |
-| go-mcp-lib diagnostics | `diagnostics.RegisterTool(server, buffer *Buffer, domain, options)` is public; `Redact` matches the PEM header line only | go-mcp-lib `fleet/diagnostics/tool.go:84`; `redact.go:33` |
-| Peer credentials and samplers | x/sys v0.50.0 has `LOCAL_PEERPID` on Darwin and `GetProcessTimes` on Windows. It has no `task_info`, `host_statistics`, `GetProcessMemoryInfo` or `GetSystemTimes` | module cache search, with `GetProcessTimes` as the control |
+| ~~go-mcp-lib diagnostics~~ Fleet diagnostics (*record pass 2*) | `diagnostics.RegisterTool(server, buffer *Buffer, domain, options)` is public; `Redact` matches the PEM header line only | ~~go-mcp-lib `fleet/diagnostics/tool.go:84`; `redact.go:33`~~ this repository's `fleet/diagnostics/tool.go:87`; `fleet/diagnostics/redact.go:33` (*record pass 2:* moved by 0048; go-mcp-lib removed its copy in `23c8bca`, where the function sat at `:84`) |
+| Peer credentials and samplers | ~~x/sys v0.50.0~~ x/sys, at both v0.41.0 and v0.50.0 (*record pass 2*), has `LOCAL_PEERPID` on Darwin and `GetProcessTimes` on Windows. It has no `task_info`, `host_statistics`, `GetProcessMemoryInfo` or `GetSystemTimes` | module cache search, with `GetProcessTimes` as the control (*record pass 2:* v0.50.0 is the root module's, `go.mod:30`; the fleet module resolves v0.41.0, `// indirect` through go-mcp-lib, `fleet/go.mod:16`. At v0.41.0, `windows/zsyscall_windows.go:2500,2604` define `GetNamedPipeClientProcessId` and `GetProcessTimes`, `unix/zerrors_darwin_arm64.go` defines `LOCAL_PEERPID`, and the four absent names are absent. The version CSSA requires is row Y2's) |
 | Trace keys in `_meta` | MCP SEP-414 (status Final) documents unprefixed `traceparent`, `tracestate` and `baggage` in `_meta`, as an exception to the prefix convention. It says a namespaced `traceparent` "will break traces and log correlation" | <https://modelcontextprotocol.io/seps/414-request-meta>, read 2026-12-12 |
-| Spawn environment | Every child gets `MCP_LOG_FILE` set to MagicTools' own log path, and `ORCHESTRATOR_LOG_LEVEL` from `GetMCPLogLevel`; `MCP_LLM_ADDR` and `MCP_LLM_TOKEN` only while the backplane is enabled | `internal/client/lifecycle.go:767-789` (read at `2f795ed`, 2026-12-13) |
-| Shared LLM token | One process-wide `llmToken` is minted at start, enforced by `llmAuthMiddleware`, published in the auth file as `llm_token` beside `llm_port`, and given to every child | `cmd/mcp-server-magictools/main.go:548,585,619-625`; `internal/ipc/ipc.go:13-19` (read at `2f795ed`) |
-| Registry level member | A config `mcpServers` entry has a `logLevel` member that no runtime code reads and that stays unread (0047 U14); the configuration has `logLevel` and `mcpLogLevel` | `internal/config/config.go:290-291,329` (read at `2f795ed`) |
-| go-mcp-lib's version 1 signal | `orchestrator.Middleware` writes `{success, confidence, intent_context, category}` into result `_meta` under `io.github.maccavelli/orchestratorSignal`, with no `v` member, and never changes content | go-mcp-lib `fleet/orchestrator/orchestrator.go:28,40-45,77-120` (read at `8df5892`, 2026-12-13) |
+| Spawn environment | Every child gets `MCP_LOG_FILE` set to MagicTools' own log path, and `ORCHESTRATOR_LOG_LEVEL` from `GetMCPLogLevel`; `MCP_LLM_ADDR` and `MCP_LLM_TOKEN` only while the backplane is enabled | `internal/client/lifecycle.go:767-789` (read at `2f795ed`, 2026-12-13; *record pass 2:* held at `f7aa23c`) |
+| Shared LLM token | One process-wide `llmToken` is minted at start, enforced by `llmAuthMiddleware`, published in the auth file as `llm_token` beside `llm_port`, and given to every child | `cmd/mcp-server-magictools/main.go:548,585,619-625`; `internal/ipc/ipc.go:13-19` (read at `2f795ed`; *record pass 2:* held at `f7aa23c`) |
+| Registry level member | A config `mcpServers` entry has a `logLevel` member that no runtime code reads and that stays unread (0047 U14); the configuration has `logLevel` and `mcpLogLevel` | `internal/config/config.go:290-291,329` (read at `2f795ed`; *record pass 2:* held at `f7aa23c`) |
+| ~~go-mcp-lib's~~ The fleet module's (*record pass 2*) version 1 signal | `orchestrator.Middleware` writes `{success, confidence, intent_context, category}` into result `_meta` under `io.github.maccavelli/orchestratorSignal`, with no `v` member, and never changes content | ~~go-mcp-lib `fleet/orchestrator/orchestrator.go:28,40-45,77-120` (read at `8df5892`, 2026-12-13)~~ this repository's `fleet/orchestrator/orchestrator.go:28` (`MetaKey`), `:38-43` (`Signal`), `:77-94` (`Inject`), `:104-126` (`Middleware`) (*record pass 2:* the same code, moved by 0048; go-mcp-lib's copy is gone, `23c8bca`) |
 | Several instances | MagicTools has a primary and secondaries; 0044 section 14 has only the primary broker, and a secondary's children get no endpoint | 0044 grounding "Several instances" and section 14 |
+
+#### Grounding added in record pass 2 (2026-12-15, at `f7aa23c`)
+
+| Subject | Fact | Evidence |
+| :--- | :--- | :--- |
+| The fleet move | Done. 0048's MADR is `accepted` and its PLAN `implemented` (2026-12-15). The annotated tag `fleet/v0.2.0` peels to `f26781a` and is the only `fleet/*` tag here. `fleet/` holds `diagnostics`, `orchestrator`, `recall` and `stdio`: no `cssa/`, no `hfsc/`, no `internal/`. go-mcp-lib removed its own `fleet/` in `23c8bca` and keeps its old tag `fleet/v0.1.0` | 0048 frontmatter; 0048-PLAN frontmatter; `git rev-parse 'fleet/v0.2.0^{commit}'`; `git tag --list 'fleet/*'` |
+| `fleet/go.mod` | `module github.com/maccavelli/mcp-server-magictools/fleet`; `go 1.27.5`, no `toolchain`; the only direct requirement is `github.com/maccavelli/go-mcp-lib v0.1.0`, with no `replace`; `golang.org/x/sys v0.41.0` and `go-sdk v1.8.0` are `// indirect`; `go-winio` is absent. The root module requires `go-winio v0.6.2` and `x/sys v0.50.0`, and does not require the fleet module | `fleet/go.mod:1,3,5,7-18`; root `go.mod:6,30` |
+| The boundary check | `scripts/fleet_boundary_check.py` runs 12 cases in CI. `no-host-import` refuses any root-module import under `fleet/`; `no-direct-go-sdk` refuses a direct go-sdk import and any `//go:build` tag outside `magictoolstestseam`, `debuglive`, `launchdlive`, the GOOS and GOARCH names and `unix`; `requires-core-tag` and `no-replace` bind go-mcp-lib to a released tag with no `replace`; `root-not-requiring-fleet` (0048 B3) fails while the root names the fleet module, until the S4 record amends it. It has no allowlist of other requirements | `scripts/fleet_boundary_check.py:421-433`; 0048 section 3, rows B1 to B5; 0044 grounding "The boundary check" |
+| Fleet CI and consumer smoke | The fleet legs run `./...` in `fleet/` inside the existing jobs: vet, the cgo-free test, three-GOOS lint, `make race` (`Makefile:69`, with `-tags magictoolstestseam`), `go-native` on darwin/arm64 and windows/amd64, and the release `govulncheck`. `scripts/fleet_consumer_smoke.py` imports exactly `diagnostics`, `orchestrator`, `recall` and `stdio` (`PACKAGES`, `:40`) | 0048 G9, G18, G20; 0044 row F4 |
+| The fleet CHANGELOG | One entry, `v0.2.0`. 0048 AF7: the next `fleet/v*` tag is cut by the record that next changes the module, 0044 or this one, and its entry may mention AF5's and AF6's comment fixes | `fleet/CHANGELOG.md:6`; 0048 AF7; 0044 row F6 |
+| go-mcp-lib core at `v0.1.0` | `Server.Observation` exists at the tag, with the "observation already installed" error (`mcp/middleware.go:144,154` at `v0.1.0`); 0044's grounding finds `CallToolWithParams` and `RequestMetaObject.Additional` there too. go-mcp-lib has no tag after `v0.1.0` | `git -C <go-mcp-lib> grep … v0.1.0 -- mcp/middleware.go`; 0044 grounding "go-mcp-lib core API at `v0.1.0`" |
+| FA17's home | go-mcp-lib 0016's move table hands FA17 to this repository: "unchanged and moved … now magictools", citing 0048 | go-mcp-lib `docs/decisions/0016-MADR-…:591` |
+| HFSC record | 0044 is `proposed` after its record pass 2 (2026-12-15), with no PLAN. Its phase PS, which builds `fleet/internal/{ipc,frame,handshake}`, has not started. Its rows F5 (root consumption) and F7 (go-mcp-lib release order) are ~~open~~ (*record pass 3:* ruled 2026-12-15 in 0044's record pass 3); F6 cuts `fleet/v0.3.0` after its P5; U1 hands `HFSC_LLM_TRACE` and `hfsc_trace` to this record | 0044 section 15 and rows F1 to F8, U1 |
+| S4 and duckduckgo | No record decides S4, MagicTools' runtime migration. duckduckgo still requires `github.com/maccavelli/go-mcp-lib/fleet v0.1.0` (the old path) and declares `go 1.27.0` with `toolchain go1.27.4`; the owner has held its work (2026-12-15) | `docs/decisions/` listing; 0044 grounding and row F8 |
+| 0025's PLAN | `proposed`, with an empty execution record. Phase 6 deletes the dispatcher; Phases 7 and 8 wire the E1–E8 counters, boot spans, relay samples and the reconciler; Phase 9 keeps "the in-memory LLM trace ring"; Phase 12's test makes downstream `token_spend` and backplane spend move one ledger; Phase 13 fixes the ring prefix, the Logging tab, the gauge overflow and the UDP trim; Phases 1 and 11 name `execute_pipeline.go` and `pipeline_swarm_helpers.go` | `0025-PLAN-…:2,241,260,282,301-303,366-379,385-399,456-458` |
+| The outcome-signal parse | `stripOrchestratorSignals` JSON-decodes every text block, and re-encodes a block only when it carried `__orchestrator_signal` | `internal/handler/proxy_postprocess_helpers.go:28-32,45-61` |
+| 0050-REPORT | `status: complete`, a report that decides nothing. It would delete `internal/telemetry/dag_metrics.go` (the `cssa_hash` source) and `generate_audit_report` (its "CSSA Formal Audit" strings), drop `dag_status` from the snapshot (`snapshot_helpers.go:84`), keep or delete dashboard tab 3 (`dashboard_views_mid.go`, which renders `cssa_sync` at `:36` and `cssa_hash` at `:80`), and edit `main.go`, `handlers.go` and `inventory.go` above the lines this record cites. It does not touch the token breaker, the outcome-signal parse, the ring, UDP, the logging pipeline, `get_internal_logs`, the LLM pool or the spans | 0050-REPORT sections 2, 4.1, 6, 8 |
+
+*Unverified in record pass 2*, each kept as the first pass wrote it:
+
+* "No producer found in sibling sources" for `HFSC_LLM_TRACE` (grounding
+  "LLM trace"; 0038 F4). Verified by a read-only search of the sibling
+  repositories' sources for the prefix, run in this record's PLAN phase CS0
+  beside 0044 P0's mcplib emitter census (row Y9).
+* The sibling telemetry row (Recall, Socratic Thinker and MagicDev UDP
+  payloads, Socratic's summation bug; 0038's inventory) and section 14's
+  "Recall, Socratic Thinker and MagicDev run go-sdk with mcplib". Verified by
+  reading those repositories; after row Q29 neither decides anything here.
+* MCP SEP-414 (`traceparent` and `tracestate` in `_meta`) and MCP 2026-07-28
+  with SEP-2577 (Logging deprecated). Verified by re-reading the published
+  pages; rows T1 and L13 rest on them.
+* Appendix A.9's vectors C1–C3 and 0044's V1 and V2. Verified by re-running
+  the derivation; `TestCSSAHandshakeVectors` does so in phase CS2.
+
+The duckduckgo half of the sibling telemetry row held: no UDP or telemetry
+transport was found, and it imports only `fleet/diagnostics`, `orchestrator`
+and `stdio` from the old path (`cmd/mcp-server-duckduckgo/serve.go:13-15`).
 
 ### Requirements
 
@@ -366,6 +461,18 @@ fleet/
   internal/handshake/   shared A.6 mutual-HMAC handshake; labels, transcript, usable and session rules per protocol
 ```
 
+*Record pass 2, 2026-12-15 (row Y1).* The module is in this repository's
+`fleet/` directory, as moved by 0048 (row M1 there) and published as
+`fleet/v0.2.0`. `fleet/cssa/...` is new packages beside the four moved ones
+(`diagnostics`, `orchestrator`, `recall`, `stdio`) and beside 0044's
+`fleet/hfsc/...`; it changes a moved package only where a row names it
+(`fleet/orchestrator`, Appendix A.10; `fleet/diagnostics.RegisterTool`'s
+deprecation, row O5). The three `fleet/internal/` packages are 0044's (row F1
+there), built in its phase PS, which has not started. Only MagicTools' own
+wiring, section 14's steps 2 and 3, sits outside `fleet/`, in the root module.
+No fleet package imports a root-module package; 0048's `no-host-import` case
+already fails CI on one.
+
 **No import cycle** (review R1; row X5). `cssa` holds the types, the
 `Engine`, and small interfaces. Sub-packages that need those types import
 `cssa` and take an `*cssa.Engine` in their constructors (`metric.NewMeter`,
@@ -387,8 +494,14 @@ interface that `dashboard` implements. The X5 gate fails if any package that
 an external consumer needs them, so they are not semver commitments.
 `collect` stays public, because MagicTools' root module constructs the
 collector and Go's `internal` rule would refuse that import.
+*(Record pass 2: the root module does not require the fleet module yet, and
+0048's `root-not-requiring-fleet` case fails CI if it does; the requirement,
+and its mechanism, are row Y5's.)*
 
-**Go floor.** The module's `go` directive is `1.27`. Parsing uses
+**Go floor.** The module's `go` directive is ~~`1.27`~~ `1.27.5`, as
+moved (*record pass 2:* `fleet/go.mod:3`, no `toolchain` line; 0048's
+boundary case `fleet-go-line` holds it equal to the root module's `go` line in
+CI). Parsing uses
 `encoding/json/v2` with its defaults, as in 0044, and a `GOEXPERIMENT=nojsonv2`
 build is unsupported (grounding "JSON v2").
 
@@ -398,6 +511,15 @@ Rules (gate test X3):
   `hfsccssa` imports `fleet/hfsc` (review R37). No package in
   `fleet/cssa/...` imports go-sdk, mcplib, Badger, Bleve, Bubble Tea, a
   provider SDK, or `github.com/maccavelli/mcp-server-magictools/internal/...`.
+  *Record pass 2 (rows Y1, Y3):* X3 is scoped to `fleet/cssa/...`; the
+  other fleet packages already import go-mcp-lib (`fleet/go.mod:5`). Two of
+  these refusals already fail CI for the whole fleet module, from 0048's
+  boundary check: a root-module import (`no-host-import`) and a direct go-sdk
+  import (`no-direct-go-sdk`), build-tagged files included. X3 keeps the
+  rest: go-mcp-lib outside `cssamcp`, `fleet/hfsc` outside `hfsccssa`,
+  mcplib, Badger, Bleve, Bubble Tea, a provider SDK, and an unnamed
+  dependency. No CSSA file adds a `//go:build` tag outside the set
+  `no-direct-go-sdk` allows (0044 row F3).
 * **Shared primitives.** `fleet/internal/ipc`, `fleet/internal/frame`, and
   `fleet/internal/handshake` are shared with HFSC, and each is reviewed once.
   HFSC's PLAN builds all three in phase PS, its first build phase after the
@@ -407,7 +529,10 @@ Rules (gate test X3):
   "Sizes"). The handshake package is parameterised by more than the protocol
   label: CSSA supplies its own labels, transcript members, `usable` predicate
   and session rules (Appendix A.9). Row S9 pins that CSSA's parameters leave
-  HFSC's unchanged.
+  HFSC's unchanged. *(Record pass 2: the move PS waited for is done; PS
+  itself is not started, and 0044, still `proposed`, has no PLAN. 0049, `in
+  progress`, changes the root's `internal/ipc/ipc_windows.go`, not the fleet
+  package PS builds.)*
 * **Direct dependencies:**
   * the standard library;
   * `golang.org/x/sys`, for peer credentials, via `internal/ipc`;
@@ -416,6 +541,22 @@ Rules (gate test X3):
   * `github.com/maccavelli/go-mcp-lib`, in `cssamcp` only;
   * the dependencies `fleet/hfsc` already declares in 0044, reached in
     `hfsccssa` only.
+
+  *Record pass 2, 2026-12-15 (row Y2).* These are requirements of the
+  nested module's own `fleet/go.mod`, which today requires go-mcp-lib alone
+  and lists `x/sys v0.41.0` only as `// indirect`. CSSA adds no direct
+  requirement beyond the set 0044 row F2 names: `x/sys` and `go-winio` become
+  direct in 0044's phase PS, through `internal/ipc`, at the root module's
+  version (`v0.50.0` and `v0.6.2` at `f7aa23c`), never above it; a CSSA
+  package that imports `x/sys` itself (`runtimemetrics`, for
+  `GetProcessTimes` on Windows, unless it uses `syscall`'s) uses that same
+  requirement. go-mcp-lib stays required once, at a released tag (0048's
+  `requires-core-tag` and `no-replace`); `cssamcp` needs nothing newer than
+  `v0.1.0` (row Y7), so the core version is the one 0044's row F7 sets
+  (*record pass 3:* ruled, core `v0.2.0`, which `fleet/go.mod` moves to as
+  0044's P5 starts; until then `v0.1.0`).
+  This record names these for the repository's "Dependencies" rule, as 0044
+  does for its own.
 
   Schema generation is test-only, as in 0044. Peer-declared event and state
   schemas are validated by fleet code against a restricted schema profile
@@ -740,7 +881,9 @@ slog / runtime / domain events
   MagicTools' file today, and a child that speaks CSSA ignores it, so no
   child ever opens the file the collector rotates. `analyze_system_logs`
   tails the legacy file as well until the last cutover, which removes
-  `MCP_LOG_FILE` from every spawn and stops that tail.
+  `MCP_LOG_FILE` from every spawn and stops that tail. *(Record pass 3, row
+  Y10: that removal faces sub-servers, so it waits for their adoptions and
+  is outside this record's PLAN while duckduckgo is held.)*
 * A server run standalone keeps its own local file sink.
 
 * **One redaction point per process, repeated at ingress.** `redact.Policy`
@@ -858,7 +1001,18 @@ slog / runtime / domain events
   name and its text output are unchanged for existing callers.
   `fleet/diagnostics.RegisterTool(server, buffer, …)`, whose signature takes a
   `*Buffer`, keeps working and is marked deprecated. Each adopter moves at its
-  cutover, and the last cutover deletes it.
+  cutover, and the last cutover deletes it (*record pass 3, row Y10:* a
+  deletion that faces sub-servers, so it waits for their adoptions, outside
+  this record's PLAN while duckduckgo is held).
+  *Record pass 2, 2026-12-15:* two `get_internal_logs` registrations exist
+  today and do not meet. MagicTools' own is mcplib's
+  `RegisterDiagnosticTool` (`internal/handler/diagnostic_handlers.go:22`),
+  which stays until S4 and is replaced at section 14's step 2 by
+  `cssamcp.RegisterInternalLogsTool`, never by `fleet/diagnostics`. The
+  moved `fleet/diagnostics.RegisterTool` (`fleet/diagnostics/tool.go:87`, tool
+  name at `:15`) has no caller in this repository; its one adopter,
+  duckduckgo, imports it from go-mcp-lib's old path and is held (row Y8). The
+  deprecation (row O5) ships in this record's tag (row Y6).
 * **Who reads fleet logs** (owner ruling **Q10**, option V1).
   * The dashboard and `analyze_system_logs` see every source, as the shared
     file gave them before.
@@ -1067,6 +1221,9 @@ positive application codes 3001–3014 (Appendix A.5), disjoint from HFSC's
   go to every spawn until the last cutover, which deletes them; a server
   that speaks CSSA ignores them. From section 14 step 3, `MCP_LOG_FILE`
   names the legacy file, never the fleet log file (section 5; row L20).
+  *Record pass 3 (row Y10):* the last cutover's deletion of these variables
+  faces sub-servers, so it waits for their adoptions and is outside this
+  record's PLAN while duckduckgo is held.
 
 **Schema identity.** Go DTOs in `cssa/wire` and `cssa` are the single source
 of truth.
@@ -1685,7 +1842,10 @@ a flusher's log is rejected. `Close` is idempotent, and `Close` uses
       `io.github.maccavelli/orchestratorSignal`, and decodes it into a closed
       struct with `encoding/json/v2`.
     * It **never parses or rewrites result content**. Today it JSON-decodes
-      and re-encodes every text block of every proxied result (report F5).
+      ~~and re-encodes every text block of every proxied result~~ every text
+      block of every proxied result, and re-encodes the blocks that carried
+      `__orchestrator_signal` (report F5; *record pass 2:* corrected,
+      `proxy_postprocess_helpers.go:28-32,54-60`; follow-up F29 closed).
     * The value is `{v: 2, outcome, reason?, category?, inferred?}`:
       * `outcome` is `ok`, `empty`, `partial` or `degraded`;
       * `isError` stays the only failure bit, as MCP defines it (report S3);
@@ -1763,6 +1923,16 @@ a flusher's log is rejected. `Close` is idempotent, and `Close` uses
   runtime record for the others. *(Amended 2026-12-13, Q29: Recall,
   Socratic Thinker and MagicDev are not adopters of this work; their runtime
   records are their own.)*
+  *Record pass 2, 2026-12-15 (rows Y5, Y7):* S2, a new go-mcp-lib core tag,
+  is go-mcp-lib's own record, and whether HFSC waits for it is 0044's row F7
+  ~~(open)~~ (*record pass 3:* ruled, HFSC's P5 waits for core `v0.2.0`).
+  `cssamcp` does not: everything it calls exists at `v0.1.0`
+  (`Server.Observation`, `UseMiddleware`, result `_meta`), so it builds on
+  whatever core tag `fleet/go.mod` requires. S4, MagicTools' runtime
+  migration, has no record yet; steps 2 and 3 wait for it. *Record pass 3
+  (row K1):* S4 is one change that also carries 0044's P6, so steps 2 and 3
+  wait for P6, for 0044's P5 before it, and so for go-mcp-lib's `v0.2.0`
+  record (0044 F7), which is not yet written.
 * Step 1 builds inside the fleet module and can land before S4. Every
   MagicTools step that imports fleet (the engine part of step 2, step 3's
   collector, and the rest) lands together with or after S4: the root
@@ -1775,18 +1945,48 @@ a flusher's log is rejected. `Close` is idempotent, and `Close` uses
   The order above stands: requiring fleet still lands with S4, so no go-sdk
   raise ships on its own. The gate is 0044 P12's, as amended there
   (`TestNoDirectGoSDKImports`).
+  *Record pass 2, 2026-12-15 (row Y5):* how the root module requires the
+  fleet module, a published tag, a root-only `replace => ./fleet`, or a
+  pseudo-version, is 0044's row F5, ~~open~~ (*record pass 3:* ruled
+  2026-12-15, the root-only `replace` with a tag gate at release). This
+  record does not decide it again: whichever is ruled, the S4 record applies it once, and amends 0048's
+  case `root-not-requiring-fleet` (B3) to assert it, whichever engine's
+  MagicTools step comes first. The fleet half of the go-sdk gate already runs
+  (`no-direct-go-sdk`); the root half waits for S4 (0044 row I4). *Record
+  pass 3 (row K1):* HFSC's comes first: the S4 change carries 0044's P6
+  with the root `require` and `replace`, and this record's step 2 (CS4)
+  follows it.
 * After S4, MagicTools' client has no `notifications/message` handler (go-mcp-lib
   0016 FA14, FA44). The `HFSC_LLM_TRACE` receiver therefore ends at
   MagicTools' S4, not at each sibling's cutover, and any sibling still
   emitting it must cut over first or lose that signal. FA43 likewise forbids
   a server `notifications/message` sender, so sub-server logs travel only on
-  the CSSA log channel (Q10).
+  the CSSA log channel (Q10). *Record pass 2, 2026-12-15 (row Y9):* this
+  record owns the receiver, its 50-entry ring and the `hfsc_trace` documents
+  it writes, as 0044's row U1 says; all of them end in the step that lands
+  with S4. After Q29 and the duckduckgo hold no sibling's cutover is in this
+  record's PLAN, so O7's ordering clause is met by checking, in phase CS0,
+  that no sibling emits the prefix. *Record pass 3 (rows K1, Y9):* step 2
+  no longer lands inside the S4 change but after it. The S4 change deletes
+  the go-sdk log handler (`lifecycle.go:292-308`) once, and with it
+  `handleLLMTrace` (`:824`), its only caller gone, which was the ring's only
+  writer and the only call of `db.FlushHFSCTrace` (`:854`). The ring and its
+  `self_check` view, `FlushHFSCTrace`, the document type, its mapping and
+  prune entry, and the stored documents go in step 2 (CS4); between the two
+  the ring has no writer and reads empty.
 * The typed outcome signal (Q6, O1) needs a change to `fleet/orchestrator`:
   `SetOutcome`, the version 2 value, and a coordinated note on go-mcp-lib
   0016 FA17. It is built in this repository after 0043 moves `fleet` here,
   and never in go-mcp-lib (owner ruling **Q27**, 2026-12-13: "the /fleet
   extensions need to be migrated to mcp-server-magictools before having
-  work done in it").
+  work done in it"). *Record pass 2, 2026-12-15:* the precondition is met
+  (0048). The change edits `fleet/orchestrator/orchestrator.go` (`Inject`
+  `:77-94`, `Middleware` `:104-126`) and ships in this record's tag (row Y6),
+  whose CHANGELOG entry states that `Middleware` now writes version 2. The
+  coordinated note is no longer a go-mcp-lib edit: go-mcp-lib 0016's move
+  table already hands FA17 to this repository (`0016-MADR-…:591`), so
+  Appendix A.10 here is FA17's home; whether 0016 also points at A.10 is
+  go-mcp-lib's own choice.
 * Per-spawn LLM credentials (Q6, A1) change MagicTools' `internal/llm` pool
   and its spawn code only. Sub-servers keep reading `MCP_LLM_TOKEN` (Q17),
   so every child spawned while the backplane is enabled gets a per-spawn
@@ -1796,15 +1996,31 @@ a flusher's log is rejected. `Close` is idempotent, and `Close` uses
   `setLevel`, and `update_config`'s level keys as agent dials) are 0047's,
   and land with the collector's dial function at step 3, which they call
   (full review F24). Until then `update_config` keeps today's behaviour.
-* Every adopter needs Go 1.27 (section 2).
+* Every adopter needs Go 1.27 (section 2). *(Record pass 2: its `go` line
+  must be at least the fleet module's, `go 1.27.5`; duckduckgo's is
+  `1.27.0`.)*
 
 **Order.**
 
-1. **Fleet foundation:** 0043 S1, then phase PS of HFSC's PLAN, its first
+1. **Fleet foundation:** ~~0043 S1, then phase PS of HFSC's PLAN~~ phase PS
+   of HFSC's PLAN (*record pass 2:* S1 is done, 0048), its first
    build phase after the fleet move, which builds the shared `internal/ipc`, `frame`, and
    `handshake` packages (0044 section 15; section 2, "Shared primitives").
    This record's steps wait for that phase and build none of the three.
-2. **MagicTools self-adoption:**
+   *Record pass 2:* only the parts of this record that open a connection
+   wait for PS (the exporter and the collector, phase CS2 of the outline in
+   More Information); the engine, its stores, `logs`, `redact`, `metric`,
+   `query` and `dashboard` need the move only, and may be built beside PS
+   and 0044's P1 to P4. All of it ships in this record's tag (row Y6).
+2. **MagicTools self-adoption** (*record pass 2:* ~~lands with S4~~, by 0044
+   row F5's mechanism, row Y5; 0025's Phase 6 as row J1 rules, J2; the
+   inventory as rows I1 to I3 say; the `HFSC_LLM_TRACE` receiver and the
+   `hfsc_trace` documents retired, row Y9; *record pass 3, row K1:* lands
+   with or after P6, that is after the one S4 change that carries 0044's P6;
+   J1 is ruled, so 0025's PLAN runs Phase 6 and this step verifies it, J2;
+   MagicTools wires `hfsccssa` onto its `hfsc.Store`'s `Observer`, so the
+   CSSA dashboard shows `artifact.transfer.*` where 0044 U3 removed the HFSC
+   cards):
    * all host logging through `logs.Handler`;
    * instruments and spans;
    * the read API and the TUI dashboard on the engine;
@@ -1821,7 +2037,12 @@ a flusher's log is rejected. `Close` is idempotent, and `Close` uses
      credential. Their relay samples (0025 Phase 8) stay on their current
      path until a later amendment gives proxy processes a credential, and
      the inventory records that.
-3. **MagicTools collector:**
+3. **MagicTools collector** (*record pass 2:* after step 2, so after S4;
+   0047's PLAN lands here, and the breaker change of Q6 meets 0025's Phase 12
+   as row J1 rules; *record pass 3:* J1 ruled, this record supersedes 0025's
+   Phases 12 and 13, so the breaker change is Q6 L1's here, T5; the
+   collector's primary-only rule, Q24, depends on 0044's boot reorder, L7,
+   K1; the internal legacy goes here, Y10):
    * CSSA and LLM credentials minted at spawn, and the pool attributing by
      credential (Q6);
    * the breaker reading the pool's ledger (Q6);
@@ -1835,7 +2056,11 @@ a flusher's log is rejected. `Close` is idempotent, and `Close` uses
    * per-source stores;
    * source dashboards;
    * an isolated test producer, never the live service.
-4. **DuckDuckGo pilot:**
+4. **DuckDuckGo pilot** (*record pass 2, 2026-12-15, row Y8:* **held** by
+   the owner, "hold the duckduckgo work"; out of this record's PLAN while the
+   hold stands, and specified here for when it lifts. "The released module"
+   below is now `github.com/maccavelli/mcp-server-magictools/fleet` at this
+   record's tag or later, never go-mcp-lib's `fleet/v0.1.0`):
    * its logging goes through `logs.Handler`;
    * `cssamcp` middleware is added in the observation slot, and its tools
      declare their outcome through the version 2 `_meta` signal (Q6);
@@ -1855,6 +2080,34 @@ a flusher's log is rejected. `Close` is idempotent, and `Close` uses
      construction (cumulative sums are never summed) and pinned by a fixture.~~
    * ~~MagicDev proves the richest workflow and LLM panels.~~
 
+*Record pass 2, 2026-12-15 (state of the order).* S1 is done (0048). PS has
+not started; 0044 is `proposed` with no PLAN. S2 has not happened, and
+`cssamcp` does not need it (row Y7). S4 has no record; steps 2 and 3 wait for
+it ~~and for the owner's ruling on 0044's F5 (row Y5)~~. Step 4 is held (row Y8),
+so this record's PLAN ends at step 3. Where each step falls against 0044's
+phases is the outline in More Information, "Amendment 2026-12-15: record
+pass 2".
+
+*Record pass 3, 2026-12-15 (state of the order; rows K1, Y5, Y10).* 0044's
+F5 is ruled. Steps 2 and 3 wait for the one S4 change (K1), which carries
+0044's P6; so they also wait on 0044's P5 and P6, and through P5 on 0044's
+F7, go-mcp-lib's core `v0.2.0` record, which is not yet written. Step 2 (CS4)
+lands with or after P6, then step 3 (CS5). 0025's PLAN keeps Phases 6 to 8
+and runs soon (J1); its Phase 6 is done before step 2 (J2). Step 3 deletes
+the legacy internal to MagicTools; the legacy that faces sub-servers waits
+for their adoptions (Y10).
+
+**Tag** (*record pass 2*, row Y6). This record's fleet-side work, the
+`fleet/cssa/...` packages, the `fleet/orchestrator` version 2 change and the
+`fleet/diagnostics.RegisterTool` deprecation, together with 0047's fleet-side
+DTOs and producer handling, ships in one `fleet/v*` minor tag of its own,
+never shared with 0044's: `fleet/v0.4.0` when 0044's `fleet/v0.3.0` (its row
+F6) is already cut, otherwise `fleet/v0.3.0`, with 0048 AF7's mention, and
+0044's tag becomes the next minor version, as F6 already allows. *Record
+pass 3 (row K2):* its CHANGELOG entry lists any `fleet/hfsc/...` package in
+the tagged tree as "unstable, unreleased", a check reads it, and the tag
+tests take the tag as a parameter.
+
 **Cutover** (0038 G5).
 
 * Per server, finite: a server is on exactly one ingestion path at any time.
@@ -1866,10 +2119,28 @@ a flusher's log is rejected. `Close` is idempotent, and `Close` uses
   Q28; section 6, "Legacy"). The content-signal parse (Q6) is kept per
   server until that server adopts version 2 of the `_meta` signal (Q27).
 * An unmigrated server shows a "not adopted" badge.
-* The last cutover deletes the UDP server, the mmap ring, and the ring slog
-  handler. The mmap ring also holds the bulk text that `interceptTier1Native`
+* ~~The last cutover deletes the UDP server, the mmap ring, and the ring slog
+  handler.~~ *Record pass 3 (owner ruling M4, row Y10):* step 3 (CS5)
+  deletes the UDP server, the mmap ring, and the ring slog handler, the
+  legacy internal to MagicTools, once its dashboard reads the read API (step
+  2). The mmap ring also holds the bulk text that `interceptTier1Native`
   parks (grounding), so its deletion waits for 0044's P6 replacement of that
-  path (review R17).
+  path (review R17), which the S4 change has landed by then (K1).
+* *Record pass 2, 2026-12-15:* with Recall, Socratic Thinker and MagicDev
+  outside this record (Q29) and duckduckgo held (Y8), no orchestrated server
+  other than MagicTools cuts over within this record's PLAN, so "the last
+  cutover" (rows O3, O5, L20 and Q28's deletion of the legacy variables) is
+  not reached by it. That is recorded, not decided: when the hold lifts, the
+  amendment that restores step 4 also says where the last cutover lands
+  (More Information, follow-up P2-1). *Record pass 3, 2026-12-15 (owner
+  ruling M4, "Split the cutover (Recommended)"; row Y10):* decided. The
+  legacy internal to MagicTools is deleted at step 3 (CS5), under O3's gate
+  over that list: the UDP server, the ring slog handler, and the mmap ring.
+  The legacy that faces sub-servers waits for the sub-server adoptions:
+  `MCP_LOG_FILE`, `ORCHESTRATOR_LOG_LEVEL`, the
+  `fleet/diagnostics.RegisterTool` deletion and Q28's legacy variables. That
+  work is outside this PLAN while duckduckgo is held. Follow-up P2-1 is
+  closed.
 
 ### State table
 
@@ -1904,6 +2175,23 @@ state-table IDs.
 L20, Q23 and Q27 fold its findings D-1, D-5 and D-6. Row Q28 records the
 owner's ruling on how the gateway knows that a server is cut over. The delta
 check's IDs D-1 to D-6 are separate from state-table IDs.
+
+**Record pass 2** (2026-12-15). New rows Y1–Y9 (the fleet move, the tag, the
+duckduckgo hold, the LLM-trace ownership), I1–I4 (0050-REPORT) and J1–J2
+(0025's PLAN); the letters are new to this table and name rows only. Rows
+X3, O2, O3, O5, O7 and Q29 are annotated, not rewritten. J1 is ~~**open**~~ (*record pass 3:* ruled); the
+owner accepted the record on 2026-12-15. Each new decided row names
+its plant in the test cell, as 0044's record pass 2 does; the earlier rows
+keep the preamble's rule, that the PLAN first sees each test fail on a
+planted defect, the defect being the negation of the row's outcome.
+
+**Record pass 3** (2026-12-15). Row J1 is decided by the owner, its former
+options struck in its cell. Rows O3, O5, L20 and Q28 are amended by row
+Y10 (owner ruling M4); rows Y5, Y6, Y7, Y9, I3, T4, O2 and J2 are annotated.
+New rows: Y10, and K1 to K4, a letter new to this table, carrying a
+missing-case review's items M1, M2, M5 and M6 (review IDs, not rows). A test
+cell that says "verified by" names the record whose change runs the check,
+so the PLAN can map it; "the S4 record" is not yet written. No row is open.
 
 | ID | Condition | Outcome | Test |
 | :--- | :--- | :--- | :--- |
@@ -2019,7 +2307,7 @@ check's IDs D-1 to D-6 are separate from state-table IDs.
 | L14 | Fleet log file, from section 14 step 3; MagicTools' own records in the process that runs the collector; a secondary's own records; captured child stderr (full review F7, F8; delta check D-5) | decided (Q10) — written only by the collector, JSON Lines, rotating and bounded; no child opens it, legacy children included (L20); handed to the collector by that process's host `cssa.Sink`, with the file sink of its own engine off; written by the secondary's own file sink to its instance log file `<name>.<id>.log`, never to the fleet log file; written by the collector | `TestFleetLogSingleWriter` |
 | L15 | Spawn by the primary, before the last cutover, of a server that is orchestrated (`ORCHESTRATOR_ENABLED: "1"`), whose child speaks CSSA, and whose child does not; of one not orchestrated; by a secondary; any spawn after the last cutover; any spawn's LLM token, with the backplane enabled and disabled; the resolved configured level; in the child, `MCP_CSSA_LOG_LEVEL` present and not a level name, missing with `MCP_CSSA_ENDPOINT` present, and no CSSA variable at all (Q10, Q17; owner rulings Q23, Q24, Q25, Q28; full review F18, F20; delta check D-5) | decided — `MCP_CSSA_ENDPOINT`, `MCP_CSSA_CREDENTIAL` and `MCP_CSSA_LOG_LEVEL`, `logsAllowed` set, and `MCP_LOG_FILE` (the legacy file from step 3, L20) and `ORCHESTRATOR_LOG_LEVEL`; that child opens the `logs` profile, ignores the legacy variables, and is cut over once its current instance opens a CSSA session; that child uses the legacy variables, has no log channel and is not cut over; the legacy variables, no CSSA variable and no upstream export; the same (A23); no legacy variable; `MCP_LLM_TOKEN` minted per spawn and revoked at exit, and none, as today; `MCP_CSSA_LOG_LEVEL` carries the fleet-wide resolved configured level (`mcpLogLevel`, else `logLevel`, else `INFO`; rule in 0047), always a level name; `INFO` and one warning; no log session and one warning; no warning and no log channel | `TestSpawnLogSignal`, `TestSpawnLLMTokenPerSpawn` |
 | L19 | A child's `get_internal_logs`, registered by the same `cssamcp.RegisterInternalLogsTool`, with no `source`; with `*`; with any name, `magictools` included (second re-check follow-up 6) | decided (gap fill, owner ruling Q21) — the same declared input schema as the gateway's (A.11); the child's own ring; the same; a tool error naming it | `TestChildInternalLogsSource` |
-| L20 | From section 14 step 3, any spawn before the last cutover, its child speaking CSSA or not; `analyze_system_logs` before the last cutover; the last cutover (full review F8; owner ruling Q28) | decided — `MCP_LOG_FILE` names `<name>.legacy.log` beside the configured `<name>.log`, never the fleet log file; a child that does not speak CSSA appends to it, and one that does ignores it; it tails the fleet log file and the legacy file; `MCP_LOG_FILE` leaves every spawn and the legacy tail stops | `TestLegacyChildLogFileSeparate` |
+| L20 | From section 14 step 3, any spawn before the last cutover, its child speaking CSSA or not; `analyze_system_logs` before the last cutover; the last cutover (full review F8; owner ruling Q28) | decided — `MCP_LOG_FILE` names `<name>.legacy.log` beside the configured `<name>.log`, never the fleet log file; a child that does not speak CSSA appends to it, and one that does ignores it; it tails the fleet log file and the legacy file; `MCP_LOG_FILE` leaves every spawn and the legacy tail stops. *Record pass 3 (row Y10):* that last case faces sub-servers, so it waits for their adoptions and is outside this PLAN while duckduckgo is held; the PLAN tests the first three cases | `TestLegacyChildLogFileSeparate` |
 | C1 | Several dashboards reading | decided — collection unchanged; no extra samples | `TestReadsAreSideEffectFree` |
 | C2 | Expensive collector failure | decided — last success and error reported; no zeros | `TestCollectorFailureReported` |
 | C3 | Resident memory or host CPU on macOS or Windows (review R36) | decided — `unavailable`, reason `unsupported_os` | `TestRuntimeSamplerUnsupportedOS` |
@@ -2030,13 +2318,13 @@ check's IDs D-1 to D-6 are separate from state-table IDs.
 | B4 | Derived series | decided — computed once by the engine per the expressions in A.8; identical for every panel | `TestDerivedSeriesOnce` |
 | X1 | Import of any `fleet/cssa/...` package | decided — no goroutines, globals, listeners, or environment reads | `TestCSSANoImportSideEffects` |
 | X2 | Shutdown ordering (review R7); an exporter's own diagnostic while it drains (full review F2) | decided — flushers run with admission open, then admission stops for callers, then the exporters drain, then sinks close; a flusher's log is kept; a log after sink close fails the test; the diagnostic bypasses the closed gate, is counted, and reaches the sinks (and, for the telemetry exporter's, the log channel) before they close | `TestShutdownOrdering` |
-| X3 | Package boundaries and dependencies | decided — gate fails on a runtime import outside `cssamcp`, an `hfsc` import outside `hfsccssa`, a host `internal` import, or an unnamed dependency | `TestCSSAImportBoundaries` |
+| X3 | Package boundaries and dependencies | decided — gate fails on a runtime import outside `cssamcp`, an `hfsc` import outside `hfsccssa`, a host `internal` import, or an unnamed dependency. *Record pass 2:* scoped to `fleet/cssa/...`; the host `internal` import and a direct go-sdk import already fail CI for the whole module through 0048's `no-host-import` and `no-direct-go-sdk`, which X3 does not duplicate (rows Y1, Y3) | `TestCSSAImportBoundaries` |
 | X4 | Second `Run`; `Run` after `Shutdown`; `Emit` before `Run`; concurrent `Close` (review R7) | decided — `ErrRunning`; `ErrClosed`; queued; `Close` idempotent | `TestEngineLifecycle` (race) |
 | X5 | A package that `cssa` imports, directly or not, imports `cssa` (review R1) | decided — gate fails; `cssa` imports only `redact` and its internal stores, which hold no `cssa` type | `TestCSSANoImportCycle` |
 | T1 | Trace context round trip through the gateway (review R5) | decided (owner ruling, 2026-12-12) Q8 — unprefixed `traceparent` and `tracestate` in params `_meta`; sub-server records carry the gateway's trace and flags; a valid inbound upstream `traceparent` is continued; P0 confirms the go-mcp-lib seam (shared with 0044 A1) | `TestTraceparentPropagation`, `TestInboundTraceContinued` |
 | T2 | Tool-call outcome; a host with an observer already installed (review R24) | decided — server span and metrics from `cssamcp` in the observation slot, `protocol_error` included; an installed observer is never replaced | `TestToolCallSignals`, `TestObservationSlotNotReplaced` |
 | T3 | LLM call through the shared pool from a sub-server | decided — one token charge, by the physical caller; the sub-server records a client span | `TestLLMNoDoubleCharge` |
-| T4 | HFSC observer events | decided — mapped by `hfsccssa` to `artifact.transfer.*`; no digest, URI, name or bytes | `TestHFSCObserverMapping` |
+| T4 | HFSC observer events | decided — mapped by `hfsccssa` to `artifact.transfer.*`; no digest, URI, name or bytes. *Record pass 3 (0044 U3):* MagicTools wires `hfsccssa` onto its `hfsc.Store`'s `Observer` in step 2 (CS4), and these metrics replace the dashboard HFSC cards that the S4 change removed | `TestHFSCObserverMapping` |
 | T5 | Breaker input before and after a server's cutover; a child sends `token_spend` | decided (owner ruling, 2026-12-12, re-ruled) Q6 L1 — the breaker reads the LLM pool's total, persisted quota included; `token_spend` is ignored after cutover and never feeds the breaker | `TestBreakerReadsPoolLedger` |
 | T6 | More than 32 `model` values; `attempt` above 5 (review R42) | decided — `other` and `6+`, counted | `TestLLMDimensionCaps` |
 | T7 | Result carrying a version 2 outcome; no signal; unknown `v`; over 1 KiB; malformed; a `_meta` value with no `v`, go-mcp-lib's version 1 (Q6 O1; full review F21) | decided (owner ruling, 2026-12-12, re-ruled; owner ruling, 2026-12-13, Q27, for version 1) — decoded from `_meta` only; absent means `ok` unless `isError`; the others are ignored and counted; result content is never parsed or rewritten for a server on version 2; version 1 is ignored and counted, and the outcome is `ok` unless `isError` | `TestOutcomeSignalFromMetaOnly`, `TestResultContentNeverRewritten` |
@@ -2044,12 +2332,12 @@ check's IDs D-1 to D-6 are separate from state-table IDs.
 | T9 | A server that has not adopted version 2 sends the text signal; a server on version 2 returns signal-shaped text (Q6; owner ruling Q27) | decided — the text is parsed for every server that has not adopted version 2, exactly as for servers not yet moved; a version 2 server's content is passed through untouched | `TestTextSignalOnlyBeforeVersion2` |
 | T10 | A pool request with the auth file's former process-wide token; the auth file's members (full review F20) | decided (owner ruling, 2026-12-13, Q25) — refused, as an unknown credential: the pool accepts only per-spawn credentials; `llm_port` for diagnostics, and no `llm_token` | `TestAuthFileCarriesNoLLMToken` |
 | O1 | A server mid-cutover | decided — exactly one ingestion path; others show "not adopted" | `TestSingleIngestionPath` |
-| O2 | Dead dispatcher and `cssa_sync` (review R25) | decided — deleted by 0025 PLAN Phase 6; never revived; dashboards no longer show "CSSA Sync Operations" | 0025's `TestCSSAWorkerAndCssaSyncDeleted` |
-| O3 | Last cutover (review R17) | decided — UDP server, mmap ring (after 0044 P6 moves the bulk-text detour), ring handler and `HFSC_LLM_TRACE` receiver deleted; a search gate finds none | `TestNoLegacyTelemetryPaths` |
+| O2 | Dead dispatcher and `cssa_sync` (review R25) | decided — deleted by 0025 PLAN Phase 6; never revived; dashboards no longer show "CSSA Sync Operations". *Record pass 2:* who runs Phase 6, and when, is row J1 ~~(open)~~; either way the deletion is checked before step 2's CSSA work (J2), in every renderer that exists then (I2). *Record pass 3:* J1 ruled; 0025's PLAN runs Phase 6 | 0025's `TestCSSAWorkerAndCssaSyncDeleted`; *verified by* 0025-PLAN-make-observability-truthful-and-wire-or-retire-dead-metrics.md, Phase 6 (record pass 3) |
+| O3 | Last cutover (review R17) | decided — UDP server, mmap ring (after 0044 P6 moves the bulk-text detour), ring handler and `HFSC_LLM_TRACE` receiver deleted; a search gate finds none. *Record pass 2:* the receiver, its ring and the `hfsc_trace` writer go earlier, with S4 (row Y9), and the gate's search list gains them; the last cutover is not reached by this record's PLAN while step 4 is held (section 14, "Cutover"; follow-up P2-1). *Record pass 3 (owner ruling M4, row Y10):* the condition becomes step 3 (CS5) for the legacy internal to MagicTools: the UDP server, the ring slog handler and the mmap ring (after 0044's P6, which the S4 change has landed) are deleted there, and the gate runs there over that list and Y9's; the legacy that faces sub-servers is not in this gate's list and waits for their adoptions (Y10) | `TestNoLegacyTelemetryPaths`, run at CS5 over Y10's internal list and Y9's (record pass 3) |
 | O4 | MagicTools self-adoption (review R17, R26) | decided — every snapshot and `self_check` field maps to a descriptor or a recorded retirement; no field outside CSSA is named "cssa" | `TestMagicToolsMeasurementInventory` |
-| O5 | `fleet/diagnostics.RegisterTool` during cutover (review R46) | decided — deprecated, still works on its `*Buffer`; deleted at the last cutover | `TestDiagnosticsRegisterToolDeprecated` |
+| O5 | `fleet/diagnostics.RegisterTool` during cutover (review R46) | decided — deprecated, still works on its `*Buffer`; deleted at the last cutover. *Record pass 2:* the function is this repository's `fleet/diagnostics/tool.go:87`, with no caller here; the deprecation ships in this record's tag (Y6). *Record pass 3 (row Y10):* the deletion faces sub-servers, so it waits for their adoptions and is outside this PLAN while duckduckgo is held; the deprecation is this PLAN's | `TestDiagnosticsRegisterToolDeprecated` |
 | O6 | A MagicTools `proxy` process (review R17) | decided — local engine, no exporter, no credential in v1 | `TestProxyProcessLocalOnly` |
-| O7 | A sibling still emits `HFSC_LLM_TRACE` when MagicTools reaches S4 (review R16) | decided — the PLAN orders that sibling's cutover before S4; a gate fails if a receiver is still needed after S4 | `TestNoLLMTraceDependencyAfterS4` |
+| O7 | A sibling still emits `HFSC_LLM_TRACE` when MagicTools reaches S4 (review R16) | decided — the PLAN orders that sibling's cutover before S4; a gate fails if a receiver is still needed after S4. *Record pass 2:* no sibling's cutover is in this PLAN (Q29, Y8), so phase CS0 searches the sibling sources for the prefix (read-only); a producer found goes to the owner before S4 (row Y9) | `TestNoLLMTraceDependencyAfterS4` |
 | Q1 | Producer credential delivery (A2), with the credential format | decided (owner ruling, 2026-12-12) — environment variable, unset after read | A2 |
 | Q2 | Long-term history (row R9) | decided (owner ruling, 2026-12-12) — a later history-adapter record | R9 |
 | Q4 | Adoption order after DuckDuckGo | decided (owner ruling, 2026-12-12) — Recall, then Socratic Thinker, then MagicDev. **Amended 2026-12-13 (Q29):** the three are no longer adopters of this work; each adopts in its own record on its own timeline, so this order orders nothing in this record | none: an ordering ruling, carried by the PLAN's phase order (see the preamble); after Q29, no phase |
@@ -2071,8 +2359,28 @@ check's IDs D-1 to D-6 are separate from state-table IDs.
 | Q25 | The auth file's shared LLM token (full review F20, OQ3) | decided (owner ruling, 2026-12-13) — retired: the pool accepts only per-spawn credentials; the auth file keeps the port for diagnostics only; children spawned with the backplane off get no token, as today | T10, L15 |
 | Q26 | Pressure versus the log-level dial (full review F22, OQ4) | decided (owner ruling, 2026-12-13) — pressure wins while it lasts: the floor in force is the quieter of the dial's floor and the pressure floor; the dial stays recorded; `cssa.policy.changed` reports the floor in force; recovery returns to whatever dial or configured floor is then in force; the producer's `cssa.logs.setLevel` result gains `admissionFloor` beside `minSeverity`, a DTO 0047 defines | P2 |
 | Q27 | The tool-outcome signal from servers that have not adopted version 2 (full review F21, OQ5) | decided (owner ruling, 2026-12-13: "the /fleet extensions need to be migrated to mcp-server-magictools before having work done in it") — the version 2 change to `fleet/orchestrator` is built in this repository after 0043's move, never in go-mcp-lib; until a server adopts version 2 the gateway parses its text form, exactly as for servers not yet moved; a server that sends only version 1 `_meta` and no text loses its soft-failure signal until it adopts version 2, the cost of the option the owner chose for OQ5, "Keep the text parse", which read: "Treat them like unmoved servers and keep parsing the text form for them. Reuses existing code, if they still emit text; otherwise their signal is lost." | T7, T9 |
-| Q28 | How the gateway knows that a server is cut over (delta check of 2026-12-13, follow-up 1) | decided (owner ruling, 2026-12-13) — observed, both sets sent: every orchestrated server is spawned with both the CSSA variables (`MCP_CSSA_ENDPOINT`, `MCP_CSSA_CREDENTIAL`, `MCP_CSSA_LOG_LEVEL`) and the legacy log variables until the last cutover; a server that speaks CSSA uses CSSA and ignores the legacy ones; "cut over" means that the server's current instance has opened a CSSA session, observed and never configured; the legacy variables are deleted at the last cutover | L15, L20, A17 |
-| Q29 | The following adopters, Recall, Socratic Thinker and MagicDev (row Q4, step 5 of section 14, frontmatter `informed`), against the standing scope: the coordinator's fleet rulings name mcp-server-magictools and mcp-server-duckduckgo as go-mcp-lib's only first adopters, and treat a record naming another adopter as a question for the owner; every `cssamcp` adopter is a go-mcp-lib adopter (section 14) | **decided** (owner ruling, 2026-12-13, record pass 2 of 0048), verbatim: "consider this greenfield, the other mcp servers (recall, duckduckgo, socratic-thinker, magicdev, etc) are all going to be refactored anyway to adopt go-mcp-lib and the magictools/fleet extensions, with all of the orchestrator mode changes that involves. backwards compatibility effort and development are not required. we will address the mcp sub servers, starting with duckduckgo, in their own records on their own timelines." Recall, Socratic Thinker and MagicDev leave this record's adopter list as adopters of this work: step 5 of section 14 is struck, Q4's order no longer orders anything here, and the frontmatter no longer names them. Each server adopts go-mcp-lib and fleet in its own record on its own timeline, DuckDuckGo first. No backward-compatibility work is planned for them. The PLAN's phase list ends at step 4. *(Pass 1, open:)* ~~(a) *Recommended:* keep Q4's order as the ruling for when those servers are in scope, and mark step 5 as outside this record's build until the owner names each server in scope. Cost: their legacy collectors and UDP snapshots stay until then, so the gateway keeps the legacy paths longer (Cutover). (b) Confirm all three in scope now. Cost: three repositories join the focus list and go-mcp-lib's adoption, beyond the pause's lifting for the fleet move only; the standing ruling needs amending first. (c) Remove the three from this record. Cost: Q4's ruling and step 5's equivalence plan are lost and must be re-decided later~~ | ~~none until ruled; under (a) or (c) the PLAN's phase list ends at step 4~~ the PLAN's phase list ends at step 4 and names no Recall, Socratic Thinker or MagicDev phase; `make check-records` |
+| Q28 | How the gateway knows that a server is cut over (delta check of 2026-12-13, follow-up 1) | decided (owner ruling, 2026-12-13) — observed, both sets sent: every orchestrated server is spawned with both the CSSA variables (`MCP_CSSA_ENDPOINT`, `MCP_CSSA_CREDENTIAL`, `MCP_CSSA_LOG_LEVEL`) and the legacy log variables until the last cutover; a server that speaks CSSA uses CSSA and ignores the legacy ones; "cut over" means that the server's current instance has opened a CSSA session, observed and never configured; the legacy variables are deleted at the last cutover. *Record pass 3 (owner ruling M4, row Y10):* that deletion faces sub-servers, so it waits for their adoptions and is outside this PLAN while duckduckgo is held | L15, L20, A17 |
+| Q29 | The following adopters, Recall, Socratic Thinker and MagicDev (row Q4, step 5 of section 14, frontmatter `informed`), against the standing scope: the coordinator's fleet rulings name mcp-server-magictools and mcp-server-duckduckgo as go-mcp-lib's only first adopters, and treat a record naming another adopter as a question for the owner; every `cssamcp` adopter is a go-mcp-lib adopter (section 14) | **decided** (owner ruling, 2026-12-13, record pass 2 of 0048), verbatim: "consider this greenfield, the other mcp servers (recall, duckduckgo, socratic-thinker, magicdev, etc) are all going to be refactored anyway to adopt go-mcp-lib and the magictools/fleet extensions, with all of the orchestrator mode changes that involves. backwards compatibility effort and development are not required. we will address the mcp sub servers, starting with duckduckgo, in their own records on their own timelines." Recall, Socratic Thinker and MagicDev leave this record's adopter list as adopters of this work: step 5 of section 14 is struck, Q4's order no longer orders anything here, and the frontmatter no longer names them. Each server adopts go-mcp-lib and fleet in its own record on its own timeline, DuckDuckGo first. No backward-compatibility work is planned for them. The PLAN's phase list ends at step 4. *(Pass 1, open:)* ~~(a) *Recommended:* keep Q4's order as the ruling for when those servers are in scope, and mark step 5 as outside this record's build until the owner names each server in scope. Cost: their legacy collectors and UDP snapshots stay until then, so the gateway keeps the legacy paths longer (Cutover). (b) Confirm all three in scope now. Cost: three repositories join the focus list and go-mcp-lib's adoption, beyond the pause's lifting for the fleet move only; the standing ruling needs amending first. (c) Remove the three from this record. Cost: Q4's ruling and step 5's equivalence plan are lost and must be re-decided later~~ | ~~none until ruled; under (a) or (c) the PLAN's phase list ends at step 4~~ the PLAN's phase list ends at step 4 and names no Recall, Socratic Thinker or MagicDev phase; `make check-records`. *Record pass 2:* while the duckduckgo hold stands it ends at step 3 (row Y8) |
+| Y1 | Where CSSA's code lives after the move (record pass 2) | decided — `fleet/cssa/...` in the nested module `github.com/maccavelli/mcp-server-magictools/fleet` (0048 M1), beside the four moved packages and 0044's `fleet/hfsc/...`; the shared `fleet/internal/{ipc,frame,handshake}` are 0044's (its row F1), built in its phase PS; only section 14's steps 2 and 3 sit in the root module; no fleet package imports a root-module package | `fleet_boundary_check.py` cases `module-path` and `no-host-import`; X3's `TestCSSAImportBoundaries`; plants: a scratch `fleet/cssa` file importing `github.com/maccavelli/mcp-server-magictools/internal/config` gives `FAIL no-host-import`; 0048's `module-path` plant, go-mcp-lib's module path in a scratch `fleet/go.mod`, gives `FAIL module-path` |
+| Y2 | New direct requirements of `fleet/go.mod` for CSSA (record pass 2) | decided — none beyond 0044 row F2's set: `x/sys` and `go-winio` become direct in PS (through `internal/ipc`; `runtimemetrics` may import `x/sys` under the same requirement), at the root module's version and never above it (`v0.50.0` and `v0.6.2` at `f7aa23c`), so the fleet's `x/sys v0.41.0` `// indirect` is raised, not kept; go-mcp-lib once, at a released tag, with no `replace` (0048 `requires-core-tag`, `no-replace`); any other dependency needs an amendment (section 2) | X3's `TestCSSAImportBoundaries` (an unnamed dependency fails) and 0044's `TestRequirementsNotAboveRoot`; 0048's fleet tidy CI step; plants: a scratch `fleet/cssa` package importing an unnamed module fails X3; a scratch `fleet/go.mod` requiring `x/sys v0.51.0` against the root's `v0.50.0` fails `TestRequirementsNotAboveRoot` |
+| Y3 | A native or host-specific CSSA test needs a build constraint (record pass 2) | decided — no new build tag under `fleet/` (0044 row F3): the platform comes from the file suffix or a GOOS `//go:build` line, a missing host precondition is a `t.Skip` naming it, and phase CS6's record shows each native test ran, not skipped, on its host | `fleet_boundary_check.py` `no-direct-go-sdk` (its build-tag rule); plant: a scratch `//go:build cssanative` test under `fleet/cssa` gives `FAIL no-direct-go-sdk` naming the tag |
+| Y4 | CI, race and native coverage of the CSSA packages, and Confirmation's cross-repository catalog job (record pass 2) | decided — no new job, step or setup-go step (0048 G9, G18, G20): the fleet legs run `./...` in `fleet/`, so vet, the cgo-free test, three-GOOS lint, `make race` (`Makefile:69`, which covers Confirmation's `cssa`, `collect`, `query`, `export` and `ring`), the `go` job on `ubuntu-24.04`, `go-native` on darwin/arm64 and windows/amd64, and the release `govulncheck` reach every new package. The phase that cuts Y6's tag adds the public CSSA packages (`cssa`, `cssa/wire`, `cssa/logs`, `cssa/redact`, `cssa/metric`, `cssa/query`, `cssa/collect`, `cssa/dashboard`, `cssa/runtimemetrics`, `cssa/hfsccssa`, `cssa/cssamcp`, `cssa/cssatest`) to `fleet_consumer_smoke.py`'s `PACKAGES`. This PLAN builds no cross-repository job: MagicTools' catalog is validated in this tree (S8 and `catalog.put`), and each other adopter's validation belongs to its own adoption record (Q29, Y8) | `ci_contract_check.py` exit 0 with its fleet cases unchanged; `fleet_consumer_smoke.py` case `consumer-build`; plants: one CSSA package dropped from the consumer's imports fails `consumer-build` (0048 G7's plant, extended); `working-directory: fleet` removed from a fleet step fails its contract case (0048 G11) |
+| Y5 | How MagicTools' root module consumes `fleet/cssa` (record pass 2; 0044 rows L8, P12) | decided, by reference — by the mechanism 0044's row F5 rules (~~open there: a published tag, a root-only `replace => ./fleet`, or a pseudo-version~~ *record pass 3:* ruled there 2026-12-15, "Root replace + tag gate (Recommended)": the root carries `replace github.com/maccavelli/mcp-server-magictools/fleet => ./fleet`, its `require` names a published fleet tag, and a release check holds that tag's `fleet/` tree equal to the release commit's), never a second one; added once, by the S4 record, in the change that lands S4, whichever engine's MagicTools step comes first (*record pass 3:* HFSC's, inside the S4 change, K1); steps 2 and 3 import fleet only after it; `collect` stays public for it | 0048's `root-not-requiring-fleet` case (B3), as the S4 record amends it to assert F5's mechanism (0044 L8); plants: 0044 L8's, a root `go.mod` without the requirement, and one using a mechanism F5 did not choose, each FAIL; before S4, a scratch root `go.mod` requiring the fleet module gives `FAIL root-not-requiring-fleet`. *Verified by the S4 record* (not yet written; record pass 3) |
+| Y6 | Who cuts the `fleet/v*` tag that first contains CSSA, and its CHANGELOG entry (record pass 2; 0048 AF7; 0044 F6) | decided — this record's PLAN cuts its own minor tag, never one shared with 0044's, ~~so neither PLAN's tag waits on the other's phases~~ (*record pass 3, the claim struck as false:* this tag does wait on 0044's phases, because CS2 waits for 0044's PS and CS3 waits for 0044's P1, which `hfsccssa` imports; it never waits for 0044's P5, its tag, or go-mcp-lib's `v0.2.0`, Y7): when phase CS3 has landed and that commit's `main` CI run is green, an annotated tag on that commit, pushed only on the owner's explicit ask (0048 P1, P8, G19), never moved (0048 P7). It is `fleet/v0.4.0` if 0044's `fleet/v0.3.0` exists then, else `fleet/v0.3.0`, and 0044's becomes the next minor version, as its F6 allows. `fleet/CHANGELOG.md` gains the entry in CS3's last commit, naming the CSSA packages; the `fleet/orchestrator` version 2 change (`SetOutcome`, and `Middleware` now writing version 2 instead of version 1, a behaviour change for any reader of version 1); the `RegisterTool` deprecation (O5); 0047's fleet-side DTOs and producer handling; each requirement Y2 made direct; and, when it is the first tag after `fleet/v0.2.0`, AF7's mention of AF5 and AF6, without repeating the phrase `changelog-source` counts. *Record pass 3 (K2):* the entry also lists every `fleet/hfsc/...` package present at the tagged commit as "unstable, unreleased" | 0048 section 7's P2 evidence for the tag (two `ls-remote` lines; the proxy's `go list -m`; `fleet_consumer_smoke.py --version <tag>`, `consumer-tagged` ok); a Python read that `fleet/CHANGELOG.md` has that tag's heading naming the orchestrator change; K2's check with `--version <tag>` (record pass 3: every test here takes the tag as a parameter, `fleet/v0.3.0` or `fleet/v0.4.0`); `changelog-source` ok; plants: `--version fleet/v0.9.9` fails in resolution (0048's); a scratch CHANGELOG with no heading for the tag fails the read; a scratch entry repeating the phrase gives `FAIL changelog-source` |
+| Y7 | The go-mcp-lib core version `cssamcp` needs (record pass 2; 0044 F7) | decided — `v0.1.0` suffices: `Server.Observation` and its "already installed" error exist there (`mcp/middleware.go:144,154`), as do `UseMiddleware` and result `_meta`; `cssamcp` builds on whatever core tag `fleet/go.mod` requires (0044 F7 decides any bump) and asks for none. T2's claim that the observation slot sees gate, authentication and admission rejections is checked in phase CS0 at that version, and T2 reopens if it fails. *Record pass 3 (0044 F7 ruled, "go-mcp-lib v0.2.0 first"):* `cssamcp` gains nothing from `v0.2.0`, whose additions are `ImageResult` and `ResourceLinkResult`, so this row's outcome is unchanged: CS3 does not wait for go-mcp-lib's `v0.2.0` record, `cssamcp` builds on `v0.1.0` while `fleet/go.mod` requires it, and on `v0.2.0` once 0044's P5 moves it, and its tests run again at that move (0044 F4). Its plant is re-pinned so that it still fails after `v0.2.0` exists | `TestToolCallSignals` and `TestObservationSlotNotReplaced` (T2), run against the core version `fleet/go.mod` requires; *record pass 3:* CS3's pinned build, `cssamcp` built in a scratch copy whose `fleet/go.mod` is set to go-mcp-lib `v0.1.0` (`GOWORK=off`), exits 0; plants: a `cssamcp.Install` that replaces an installed observer fails `TestObservationSlotNotReplaced`; ~~a scratch `cssamcp` file calling a core symbol absent at `v0.1.0` (`mcp.ResourceLinkResult`) fails the fleet build at `v0.1.0`~~ *record pass 3, the plant re-pinned (the old one stops failing once `fleet/go.mod` is at `v0.2.0`):* a scratch `cssamcp` file calling `mcp.ResourceLinkResult` fails the pinned `v0.1.0` build, whatever version `fleet/go.mod` requires |
+| Y8 | Step 4, the DuckDuckGo pilot, under the owner's hold of 2026-12-15 (record pass 2) | out of scope — held by the owner ("hold the duckduckgo work, we need to focus on the CSSA and HFSC refactoring now that /fleet is migrated to magictools"), as 0044's row F8. Step 4 stays specified in section 14; duckduckgo's import-path move off go-mcp-lib's `fleet` (7 Go files), its `go` line and its adoption are its own records once the hold lifts, and an amendment here restores step 4 to the PLAN then. Meanwhile the PLAN ends at step 3, and the last cutover is not reached (follow-up P2-1) | — |
+| Y9 | `HFSC_LLM_TRACE` messages, `handleLLMTrace`, the 50-entry `llmTraceRing`, and the `hfsc_trace` documents (`FlushHFSCTrace`, `HFSCTraceDocument`, `IndexHFSCTrace`, their Bleve mapping and prune entry), which 0044's row U1 hands here (record pass 2) | decided — **ownership confirmed**: they are LLM-usage telemetry, which section 13 replaces with `llm.*` from the physical caller. All are retired in step 2, which lands with S4, when MagicTools' client loses its `notifications/message` handler: the receiver; the ring and its `self_check` view (the inventory, O4, maps that view to `llm.*` or records its retirement); the only `hfsc_trace` writer (`lifecycle.go:854`); the document type, its mapping and its prune entry. The `hfsc_trace` documents already stored are deleted once, at the first start after that step, their count reported. Before S4, phase CS0 searches the sibling sources for the prefix, read-only; a producer found goes to the owner (O7). A part already removed by 0050's removal, 0025's Phase 9 or another record is checked absent, and nothing else changes. *Record pass 3 (owner ruling M1, row K1):* step 2 now lands after the S4 change, not in it. The S4 change deletes the go-sdk log handler (`lifecycle.go:292-308`) once, and with it `handleLLMTrace` (`:824`), its only caller gone; that was the ring's only writer and the only `FlushHFSCTrace` call (`:854`). The rest, the ring and its `self_check` view, `FlushHFSCTrace`, the document type, mapping and prune entry (this record's, as 0044's U1 now says), and the stored documents, goes in step 2 (CS4); between the two the ring reads empty. `TestLLMTraceRetiredAtS4` runs at CS4 | `TestLLMTraceRetiredAtS4`: no non-test Go file names `HFSC_LLM_TRACE`, `handleLLMTrace`, `llmTraceRing`, `FlushHFSCTrace`, `HFSCTraceDocument`, `IndexHFSCTrace` or the `hfsc_trace` mapping (O3's gate keeps the same list); `TestHFSCTraceDocsRemovedOnce`: a scratch index holding `hfsc_trace` documents loses them at the first start, the count reported, and a second start does nothing; plants: `handleLLMTrace` restored in a scratch copy fails the first; the removal step skipped leaves the documents and fails the second; control: a scratch file holding only `HFSC_FINALIZE\|` passes the first (0044's U2 owns that prefix) |
+| I1 | `internal/telemetry/dag_metrics.go` (`cssa_hash`) and the snapshot's `dag_status`, which 0050-REPORT's removal would delete (record pass 2) | decided — the inventory (O4) is taken at the tree step 2 starts from: with the removal landed, `cssa_hash` and `dag_status` are absent and need no descriptor or retirement entry, R26's duty discharged by the deletion; without it, `dag_status` maps to a descriptor or a recorded retirement and `cssa_hash` is renamed or retired, as O4 says. Nothing in this record depends on the DAG tracker | `TestMagicToolsMeasurementInventory` (O4) on whichever tree; plant: a scratch snapshot field `cssa_hash` with no inventory entry fails it, on a tree with the removal and on one without |
+| I2 | `cssa_sync`, rendered at `dashboard_views_mid.go:36` (tab 3) and `dashboard_views_ext.go:31`, where 0050-REPORT keeps or deletes tab 3 (record pass 2) | decided — O2's deletion covers every renderer that reads `cssa_sync` when it lands, tab 3 only if it still exists; no renderer reads a `cssa_*` key the snapshot does not produce | `TestDashboardCSSAKeysProduced`: every `cssa_*` key a renderer reads is produced by the snapshot, and none is once O2 and I1 hold; plant: a scratch renderer reading `cssa_sync` after its deletion fails |
+| I3 | Other legacy "CSSA" names outside the engine: the dashboard labels "CSSA Sync Operations" and "CSSA Matrix Hash", the card "CSSA & HFSC Backplane", and `generate_audit_report`'s "CSSA Formal Audit" and "CSSA Session ID", which 0050-REPORT's removal would delete (record pass 2; review R26) | decided — R26's rule, that "CSSA" names only this engine, covers user-visible labels and strings as well as field names: at step 2 each one still present outside `fleet/cssa` and the CSSA renderer is renamed or removed with the field it labels; the card's HFSC half follows 0044's row U3 (*record pass 3:* U3 ruled, so the S4 change removes that half before step 2); what 0050's removal has deleted needs nothing | `TestMagicToolsMeasurementInventory` (O4), extended with a search of non-test Go string literals outside `fleet/cssa` and the CSSA renderer for `CSSA`; plant: a scratch dashboard label "CSSA Legacy Panel" fails it |
+| I4 | Code this record builds on that 0050-REPORT's removal edits around: `proxyCheckTokenBudget` (`proxy_pipeline_helpers.go:194-206`), `interceptTier1Native` (`proxy_handlers.go:584-587`), the LLM token lines of `main.go`, and the tool inventory (record pass 2) | decided — no dependence: the removal moves lines and deletes nothing these rest on; phase CS0 re-grounds every cited line at its HEAD, and the rows that pin the behaviour run unchanged with or without the removal | `TestBreakerReadsPoolLedger` (T5) and `TestAuthFileCarriesNoLLMToken` (T10) on either tree; plant: T5's, a breaker still fed by a parsed `token_spend`, fails on both trees |
+| J1 | 0025's PLAN (`proposed`, not executed) against this record (record pass 2): Phase 6 deletes the dispatcher that step 2 says it "executes"; Phases 7 and 8 wire the E1–E8 counters, boot spans, relay samples and the reconciler that the inventory (O4) maps; Phase 9 keeps the LLM trace ring that Y9 retires; Phase 12's `TestBreakerIncludesBackplaneSpend` has downstream `token_spend` move the one ledger, where Q6 L1 (T5) retires `token_spend` and makes the pool the ledger; Phase 13 fixes the ring prefix, the Logging tab, the gauge overflow and the UDP trim on code O3 deletes; Phases 1 and 11 name files 0050-REPORT would delete | **decided** (owner ruling, 2026-12-15, verbatim: "Split: 0025 keeps 6-8 (Recommended)"; record pass 3) — 0025's PLAN keeps Phases 6, 7 and 8, the live-defect fixes, with Phase 7's HFSC half dropped (0044 rows U3 and U8), and runs soon; step 2 verifies Phase 6 (J2). This record supersedes 0025's Phases 12 and 13. 0025's MADR and PLAN carry a dated amendment (2026-12-15), re-approved by the owner on 2026-12-15 ("Accept all; draft PLANs (Recommended)"): Phases 12 and 13 marked superseded by this record, the rows they carry pointed here, and Phase 7's scope cut. Their still-needed outcomes land here: B6 (Phase 12) as T5 in step 3, the breaker reading the LLM pool's total with its persisted quota, which keeps B6's one ledger including backplane spend, while `token_spend` is retired per Q6 L1 instead of entering the ledger; Phase 12's velocity rule as C1 and O4 (readers never mutate; the inventory maps the gauge) in step 2; F1 and F2 (Phase 13) as step 2's dashboard reading log records through the read API, with their time, severity and body, and step 3's deletion of the ring slog handler and its prefix (Y10); F3 as the read API's bounded snapshots and pages (P5, R13) in step 2 and the mmap gauge slot's deletion in step 3 (Y10); F4 and F5 as the UDP server's deletion in step 3 (Y10), MagicTools' dashboard no longer reading it after step 2. Cost: those defects stay live until steps 2 and 3, which wait for the S4 change (K1), and accepted rows of 0025 (B6, F1–F5) move to this `proposed` record. This mixes options (a) and (b) below. *Pass 2, open, its options kept:* ~~a choice between two records' PLANs. Options, recommended first: (a) **amend 0025's PLAN to fit this record, and run it first**: Phases 6, 7, 8 and 13 stay as written, because their defects are live today and stay live until steps 2 and 3, which wait for S4 (no record) and 0044's F5, and because Phases 7 and 8 give O4's inventory wired counters to map; Phase 12's test is rewritten to the pool ledger, the breaker reading the pool's total with its persisted quota and `token_spend` never becoming a ledger input (owner ruling Q6 L1, which keeps 0025 B6's one ledger including backplane spend); Phase 9's note on the trace ring points at Y9; Phases 1 and 11 re-ground against 0050's removal if it lands first; step 2 then verifies Phase 6 instead of executing it (J2). Cost: an amendment to 0025's PLAN, not its MADR, and its re-approval; Phase 13's ring and UDP work, two tests, is deleted again at the last cutover; Q6 L1's breaker change lands under 0025, before step 3, which then only removes the `token_spend` parse. (b) **this record supersedes 0025's Phases 6, 7, 8, 12 and 13**: 0025's PLAN and MADR are amended to point here, and steps 2 and 3 carry E1–E8, E3, B6 and F1–F5. Cost: the live defects (counters that read zero, a Logging tab that shows no log line, a breaker blind to backplane spend, an oversized UDP payload that disconnects every dashboard) stay until steps 2 and 3, which wait for S4 and F5; rows of an `accepted` MADR move to a `proposed` one. (c) **0025 runs first as written, and this record adapts**. Cost: Phase 12 builds `token_spend` into the ledger, with a test asserting it, that T5 reverses at step 3; Phase 9 keeps a ring Y9 retires; Phases 1 and 11 may meet files 0050's removal deleted and fail their phase recipe~~ | 0025-PLAN-make-observability-truthful-and-wire-or-retire-dead-metrics.md carries the 2026-12-15 amendment, its Phases 12 and 13 each marked superseded with a link here (`python3 scripts/check_records.py --check-all` resolves the links); `TestBreakerReadsPoolLedger` (T5); `TestDashboardLogsFromReadAPI` (step 2): the dashboard's log view shows each log record's time, severity and body from `query.StoredRecord` and reads neither the mmap ring nor UDP; `TestNoLegacyTelemetryPaths` (O3) at step 3; plants: a scratch log view that reads the mmap ring fails `TestDashboardLogsFromReadAPI`; T5's plant, a breaker fed by a parsed `token_spend`, fails T5. Phases 6 to 8 are *verified by* 0025's PLAN |
+| J2 | Step 2 starts with 0025's Phase 6 executed, not executed, or superseded under J1 (record pass 2) | decided — step 2 first reads 0025's PLAN execution record: a Phase 6 already executed is verified by its test, never re-executed; one not executed is executed under whichever PLAN J1's ruling names, before step 2's first CSSA commit; either way the dispatcher is never revived and step 2 adds no writer to `CSSASyncOperations`. *Record pass 3:* J1 names 0025's PLAN; step 2 does not start until its Phase 6 is executed there | 0025's `TestCSSAWorkerAndCssaSyncDeleted` (O2), green before step 2's first CSSA commit; plant: `cssaWorker` restored in a scratch copy fails it. *Verified by* 0025-PLAN-make-observability-truthful-and-wire-or-retire-dead-metrics.md, Phase 6 (record pass 3) |
+| Y10 | Which legacy goes when, now that no orchestrated server but MagicTools cuts over under this PLAN (missing-case review item M4; record pass 3; rows O3, O5, L20, Q28; follow-up P2-1) | decided (owner ruling, 2026-12-15, verbatim: "Split the cutover (Recommended)") — the legacy internal to MagicTools is deleted in step 3 (CS5), with O3's gate over that list: the UDP server, the ring slog handler, and the mmap ring (after 0044's P6, which the S4 change has landed by then, K1); by then MagicTools' dashboard reads the read API (step 2). The legacy that faces sub-servers waits for the sub-server adoptions: `MCP_LOG_FILE`, `ORCHESTRATOR_LOG_LEVEL`, the `fleet/diagnostics.RegisterTool` deletion, and Q28's legacy variables; that work is outside this PLAN while duckduckgo is held (Y8), and the amendment that restores step 4 places it. O3, O5, L20 and Q28 are amended to match; follow-up P2-1 is closed. 0047's dependencies on these rows still hold (0047 row Y1) | `TestNoLegacyTelemetryPaths` (O3), at CS5: no non-test Go file names the UDP server, the ring slog handler or the mmap ring; `TestSpawnLogSignal` (L15) at CS5, every orchestrated spawn still carrying `MCP_LOG_FILE` and `ORCHESTRATOR_LOG_LEVEL`; plants: `internal/telemetry/udp_server.go` restored in a scratch copy fails the first; a scratch spawn environment without `MCP_LOG_FILE` fails the second |
+| K1 | S4 landing and shared files (missing-case review item M1; record pass 3) | decided (owner ruling, 2026-12-15, verbatim: "S4+P6, then CS4, CS5 (Recommended)"; the ruling's text: "One S4 change carries the runtime move, the root require, HFSC P6 and the shared handler deletion; then CSSA CS4, then CS5. 0046 reworded to 'with or after P6'.") — one S4 change carries MagicTools' runtime migration (0043 S4), the root `require` and `replace` with B3's amendment and the release check (0044 F5), 0044's P6, and the one deletion of the shared go-sdk log handler; then this record's step 2 (CS4), with or after P6, then step 3 (CS5). The shared lines, in that order: `internal/client/lifecycle.go:292-308`, the go-sdk `LoggingMessageHandler` that routes `HFSC_LLM_TRACE\|` and `HFSC_STREAM\|`/`HFSC_FINALIZE\|`, deleted once in the S4 change with `handleLLMTrace` and `handleHFSCChunk`, its only callees, so `golangci-lint`'s `unused` finds no orphan (Y9 says what follows in CS4); `internal/client/lifecycle.go:767-789`, the spawn environment: 0044's P6 adds `MCP_HFSC_ENDPOINT`, then CS5 adds `MCP_CSSA_ENDPOINT`, `MCP_CSSA_CREDENTIAL`, `MCP_CSSA_LOG_LEVEL` and the per-spawn `MCP_LLM_TOKEN`, keeping P6's; `cmd/mcp-server-magictools/main.go:520-536`, the boot order, where P6 moves `ipc.ListenPrimary` ahead of the first spawn (0044 L7). CS5's primary-only collector (Q24) depends on that reorder: without it the role is unknown when the first child is spawned | `TestSecondaryInstanceHasNoCollector` (A23) and `TestSpawnLogSignal` (L15, which also asserts that `MCP_HFSC_ENDPOINT` is kept) at CS5; 0044's `TestPrimaryBoundBeforeFirstSpawn` (its L7) on the S4 change's tree; plants, each in a scratch copy: `ipc.ListenPrimary` moved back after `executeBootSequence` fails 0044's L7 and this A23; a CS5 spawn environment built without `MCP_HFSC_ENDPOINT` fails L15 |
+| K2 | What this record's fleet tag says about HFSC packages in its tree, and how tag tests name the tag (missing-case review item M2; record pass 3; rows Y6, 0044 F6) | decided (owner ruling, 2026-12-15, verbatim: "Label unfinished packages (Recommended)") — each `fleet/v*` tag's CHANGELOG entry lists the other engine's packages present at the tagged commit as "unstable, unreleased": this record's tag lists any `fleet/hfsc/...` package, and 0044's lists any `fleet/cssa/...` package. A check reads it. Tag tests take the tag as a parameter (Y6; 0044 F6), because either record may cut `fleet/v0.3.0` | The CHANGELOG check run in CS3's tag step with `--version <tag>` (a case of `scripts/fleet_boundary_check.py`, its name the PLAN's): every `fleet/hfsc` package directory in the tag's tree is named in the entry's "unstable, unreleased" list; plants: a scratch entry omitting one present `fleet/hfsc` package fails; control: a scratch tree with no HFSC package and an empty list passes |
+| K3 | Tests that could reach the live service: a test that binds the primary endpoint or resolves the default cache or store root, and the first-start migrations (missing-case review item M5; record pass 3) | decided (standing rules: this repository's CLAUDE.md, "A built binary beside the live service", and [0010-MADR-make-tests-unable-to-signal-real-processes.md](0010-MADR-make-tests-unable-to-signal-real-processes.md)) — every test in CS4 and CS5 (as in 0044's P6 and 0047's LV2) that reaches `ipc.ListenPrimary` (`internal/ipc/ipc_unix.go:13-31`: the socket is `os.TempDir()/magictools.sock`, and a stale one there is removed), `ipc.AuthFilePath` (`internal/ipc/ipc.go:29` reads `XDG_RUNTIME_DIR`; added in record pass 3), `config.DefaultCacheDir` or `hfsc.DefaultRoot` (or this record's root, its sibling, section 9) sets `TMPDIR`, `HOME`, `XDG_CACHE_HOME` and `XDG_RUNTIME_DIR`, and 0049's `MCP_MAGIC_TOOLS_PIPE_NAME`, to `t.TempDir()` values with `t.Setenv` before the call. Windows primary-bind tests wait for 0049's build (its PLAN is in progress) and skip, naming it, until then (Y3). Y9's first-start deletion of stored `hfsc_trace` documents runs in a built binary only inside 0045's smoke gate; its test runs under `go test` on a scratch index | 0044's `TestTestsIsolateFromLiveService`, the source gate P6 builds, extended in CS4 and CS5 to this record's tests; plant: a scratch test calling `ListenPrimary` without the pipe override fails the gate, naming the test |
+| K4 | Hosts for each phase's native and race runs (missing-case review item M6; record pass 3) | decided (standing rules: 0048's PLAN row H1, and local first, CI last) — each phase that adds `_windows.go` code passes natively on the Windows laptop (`run-on-host --need windows`) before its push; Linux runs go to the Linux host (`--need linux`, with `--race` for a race run), never WSL and never `--distro`; native runs therefore happen per phase, and CS6 keeps only the benchmarks and any native run with a host precondition | The PLAN's execution record: for each phase that adds a `_windows.go` file, a `--need windows` run of its packages, exit 0, before the push; 0048 PLAN H1's read that every `run-on-host` line names `--need` and none `--distro`; plants: a scratch execution-record line with `--distro` fails the read; a scratch phase that adds a `_windows.go` file with no `--need windows` run fails it |
 
 ## Consequences
 
@@ -2121,6 +2429,24 @@ check's IDs D-1 to D-6 are separate from state-table IDs.
   macOS do, for diagnostics (Q7).
 * Neutral, because OTLP and Prometheus export are deferred, though the model
   allows them.
+* Good, because (*record pass 2*) the move put the CSSA packages under gates
+  that already run, the boundary check, the fleet CI legs and the race job,
+  so the PLAN adds tests, not jobs (Y1, Y3, Y4).
+* Bad, because (*record pass 2*) MagicTools' steps 2 and 3 wait for a record
+  that does not exist yet (S4) and for the owner's ruling on 0044's F5, and
+  the duckduckgo pilot is held, so no server but MagicTools adopts CSSA under
+  this record's PLAN, and the last cutover is not reached by it (Y5, Y8).
+* Bad, because (*record pass 3*) steps 2 and 3 now also wait for 0044's P5
+  and P6, and through P5 for go-mcp-lib's `v0.2.0` record, which is not yet
+  written (K1); 0025's live defects that this record absorbed (B6, F1–F5)
+  stay live until then (J1).
+* Good, because (*record pass 3*) MagicTools' own legacy transports, the UDP
+  server, the ring slog handler and the mmap ring, go at step 3 instead of
+  waiting for every sub-server (Y10), and tests cannot reach the live
+  service's socket, pipe or cache (K3).
+* Neutral, because (*record pass 3*) the legacy that faces sub-servers,
+  `MCP_LOG_FILE`, `ORCHESTRATOR_LOG_LEVEL`, `RegisterTool` and Q28's legacy
+  variables, stays through this PLAN (Y10).
 
 ### Confirmation
 
@@ -2136,9 +2462,13 @@ check's IDs D-1 to D-6 are separate from state-table IDs.
   * cursors are monotonic within their ring, one ring per source and
     channel, across instance boundaries, because a cursor names a ring
     position and never a `seq` (full review F1).
-* A cross-repository CI job validates each adopted server's catalog against
-  the released schema.
+* ~~A cross-repository CI job validates each adopted server's catalog against
+  the released schema.~~ *Record pass 2 (row Y4):* MagicTools' catalog is
+  validated in this tree; each other adopter's validation belongs to its own
+  adoption record, and this PLAN builds no cross-repository job.
 * Native qualification runs on darwin/arm64, linux/amd64, and windows/amd64.
+  *(Record pass 2, row Y4: through the existing `go` and `go-native` jobs and
+  `make race`, which already run `./...` in `fleet/`; no new job.)*
 * `accepted` requires:
   * Q1–Q12 ruled, each as a state-table row (done 2026-12-12);
   * a focused cryptographic review of the Appendix A.9 delta, including the
@@ -2166,7 +2496,11 @@ check's IDs D-1 to D-6 are separate from state-table IDs.
     S18 was ruled on 2026-12-12, the gap-fill follow-ups are rows by ruling
     Q21, and OQ1–OQ5 are rows Q23–Q27). **Amended 2026-12-13:** row Q29
     is open. **Amended again 2026-12-13 (record pass 2 of 0048):** Q29 is
-    ruled; no row is open.
+    ruled; no row is open. **Amended 2026-12-15 (this record's pass 2):**
+    row J1 is open. **Amended 2026-12-15 (record pass 3):** J1 is ruled;
+    no row is open. Rows whose check another record's change runs say
+    "verified by" that record: Y5 by the S4 record (not yet written); O2,
+    J2 and J1's Phases 6 to 8 by 0025's PLAN.
 
 ## Pros and Cons of the Options
 
@@ -2616,17 +2950,36 @@ requires.
 * Coordinates with
   [0025-MADR-make-observability-truthful-and-wire-or-retire-dead-metrics.md](0025-MADR-make-observability-truthful-and-wire-or-retire-dead-metrics.md):
   its measurement corrections stand, and its Phase 6 deletion executes.
+  *(Record pass 2: how its unexecuted PLAN meets this record is row J1,
+  ~~open~~. Record pass 3: J1 ruled 2026-12-15; 0025 keeps Phases 6 to 8,
+  this record supersedes its Phases 12 and 13, and 0025's MADR and PLAN
+  carry the matching amendment, re-approved by the owner on 2026-12-15.)*
+* *Record pass 3:* the S4 record, not yet written, carries the one S4
+  change of row K1; go-mcp-lib's own `v0.2.0` record, not yet written, is a
+  prerequisite of 0044's P5 and so of steps 2 and 3 (0044 F7).
 * Shares primitives with
   [0044-MADR-build-hfsc-into-fleet-as-the-large-content-engine.md](0044-MADR-build-hfsc-into-fleet-as-the-large-content-engine.md).
+  *(Record pass 2: also its rows F5 and F6, referenced by Y5 and Y6, and its
+  row U1, answered by Y9.)*
 * Depends on
   [0043-REPORT-relocate-the-fleet-module-from-go-mcp-lib-into-magictools.md](../reports/0043-REPORT-relocate-the-fleet-module-from-go-mcp-lib-into-magictools.md)
-  S1.
+  S1. *(Record pass 2: S1 is delivered by
+  [0048-MADR-relocate-the-fleet-module-from-go-mcp-lib-into-magictools.md](0048-MADR-relocate-the-fleet-module-from-go-mcp-lib-into-magictools.md),
+  accepted and implemented; this record now cites 0048 for the move.)*
 * Keeps business tool schemas independent of
   [0033-MADR-standardize-the-sub-server-contract-on-declared-schemas-from-go-types.md](0033-MADR-standardize-the-sub-server-contract-on-declared-schemas-from-go-types.md).
+  *(Record pass 2: 0048 names the home of 0033's proposed `presentation`
+  package as this repository's `fleet/presentation`; it is not built, and
+  nothing here depends on it.)*
 * Moves go-mcp-lib 0016 FA17's `_meta` signal to version 2 (Appendix A.10;
   owner ruling Q6), which needs a coordinated note in that record. The code
   change is made in this repository after 0043's move, never in go-mcp-lib
-  (owner ruling Q27).
+  (owner ruling Q27). *(Record pass 2: go-mcp-lib 0016 already hands FA17 to
+  this repository, `0016-MADR-…:591`, so A.10 is its home here; section 14,
+  "Prerequisites".)*
+* *Record pass 2:* reads
+  [0050-REPORT-remove-the-execute-pipeline-and-dag-orchestration.md](../reports/0050-REPORT-remove-the-execute-pipeline-and-dag-orchestration.md)
+  as context only (rows I1 to I4).
 * Keeps the owner's 0025 B6 ruling (one token ledger, including backplane
   spend) intact whatever Q6 decides.
 * Log-level control was split out, by owner ruling on 2026-12-12, into
@@ -2884,7 +3237,8 @@ a follow-up for the next review, one line each:
 * F28 — per-record `retryable` against "never retried" on the log channel,
   and an export whose `catalogHash` the collector does not hold.
 * F29 — factual: today's proxy re-encodes only text blocks that carry
-  `__orchestrator_signal`, not every text block (section 13).
+  `__orchestrator_signal`, not every text block (section 13). *Closed
+  (record pass 2):* section 13 corrected.
 * F30 — spelling: `not-adopted` in the `Sources` comment against
   `not_adopted` in A.4 and A.7.
 * F31 — an empty `MCP_CSSA_LOG_LEVEL` and the warning it causes (the gateway
@@ -2937,7 +3291,8 @@ a follow-up for the next review, one line each:
   makes any other adopter a question for the owner. The record stays
   `proposed` until Q29 is ruled.
 * The fleet move this record depends on (0043-REPORT S1) now has its own
-  record pair, `proposed`:
+  record pair, ~~`proposed`~~ (*record pass 2:* the MADR `accepted`, the
+  PLAN `implemented`, 2026-12-15):
   [0048-MADR-relocate-the-fleet-module-from-go-mcp-lib-into-magictools.md](0048-MADR-relocate-the-fleet-module-from-go-mcp-lib-into-magictools.md)
   and its PLAN.
 
@@ -2953,9 +3308,184 @@ a follow-up for the next review, one line each:
   frontmatter `informed` line (the three names removed, the ruling cited), and
   the Confirmation's note on open rows. Step 4, the DuckDuckGo pilot, stays in
   this record's order.
-* No row of this record is open. Its status stays `proposed` until the owner
-  accepts it.
+* No row of this record is open. ~~Its status stays `proposed` until the owner
+  accepts it.~~ The owner accepted it on 2026-12-15.
+
+**Amendment 2026-12-15: record pass 2 (owner request; post-move
+re-grounding).**
+
+This is this record's own second pass. The heading "record pass 2 of 0048"
+above names 0048's pass; where this record says "record pass 2" without "of
+0048", it means this amendment.
+
+* **Trigger.** The owner's request and scope ruling of 2026-12-15, quoted in
+  Context, after 0044's own record pass 2 of the same day.
+* **Grounding.** Re-read at this repository's `f7aa23c` and go-mcp-lib's
+  `23c8bca`: of 50 citations, 36 held, 2 moved, 7 changed, none gone, 5
+  unverified (grounding, both tables and the list after them).
+* **Changed, by section.** Frontmatter (`date`, `consulted`); Context (the
+  0043 S1 sentence, the 2026-12-15 request); grounding (header, seven cells,
+  the table "Grounding added in record pass 2", the unverified list); 2 (where
+  CSSA lives, `collect`, the `go` line, X3's scope and the build-tag rule,
+  the shared primitives' state, the fleet module's requirements); 5 (the two
+  `get_internal_logs` registrations); 13 (the re-encoding claim, F29); 14
+  (prerequisites, the root requirement, the LLM-trace ownership, the `go`
+  line, steps 1 to 4, the state of the order, the tag, the last cutover);
+  rows X3, O2, O3, O5, O7 and Q29 annotated; rows Y1–Y9, I1–I4 and J1–J2
+  added; Consequences; Confirmation; Relationships; follow-up F29 closed; the
+  go-sdk amendment's 0048 status.
+* **Unchanged.** Appendix A.9 (construction, transcript, labels, flow,
+  vectors C1–C3), which still extends 0044's A.6, left unchanged by 0044's
+  pass 2; every owner ruling Q1–Q29; every decided row other than those
+  annotated; every section and row that
+  [0047-MADR-control-fleet-log-levels-from-the-dashboard-and-the-agent.md](0047-MADR-control-fleet-log-levels-from-the-dashboard-and-the-agent.md)
+  cites, except section 14 step 3, whose prerequisites are annotated.
+* **Open.** Row J1, to the owner with three options. *(Record pass 3:
+  ruled 2026-12-15.)*
+
+**Move impact, closed.** Each place where this record assumed the fleet
+module still lived in go-mcp-lib, or named a path, tag, CI leg or order the
+move changed:
+
+| # | Assumption | Closed by |
+| :--- | :--- | :--- |
+| MI1 | Grounded at `2508239`, `2f795ed`, go-mcp-lib `9695072` and `8df5892` | Frontmatter and grounding header name `f7aa23c` and `23c8bca`; the old labels kept as the first pass's |
+| MI2 | Direction and "Depends on" cite 0043-REPORT S1 as future | Context annotated; Relationships cite 0048 |
+| MI3 | Q27: the `fleet/orchestrator` version 2 change is built "after 0043's move", with a coordinated note on go-mcp-lib 0016 FA17 | Section 14 "Prerequisites": precondition met, lines named, FA17 already handed here; the change ships in this record's tag (Y6) |
+| MI4 | go-mcp-lib `fleet/diagnostics/tool.go:84` | Grounding: `fleet/diagnostics/tool.go:87` in this repository |
+| MI5 | go-mcp-lib `fleet/orchestrator/orchestrator.go:28,40-45,77-120` | Grounding: `:28,38-43,77-94,104-126` in this repository |
+| MI6 | x/sys v0.50.0 | Grounding: the fleet module resolves v0.41.0, the root v0.50.0, the capabilities at both; section 2; Y2 |
+| MI7 | The module path | Held; section 2 annotated "as moved" (Y1) |
+| MI8 | `collect` public because the root constructs the collector | Section 2 annotated: the root does not require fleet yet; Y5 |
+| MI9 | The `go` directive is `1.27` | Section 2: `1.27.5`, held by 0048's `fleet-go-line` |
+| MI10 | "Only `cssamcp` imports go-mcp-lib"; X3 over the whole module | Section 2 and X3: scoped to `fleet/cssa/...`, overlap with `no-host-import` and `no-direct-go-sdk` stated (Y1, Y3) |
+| MI11 | The shared packages built by 0044's PS "after the fleet move" | Section 2 and step 1: move done, PS not started, 0044 has no PLAN; what does and does not wait for PS; the outline below |
+| MI12 | Direct dependencies x/sys, go-winio, go-mcp-lib | Section 2 and Y2: `fleet/go.mod`'s own requirements, 0044 F2's set, root versions |
+| MI13 | Prerequisites "0043 S2 and S4 for MagicTools" | Section 14 "Prerequisites": S2 is 0044 F7's question and `cssamcp` does not need it (Y7); S4 has no record |
+| MI14 | "The root module's requirement on fleet lands in the same change as S4" | Section 14 and Y5: by 0044 F5's mechanism, once, by the S4 record |
+| MI15 | Step 1, "0043 S1, then phase PS" | Step 1 struck and re-stated |
+| MI16 | DuckDuckGo "qualified … against the released module" | Step 4 held (Y8); "the released module" re-named |
+| MI17 | Race and native qualification; a cross-repository catalog job | Y4; Confirmation annotated |
+| MI18 | Relationships: 0025, 0043 S1, 0033 | Relationships annotated (J1, 0048, `fleet/presentation`) |
+| MI19 | The go-sdk amendment's "0048 … `proposed`" | Struck: accepted and implemented; the fleet half of the go-sdk gate runs, the root half waits for S4 (section 14) |
+| MI20 | `get_internal_logs`: `cssamcp.RegisterInternalLogsTool` replaces `fleet/diagnostics.RegisterTool` | Section 5 annotated: two registrations today, MagicTools moves to `cssamcp` at step 2, the fleet function has no caller here (O5, Y8) |
+
+**Follow-up from record pass 2** (not folded; for the owner or the next
+review):
+
+* P2-1 — "the last cutover" (rows O3, O5, L20, and Q28's deletion of
+  `MCP_LOG_FILE` and `ORCHESTRATOR_LOG_LEVEL`) is defined by the last
+  orchestrated server cutting over. With Q29 and the duckduckgo hold, no
+  server but MagicTools cuts over under this record's PLAN, so those rows are
+  not reached by it. The amendment that restores step 4 when the hold lifts
+  says where the last cutover lands, and whether MagicTools' own legacy
+  readers (the UDP server, the ring slog handler) may go earlier, once its
+  dashboard reads the read API. *Closed (record pass 3, 2026-12-15):* the
+  owner ruled "Split the cutover (Recommended)", row Y10: MagicTools'
+  internal legacy goes at step 3; the legacy that faces sub-servers waits
+  for their adoptions.
+
+**Amendment 2026-12-15: record pass 3 (owner rulings; missing-case
+review).**
+
+Accepted by the owner on 2026-12-15 ("Accept all; draft PLANs
+(Recommended)"). Its PLAN is to be written next; no code before the PLAN is
+approved and the owner says `do phase N`.
+
+* **Trigger.** The owner's rulings of 2026-12-15 on row J1, on 0044's rows
+  F5, F7, U3 and U6, and on a missing-case review's items M1, M2 and M4,
+  each quoted in Context; the review's items M5 and M6 decided under
+  standing rules.
+* **Changed.** Frontmatter `consulted`; Context (the rulings); section 2
+  (the core version); section 5 (the legacy file, `RegisterTool`); section 6
+  ("Legacy"); section 14 (prerequisites, the go-sdk handler and the trace
+  path, steps 2 and 3, the state of the order, the tag, the cutover); state
+  table (preamble; J1 decided with its options struck; O3, O5, L20 and Q28
+  amended; Y5, Y6, Y7, Y9, I3, T4, O2 and J2 annotated; Y10 and K1 to K4
+  added); Consequences; Confirmation; Relationships; follow-up P2-1 closed;
+  this amendment and the outline.
+* **Unchanged.** Appendix A.9 and every vector; every owner ruling Q1–Q29;
+  every decided row other than those listed.
+* **0025.** Its MADR and PLAN carry a dated amendment (2026-12-15) for J1:
+  Phases 12 and 13 superseded by this record, with their rows (B6, F1–F5)
+  pointed at T5, C1, O4, the step 2 read API and Y10; Phase 7's HFSC half
+  dropped (0044 U8). It was re-approved by the owner on 2026-12-15
+  ("Accept all; draft PLANs (Recommended)").
+
+**Follow-up from record pass 3** (closed in record pass 3: `XDG_RUNTIME_DIR` and `ipc.AuthFilePath` added to K3): P3-1 — K3's variables come
+from the review; `ipc.AuthFilePath` also reads `XDG_RUNTIME_DIR` first
+(`internal/ipc/ipc.go:28-39`), so a CS5 test that writes the auth file (T10)
+may need it set as well.
+
+**Phase outline the PLAN will take** (noted, not written: the PLAN follows
+~~the owner's ruling on J1 and~~ this record's acceptance; ~~it needs 0044's F5
+ruled before phase CS4, and the S4 record~~ *record pass 3:* J1 and 0044's
+F5 are ruled; it needs the S4 record before phase CS4). Phase names are this record's
+own, `CS0` to `CS6`, so they are not read as 0044's `P` phases. *Record pass
+3:* every phase follows K4 for hosts and K3 for tests that reach the live
+service's paths:
+
+1. **CS0**, beside 0044's P0: re-ground every cited line at the PLAN's HEAD;
+   reuse 0044 P0's go-mcp-lib checks (its A1 round trip is T1's `_meta` seam)
+   and add T2's observation-slot check at the core version `fleet/go.mod`
+   requires (Y7); the read-only `HFSC_LLM_TRACE` producer search in the
+   sibling sources, beside 0044's emitter census (Y9, O7); verify the
+   unverified list; read 0025's execution record and J1's ruling; record
+   whether 0049 and 0050-REPORT's removal have landed (I1 to I4);
+   `fleet_boundary_check.py` exits 0. *Record pass 3:* J1 is ruled; CS0
+   records which of 0025's Phases 6 to 8 have run, and whether 0049's build
+   has landed (K3).
+2. **CS1**, beside 0044's PS and P1 to P4, needing the move only: `cssa`,
+   `redact`, `logs`, `metric`, `query`, `dashboard`, `runtimemetrics`, the
+   `wire` DTOs and schemas, and `internal/{ring,window,state}`. Rows S1–S21,
+   L1–L12, R1–R13, C1–C4, B1–B4, P1, P4–P7, X1, X2, X4, X5, Y1–Y3.
+3. **CS2**, after 0044's PS: `internal/export` and `collect` on PS's
+   `fleet/internal/{ipc,frame,handshake}` with CSSA's listener settings, A.9
+   with vectors C1–C3. Rows W1–W17, A1–A23, D1–D15, P2, P3, S9.
+4. **CS3**, after CS2, and after 0044's P1 for `hfsccssa`: `cssamcp` at the
+   core version 0044's F7 sets, `hfsccssa`, the `fleet/orchestrator` version
+   2 change (A.10), `cssatest`, and 0047's fleet side. Rows T1, T2, T4, T7,
+   T9 (producer half), L19, O5, Y4, Y7. It ends with this record's tag, its
+   CHANGELOG entry and the consumer smoke extended (Y4, Y6): `fleet/v0.4.0`
+   after 0044's P5 has cut `fleet/v0.3.0`, or `fleet/v0.3.0` if CS3 finishes
+   first. It does not wait for 0044's core-release gate (Y7). *Record pass
+   3:* its entry lists any HFSC package present as "unstable, unreleased",
+   and its tag tests take the tag as a parameter (K2); Y7's pinned `v0.1.0`
+   build runs here.
+5. **CS4**, section 14's step 2, ~~with S4, beside or before 0044's P6 (each
+   lands with S4, the root requirement added once by F5's mechanism)~~
+   *record pass 3 (owner ruling M1, row K1):* with or after P6, that is
+   after the one S4 change that carries MagicTools' runtime migration, the
+   root `require` and `replace` (0044 F5), 0044's P6 and the go-sdk log
+   handler's deletion:
+   MagicTools self-adoption, 0025's Phase 6 as J1 rules (*record pass 3:*
+   verified, J2), the inventory, the
+   LLM-trace retirement (the rest of Y9), `hfsccssa` on MagicTools'
+   `Store`, and the dashboard on the read API (J1's F1–F3). Rows O2, O4,
+   O6, I1–I3, J1 (its step 2 part), J2, Y5, Y9, X3 (the root half), K3.
+6. **CS5**, section 14's step 3, after CS4, beside 0044's P7: the collector,
+   credentials, the pool ledger, the log channel and the fleet log file, the
+   typed outcome signal, with 0047's MagicTools side landing here. Rows L7,
+   L8, L13–L15, L20, T3, T5, T6, T7–T9 (gateway half), T10, A15, O1, I4.
+   *Record pass 3:* also the deletion of MagicTools' internal legacy, the
+   UDP server, the ring slog handler and the mmap ring, under O3's gate
+   (Y10); the collector's primary-only rule rests on 0044's boot reorder
+   (K1). Rows O3, Y10, K1, K3 added; L20's last case and Q28's deletion stay
+   outside this PLAN (Y10).
+7. **CS6**, beside 0044's P8: native qualification on the three OSes and the
+   benchmarks; Sizes defaults amended only by amendment. *Record pass 3
+   (K4):* native runs are per phase; CS6 keeps only the benchmarks and any
+   native run with a host precondition.
+
+*Record pass 3:* the combined order is in 0044's More Information, after
+its phase outline.
+
+Step 4 and the last cutover are not in the PLAN (Y8, P2-1). Each phase's exit:
+no blocker, every decided row it owns tested, every plant caught in a scratch
+copy.
 
 **PLAN.** A PLAN is not part of this record. It follows once this record is
 accepted, starting with a P0 that re-grounds every cited line at HEAD and
-confirms the go-mcp-lib `_meta` seams shared with 0044.
+confirms the go-mcp-lib `_meta` seams shared with 0044. *(Record pass 2: that
+P0 is phase CS0 of the outline above, and the PLAN also waits for the
+owner's ruling on J1. Record pass 3: J1 is ruled.)*

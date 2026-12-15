@@ -1,9 +1,9 @@
 ---
-status: proposed
-date: 2026-12-13
+status: accepted
+date: 2026-12-15
 decision-makers: repository owner
-consulted: "the owner's request of 2026-12-11 (quoted in Context); 0034-MADR and 0035-MADR (HFSC drafts); 0039-REPORT (HFSC redesign, with its web research and adversarial amendments); 0043-REPORT (fleet relocation, owner direction 2026-12-11); 0038-REPORT (CSSA boundary); go-mcp-lib 0016-MADR FA13, FA14, FA21, FA29, FA39-FA45 and its source at 53010eb (mcp/, protocol/owned.go, protocol/schema.json, MCP revision 2026-07-28); mcp-server-duckduckgo 0018-MADR draft and internal/engine at 320409b; this repository at 95927a7; the Go 1.27.5 standard library read through go doc and GOROOT sources; an independent strongest-tier design review of the first draft (57 findings) and an independent cryptographic review of the grant handshake (15 findings), with dispositions in More Information; a read-only consistency check of this record against 0046-MADR, 0047-MADR, 0043-REPORT and 0035-MADR at 2f795ed (2026-12-13), and the owner rulings of 2026-12-13 on its two questions"
-informed: "every fleet MCP server that will import github.com/maccavelli/mcp-server-magictools/fleet; mcp-server-duckduckgo as the first adopter; the go-mcp-lib session for the runtime seams named in rows M10 and M12"
+consulted: "the owner's request of 2026-12-11 (quoted in Context); 0034-MADR and 0035-MADR (HFSC drafts); 0039-REPORT (HFSC redesign, with its web research and adversarial amendments); 0043-REPORT (fleet relocation, owner direction 2026-12-11); 0038-REPORT (CSSA boundary); go-mcp-lib 0016-MADR FA13, FA14, FA21, FA29, FA39-FA45 and its source at 53010eb (mcp/, protocol/owned.go, protocol/schema.json, MCP revision 2026-07-28); mcp-server-duckduckgo 0018-MADR draft and internal/engine at 320409b; this repository at 95927a7; the Go 1.27.5 standard library read through go doc and GOROOT sources; an independent strongest-tier design review of the first draft (57 findings) and an independent cryptographic review of the grant handshake (15 findings), with dispositions in More Information; a read-only consistency check of this record against 0046-MADR, 0047-MADR, 0043-REPORT and 0035-MADR at 2f795ed (2026-12-13), and the owner rulings of 2026-12-13 on its two questions; record pass 2 (2026-12-15): the owner's request and scope ruling of 2026-12-15 (quoted in Context), this repository re-read at f7aa23c (the labels 95927a7 and 53010eb above are the first pass's), go-mcp-lib at 23c8bca, the fleet module as published at fleet/v0.2.0 (f26781a), 0048-MADR (accepted) and its PLAN (implemented), scripts/fleet_boundary_check.py, and 0050-REPORT as context only; record pass 3 (2026-12-15): the owner's rulings of 2026-12-15 on rows F5, F7, U3 and U6, on 0046's row J1 and on a missing-case review's items M1, M2 and M4 (quoted in Context), that review's items M5 and M6 decided under standing rules (this repository's CLAUDE.md, 0010, and 0048's PLAN row H1), 0025-MADR (accepted) and its PLAN (proposed, not executed), 0049-MADR (accepted) and its PLAN (in progress), and this repository at 69f0985 for the lines rows K1 and K3 cite"
+informed: "every fleet MCP server that will import github.com/maccavelli/mcp-server-magictools/fleet; mcp-server-duckduckgo as the first adopter (its adoption held by the owner, 2026-12-15; row F8); the go-mcp-lib session for the runtime seams named in rows M10 and M12, and for the core release of row F7"
 ---
 
 # Build HFSC into fleet as the large-content engine, delivered by resource link
@@ -58,30 +58,85 @@ departure from 0039, and from earlier owner rulings, is listed in the
 amendment table in More Information. The record covers the whole intended
 scope; its PLAN, which comes later, stages the work.
 
+**Owner request, 2026-12-15 (record pass 2).** Quoted: "hold the duckduckgo
+work, we need to focus on the CSSA and HFSC refactoring now that /fleet is
+migrated to magictools." Scope ruling: "0044, 0046 and 0047 (Recommended)".
+This pass amends this record only; 0046 and 0047 are amended after it, and
+0046's Appendix A.9 extends A.6 here, so A.6 and the handshake parameters of
+section 7 are left unchanged. The pass re-grounds the record after the fleet
+move
+([0048-MADR-relocate-the-fleet-module-from-go-mcp-lib-into-magictools.md](0048-MADR-relocate-the-fleet-module-from-go-mcp-lib-into-magictools.md),
+implemented 2026-12-15), rewrites sections 2, 10, 14 and 15 for it, and adds
+rows F1 to F8, U1 to U7 and I1 to I5. The owner's
+[0050-REPORT-remove-the-execute-pipeline-and-dag-orchestration.md](../reports/0050-REPORT-remove-the-execute-pipeline-and-dag-orchestration.md)
+is context only: a report decides nothing, so no row here depends on its
+removal landing (rows I1 to I5). The pass is summarised in More Information,
+"Amendment 2026-12-15: record pass 2".
+
+**Owner rulings, 2026-12-15 (record pass 3).** The owner ruled this record's
+open rows, 0046's open row J1, and three items of a missing-case review of
+0044 and 0046 together (review items M1 to M6; review IDs, not state-table
+rows). Each chosen option, verbatim and dated, is a decided row:
+
+* Row F5, 2026-12-15: "Root replace + tag gate (Recommended)".
+* Row F7, 2026-12-15: "go-mcp-lib v0.2.0 first".
+* Row U3, 2026-12-15: "Remove cards, drop 7's HFSC (Recommended)"; it adds
+  row U8 (0025's Phase 7).
+* Row U6, 2026-12-15: "Remove it (Recommended)".
+* 0046 row J1, 2026-12-15: "Split: 0025 keeps 6-8 (Recommended)"; this
+  record's U8 carries its Phase 7 part.
+* Review item M1, 2026-12-15: "S4+P6, then CS4, CS5 (Recommended)". The
+  ruling's text: "One S4 change carries the runtime move, the root require,
+  HFSC P6 and the shared handler deletion; then CSSA CS4, then CS5. 0046
+  reworded to 'with or after P6'." Row K1.
+* Review item M2, 2026-12-15: "Label unfinished packages (Recommended)".
+  Row K2.
+* Review item M4 is 0046's (its row Y10); nothing here depends on it.
+
+Row U5 was not put to the owner: the owner's ruling A24 (2026-12-13) and the
+2026-12-11 request ("any large content data that needs to be available to
+LLMs on demand, provided by a standard resource link") already decide it, as
+option (a). Review items M5 (live-service isolation) and M6 (hosts) are
+decided under standing rules, rows K3 and K4. The pass is summarised in More
+Information, "Amendment 2026-12-15: record pass 3".
+
 ### Grounding facts
 
 These were re-read on 2026-12-11. Lines are at this repository's HEAD
 `95927a7` unless another revision is named.
+
+*Record pass 2, 2026-12-15:* re-read at this repository's HEAD `f7aa23c` and
+go-mcp-lib `23c8bca`. `git diff --stat 95927a7 f7aa23c` over every code path
+cited below (`internal/hfsc`, `internal/util/hfsc`, `proxy_handlers.go`,
+`proxy_postprocess_helpers.go`, `resource_handlers.go`, `lifecycle.go`,
+`transport.go`, `internal/ipc`, `constants.go`, `config.go`, `logging.go`,
+`cmd/mcp-server-magictools/main.go`) shows `go.mod` only, and go-mcp-lib's
+`mcp/{operations,server,tools,resources,request,results}.go`,
+`protocol/owned.go` and `protocol/schema.json` are unchanged from `53010eb`,
+so every line cited below still holds at `f7aa23c` except where a cell is
+annotated. The labels `95927a7` and `53010eb` are the first pass's. Facts the
+move added or changed are in the second table, "Grounding added in record
+pass 2".
 
 | Subject | Fact | Evidence |
 | :--- | :--- | :--- |
 | Current carrier | HFSC bytes travel as `HFSC_STREAM\|v2\|…` and `HFSC_FINALIZE\|…` MCP log notifications, intercepted in the go-sdk logging handler | `internal/client/lifecycle.go:302`; parser `internal/hfsc/registry.go:219-226`; sender copy `internal/util/hfsc/dispatch.go:110,139` |
 | Current receiver | `Register`, `AccumulateChunk` (appends on replay), and `FinalizeStream` (`LoadAndDelete` before validation) | `internal/hfsc/registry.go:57,99,141`; defects per 0039 F2–F3 |
 | Current proxy path | `interceptTier2HFSC` waits up to `Proxy.Tier2Timeout` (6 minutes), then returns a `file://` path | `internal/handler/proxy_handlers.go:666`; `internal/config/constants.go:15` |
-| Text cap | `Proxy.MaxResponseBytes` is 24,000, applied per TextContent block. Structured content above it is diverted | `internal/config/constants.go:12`; `internal/handler/proxy_postprocess_helpers.go:185`; `proxy_handlers.go:594-620` |
+| Text cap | `Proxy.MaxResponseBytes` is 24,000, applied per TextContent block. Structured content above it is diverted | `internal/config/constants.go:12`; `internal/handler/proxy_postprocess_helpers.go:185`; `proxy_handlers.go:594-620` (*record pass 2:* the structured block is `:593-631`, which contains `:594-620`; a second diversion is at `proxy_service.go:468-477`, row U6) |
 | Bulk text detour | Large results go into the CSSA ring and are replaced with unresolvable prose | `interceptTier1Native`, `internal/handler/proxy_handlers.go:587`, call site `:431` (0039 F7) |
 | Text-only resource | `mcp://magictools/raw/{id}` serves `Text: string(data)` | `internal/handler/resource_handlers.go:13-17` |
-| Cache convention | `DefaultCacheDir()` is `os.UserCacheDir()/mcp-server-magictools`; on error, `~/.cache/…`; then `os.TempDir()/…` | `internal/config/config.go:189-201` |
+| Cache convention | `DefaultCacheDir()` is `os.UserCacheDir()/mcp-server-magictools`; on error, `~/.cache/…`; then `os.TempDir()/…` | ~~`internal/config/config.go:189-201`~~ `internal/config/config.go:193-202` (record pass 2: the cite was one line off when written; comment at `:190`) |
 | Several instances | MagicTools has a primary and secondaries. On Unix, `ListenPrimary` probes the socket and fails with "another instance is already listening"; on Windows, `go-winio` `ListenPipe` fails when the pipe name is taken (`FILE_CREATE`). This is a fact, not a definition; section 14 defines "primary" | `internal/ipc/ipc_unix.go:17-27`; `internal/ipc/ipc_windows.go:38` |
-| Primary role and spawning (at `2f795ed`) | Service mode runs `startBackgroundWorkers` and `executeBootSequence`, which spawns the managed servers, **before** `ipc.ListenPrimary`; any `ListenPrimary` error is only logged with `slog.Warn`. Stdio mode boots on the first handshake and never calls `ListenPrimary`, whose only call site is line 534 | `cmd/mcp-server-magictools/main.go:449-456,528-536,1374` |
+| Primary role and spawning (at `2f795ed`) | Service mode runs `startBackgroundWorkers` and `executeBootSequence`, which spawns the managed servers, **before** `ipc.ListenPrimary`; any `ListenPrimary` error is only logged with `slog.Warn`. Stdio mode boots on the first handshake and never calls `ListenPrimary`, whose only call site is line 534 | `cmd/mcp-server-magictools/main.go:449-456,528-536,1374` (held at `f7aa23c`; `startHTTPMode` is `:520`) |
 | Runtime direction | go-mcp-lib has no server logging sender and no client log handler, by owner ruling | go-mcp-lib 0016 FA13, FA14, FA43, FA44 |
 | Runtime large-payload path | A `ResourceLink` plus bounded part reads. Consumers own the URI scheme. The default frame is 4 MiB (4,194,304 bytes), explicit up to 16 MiB, with a 64 MiB hard cap. An oversized outbound result is a per-request error | go-mcp-lib 0016 FA21, FA40–FA42 |
 | Protocol revision | go-mcp-lib binds MCP `2026-07-28`. `InvalidParamsError` is `-32602`; the schema defines no `-32002`. Per the fetched 2026-07-28 resources page, a missing resource **MUST** be `-32602`, and clients SHOULD also accept the older `-32002` | go-mcp-lib `protocol/schema.json:1385-1392`; review R1 |
-| Client request `_meta` | `ClientSession.CallToolWithParams` takes `*CallToolRequestParams`, whose `Meta` (a `RequestMetaObject`) has an `Additional` map and a `ProgressToken` | go-mcp-lib `mcp/operations.go:155`; `protocol/owned.go:151-158,3684-3692` |
+| Client request `_meta` | `ClientSession.CallToolWithParams` takes `*CallToolRequestParams`, whose `Meta` (a `RequestMetaObject`) has an `Additional` map and a `ProgressToken` | go-mcp-lib `mcp/operations.go:155`; `protocol/owned.go:151-158,3684-3692` (record pass 2: the struct is `:3686-3693`, comment `:3685`) |
 | Tool and server declarations | `ToolRegistration` has no `Meta`. Server capabilities declare only tools, prompts and resources, with no `extensions` or `experimental` | go-mcp-lib `mcp/tools.go:26-33`; `mcp/server.go:191-200` |
 | Resource cache fields | go-mcp-lib forces `ttlMs: 0` and `cacheScope: "private"` on every result | go-mcp-lib `mcp/server.go:202-205` |
 | Resource registration | `mcp.AddResourceTemplate` registers a template whose handler returns `ReadResourceResult`; `ResourceLink` has `uri`, `name`, `title`, `description`, `mimeType`, `size`, `annotations`, `icons`, `_meta` | go-mcp-lib `mcp/resources.go:164-187`; `mcp/request.go:187`; `protocol/owned.go:3726-3738` |
-| Runtime helpers | `mcp.ImageResult` and `mcp.ResourceLinkResult` exist at HEAD, added in `2773211`, **after** the `v0.1.0` tag (`e63626a`, which `fleet/v0.1.0` also names) | 0043-REPORT D4; go-mcp-lib `git rev-list -n 1 v0.1.0` |
+| Runtime helpers | `mcp.ImageResult` and `mcp.ResourceLinkResult` exist at HEAD, added in `2773211`, **after** the `v0.1.0` tag (`e63626a`, which `fleet/v0.1.0` also names). *Record pass 2:* still true at `23c8bca` (`mcp/results.go:45,57`); go-mcp-lib has no tag after `v0.1.0`. `fleet/v0.1.0` is go-mcp-lib's tag of the old module path and stays there; this repository's fleet line starts at `fleet/v0.2.0` (peeled `f26781a`), so two `fleet/` tag lines exist, one per repository and path | 0043-REPORT D4; go-mcp-lib `git rev-list -n 1 v0.1.0`; record pass 2: go-mcp-lib `git tag --list` prints `fleet/v0.1.0` and `v0.1.0` only |
 | Cache directory | `os.UserCacheDir`: `$XDG_CACHE_HOME` or `$HOME/.cache` on Unix, `$HOME/Library/Caches` on Darwin, `%LocalAppData%` on Windows; error when undeterminable | `go doc os.UserCacheDir` (go1.27.5) |
 | Traversal-safe I/O | `os.Root` confines operations to one directory: `OpenFile`, `Rename`, `Link`, `MkdirAll`, `RemoveAll`, `Lstat`, `FS`. It **follows** symbolic links that stay inside the root | `go doc os.Root` (go1.27.5) |
 | Sniffing | `DetectContentType` recognizes JPEG, PNG, GIF, WebP, BMP, `video/mp4`, `video/webm`, `video/avi`, `audio/mpeg` (ID3 prefix only), `audio/wave`, `audio/aiff`, `application/ogg` (not `audio/ogg`), and `application/pdf`. JSON, Markdown and CSV all sniff as `text/plain; charset=utf-8` | `net/http/internal/sniff.go:138,144,303` (go1.27.5) |
@@ -92,6 +147,24 @@ These were re-read on 2026-12-11. Lines are at this repository's HEAD
 | Inherited files | `exec.Cmd.ExtraFiles` "is not supported on Windows" | `go doc os/exec.Cmd.ExtraFiles` |
 | Fake time | `testing/synctest` fakes time in a bubble. Network I/O is not "durably blocking" there, and its clock cannot go backwards | `go doc testing/synctest` |
 | First adopter | DuckDuckGo has no `fetch_image` emitter. Its text fetch has a 15-second client timeout and a 10 MiB cap. Its video results are watch-page or embed URLs, not media files. Its 0018 draft (`proposed`) decides orchestrated HFSC and standalone `ImageContent` (F8) | 0039 F9; DuckDuckGo `internal/engine/video.go:62-84`; `docs/decisions/0018-MADR-…` F4–F10 |
+
+#### Grounding added in record pass 2 (2026-12-15, at `f7aa23c`)
+
+| Subject | Fact | Evidence |
+| :--- | :--- | :--- |
+| The fleet move | Done. 0048's MADR is `accepted` and its PLAN `implemented` (2026-12-15). The annotated tag `fleet/v0.2.0` peels to `f26781a`, and is the only `fleet/*` tag here. `fleet/` holds `diagnostics`, `orchestrator`, `recall`, `stdio`, `doc.go`, `CHANGELOG.md`, `go.mod`, `go.sum`: no `hfsc/` and no `internal/`. go-mcp-lib removed its own `fleet/` in `23c8bca` | 0048 frontmatter; 0048-PLAN frontmatter; `git rev-parse fleet/v0.2.0^{commit}`; `git tag --list 'fleet/*'` |
+| `fleet/go.mod` | `module github.com/maccavelli/mcp-server-magictools/fleet`; `go 1.27.5`; the only direct requirement is `github.com/maccavelli/go-mcp-lib v0.1.0`, with no `replace`. `golang.org/x/sys v0.41.0`, `golang.org/x/sync v0.20.0`, `github.com/google/jsonschema-go v0.4.3` and `go-sdk v1.8.0` are `// indirect`; `go-winio` and `golang.org/x/image` are absent. The root has `go-winio v0.6.2`, `x/sync v0.25.0`, `x/sys v0.50.0` | `fleet/go.mod:1,3,5,8-18`; root `go.mod:6,29,30` |
+| The boundary check | `scripts/fleet_boundary_check.py` runs 12 cases in CI step "Fleet boundary check". It binds the fleet module's requirements only through `requires-core-tag` (go-mcp-lib once, at a released `vX.Y.Z`) and `no-replace`; it has **no allowlist of other requirements**. `no-host-import` refuses any root-module package, `no-direct-go-sdk` any direct go-sdk import under three GOOS with the tags `magictoolstestseam`, `debuglive` and `launchdlive`, and any `//go:build` tag outside that set, the GOOS and GOARCH names, and `unix`. `root-not-requiring-fleet` (B3) fails if the root names the fleet module, until the S4 record amends it | `scripts/fleet_boundary_check.py:8-23,139-157,171-194,273-336`; `.github/workflows/ci.yml:162`; 0048 section 3, rows B1 to B5 |
+| Fleet CI and Makefile legs | Fleet steps run `./...` in `fleet/` inside the existing jobs, with no new job or setup-go step: `go` job steps at `ci.yml:84,106,112`, `go-native` at `:292,298,304`, `release` govulncheck at `:421`; `Makefile` fleet lines `:65` (test), `:69` (race), `:73`, `:77`, `:86`. `scripts/fleet_consumer_smoke.py` imports exactly four packages (`PACKAGES`, `:40`) | 0048 G9, G18, G20 |
+| The fleet CHANGELOG | One entry, `v0.2.0`; "Each tag `fleet/vX.Y.Z` has an entry here". 0048 AF7: the next `fleet/v*` tag is cut by the record that next changes the module (0044 or 0046), whose entry may mention the comment fixes of AF5 and AF6. `changelog-source` requires the phrase "moved from go-mcp-lib's fleet module at commit" exactly once in the file | `fleet/CHANGELOG.md:3-4,6-10`; 0048 AF7; `fleet_boundary_check.py:371-392` |
+| go-mcp-lib core API at `v0.1.0` | Present at `v0.1.0`: `AddResourceTemplate` (`mcp/resources.go:187`), `ErrorResult` (`mcp/results.go:35`), `ServerSession.NotifyProgress` (`mcp/session.go:32`), `ClientSession.CallToolWithParams`, and `protocol.ContentBlockFromImageContent`, `ContentBlockFromAudioContent` and `ContentBlockFromResourceLink` (`protocol/owned.go:857,873,889`; `owned.go` unchanged since `v0.1.0`). Absent at `v0.1.0`, present at `23c8bca`: `ImageResult`, `ResourceLinkResult` (`mcp/results.go:45,57`). No `AudioResult` exists at any revision. A tool handler gets `Params` as an "independently decoded parameter snapshot" | `git -C <go-mcp-lib> grep … v0.1.0`; `git diff v0.1.0 23c8bca -- mcp protocol`; `mcp/request.go:12-15` |
+| Tier-1 gate | `interceptTier1Native` runs only when `proxyIsRingBufferTarget(urn)` matches the configured `ringBufferTargets` (no default is set in `internal/config`), the tool is not in the squeeze-bypass list and does not own its presentation. Every other oversize text block is centre-truncated to 24,000 bytes by `applyResponseByteCap` | `proxy_handlers.go:430`; `proxy_pipeline_helpers.go:95-102`; `internal/config/config.go:299,462`; `proxy_postprocess_helpers.go:185-199` |
+| Second structured diversion | For a presentation-owned tool, structured content over 24,000 bytes is cached in the raw store, `StructuredContent` set to nil, and a `[Full raw output available: mcp://magictools/raw/<id>]` text block appended | `internal/handler/proxy_service.go:468-477` |
+| Legacy loose ends | `StartCleanupSweep` is called only by a test, so the 10-minute `.part` sweep never runs and finalized files are never removed. `HFSCReassemblyFails` and `HFSCSweptStale` have no writer; only `registry.go:88,146,185` write the other two counters. `orphan_stream_ttl_minutes` (`Intelligence.OrphanStreamTTL`) is written by the wizard, the patcher and the template but drives no sweep. Config decoding is not strict (no `KnownFields`, `ErrorUnused` or `DisallowUnknownFields` in `internal/config` or `cmd`) | `internal/hfsc/registry.go:238`; `registry_test.go:206`; `internal/telemetry/optimization_metrics.go:12-15`; `internal/config/config.go:275,789-790`; `templates.go:301`; `patch.go:75`; `cmd/mcp-server-magictools/config.go:557-571,631` |
+| LLM trace on the HFSC prefix | `HFSC_LLM_TRACE\|` log notifications are LLM-usage telemetry, not content transfer: `handleLLMTrace`, a 50-entry ring, and `hfsc_trace` documents (`HFSCTraceDocument`, `FlushHFSCTrace`, a Bleve mapping). 0046 retires the receiver at S4 (its rows O3, O7) | `internal/client/lifecycle.go:297-298,821-854`; `manager.go:44,82,114`; `internal/db/index.go:146-159,520`; `historical.go:86` |
+| Dashboard HFSC cards | Cards "CSSA & HFSC Backplane", "HFSC Fragmenter Sat" and tab 3's "HFSC Fragmenter" read the snapshot keys `hfsc_success`, `hfsc_fail`, `hfsc_swept`, `hfsc_active`, `hfsc_saturation_pct`, fed only by the legacy registry | `cmd/mcp-server-magictools/dashboard_views_ext.go:14-35,63-65,127,147,340,360`; `dashboard_views_mid.go:27-32`; `internal/client/snapshot_helpers.go:95-98,273-281` |
+| 0050-REPORT | `status: complete`, a report that decides nothing. Its option (b) keeps tab 3's Squeeze/HFSC/CSSA cards; it keeps `hfsc_trace` and would narrow `pruneSyntheticDocs` to it; it deletes `pipeline_session_store_test.go` and `execute_pipeline_contract_test.go` (two of the three `magictoolstestseam` go-sdk files named in More Information) and keeps the tag; it edits `main.go:77,462,1581-1635`; it takes the native tools from 18 to 14 | 0050-REPORT sections 2, 3, 4.6, 4.7, 6, 8 |
+| go-sdk direct importers | 38 production and 54 test files, none under `fleet/` | files naming `"github.com/modelcontextprotocol/go-sdk` in the tree at `f7aa23c`, split by `_test.go` |
 
 ### What the redesign must fix
 
@@ -213,10 +286,17 @@ contract for DuckDuckGo and for other servers.
 
 HFSC lives in the nested module
 `github.com/maccavelli/mcp-server-magictools/fleet` (0043-REPORT D1, option N1),
-in this repository's `fleet/` directory once the move (section 15,
+in this repository's `fleet/` directory ~~once the move (section 15,
 "Prerequisites") is done. No HFSC work happens in go-mcp-lib's `fleet`
-directory, and this repository does not edit go-mcp-lib (0043-REPORT D7
-item 10):
+directory,~~ and this repository does not edit go-mcp-lib (0043-REPORT D7
+item 10).
+
+*Record pass 2, 2026-12-15 (row F1):* the move is done. 0048 relocated the
+module (row M1 there), published it as `fleet/v0.2.0`, and go-mcp-lib removed
+its own `fleet/` (`23c8bca`), so there is no other `fleet` directory to keep
+work out of. HFSC is new packages beside the four moved ones (`diagnostics`,
+`orchestrator`, `recall`, `stdio`), which it does not change except where a
+row names it. Only MagicTools' own wiring (P6) sits outside `fleet/`:
 
 ```text
 fleet/
@@ -249,32 +329,72 @@ Rules (gate test L3):
   `fleet/internal/{ipc,frame,handshake}`.** Only `hfscmcp` imports go-mcp-lib. No package in that scope imports
   go-sdk, mcplib, or `github.com/maccavelli/mcp-server-magictools/internal/...`.
   The compiler does not stop the last of these (0043-REPORT E5b).
+  *Record pass 2:* two of these already fail CI for the whole fleet module,
+  from 0048's boundary check: a root-module import (`no-host-import`, B2)
+  and a direct go-sdk import, build-tagged files included (`no-direct-go-sdk`,
+  B5). L3 keeps the rest: import cycles, the runtime import outside
+  `hfscmcp`, mcplib, and unnamed dependencies.
+* **No new build tag** (*record pass 2*, row F3). `no-direct-go-sdk` refuses a
+  `//go:build` tag under `fleet/` outside `magictoolstestseam`, `debuglive`,
+  `launchdlive`, the GOOS and GOARCH names and `unix`. HFSC's native tests
+  (S2, S5, S14, L5, L6, A18, T13) select their platform by file suffix and
+  skip at run time when their host precondition is missing; none adds a tag.
 * **No go-sdk adapter in fleet, and no interim binding.** MagicTools' HFSC
   surface lands with S4 (row P12), so it binds through go-mcp-lib only, and
   no interim go-sdk binding is built (0043-REPORT D3 allowed one).
 * **Direct dependencies, named here; any other needs an amendment:**
   * the standard library;
   * `github.com/maccavelli/go-mcp-lib`, at a tag newer than `v0.1.0`
-    (0043 S2), in `hfscmcp` only;
+    (0043 S2), in `hfscmcp` only (*record pass 2:* which core tag P5 needs,
+    and in what order, ~~is row F7, **open**~~ is row F7; `fleet/go.mod`
+    requires it at a released tag with no `replace` either way, 0048 B1;
+    *record pass 3, 2026-12-15:* ruled, core `v0.2.0`, cut by go-mcp-lib's
+    own record before P5 and a hard prerequisite of it, row F7);
   * `golang.org/x/sys`, for file locks and peer credentials (`hfsc`,
     `internal/ipc`);
   * `github.com/Microsoft/go-winio`, for Windows named pipes. It is used only
     in `internal/ipc`, in files built only for Windows. It is pure Go, and it
-    is already a root-module dependency;
+    is ~~already a root-module dependency~~ a root-module requirement
+    (`go.mod:6`), not a fleet one (*record pass 2*);
   * `golang.org/x/image`, for `webp` and `draw` (`media` only);
   * `golang.org/x/sync`, for `singleflight` (`hfsc`, at ingest; see 12);
   * `github.com/google/jsonschema-go`, in the schema generator and golden
     test only. Patterns and bounds that it cannot infer from tags are
     post-processed from Appendix A; that step is checked in P0.
+
+  *Record pass 2, 2026-12-15 (row F2).* These are requirements of the nested
+  module's own `fleet/go.mod`, which today requires go-mcp-lib alone and
+  lists `x/sys v0.41.0`, `x/sync v0.20.0` and `jsonschema-go v0.4.3` only as
+  `// indirect`, with no `go-winio` or `x/image`. Each becomes a direct
+  requirement in the phase whose package first imports it (`x/sys` and
+  `go-winio` in PS, `x/sync` in P1, `x/image` in P4, `jsonschema-go` in P2),
+  with `go mod tidy` in `fleet/` and its `fleet/go.sum` lines in the same
+  change. Versions: `x/sys`, `x/sync` and `go-winio` at the root module's
+  version at that phase (`v0.50.0`, `v0.25.0`, `v0.6.2` at `f7aa23c`), never
+  above it, so the root's later requirement on fleet (F5) raises none of
+  them; `x/image` at its latest release at P4, recorded in the phase entry;
+  `jsonschema-go` at the version tidy selects. This record is the one the
+  repository's "Dependencies" rule requires to name them. 0048's sentence
+  "any other module or version change needs an amendment" (its section 1)
+  governs the move's own `go.mod`; 0048's binding rules still hold here:
+  go-mcp-lib once at a released tag (`requires-core-tag`), no `replace`
+  (`no-replace`), no `go.work` (`no-go-work`, G17). `fleet_boundary_check.py`
+  has no allowlist of other requirements, so it admits these without a
+  change; the allowlist that refuses an unnamed one is L3's.
 * **No side effects at import.** No `init` work, global state, unowned
   goroutines, or environment reads. The single exception is
   `hfsc.DefaultRoot`, which calls `os.UserCacheDir` and `os.TempDir`, and only
   when the host calls it.
 * **Go and JSON v2.** The module's `go` directive is `1.27.5`, as moved:
-  go-mcp-lib's `fleet/go.mod:3` already declares it, as does this
+  ~~go-mcp-lib's `fleet/go.mod:3` already declares it~~ this repository's
+  `fleet/go.mod:3` declares it (*record pass 2:* go-mcp-lib's file is gone,
+  `23c8bca`), as does this
   repository's root `go.mod:3` (under
   [0042-MADR-move-the-go-pin-to-1-27-5-and-check-the-go-version-of-release-assets.md](0042-MADR-move-the-go-pin-to-1-27-5-and-check-the-go-version-of-release-assets.md)).
-  The move sets it (0043-REPORT D7 item 6, the toolchain line); HFSC needs at
+  ~~The move sets it (0043-REPORT D7 item 6, the toolchain line)~~ The move
+  set it (0048 row M4), and 0048's boundary case `fleet-go-line` (G21) holds
+  it equal to the root's line in CI, with no `toolchain` line
+  (*record pass 2*); HFSC needs at
   least go1.27 for `encoding/json/v2`. `encoding/json/v2` requires the default
   `goexperiment.jsonv2`, so a `GOEXPERIMENT=nojsonv2` build is unsupported.
   This is documented.
@@ -289,14 +409,41 @@ Rules (gate test L3):
   phase in which MagicTools imports `fleet/hfsc` and `fleet/hfsc/broker`,
   therefore lands together with S4. The record that decides S4 owns adding
   `require github.com/maccavelli/mcp-server-magictools/fleet` to the root
-  `go.mod` (at a tag or through an in-repository `replace`, as the move's own
-  record decides) and amending assertion 3; P6 checks it. 0046's MagicTools
-  steps that import fleet follow the same rule. What the requirement brings
+  `go.mod` (~~at a tag or through an in-repository `replace`, as the move's own
+  record decides~~ *record pass 2:* 0048 did not decide the mechanism; row F5,
+  ~~**open**~~ *record pass 3:* ruled 2026-12-15, a root-only `replace` with a
+  tag gate at release) and amending ~~assertion 3~~ 0048's boundary case
+  `root-not-requiring-fleet` (B3); P6 checks it. 0046's MagicTools
+  steps that import fleet follow the same rule.
+
+  *Record pass 3, 2026-12-15 (rows F5, K1).* The owner ruled "Root replace +
+  tag gate (Recommended)". The root `go.mod` carries
+  `replace github.com/maccavelli/mcp-server-magictools/fleet => ./fleet`,
+  and its `require` names a published `fleet/vX.Y.Z` tag. A release check
+  fails unless that tag's `fleet/` tree equals `fleet/` at the release
+  commit. Both land in the one S4 change of row K1, which also amends 0048's
+  boundary case B3 (`root-not-requiring-fleet`) into this rule and adds the
+  release check: that amendment is the S4 change's job, and this record does
+  not edit 0048. The `go mod graph` record below is taken with the `replace`
+  in place.
+
+  *Record pass 2, 2026-12-15 (row F5).* 0048 fixed only the fleet side: no
+  `replace` in `fleet/go.mod` (B1), no `go.work` and `GOWORK=off` on every
+  fleet command (G17), and the root requirement deferred to the S4 record
+  (its section 1). The root-side mechanism, a published `fleet/v*` tag, a
+  root-only in-repository `replace`, or a pseudo-version, is a real choice
+  with different release costs; row F5 puts it to the owner with three
+  options. Whichever is ruled, the S4 record applies it and amends B3 to
+  assert it, and the `go mod graph` record below is taken at it. *(Record
+  pass 3: ruled; see the note above.)*
+  What the requirement brings
   into the root module's graph:
   * the fleet module's direct dependencies named above. `go-winio`, `x/sys`
-    and `x/sync` are already root requirements (`go.mod:6,29,30`);
+    and `x/sync` are already root requirements (`go.mod:6,29,30`), and F2
+    keeps fleet's versions of them at or below the root's;
     `golang.org/x/image` is new to the root graph;
-  * go-mcp-lib core at the tag fleet requires (0043-REPORT S2), with its own
+  * go-mcp-lib core at the tag fleet requires (0043-REPORT S2; *record
+    pass 2:* row F7), with its own
     requirements. At go-mcp-lib `8df5892` its `go.mod` requires
     `github.com/modelcontextprotocol/go-sdk v1.8.0`, above the root's
     `v1.6.1` (`go.mod:20`), so minimum version selection would raise the
@@ -1075,7 +1222,9 @@ put its invocation grant on this `_meta` seam.
 * With no grant and no endpoint, `hfscmcp.IngesterFor(ctx)` returns the
   server's own `*hfsc.Store`, or `ErrUnavailable` if the server configured
   none.
-* A server running under an orchestrator (`orchestrator.Owned()`) that
+* A server running under an orchestrator (`orchestrator.Owned()`; *record
+  pass 2:* now `fleet/orchestrator/orchestrator.go:32` in this repository,
+  reading `EnvOwned`, `MCP_ORCHESTRATOR_OWNED`, `:25`) that
   receives **no** grant never emits a link to its own store, because the
   client could not reach it through the proxy. It uses the inline path within
   `InlineMax`, or returns a typed `isError` result.
@@ -1105,7 +1254,18 @@ row P6).
 
 **The link.** `hfscmcp.Link` returns a go-mcp-lib `ResourceLink`, used with
 `mcp.ResourceLinkResult` (FA40). Its `_meta` schema is Appendix A.4. The URI,
-digest, and times below are placeholders:
+digest, and times below are placeholders.
+
+*Record pass 2, 2026-12-15:* `mcp.ResourceLinkResult` and `mcp.ImageResult`
+exist only after go-mcp-lib `v0.1.0` (`mcp/results.go:45,57`, commit
+`2773211`), and `v0.1.0` is the newest core tag. Which core release `hfscmcp`
+builds on is row F7 ~~(**open**); under its option (b) `hfscmcp` builds the same
+blocks with `protocol.ContentBlockFromResourceLink` and
+`ContentBlockFromImageContent`, which `v0.1.0` has~~. *Record pass 3,
+2026-12-15:* ruled "go-mcp-lib v0.2.0 first": go-mcp-lib's own record ships
+`ImageResult` and `ResourceLinkResult` in core `v0.2.0` before P5, and
+`hfscmcp` uses `mcp.ResourceLinkResult` and `mcp.ImageResult` as written
+above. The JSON shape below is unchanged:
 
 ```json
 {
@@ -1166,7 +1326,8 @@ fixes `cacheScope: "private"` and `ttlMs: 0` (row M15).
 | Unknown, expired, foreign, or out-of-range part | JSON-RPC `-32602` with `data: {"uri": <requested uri>}`, identical in every case (MCP 2026-07-28) |
 
 **Tools.** Registered with `hfscmcp.RegisterTools(server, opener, opts)`, in
-the `fleet/diagnostics.RegisterTool` pattern.
+the `fleet/diagnostics.RegisterTool` pattern (*record pass 2:* now
+`fleet/diagnostics/tool.go:87` in this repository).
 
 * They are registered **only by the process that serves the store's reads**:
   the broker, or a standalone server. A child under a broker does not register
@@ -1207,6 +1368,24 @@ is the one call a tool makes:
 for v1 (9). When go-mcp-lib exposes MCP 2026-07-28 server `extensions`, the
 server will also advertise `extensions["io.github.maccavelli/hfsc"] =
 {"protocols": ["hfsc/1"], "profiles": [...]}`, as an addition (row M10).
+
+**What `hfscmcp` needs from go-mcp-lib** (*record pass 2, 2026-12-15*; rows F7,
+A1, A20, M12). Already at `v0.1.0`: `AddResourceTemplate`, `ErrorResult`,
+`ServerSession.NotifyProgress`, the request `_meta` with `ProgressToken`, and
+the protocol content-block constructors. After `v0.1.0` only: `ImageResult`
+and `ResourceLinkResult`. At no revision: an audio helper, so `hfsc_export`'s
+`audio` mode builds its `AudioContent` block with
+`protocol.ContentBlockFromAudioContent` (`protocol/owned.go:873`) under every
+option of F7. Unverified until P0: removing the grant key from the handler's
+`Params` (A20). Any go-mcp-lib change, and any core tag, is made under
+go-mcp-lib's own record (0043 S2), never by this repository (0043 D7
+item 10); F7 decides the order (*record pass 3:* `v0.2.0` first, before
+P5; a fix P0 finds for A1, A20 or M12 goes into that go-mcp-lib record
+before its tag). Within HFSC's scope the adapter is the only
+package that imports go-mcp-lib (L3), so the core version gates P5 and P6
+only; a bump of `fleet/go.mod`'s core requirement also rebuilds the four
+moved packages, which import go-mcp-lib, so it runs the whole fleet leg of CI
+(row F4).
 
 ### 11. Media handling and derivations (package `media`)
 
@@ -1353,7 +1532,12 @@ ingests, keyed by (source key, policy), with `x/sync/singleflight`:
   the primary, the `hfsc.Store` is opened and the broker listener bound after
   the primary bind and before that first spawn, so the first child can be
   given `MCP_HFSC_ENDPOINT`. A bind failure still lets the instance run, as a
-  secondary.
+  secondary. *Record pass 2, 2026-12-15 (row I3):* the lines P6 edits in
+  `main.go` (`startHTTPMode` `:520`, `:528-536`, and the spawn environment)
+  are not the lines 0050-REPORT names for its removal (`:77`, `:462`,
+  `:1581-1635`). P6 re-grounds `main.go` when it starts, whether or not that
+  removal has landed, and never edits it while another change to it is in
+  flight.
 * **Broker.** The primary opens one `hfsc.Store` (namespace
   `mcp-server-magictools`) and serves it with `broker.Server`. It passes
   `MCP_HFSC_ENDPOINT` to the children it spawns, and mints grants per
@@ -1382,13 +1566,66 @@ ingests, keyed by (source key, policy), with `x/sync/singleflight`:
   * A structured result too large for the frame fails per request (FA21) as
     an `isError` that names a link to the full text, if one was made.
   * No bulk content enters CSSA.
+  * *Record pass 2, 2026-12-15.* Two live facts the first pass did not name
+    bound this replacement. (1) `interceptTier1Native` runs today only for
+    tools matching the configured `ringBufferTargets` (`proxyIsRingBufferTarget`,
+    `proxy_pipeline_helpers.go:95`; no default is set); every other oversize
+    text block is centre-truncated by `applyResponseByteCap`. Which tools the
+    replacement covers, and what becomes of `ringBufferTargets`, is row U5
+    ~~(**open**)~~. (2) A second diversion, for presentation-owned tools, replaces
+    structured content over 24,000 bytes with a raw-store pointer
+    (`proxy_service.go:468-477`), against the rule above that structured
+    content is never diverted. Whether P6 removes it is row U6 ~~(**open**)~~.
+  * *Record pass 3, 2026-12-15 (rows U5, U6).* U5 is decided, option (a),
+    by the owner's ruling A24 and the 2026-12-11 request: the replacement
+    covers every proxied tool that is neither squeeze-bypassed nor
+    presentation-owned, `ringBufferTargets` and `proxyIsRingBufferTarget` are
+    retired (a key still in a config file is ignored on load), and without a
+    `Store` A24's `isError` applies. U6 is decided by the owner, "Remove it
+    (Recommended)": P6 removes the diversion at `proxy_service.go:468-477`,
+    so structured content is never altered, as this section and a declared
+    `outputSchema` require; a structured result too large for the frame
+    fails per FA21 as an `isError`. The cost: a presentation-owned result
+    between 24,000 bytes and the frame reaches the transcript whole. The
+    owner-accepted follow-up: if structured results grow large, those tools
+    get a link-returning companion tool or schema; structured output is
+    never stripped.
+  * *Record pass 2 (row I5):* the four HFSC tools are added to the native
+    tool inventory of a serving process (M16) at whatever count exists when
+    P6 lands: 18 at `f7aa23c`, 14 if 0050-REPORT's removal lands first. The
+    inventory lock and title and annotation tests gain the four rows.
 * **Retired** after the replacement tests pass:
   * `internal/hfsc` and `internal/util/hfsc`;
   * the `HFSC_STREAM`/`HFSC_FINALIZE` branch in `lifecycle.go`;
   * `interceptTier2HFSC` and the `hfsc_stream` metadata trap;
   * `Proxy.Tier2Timeout`;
   * any `mcplib/hfsc` use;
-  * the legacy `artifacts` directory (4).
+  * the legacy `artifacts` directory (4);
+  * *record pass 2 (rows U4, U7):* the `orphan_stream_ttl_minutes` setting
+    (`Intelligence.OrphanStreamTTL`, its patch field, YAML writer, restart
+    notice, template line and wizard prompt), which drives nothing; and the
+    never-started `StartCleanupSweep`. The telemetry counters
+    `HFSCReassemblySuccesses`, `HFSCReassemblyFails`, `HFSCSweptStale` and
+    `HFSCActiveStreams`, which only the legacy registry writes (two of them
+    nothing writes), lose their writer with it; whether they are deleted or
+    replaced, and what the dashboard shows, is row U3 ~~(**open**)~~;
+  * *record pass 3, 2026-12-15 (rows U3, U8):* those four counters, the
+    `hfsc_*` snapshot keys and the dashboard's HFSC cards and rows, removed
+    (owner ruling, "Remove cards, drop 7's HFSC (Recommended)"). 0046's
+    `hfsccssa` metrics (`artifact.transfer.*`) replace them when CSSA cuts
+    MagicTools over (0046 step 2, phase CS4). 0025's Phase 7 no longer wires
+    `HFSCReassemblyFails` or `HFSCSweptStale` or starts the sweep; P6's
+    deletion of the registry discharges 0025's row E2.
+
+  *Record pass 2 (rows U1, U2):* `HFSC_LLM_TRACE`, `handleLLMTrace` and the
+  `hfsc_trace` documents are not retired here. They carry LLM-usage
+  telemetry on the same prefix, not content, and 0046 retires them (its rows
+  O3, O7; *record pass 3:* and Y9, which owns them, the `hfsc_trace` prune
+  entry included). P1's search gate matches only the content carrier.
+  *Record pass 3 (row K1):* the go-sdk log handler that routes both
+  prefixes (`lifecycle.go:292-308`) is deleted once, in the S4 change that
+  carries P6, so the HFSC branch and the call into `handleLLMTrace` go
+  together; 0046 row Y9 says what of the trace path goes with it.
 
   A child that still sets `Meta.hfsc_stream` gets an `isError` result:
   "legacy HFSC is unsupported; upgrade the server" (row P8). A census of
@@ -1403,16 +1640,40 @@ having work done in it." The move comes first:
 
 1. **The fleet move**, stage S1 of
    [0043-REPORT-relocate-the-fleet-module-from-go-mcp-lib-into-magictools.md](../reports/0043-REPORT-relocate-the-fleet-module-from-go-mcp-lib-into-magictools.md),
-   is the HFSC PLAN's first prerequisite. No record pair for the move exists
+   is the HFSC PLAN's first prerequisite. ~~No record pair for the move exists
    yet; by owner ruling the PLAN cites that report until the move's own MADR
-   and PLAN are written, and then cites them. 0043 decides nothing, and its
+   and PLAN are written, and then cites them.~~ 0043 decides nothing, and its
    D7 item 4 keeps the move and the runtime migration as separate record
-   pairs.
+   pairs. *Record pass 2, 2026-12-15:* **satisfied.** The move's pair is
+   [0048-MADR-relocate-the-fleet-module-from-go-mcp-lib-into-magictools.md](0048-MADR-relocate-the-fleet-module-from-go-mcp-lib-into-magictools.md)
+   (`accepted`) and its PLAN (`implemented`, 2026-12-15); `fleet/v0.2.0` is
+   published (peeled `f26781a`), and go-mcp-lib removed its copy
+   (`23c8bca`). The PLAN cites 0048, not 0043.
 2. **No HFSC phase starts until the move is done**, P0 included: P0
-   re-grounds the cited lines at the relocated paths in this repository.
+   re-grounds the cited lines ~~at the relocated paths~~ in this repository.
+   *Record pass 2:* nothing this record cites under `internal/` or `cmd/`
+   moved; the relocated citations are `fleet/go.mod:3`,
+   `fleet/diagnostics/tool.go:87` and `fleet/orchestrator/orchestrator.go:32`.
 3. **Phases PS and P1–P4 need the move only.** P5 (`hfscmcp`) also waits for
    the new go-mcp-lib core tag, S2 (0043-REPORT D4; D6 "S1; S2 for the
-   adapters").
+   adapters"). *Record pass 2:* PS and P1–P4 are unblocked. Whether P5 waits
+   for a core tag, and in what order, is row F7 ~~(**open**)~~: `v0.1.0` already
+   has every runtime call `hfscmcp` needs except the two result helpers.
+   *Record pass 3, 2026-12-15:* P5 waits. Row F7 is ruled "go-mcp-lib v0.2.0
+   first" (item 5).
+4. *Record pass 2:* **Rulings before acceptance.** ~~Rows F5, F7, U3, U5 and
+   U6 are open; the record stays `proposed` until the owner rules them, and
+   the PLAN is written after.~~ *Record pass 3, 2026-12-15:* all five are
+   decided (F5, F7, U3 and U6 by the owner, U5 by A24 and the 2026-12-11
+   request). No row is open; the owner accepted the record on 2026-12-15
+   (see "Amendment 2026-12-15: record pass 3"), and the PLAN is written next.
+5. *Record pass 3, 2026-12-15 (row F7):* **go-mcp-lib core `v0.2.0` is a
+   hard prerequisite of P5.** A go-mcp-lib record, go-mcp-lib's own and
+   **not yet written**, ships `ImageResult` and `ResourceLinkResult` (on
+   go-mcp-lib's `main` since `2773211`) and cuts core `v0.2.0`. It lifts the
+   hub's go-mcp-lib pause for that purpose only. P5 does not start until
+   that record is accepted and `v0.2.0` is tagged and pushed; P5's first
+   step moves `fleet/go.mod` to it. PS and P1–P4 do not wait for it.
 
 **Order.** It follows 0043-REPORT D6: S1 relocate fleet, S2 a new go-mcp-lib
 core tag, S3 the CSSA and HFSC engines (this record covers HFSC and, in phase
@@ -1423,22 +1684,55 @@ P12; 0043 D3 allowed either).
 0046's foundation step cites phase PS rather than building the shared
 packages itself (owner ruling, 2026-12-13, row P9).
 
+*Record pass 2, 2026-12-15 (state of the order).* S1 is done (0048). S2, a
+new go-mcp-lib core tag, has not happened: go-mcp-lib's tags are `v0.1.0` and
+`fleet/v0.1.0` only, and it is go-mcp-lib's own record (row F7). S3 is
+unblocked for PS and P1–P4. S4, MagicTools' runtime migration, has no record
+yet; P6 lands with it (P12) ~~and needs rows F5, U3, U5 and U6 ruled~~. S5,
+sub-server adoption, starts with duckduckgo, whose work the owner has held
+(row F8). The next `fleet/v*` tag is this record's after P5, unless a 0046
+change tags first (row F6).
+
+*Record pass 3, 2026-12-15 (state of the order; rows F5, F7, K1).* Rows F5,
+U3, U5 and U6 are decided. S2 is now named: go-mcp-lib's own record cuts
+core `v0.2.0`, a hard prerequisite of P5 (F7), and that record is not yet
+written. S4 is one change (K1) carrying the runtime move, the root
+`require` and `replace` (F5), P6, and the one deletion of the go-sdk log
+handler; it therefore waits for P5, and so for `v0.2.0`. 0046's CS4 and then
+CS5 follow it. 0025's PLAN keeps Phases 6 to 8 and runs soon, with Phase 7's
+HFSC half dropped (0046 row J1; row U8 here); its Phase 6 is done before
+0046's CS4 (0046 row J2).
+
 PLAN phases:
 
 | Phase | Content |
 | :--- | :--- |
-| P0 | Re-ground every cited line at HEAD. In go-mcp-lib, confirm the `CallToolWithParams` `_meta` round trip, progress sending, and removal of a `_meta` key from the handler's parameters; raise requests for anything missing (rows A1, A20, M10, M12). Run the mcplib HFSC emitter census. Check jsonschema-go post-processing. Check that MagicTools' log level can reach trace in production configurations (A5) |
-| PS | The first build phase, after the move: `fleet/internal/ipc` (Unix socket with the `0700` directory, peer UID check, temp fallback and `run/endpoint`; `go-winio` named pipe with the DACL-only descriptor; pre-auth admission as a listener setting), `fleet/internal/frame` (the length-prefixed codec, ceilings checked before allocation, fuzzed), and `fleet/internal/handshake` (A.6 with HFSC's labels and transcript, vectors V1 and V2, the injectivity plant). Built with HFSC's settings (4 KiB / 2 MiB, 8 slots evicting the oldest, no queue). Rows W3, W7, A15, A17, P9, P11, and the socket side of S14; L5, L6 and A18 natively in P8. Covered by gate L3. 0046 cites this phase |
+| P0 | Re-ground every cited line at HEAD. In go-mcp-lib, confirm the `CallToolWithParams` `_meta` round trip, progress sending, and removal of a `_meta` key from the handler's parameters; raise requests for anything missing (rows A1, A20, M10, M12). Run the mcplib HFSC emitter census. Check jsonschema-go post-processing. Check that MagicTools' log level can reach trace in production configurations (A5). *Record pass 2, 2026-12-15:* the checks, each at the core version F7's ruling names (`v0.1.0` or the new tag), in a scratch module outside the tree with `GOWORK=off` and no `replace`: **A1**, an in-memory client and server pair, `CallToolWithParams` with `Meta.Additional["io.github.maccavelli/hfscGrant"]`, and the server handler reads the same value; **A20**, a wrapper around the tool handler deletes that key from `RequestContext.Params` (the owned snapshot, `mcp/request.go:12-15`) before the inner handler runs, and neither the inner handler's `Params` nor a middleware's `Parameters()` view shows it; **M12**, a handler sends `ServerSession.NotifyProgress` with the request's `ProgressToken` and the client receives it; and which of `ImageResult`, `ResourceLinkResult` and the protocol constructors exist at that version (F7). A failed A1, A20 or M12 check reopens that row and goes to the owner before PS ends; a go-mcp-lib change it needs is go-mcp-lib's own record. Also: `python3 scripts/fleet_boundary_check.py` exits 0 at P0's HEAD; whether 0049 has changed `internal/ipc/ipc_windows.go` (cited in 7 and L5); whether 0050-REPORT's removal has landed (rows I1 to I5 hold either way). *Record pass 3, 2026-12-15 (F7):* the checks run at go-mcp-lib's `main` commit that the `v0.2.0` record will tag; a fix they need goes into that record before its tag. P0 also records whether 0049's build has landed, because Windows primary-bind tests wait for it (K3) |
+| PS | The first build phase, after the move: `fleet/internal/ipc` (Unix socket with the `0700` directory, peer UID check, temp fallback and `run/endpoint`; `go-winio` named pipe with the DACL-only descriptor; pre-auth admission as a listener setting), `fleet/internal/frame` (the length-prefixed codec, ceilings checked before allocation, fuzzed), and `fleet/internal/handshake` (A.6 with HFSC's labels and transcript, vectors V1 and V2, the injectivity plant). Built with HFSC's settings (4 KiB / 2 MiB, 8 slots evicting the oldest, no queue). Rows W3, W7, A15, A17, P9, P11, and the socket side of S14; L5, L6 and A18 natively in P8. Covered by gate L3. 0046 cites this phase. *Record pass 2:* opens with 0048's `module-path` case, not a new test (P11); adds `x/sys` and `go-winio` to `fleet/go.mod` (F2); copies no HFSC source unchanged, because the sender `internal/util/hfsc/dispatch.go` imports go-sdk (`:22`) and `no-direct-go-sdk` fails any fleet package that does (0048 B5) |
 | P1 | `hfsc` engine: instances, store, journal, retention, pools, `FS`, clock |
 | P2 | `wire`: DTOs per Appendix A, schemas, golden fixtures, fuzzed params (the frame codec is PS's) |
 | P3 | `broker` and `remote` on the PS packages: `jsonrpc` and `spool`, grants, reconnect |
 | P4 | `media` (validator, probes, image deriver) and `httpsrc` |
-| P5 | `hfscmcp`: links, resources, parts, the four tools, `Deliver`, progress |
-| P6 | MagicTools broker, registry opt-in, Tier-1 replacement, legacy retirement. Moves `ipc.ListenPrimary` ahead of the boot sequence that spawns children, and gives secondaries their own `Store` (14; rows A22, A23, L7, P10). Adds the root module's requirement on the fleet module and records the `go mod graph` change (2; row L8) |
+| P5 | `hfscmcp`: links, resources, parts, the four tools, `Deliver`, progress. *Record pass 2:* at the core version of row F7; ends with the `fleet/v0.3.0` tag and its CHANGELOG entry (F6) and the consumer smoke extended to the HFSC packages (F4). *Record pass 3:* starts only after go-mcp-lib's `v0.2.0` record is accepted and the tag pushed (F7), and its first step moves `fleet/go.mod` to `v0.2.0`; the tag is `fleet/v0.3.0`, or `fleet/v0.4.0` if 0046's tag is cut first, and its entry lists any CSSA package present as "unstable, unreleased" (K2) |
+| P6 | MagicTools broker, registry opt-in, Tier-1 replacement, legacy retirement. Moves `ipc.ListenPrimary` ahead of the boot sequence that spawns children, and gives secondaries their own `Store` (14; rows A22, A23, L7, P10). Adds the root module's requirement on the fleet module and records the `go mod graph` change (2; row L8). *Record pass 2:* by row F5's mechanism, with S4; applies rows U3 to U7 and I1 to I5. *Record pass 3:* inside the one S4 change of row K1, with the root `require` and `replace` and B3's amendment (F5); applies U8, deletes the go-sdk log handler once (K1), adds `MCP_HFSC_ENDPOINT` to the spawn environment (K1), and builds K3's isolation gate |
 | P7 | Read grants and routing between sub-servers (`hfsc.route`) |
-| P8 | Benchmarks and native qualification on all three OSes; defaults amended here if needed |
+| P8 | Benchmarks and native qualification on all three OSes; defaults amended here if needed. *Record pass 3 (K4):* each earlier phase already passed natively where it added `_windows.go` code, so P8 adds only the second-account runs (A18, L5) and the benchmarks |
 
-**The DuckDuckGo contract**, informed here and ruled in that repository:
+*Record pass 3, 2026-12-15:* every phase follows row K4 for hosts (a phase
+that adds `_windows.go` code passes natively on the Windows laptop before
+its push; Linux runs go to the Linux host, never WSL) and row K3 for any test
+that reaches `ipc.ListenPrimary`, `DefaultCacheDir` or `DefaultRoot`.
+
+**The DuckDuckGo contract**, informed here and ruled in that repository.
+*Record pass 2, 2026-12-15 (row F8):* the owner has held the duckduckgo work
+("hold the duckduckgo work, we need to focus on the CSSA and HFSC refactoring
+now that /fleet is migrated to magictools"). The contract below stays the
+specification for when the hold lifts, and this repository still pins it with
+a fake producer (P2); nothing here waits on duckduckgo, and no duckduckgo
+change is part of this record's PLAN. duckduckgo still imports the old path
+`github.com/maccavelli/go-mcp-lib/fleet v0.1.0` (its `go.mod:12`), requires
+core `v0.1.0`, and declares `go 1.27.0` with `toolchain go1.27.4`, below the
+fleet module's `go 1.27.5`; its 0018 draft is untracked and `proposed`.
 
 * `fetch_image` and `fetch_video` accept **direct media URLs**. A watch page
   is `ErrNotMedia`.
@@ -1447,14 +1741,19 @@ PLAN phases:
 * Standalone, it uses its own store under
   `os.UserCacheDir()/mcp-server-duckduckgo/hfsc`. It links above
   `InlineMax` and registers the HFSC resources and tools itself (row P5).
-* DuckDuckGo's 0018 F4, F5, F8, and F10 need amending in that repository.
+* DuckDuckGo's 0018 F4, F5, F8, and F10 need amending in that repository
+  (*record pass 2:* and its F12, which still points at 0035, now superseded
+  by this record).
 * This repository pins the contract with `TestDuckDuckGoConsumerContract` in
   `hfsctest` (row P2), which drives a fake producer through each bullet
   above; DuckDuckGo's own tests are ruled in its repository.
 
 **Other servers** adopt by importing `fleet/hfsc` and `fleet/hfsc/hfscmcp`,
 choosing a namespace, calling `Deliver`, and calling `RegisterTools` when
-they serve their own store.
+they serve their own store. *Record pass 2:* they require a published
+`fleet/v*` tag that contains HFSC (`fleet/v0.3.0` or later, row F6), never a
+`replace` or a workspace, and their `go` line must be at least the fleet
+module's (`go 1.27.5`).
 
 ### Mapping of 0035's rows
 
@@ -1483,6 +1782,13 @@ they serve their own store.
 
 Every decided row names its test. The PLAN must first see each test fail on a
 planted defect (scratch copy, never the tree).
+
+*Record pass 3, 2026-12-15:* rows F5, F7, U3, U5 and U6 are decided, each
+keeping its former options struck in its outcome cell; row U8 is new; rows
+K1 to K4, a letter new to this table, carry a missing-case review's items
+M1, M2, M5 and M6 (review IDs; this table's M rows are unrelated). A test
+cell that says "verified by" names the record whose change runs the check,
+so the PLAN can map it; "the S4 record" is not yet written. No row is open.
 
 | ID | Condition | Outcome | Test |
 | :--- | :--- | :--- | :--- |
@@ -1532,7 +1838,7 @@ planted defect (scratch copy, never the tree).
 | W5 | JSON-RPC batch | decided — `-32600` | `TestBatchRejected` |
 | W6 | Notification (no `id`) | decided — connection closed | `TestNotificationClosesConnection` |
 | W7 | Pre-auth connection flood, or any deviation from hello-then-auth (another method, a notification, a batch, a second hello, a frame over 4 KiB, no first frame within 2 s) | decided — at most 8 pending, with the oldest evicted; each deviation closes the connection; 10 s to authenticate | `TestPreAuthStateMachine`, `TestPreAuthEvictOldest`, `FuzzHello`, `FuzzAuth` |
-| A1 | Grant sent in params `_meta` and received | decided — `CallToolWithParams` with `RequestMetaObject.Additional`; P0 proves the round trip, and the row reopens if it fails | `TestGrantRoundTripParamsMeta` |
+| A1 | Grant sent in params `_meta` and received | decided — `CallToolWithParams` with `RequestMetaObject.Additional`; P0 proves the round trip, and the row reopens if it fails (*record pass 2:* P0's check is specified in 15, at the core version of F7) | `TestGrantRoundTripParamsMeta` |
 | A2 | Forged server proof | decided — the client refuses before sending its proof | `TestClientVerifiesServerFirst` |
 | A3 | Unknown, replayed, expired, revoked, exhausted, or currently attached grant | decided — the hello response is computed by the same code (dummy key) and has the same shape, selection and lengths; a failed auth closes identically with no response; no allocation | `TestGrantUnknownIndistinguishable`, `TestUnknownGrantSameCodePath` |
 | A4 | Grant ceiling exceeded | decided — `too_large` at begin or at the first excess byte | `TestGrantCeiling` |
@@ -1551,7 +1857,7 @@ planted defect (scratch copy, never the tree).
 | A17 | Proof comparison | decided — `hmac.Equal` on decoded bytes only; a source scan finds no string or `bytes.Equal` comparison of proofs | `TestProofCompareConstantTime` |
 | A18 | Peer that is a different user | decided — Linux and Darwin: closed by the peer UID check before any byte is read. Windows: refused by the pipe's current-user-SID DACL before a connection exists. Both checked natively in P8 with a second account | `TestPeerUIDMismatchRefused`, `TestNamedPipeSecondAccountRefused` (native) |
 | A19 | Secret of 42 or 44 characters, padded, in the standard alphabet, or with non-zero trailing bits | decided — treated as no grant | `TestSecretFormat` |
-| A20 | Child tool handler inspects its request `_meta` | decided — the grant key is absent; P0 confirms go-mcp-lib allows the removal, and the row reopens if it does not | `TestChildHandlerCannotSeeGrant` |
+| A20 | Child tool handler inspects its request `_meta` | decided — the grant key is absent; P0 confirms go-mcp-lib allows the removal, and the row reopens if it does not (*record pass 2:* unverified at `23c8bca`; the handler's `Params` is an owned snapshot, `mcp/request.go:12-15`, so a wrapper deleting the key before the inner handler is P0's check, 15; a go-mcp-lib change it needs is go-mcp-lib's record and gates P5 under F7) | `TestChildHandlerCannotSeeGrant` |
 | A21 | Outbound `_meta` | decided — built from an allowlist; inbound `_meta` is never copied | `TestOutboundMetaAllowlist` |
 | A22 | A second MagicTools instance, an instance whose primary bind failed, or a stdio-mode instance spawns children (14) | decided (owner ruling, 2026-12-13, P10) — it is a secondary: it opens its own `hfsc.Store` for its Tier-1 replacement and serves its own links, resources and tools; it runs no broker and mints no grants; its children get no `MCP_HFSC_ENDPOINT` | `TestSecondaryInstanceNoBroker` |
 | A23 | The primary exits while a secondary runs; the secondary then spawns a child | decided (owner ruling, 2026-12-13, P10) — no promotion: the secondary stays a secondary, starts no broker, and the new child gets no endpoint | `TestNoPromotionWhenPrimaryExits` |
@@ -1567,7 +1873,7 @@ planted defect (scratch copy, never the tree).
 | M9 | Unknown, expired, foreign URI, or out-of-range part | decided — `-32602`, identical `data` | `TestResourceNotFoundUniform` |
 | M10 | Protocol-level declaration (tool `_meta`, server `extensions`) | out of scope for v1 — go-mcp-lib exposes neither (`mcp/tools.go:26-33`, `mcp/server.go:191-200`). The registry declaration (9) is used. Advertising follows a go-mcp-lib change, requested in P0 | — |
 | M11 | `hfsc_find` with a pathological pattern | decided — RE2 linear time; pattern and match bounds | `TestFindBounds` |
-| M12 | Progress during a transfer | decided — progress notifications when `progressToken` is present; P0 confirms go-mcp-lib can send them, and the row reopens if it cannot | `TestDeliverSendsProgress` |
+| M12 | Progress during a transfer | decided — progress notifications when `progressToken` is present; P0 confirms go-mcp-lib can send them, and the row reopens if it cannot (*record pass 2:* `ServerSession.NotifyProgress` exists at `v0.1.0`, `mcp/session.go:32`; P0 proves delivery end to end, 15) | `TestDeliverSendsProgress` |
 | M13 | Host deadline shorter than the class deadline | decided — the call is cancelled and the upload aborted; no partial link. Asynchronous delivery (the tasks extension) is out of scope for v1 | `TestHostCancelAbortsUpload` |
 | M14 | Orchestrated child (`Owned()`) with no grant | decided — inline within `InlineMax`, or `isError`; never a link to its own store | `TestOwnedNoGrantNoLocalLink` |
 | M15 | Resource caching fields | decided — `cacheScope: private`, `ttlMs: 0` (go-mcp-lib fixed); no per-result override | `TestReadCacheFields` |
@@ -1596,7 +1902,7 @@ planted defect (scratch copy, never the tree).
 | L5 | Windows: named-pipe endpoint, read-only attribute on objects, sharing violation on delete | decided — the pipe is created with a current-user-SID DACL (`D:(A;;GA;;;<sid>)`) and a per-generation random name; a second local account is refused by the DACL; a pre-existing pipe name fails startup (`FILE_CREATE`); native tests | `TestWindowsNative`, `TestNamedPipeSecondAccountRefused`, `TestNamedPipeSquatFailsStartup` (native) |
 | L6 | Remote client on Windows; a listener type other than a Unix socket or a named pipe | decided — remote clients refused (`FILE_PIPE_REJECT_REMOTE_CLIENTS`, set by `go-winio`); any other listener type needs an amendment; never TCP | `TestNamedPipeRejectsRemote` (native) |
 | L7 | Service-mode boot order: the primary bind against the first child spawn | decided (owner ruling, 2026-12-13, P10) — `ipc.ListenPrimary` runs before `startBackgroundWorkers` and `executeBootSequence`; on the primary the `Store` and broker listener are up before the first spawn, so every child it spawns gets the endpoint; a bind failure leaves a running secondary | `TestPrimaryBoundBeforeFirstSpawn` |
-| L8 | The root module requires the fleet module | decided — added in the same change as 0043 S4, by the record that decides S4, and checked by P6, which lands with it (row P12); never earlier, whichever engine's MagicTools step comes first; the `go mod graph` change matches the list in 2; the move's boundary assertion 3 is amended to expect it. **Amended 2026-12-13 (go-sdk premise; More Information):** the requirement brings no go-sdk removal with it; go-sdk stays in the graph as `// indirect`, through go-mcp-lib, which keeps it permanently, and that edge is part of the expected `go mod graph` change. The move's boundary assertion 3 is `root-not-requiring-fleet` in 0048-MADR-relocate-the-fleet-module-from-go-mcp-lib-into-magictools.md | `TestRootModuleFleetRequirement` |
+| L8 | The root module requires the fleet module | decided — added in the same change as 0043 S4, by the record that decides S4, and checked by P6, which lands with it (row P12); never earlier, whichever engine's MagicTools step comes first; the `go mod graph` change matches the list in 2; the move's boundary assertion 3 is amended to expect it. **Amended 2026-12-13 (go-sdk premise; More Information):** the requirement brings no go-sdk removal with it; go-sdk stays in the graph as `// indirect`, through go-mcp-lib, which keeps it permanently, and that edge is part of the expected `go mod graph` change. The move's boundary assertion 3 is `root-not-requiring-fleet` in 0048-MADR-relocate-the-fleet-module-from-go-mcp-lib-into-magictools.md. **Record pass 2, 2026-12-15:** the mechanism (a tag, a root-only `replace`, or a pseudo-version) is row F5, ~~open~~; the requirement is asserted by amending 0048's Python case B3 in `scripts/fleet_boundary_check.py`, which runs in CI, not by a separate Go test. **Record pass 3, 2026-12-15:** F5 is ruled (a root-only `replace => ./fleet` and a tag gate at release); the requirement lands in the one S4 change of row K1 | ~~`TestRootModuleFleetRequirement`~~ 0048's `root-not-requiring-fleet` case (B3), amended by the S4 record to assert F5's mechanism (record pass 2); plants: a root `go.mod` without the requirement, and one using a mechanism F5 did not choose, each FAIL. *Verified by the S4 record* (not yet written; record pass 3) |
 | O1 | Event and log contents | decided — no digest, URI, name, path, grant, or bytes | `TestObserverRedaction` |
 | P1 | Legacy carrier remains after P6 | decided — removed; a search gate finds no `HFSC_STREAM` | `TestNoLegacyCarrier` |
 | P2 | DuckDuckGo image and video | decided here as the consumer contract (15); DuckDuckGo's own implementation is ruled in that repository. A fake producer in `hfsctest`: under a grant the mode is `Link`; video uses spool when it is offered; a watch page gives `not_media`; standalone, it links above `InlineMax` | `TestDuckDuckGoConsumerContract` |
@@ -1608,8 +1914,33 @@ planted defect (scratch copy, never the tree).
 | P8 | Legacy child sets `Meta.hfsc_stream` after retirement | decided — `isError` "legacy HFSC is unsupported; upgrade the server" | `TestLegacyChildRejected` |
 | P9 | Who builds `fleet/internal/{ipc,frame,handshake}`, and when (OQ-1) | decided (owner ruling, 2026-12-13: option A) — this record's PLAN builds them in phase PS, the first build phase after the fleet move, with HFSC's parameters and vectors V1 and V2; 0046 cites PS. Frame ceilings and pre-auth admission are per-listener settings (HFSC: 4 KiB / 2 MiB, 8 slots evicting the oldest, no queue; CSSA: its own values per 0046); the handshake is parameterised beyond the label (7). A.6 is unchanged. A second listener with other settings in the same process leaves HFSC's frame, admission and vector tests passing unchanged | `TestHandshakeVectors`, `TestListenerSettingsIndependent` |
 | P10 | What decides "primary", and what a secondary does (OQ-2) | decided (owner ruling, 2026-12-13: option A) — the primary is the instance whose primary-endpoint bind succeeds, decided before the first child spawn; every other instance (a failed bind, a second instance, stdio mode) is a secondary with its own `Store`, links, resources and tools, no broker, no grants, and children without an endpoint; no promotion (14) | `TestSecondaryInstanceNoBroker`, `TestPrimaryBoundBeforeFirstSpawn`, `TestNoPromotionWhenPrimaryExits` |
-| P11 | HFSC work before the fleet move | decided (owner direction, 2026-12-13: "the /fleet extensions need to be migrated to mcp-server-magictools before having work done in it") — the move (0043-REPORT S1) is the PLAN's first prerequisite; no HFSC phase starts before it, and no HFSC work happens in go-mcp-lib's `fleet` (15). PS opens with a check that `fleet/go.mod` in this repository declares `github.com/maccavelli/mcp-server-magictools/fleet`, planted by pointing a scratch copy at go-mcp-lib's module path | `TestFleetModuleRelocated` |
-| P12 | Who qualifies the go-sdk v1.6.1 → v1.8.0 raise that requiring fleet brings into the MagicTools binary (0043-REPORT "SDK consequence") | decided (owner ruling, 2026-12-13, "Land with the SDK removal") — the root module's requirement on fleet lands in the same change as 0043 S4, which removes go-sdk from the binary, so no raise ships or is qualified on its own; P6 lands together with S4, and no interim go-sdk binding is built. A gate fails if the root `go.mod` requires fleet while it still requires go-sdk. **Amended 2026-12-13 (owner statement on go-sdk; More Information):** S4 does not remove go-sdk from the binary. It removes MagicTools' direct go-sdk imports; go-sdk arrives through go-mcp-lib, which keeps it permanently, so the root `go.mod` keeps go-sdk as `// indirect` and the gate above could never pass. The ruling stands otherwise: the requirement on fleet lands with S4, no raise ships before it, and no interim go-sdk binding is built. The gate becomes: no package of this repository's root or fleet module imports go-sdk directly, checked with `go list -deps -test` filtered to direct imports; enabled by the S4 record in the same change | ~~`TestFleetRequirementOnlyWithoutGoSDK`~~ `TestNoDirectGoSDKImports` (amended 2026-12-13; build tags, three GOOS and the fleet half from S1 per the record-pass-2 amendment, More Information) |
+| P11 | HFSC work before the fleet move | decided (owner direction, 2026-12-13: "the /fleet extensions need to be migrated to mcp-server-magictools before having work done in it") — the move (0043-REPORT S1) is the PLAN's first prerequisite; no HFSC phase starts before it, and no HFSC work happens in go-mcp-lib's `fleet` (15). PS opens with a check that `fleet/go.mod` in this repository declares `github.com/maccavelli/mcp-server-magictools/fleet`, planted by pointing a scratch copy at go-mcp-lib's module path. **Record pass 2, 2026-12-15:** the prerequisite is met (0048 implemented; `fleet/v0.2.0` at `f26781a`). The check already exists as 0048's `module-path` case (row M1 there), run in CI's "Fleet boundary check" step (`ci.yml:162`), so PS runs that case rather than adding a Go duplicate | ~~`TestFleetModuleRelocated`~~ `python3 scripts/fleet_boundary_check.py --case module-path` (record pass 2); plant: 0048's, go-mcp-lib's module path restored in a scratch `fleet/go.mod` (`scripts/plants/0048-fleet-move.json`), `FAIL module-path` |
+| P12 | Who qualifies the go-sdk v1.6.1 → v1.8.0 raise that requiring fleet brings into the MagicTools binary (0043-REPORT "SDK consequence") | decided (owner ruling, 2026-12-13, "Land with the SDK removal") — the root module's requirement on fleet lands in the same change as 0043 S4, which removes go-sdk from the binary, so no raise ships or is qualified on its own; P6 lands together with S4, and no interim go-sdk binding is built. A gate fails if the root `go.mod` requires fleet while it still requires go-sdk. **Amended 2026-12-13 (owner statement on go-sdk; More Information):** S4 does not remove go-sdk from the binary. It removes MagicTools' direct go-sdk imports; go-sdk arrives through go-mcp-lib, which keeps it permanently, so the root `go.mod` keeps go-sdk as `// indirect` and the gate above could never pass. The ruling stands otherwise: the requirement on fleet lands with S4, no raise ships before it, and no interim go-sdk binding is built. The gate becomes: no package of this repository's root or fleet module imports go-sdk directly, checked with `go list -deps -test` filtered to direct imports; enabled by the S4 record in the same change | ~~`TestFleetRequirementOnlyWithoutGoSDK`~~ `TestNoDirectGoSDKImports` (amended 2026-12-13; build tags, three GOOS and the fleet half from S1 per the record-pass-2 amendment, More Information). *Record pass 3:* the fleet half runs today (`no-direct-go-sdk`); the root half is *verified by the S4 record* (not yet written), which enables it in the S4 change of row K1 |
+| F1 | Where HFSC's code lives after the move (record pass 2) | decided — `fleet/hfsc/...` and `fleet/internal/{ipc,frame,handshake}` in the nested module `github.com/maccavelli/mcp-server-magictools/fleet` (0048 M1), beside the four moved packages; only P6's MagicTools wiring is outside `fleet/`; no fleet package imports a root-module package | `fleet_boundary_check.py` `module-path` and `no-host-import`; `TestImportBoundaries` (L3); plants: a scratch `fleet/hfsc` file importing `github.com/maccavelli/mcp-server-magictools/internal/config` gives `FAIL no-host-import`; 0048's `module-path` plant |
+| F2 | New direct requirements of `fleet/go.mod` (record pass 2) | decided — exactly those named in 2: `x/sys` and `go-winio` (PS), `x/sync` (P1), `jsonschema-go` (P2), `x/image` (P4), with go-mcp-lib at a released tag (F7); each lands with the first package that imports it, tidied, and, where the root also requires the module, at a version no higher than the root's; `fleet_boundary_check.py` admits them unchanged | `TestImportBoundaries` (L3: an unnamed dependency fails) and `TestRequirementsNotAboveRoot` (reads `../go.mod` when present, skips in a module cache); 0048's `fleet-tidy` CI step (G2); plants: a scratch fleet package importing an unnamed module fails L3; a scratch `fleet/go.mod` requiring `x/sys v0.51.0` against the root's `v0.50.0` fails `TestRequirementsNotAboveRoot` |
+| F3 | A native or host-specific HFSC test needs a build constraint (record pass 2) | decided — no new build tag under `fleet/`: the platform is chosen by file suffix or a GOOS `//go:build` line, and a host precondition (a second account, a real Windows host) is checked at run time with `t.Skip` naming what is missing; P8's execution record shows each native test ran, not skipped, on its host | `fleet_boundary_check.py` `no-direct-go-sdk` (its build-tag rule); plant: a scratch `//go:build hfscnative` test under `fleet/hfsc` gives `FAIL no-direct-go-sdk` naming the tag |
+| F4 | CI and `Makefile` coverage of the new packages (record pass 2) | decided — no new job, step or setup-go step (0048 G9, G18, G20): the fleet legs run `./...` in `fleet/`, so vet, the cgo-free test, three-GOOS lint, `make race` (`Makefile:69`, which covers `hfsc`, `broker` and `remote`), `go-native` on darwin/arm64 and windows/amd64, and the release `govulncheck` reach every new package. The phase that cuts F6's tag adds the public HFSC packages (`hfsc`, `hfsc/wire`, `hfsc/broker`, `hfsc/remote`, `hfsc/media`, `hfsc/httpsrc`, `hfsc/hfscmcp`, `hfsc/hfsctest`) to `fleet_consumer_smoke.py`'s `PACKAGES` | `ci_contract_check.py` exit 0 with its fleet cases unchanged; `fleet_consumer_smoke.py` case `consumer-build`; plants: one HFSC package dropped from the consumer's imports fails `consumer-build` (0048 G7's plant, extended); `working-directory: fleet` removed from a fleet step fails its contract case (0048 G11) |
+| F5 | How the root module consumes the fleet packages (record pass 2; rows L8, P6, P12) | **decided** (owner ruling, 2026-12-15, verbatim: "Root replace + tag gate (Recommended)"; record pass 3) — the root `go.mod` carries `replace github.com/maccavelli/mcp-server-magictools/fleet => ./fleet`, and its `require` names a published `fleet/vX.Y.Z` tag (never a pseudo-version); at release, a check fails unless the required tag's `fleet/` tree equals `fleet/` at the release commit, so a release never ships fleet code that no tag holds. Both land in the one S4 change of row K1, which amends 0048's B3 (`root-not-requiring-fleet`) into "the root requires the fleet module at a published tag through exactly that `replace`" and adds the release check; that is the S4 change's job, and this record does not edit 0048. The fleet side is unchanged: no `replace` in `fleet/go.mod` (B1), no `go.work` (G17). Costs, from option (b): `go install …@version` refuses a module whose `go.mod` has a `replace` (not a documented install path today), and a fleet change on `main` reaches a release only after its tag. *Pass 2, open, its options kept (the ruling is option (b) with a tag gate added; (a) and (c) rejected):* ~~0048 forbids `go.work` (G17) and a fleet-side `replace` (B1), and leaves the root side to the S4 record. Options, recommended first: (a) **a published tag**: the root requires `fleet/vX.Y.Z`, no `replace`; B3 becomes "requires the fleet module at a released tag". Cost: every fleet change MagicTools needs is tagged first (green CI, annotated tag, the owner's push, proxy resolution: 0048 P1, P2, P8, G19) and required in a second change, so a fleet fix reaches the binary in two pushes; the binary and the adopters build the same published code. (b) **a root-only in-repository `replace`**: `require …/fleet` at the last tag plus `replace github.com/maccavelli/mcp-server-magictools/fleet => ./fleet` in the root `go.mod` only; B3 becomes "requires fleet through exactly that `replace`". Cost: one commit changes fleet and MagicTools together with no tag between, but a release can ship fleet code no tag holds, the root `go.mod` no longer says which fleet version a release contains, and `go install …@version` refuses a module whose `go.mod` has a `replace` (not a documented install path today). (c) **a pseudo-version**: the root requires a pushed commit's pseudo-version, no tag and no `replace`; B3 accepts a pseudo-version. Cost: a push before every root bump, as in (a), with no tag or CHANGELOG entry for what ships, and a released binary built from unreleased library versions~~ | B3 as the S4 change amends it, and the S4 change's release check (a case of `scripts/fleet_boundary_check.py` run before release assets are built, its name the S4 change's); plants: a root `go.mod` requiring fleet with no `replace`, one with the `replace` and a pseudo-version `require`, and one requiring fleet before S4 (B3 as today), each FAIL; a scratch release commit whose `fleet/` tree differs from the required tag's (one fleet file edited after the tag) fails the release check. *Verified by the S4 record* (not yet written) |
+| F6 | Who cuts the next fleet tag, and its CHANGELOG entry (record pass 2; 0048 AF7) | decided — this record's PLAN cuts `fleet/v0.3.0` (a minor version: new packages, pre-1.0) when P5 has landed and that commit's `main` CI run is green: an annotated tag on that commit, pushed only on the owner's explicit ask (0048 P1, P8, G19), and never moved (0048 P7). `fleet/CHANGELOG.md` gains a `v0.3.0` entry in P5's last commit naming the HFSC packages, the new direct requirements (F2) and AF7's comment-only fixes (0048 AF5, AF6), without repeating the phrase `changelog-source` counts. PS to P4 cut no tag. If a 0046 change is tagged first, its entry carries AF7's mention and this record's tag is the next minor version. *Record pass 3 (K2):* the entry also lists every CSSA package present at the tagged commit as "unstable, unreleased" | ~~0048 section 7's P2 evidence for `fleet/v0.3.0` (two `ls-remote` lines; the proxy's `go list -m`; `fleet_consumer_smoke.py --version fleet/v0.3.0`, `consumer-tagged` ok); a Python read that `fleet/CHANGELOG.md` has a `v0.3.0` heading naming AF5 and AF6;~~ *record pass 3 (K2): the tag is a parameter, `<tag>` = `fleet/v0.3.0`, or `fleet/v0.4.0` if 0046's tag is cut first:* 0048 section 7's P2 evidence for `<tag>` (two `ls-remote` lines; the proxy's `go list -m`; `fleet_consumer_smoke.py --version <tag>`, `consumer-tagged` ok); a Python read that `fleet/CHANGELOG.md` has a heading for `<tag>` naming AF5 and AF6 when it is the first tag after `fleet/v0.2.0`; K2's check; `changelog-source` ok; plants: `--version fleet/v0.9.9` fails in resolution (0048's); a scratch CHANGELOG with no ~~`v0.3.0`~~ heading for `<tag>` fails the read; a scratch entry repeating the phrase gives `FAIL changelog-source` |
+| F7 | The go-mcp-lib release P5 needs, and the order (record pass 2) | **decided** (owner ruling, 2026-12-15, verbatim: "go-mcp-lib v0.2.0 first"; record pass 3) — a go-mcp-lib record, go-mcp-lib's own and not yet written, ships `ImageResult` and `ResourceLinkResult` (on its `main` since `2773211`) and cuts core `v0.2.0` before P5. That record lifts the hub's go-mcp-lib pause for this purpose only. Its acceptance, its tag and the tag's push are a hard prerequisite of P5: P5 does not start before them, and its first step moves `fleet/go.mod` to `v0.2.0` (go-mcp-lib once, at a released tag, no `replace`: 0048 B1). `hfscmcp` then uses `mcp.ResourceLinkResult` and `mcp.ImageResult`, and builds audio with `protocol.ContentBlockFromAudioContent`. P0's go-mcp-lib checks (A1, A20, M12) run at the `main` commit that record will tag, and a fix they need goes into that record before the tag. PS and P1–P4 do not wait. This is option (a) below. *Pass 2, open, its options kept ((b) and (c) rejected):* ~~at `v0.1.0` go-mcp-lib already has every runtime call `hfscmcp` uses (`AddResourceTemplate`, `ErrorResult`, `NotifyProgress`, request `_meta`, the `protocol` content-block constructors); only `ImageResult` and `ResourceLinkResult` are newer, no audio helper exists anywhere, and A20 is unverified (10). A go-mcp-lib change or tag is go-mcp-lib's own record (0043 S2), never this repository's; 0048 B1 forbids a pseudo-version or `replace` in `fleet/go.mod`. Options, recommended first: (a) **a core tag before P5**: P0's go-mcp-lib checks (A1, A20, M12), then go-mcp-lib's own record cuts core `v0.2.0` at or after `2773211` with any fix P0 found, then `fleet/go.mod` moves to it as P5's first step, then P5 and F6's tag; PS and P1–P4 proceed meanwhile. Cost: P5 and the first HFSC tag wait on go-mcp-lib, whose work is paused except under its own records, so the owner opens one for S2; the S4 record can reuse the tag. (b) **P5 on `v0.1.0`**: `hfscmcp` builds link, image and audio blocks with the `protocol` constructors; the core bump waits for S2 on its own timeline. Cost: `hfscmcp` carries its own copy of two upstream helpers (10's "used with `mcp.ResourceLinkResult`" becomes the constructor), and a failed A20 check still makes P5 wait for a go-mcp-lib change. (c) **hold P5 and P6 until the S4 record moves the core**. Cost: no server can adopt HFSC, and no HFSC tag is cut, until MagicTools' runtime migration is decided and built~~ | P5's entry check: `fleet/go.mod` requires `github.com/maccavelli/go-mcp-lib v0.2.0`, `fleet_boundary_check.py` `requires-core-tag` ok, and `go list -m github.com/maccavelli/go-mcp-lib@v0.2.0` resolves through the proxy; `TestLinkShape` (M1) and `TestDeliverAutoThresholds` (M8, whose inline image is an `mcp.ImageResult`) built on those helpers; plants: a scratch `fleet/go.mod` left at `v0.1.0` with `hfscmcp` calling `mcp.ResourceLinkResult` fails the fleet build; a scratch `fleet/go.mod` naming a go-mcp-lib pseudo-version gives `FAIL requires-core-tag` |
+| F8 | duckduckgo's adoption of the fleet module and of HFSC (record pass 2) | out of scope — held by the owner, 2026-12-15 ("hold the duckduckgo work, we need to focus on the CSSA and HFSC refactoring now that /fleet is migrated to magictools"). Its import-path move (0048 P4), its `go` line, its 0018 amendments (F4, F5, F8, F10, F12) and its HFSC adoption are its own records once the hold lifts. The consumer contract (15) stays here, pinned by a fake producer (P2) | — |
+| U1 | `HFSC_LLM_TRACE` messages, `handleLLMTrace`, the 50-entry trace ring, and the `hfsc_trace` documents (`HFSCTraceDocument`, `FlushHFSCTrace`, the Bleve mapping) (record pass 2) | out of scope — LLM-usage telemetry that shares the prefix, not content transfer. 0046 retires the receiver at S4 (its rows O3, O7), and ~~the `hfsc_trace` pruning 0050-REPORT would narrow belongs to that removal's own record~~ *record pass 3, aligned with 0046 row Y9:* 0046 owns the `hfsc_trace` documents with their prune entry, and retires them; if 0050-REPORT's removal narrows `pruneSyntheticDocs` first, Y9 checks what is left. This record neither keeps nor retires them; U2 keeps its gate off them. *Record pass 3 (K1):* the go-sdk log handler that calls `handleLLMTrace` is deleted once, in the S4 change that carries P6 | — |
+| U2 | P1's legacy-carrier search gate meets the `HFSC_LLM_TRACE` prefix (record pass 2) | decided — `TestNoLegacyCarrier` matches only `HFSC_STREAM\|`, `HFSC_FINALIZE\|`, the `hfsc_stream` meta key, and the identifiers retired in 14 (`interceptTier2HFSC`, `Tier2Timeout`, `StartCleanupSweep`, the `internal/hfsc` and `internal/util/hfsc` import paths); `HFSC_LLM_TRACE`, `hfsc_trace` and `HFSCTraceDocument` do not trip it | `TestNoLegacyCarrier`; plant: a scratch file holding `HFSC_FINALIZE\|` fails, naming it; control: a scratch file holding only `HFSC_LLM_TRACE\|` passes |
+| U3 | Dashboard HFSC cards and the `hfsc_*` snapshot keys after P6 retires the legacy registry (record pass 2) | **decided** (owner ruling, 2026-12-15, verbatim: "Remove cards, drop 7's HFSC (Recommended)"; record pass 3) — P6 deletes the four legacy counters (`HFSCReassemblySuccesses`, `HFSCReassemblyFails`, `HFSCSweptStale`, `HFSCActiveStreams`), the snapshot keys `hfsc_success`, `hfsc_fail`, `hfsc_swept`, `hfsc_active` and `hfsc_saturation_pct`, and the HFSC cards and rows of every renderer that reads them (`dashboard_views_ext.go` always; tab 3 of `dashboard_views_mid.go` if it still exists, I1); the "CSSA & HFSC Backplane" card loses its HFSC half. 0046's `hfsccssa` metrics (`artifact.transfer.*`, its row T4) replace them when CSSA cuts MagicTools over (0046 step 2, phase CS4). 0025's Phase 7 is cut to match (row U8). Cost: no HFSC figure on the dashboard from the S4 change until CS4. This is option (b) below. *Pass 2, open, its options kept ((a) and (c) rejected):* ~~the cards read counters only the legacy registry writes, so after P6 nothing writes them. Options, recommended first: (a) **re-point**: P6 replaces the four legacy counters with counters fed by the broker `Store`'s `Observer` (13), namely active uploads, commits, refusals, expiries and sweeper reclaims, under new snapshot keys, and the cards show those. Cost: P6 adds an observer-to-telemetry bridge and dashboard edits, and 0046's CSSA adapter (13) must read the same `Observer`. (b) **remove**: P6 deletes the legacy counters, the `hfsc_*` keys and the HFSC rows of each card; HFSC reaches the dashboard only through CSSA under 0046. Cost: no HFSC figures on the dashboard from P6 until 0046 lands. (c) **leave**: the cards and keys stay, reading counters with no writer. Cost: the dashboard shows zeros as if live until a later record~~ | `TestHFSCLegacyCountersRemoved`: no non-test Go file names the four counters or the five `hfsc_*` keys; `TestDashboardHFSCKeysProduced` (I1) passes with no renderer reading an `hfsc_*` key; plants: `HFSCSweptStale` restored with its snapshot key in a scratch copy fails the first; a scratch renderer reading `hfsc_success` fails the second |
+| U4 | `orphan_stream_ttl_minutes` (`Intelligence.OrphanStreamTTL`) (record pass 2) | decided — retired in P6 with `internal/hfsc` (14): the field, its patch field, YAML writer, restart-notice comparison, template line and wizard prompt go; it drives nothing today. Config decoding is not strict, so a file still holding the key loads and ignores it. HFSC's TTLs are the policy defaults of 5 and P4, not a setting | `TestOrphanStreamTTLRetired`: a config file holding `orphan_stream_ttl_minutes: 5` loads without error; the template and the wizard's summary omit it; no Go file names `OrphanStreamTTL`; plants: the template line restored in a scratch copy fails; a strict YAML decoder in a scratch copy fails the load |
+| U5 | Which tools the Tier-1 replacement covers, and `ringBufferTargets` (record pass 2) | **decided** (record pass 3, 2026-12-15; not put to the owner, because already decided by the owner's ruling A24 of 2026-12-13 and the owner's request of 2026-12-11: "any large content data that needs to be available to LLMs on demand, provided by a standard resource link") — option (a), **every proxied tool**: any text block over `Proxy.MaxResponseBytes` from a tool neither squeeze-bypassed nor presentation-owned becomes a link plus a summary of at most 2,000 bytes; `ringBufferTargets` and `proxyIsRingBufferTarget` are retired, and a config file still holding the key loads and ignores it (decoding is not strict); without a `Store`, A24's `isError` naming the 24,000-byte limit applies. Cost, as option (a) states: a visible change for every tool, a store write per oversize result, and in A24's degraded mode an `isError` where today's text is truncated. Option (c) is dropped, not rejected on its merits: it would reopen A24. *Pass 2, open, its options kept:* ~~today only `ringBufferTargets` tools (none by default) are diverted, and every other oversize text block is centre-truncated, losing its middle. Options, recommended first: (a) **every proxied tool**: any text block over `Proxy.MaxResponseBytes` from a tool neither squeeze-bypassed nor presentation-owned becomes a link plus a summary of at most 2,000 bytes; `ringBufferTargets` is retired (a key still present is ignored on load); without a `Store`, A24's `isError` applies. Cost: a visible change for every tool (a link replaces a truncated block), a store write per oversize result, and A24's degraded mode turns a truncation into an `isError`. (b) **opt-in, as today**: `ringBufferTargets` keeps choosing which tools get a link; all others keep centre-truncation. Cost: truncation stays the default, and the key keeps a name about a ring that no longer takes bulk content. (c) **every proxied tool, truncation when degraded**: as (a), but without a `Store` the block is centre-truncated instead of A24's `isError`. Cost: reopens owner-ruled A24 on this path~~ | `TestTier1ReplacementEveryProxiedTool`: an oversize text block from a tool named in no `ringBufferTargets` becomes a link plus a summary of at most 2,000 bytes; a squeeze-bypassed and a presentation-owned tool keep today's handling; a config file holding `ringBufferTargets` loads without error; no non-test Go file names `ringBufferTargets` or `proxyIsRingBufferTarget`; `TestPrimaryDegradedWhenBrokerFails` (A24) for the no-`Store` case; plants: the replacement gated on `proxyIsRingBufferTarget` again in a scratch copy fails; centre-truncation restored for a non-target tool fails |
+| U6 | Presentation-owned structured content over 24,000 bytes (`proxy_service.go:468-477`) (record pass 2) | **decided** (owner ruling, 2026-12-15, verbatim: "Remove it (Recommended)"; record pass 3) — P6 removes the diversion at `internal/handler/proxy_service.go:468-477`. Structured content is never altered, as section 14 and a declared `outputSchema` require: it passes unaltered up to the frame, and a result over the frame fails per request (FA21) as an `isError`. Cost: presentation-owned results between 24,000 bytes and the frame reach the transcript whole. Owner-accepted follow-up: if structured results grow large, those tools get a link-returning companion tool or schema, rather than having their structured output stripped. This is option (a) below. *Pass 2, open, its options kept ((b) and (c) rejected):* ~~today it goes to the raw store, `StructuredContent` is set to nil and a raw-store pointer appended, against 14's rule and a declared `outputSchema`; the raw store is otherwise out of scope (1). Options, recommended first: (a) **apply 14's rule**: P6 removes the diversion; structured content passes unaltered up to the frame, and over it the call fails per request (FA21) as an `isError`. Cost: presentation-owned results between 24,000 bytes and the frame reach the transcript whole. (b) **leave it**, out of scope with the raw store. Cost: 14's "never diverted" holds only on the Tier-1 path, and these tools keep losing their structured content. (c) **a link instead of the raw store**: the structured JSON is ingested as a `json` object and linked; `StructuredContent` is still removed. Cost: still breaks the declared `outputSchema`, and adds a store write on this path~~ | `TestStructuredContentNeverDiverted`: a presentation-owned result whose structured content encodes to 30,000 bytes arrives with `StructuredContent` unchanged and no `mcp://magictools/raw/` pointer; one whose encoded result exceeds the frame is an `isError` per FA21; plant: the diversion at `proxy_service.go:468-477` restored in a scratch copy fails the first case |
+| U7 | The legacy sweep is never started, and two of its counters are never written (record pass 2) | decided — no interim repair: `StartCleanupSweep` stays unstarted until P6 deletes it with `internal/hfsc`; the files finalized meanwhile into the legacy `artifacts` directory are removed once by P6's migration, with their size reported (4); the counters follow U3 | `TestLegacyArtifactsRemovedOnce`: a scratch cache directory with legacy `artifacts` files is emptied and removed on the first start, its size reported, and a second start does nothing; `TestNoLegacyCarrier` (U2) finds no `StartCleanupSweep`; plants: the migration step skipped in a scratch copy leaves the files and fails; `StartCleanupSweep` restored fails U2's gate |
+| I1 | 0050-REPORT's tab-3 choice (keep the Squeeze/HFSC/CSSA cards, or delete the tab) meets U3 (record pass 2) | decided — U3's ruling is applied to every renderer that reads an `hfsc_*` key when P6 lands (`dashboard_views_ext.go` always; `dashboard_views_mid.go:27-32` only if tab 3 still exists), whichever option 0050's removal took or whether it has landed | `TestDashboardHFSCKeysProduced`: every `hfsc_*` key a renderer reads is produced by the snapshot; plant: a scratch renderer reading a key the snapshot no longer produces fails |
+| I2 | `hfsc_trace` documents and 0050-REPORT (record pass 2) | decided — no dependence: this record neither keeps nor removes them (U1); if 0050's removal narrows `pruneSyntheticDocs` to `hfsc_trace`, or 0046 retires the producer, first, nothing here changes | `TestNoLegacyCarrier` with U2's control; plant: U2's |
+| I3 | `cmd/mcp-server-magictools/main.go`, edited by both P6 and 0050-REPORT's removal (record pass 2) | decided — no shared lines (P6: `:520`, `:528-536`, the spawn environment; 0050: `:77`, `:462`, `:1581-1635`); P6 re-grounds `main.go` when it starts and lands after any in-flight change to it, whichever lands first; L7 holds either way | `TestPrimaryBoundBeforeFirstSpawn` (L7), on whichever `main.go` P6 starts from; plant: `ipc.ListenPrimary` moved back after `executeBootSequence` in a scratch copy fails |
+| I4 | The go-sdk counts (38 production, 54 test files) and the three `magictoolstestseam` files named in More Information, if 0050-REPORT's removal lands first (record pass 2) | decided — a snapshot, not an input: `TestNoDirectGoSDKImports` asserts zero direct imports at S4 from any starting count. If the removal lands first, at least 5 production and 6 test files leave the count, two of the three files (`pipeline_session_store_test.go`, `execute_pipeline_contract_test.go`) are deleted, `annotations_wire_test.go` stays, and so does the `magictoolstestseam` tag (0050-REPORT 4.7), so the gate's tag set is unchanged | `TestNoDirectGoSDKImports` (root half, enabled by the S4 record) and `no-direct-go-sdk` (fleet half); plant: a scratch `//go:build magictoolstestseam` root test importing `go-sdk/mcp` fails |
+| I5 | The native tool count when P6 adds the four HFSC tools (record pass 2) | decided — the four tools are added on a serving process (M16) to whatever count exists then: 18 at `f7aa23c`, 14 if 0050-REPORT's removal lands first; the inventory tests gain the four rows | `register_inventory_lock_test.go`, `inventory_titles_test.go`, `inventory_annotations_test.go` with the four rows; plant: one HFSC tool's registration removed in a scratch copy fails the inventory lock |
+| U8 | 0025's PLAN Phase 7 (0025 rows E1 and E2) against P6's retirement of the legacy registry (record pass 3) | decided (owner rulings, 2026-12-15: U3, "Remove cards, drop 7's HFSC (Recommended)", and 0046 J1, "Split: 0025 keeps 6-8 (Recommended)") — 0025's Phase 7 keeps its E1, E4/E5 and E6 work and drops its HFSC half: it wires neither `HFSCReassemblyFails` nor `HFSCSweptStale`, starts no sweep, and leaves `internal/hfsc/registry.go` alone. 0025's row E2 is discharged when P6 deletes the registry with those counters (U3, U7). Until then 0025's `TestDeclaredCounterHasWriterAndReader` carries the two writerless counters on its explicit allow-list (0025 Confirmation item 4), and the S4 change that carries P6 removes the entry. Cost: `hfsc_fail` and `hfsc_swept` read zero until that change. 0025's MADR and PLAN carry the matching amendment, dated 2026-12-15, re-approved by the owner on 2026-12-15 ("Accept all; draft PLANs (Recommended)") | 0025's `TestLifecycleAndHFSCCountersWired`, narrowed to E1 by that amendment; `TestHFSCLegacyCountersRemoved` (U3) and `TestNoLegacyCarrier` (U2) after P6; plant: in a scratch copy of the S4 tree, `HFSCSweptStale` restored and written by a started `StartCleanupSweep` fails both. The 0025 half is *verified by* 0025-PLAN-make-observability-truthful-and-wire-or-retire-dead-metrics.md |
+| K1 | S4 landing and shared files (missing-case review item M1; record pass 3) | decided (owner ruling, 2026-12-15, verbatim: "S4+P6, then CS4, CS5 (Recommended)"; the ruling's text: "One S4 change carries the runtime move, the root require, HFSC P6 and the shared handler deletion; then CSSA CS4, then CS5. 0046 reworded to 'with or after P6'.") — one S4 change carries MagicTools' runtime migration (0043 S4), the root `require` and `replace` with B3's amendment and the release check (F5), P6, and the one deletion of the shared go-sdk log handler; then 0046's CS4, then its CS5. The shared lines, in that order: `internal/client/lifecycle.go:292-308`, the go-sdk `LoggingMessageHandler` that routes `HFSC_LLM_TRACE\|` and `HFSC_STREAM\|`/`HFSC_FINALIZE\|`, deleted once in the S4 change, and with it `handleHFSCChunk` and `handleLLMTrace`, whose only caller it is (`lifecycle.go:298,303`), so no unexported function is left without a caller for `golangci-lint`'s `unused` (`.golangci.yml:26`); the rest of the trace path is 0046's Y9 in CS4. `internal/client/lifecycle.go:767-789`, the spawn environment: P6 adds `MCP_HFSC_ENDPOINT`; CS5 adds `MCP_CSSA_ENDPOINT`, `MCP_CSSA_CREDENTIAL`, `MCP_CSSA_LOG_LEVEL` and the per-spawn `MCP_LLM_TOKEN`, keeping P6's. `cmd/mcp-server-magictools/main.go:520-536`, the boot order (L7): P6 moves `ipc.ListenPrimary` ahead of `startBackgroundWorkers` and `executeBootSequence`. CS5's primary-only collector (0046 Q24) depends on that reorder: the role must be known before the first spawn | `TestPrimaryBoundBeforeFirstSpawn` (L7) and `TestNoLegacyCarrier` (U2) on the S4 change's tree; 0046's `TestSecondaryInstanceHasNoCollector` (its A23) and `TestSpawnLogSignal` (its L15, which also asserts that `MCP_HFSC_ENDPOINT` is kept) in CS5; plants, each in a scratch copy: `ipc.ListenPrimary` moved back after `executeBootSequence` fails L7; the go-sdk handler restored fails U2 (it names `HFSC_STREAM\|`); a CS5 spawn environment built without `MCP_HFSC_ENDPOINT` fails 0046's L15 |
+| K2 | What a fleet tag says about the other engine's packages in its tree, and how tag tests name the tag (missing-case review item M2; record pass 3; rows F6, 0046 Y6) | decided (owner ruling, 2026-12-15, verbatim: "Label unfinished packages (Recommended)") — each `fleet/v*` tag's CHANGELOG entry lists the other engine's packages present at the tagged commit as "unstable, unreleased": this record's tag lists any `fleet/cssa/...` package, and 0046's lists any `fleet/hfsc/...` package. A check reads it. Tag tests take the tag as a parameter (F6's test cell; 0046 Y6), because either record may cut `fleet/v0.3.0` | A CHANGELOG check run in the tag phase with `--version <tag>` (a case of `scripts/fleet_boundary_check.py`, its name the PLAN's): every package directory of the other engine present in the tag's tree is named in the entry's "unstable, unreleased" list; plants: a scratch entry omitting one present `fleet/cssa` package fails; control: a scratch tree with no package of the other engine and an empty list passes |
+| K3 | Tests that could reach the live service: a test that binds the primary endpoint or resolves the default cache or store root, and the first-start migrations (missing-case review item M5; record pass 3) | decided (standing rules: this repository's CLAUDE.md, "A built binary beside the live service", and [0010-MADR-make-tests-unable-to-signal-real-processes.md](0010-MADR-make-tests-unable-to-signal-real-processes.md)) — every test in P6 (and in 0046's CS4 and CS5 and 0047's LV2) that reaches `ipc.ListenPrimary` (`internal/ipc/ipc_unix.go:13-31`: the socket is `os.TempDir()/magictools.sock`, and a stale one there is removed), `ipc.AuthFilePath` (`internal/ipc/ipc.go:29` reads `XDG_RUNTIME_DIR`; added in record pass 3), `config.DefaultCacheDir` or `hfsc.DefaultRoot` sets `TMPDIR`, `HOME`, `XDG_CACHE_HOME` and `XDG_RUNTIME_DIR`, and 0049's `MCP_MAGIC_TOOLS_PIPE_NAME`, to `t.TempDir()` values with `t.Setenv` before the call. Windows primary-bind tests wait for 0049's build (its PLAN is in progress) and skip, naming it, until then (F3). The first-start migrations, U7's legacy `artifacts` removal and 0046 Y9's `hfsc_trace` deletion, run in a built binary only inside 0045's smoke gate; their tests run under `go test` on scratch directories | `TestTestsIsolateFromLiveService`, a source gate built in P6 and extended by 0046's CS4 and CS5 and 0047's LV2: every test function, in the root module and in `fleet/`, that calls one of those four functions, directly or through a helper on the gate's list, sets the five variables first; plants: a scratch test calling `ListenPrimary` without the pipe override, and one calling `AuthFilePath` without `XDG_RUNTIME_DIR`, each fail the gate, naming the test |
+| K4 | Hosts for each phase's native and race runs (missing-case review item M6; record pass 3) | decided (standing rules: 0048's PLAN row H1, and local first, CI last) — each phase that adds `_windows.go` code passes natively on the Windows laptop (`run-on-host --need windows`) before its push; Linux runs go to the Linux host (`--need linux`, with `--race` for a race run), never WSL and never `--distro`; native runs therefore happen per phase, and P8 adds only the second-account runs (A18, L5) and the benchmarks | The PLAN's execution record: for each phase that adds a `_windows.go` file, a `--need windows` run of its packages, exit 0, before the push; 0048 PLAN H1's read that every `run-on-host` line names `--need` and none `--distro`; plants: a scratch execution-record line with `--distro` fails the read; a scratch phase that adds a `_windows.go` file with no `--need windows` run fails it |
 
 ## Consequences
 
@@ -1644,6 +1975,28 @@ planted defect (scratch copy, never the tree).
   deriver.
 * Neutral, because power-loss durability, throughput, and memory figures stay
   unclaimed until P8.
+* Bad, because (*record pass 2*) the adapter depends on a go-mcp-lib release
+  this repository cannot make (F7), and every fleet change MagicTools takes
+  goes through the fleet module's release discipline (F5, F6).
+* Good, because (*record pass 2*) the move put HFSC under gates that already
+  run in CI for the whole fleet module (0048's boundary check and fleet
+  legs), so HFSC adds tests, not CI jobs (F1 to F4).
+* Bad, because (*record pass 3*) P5 waits for a go-mcp-lib record that is not
+  yet written and for its `v0.2.0` tag (F7), and the S4 change, which carries
+  P6, waits for P5 (K1).
+* Bad, because (*record pass 3*) the root `replace` (F5) makes
+  `go install …@version` refuse this module, and a fleet change reaches a
+  release only after its tag; the release check stops a release that ships
+  fleet code no tag holds.
+* Bad, because (*record pass 3*) every proxied tool's oversize text becomes
+  a link (U5), and in A24's degraded mode an `isError`; presentation-owned
+  structured results between 24,000 bytes and the frame reach the transcript
+  whole (U6); and the dashboard shows no HFSC figure from the S4 change until
+  0046's CS4 (U3).
+* Good, because (*record pass 3*) structured content is never altered on any
+  path (U6), a large text result from any tool becomes a link rather than a
+  truncation (U5), and tests cannot reach the live service's socket, pipe or
+  cache (K3).
 
 ### Confirmation
 
@@ -1657,14 +2010,32 @@ planted defect (scratch copy, never the tree).
 * `fstest.TestFS` runs over `Store.FS()`.
 * Native qualification on darwin/arm64, linux/amd64, and windows/amd64 hosts
   covers rows S2, S5, S14, L5, T13, and the socket, lock, rename, and link
-  rows.
+  rows. *Record pass 2 (F3, F4):* in CI these run in 0048's existing fleet
+  legs (the `go` job on Linux, `go-native` on darwin/arm64 and windows/amd64,
+  and `make race`, whose fleet line covers `hfsc`, `broker` and `remote`);
+  the second-account and real-host rows run on the owner's hosts in P8,
+  whose record shows each ran rather than skipped.
 * Golden schemas and fixtures are published with the module tag. Adopters
-  qualify against the tag, never a local `replace`.
-* No row is open. A24, the primary whose `Store` or broker fails to start,
+  qualify against the tag, never a local `replace` (*record pass 2:*
+  `fleet_consumer_smoke.py --version`, extended to the HFSC packages, F4, F6).
+* ~~No row is open.~~ *Record pass 2, 2026-12-15:* ~~rows F5, F7, U3, U5 and
+  U6 are **open**, each with three options for the owner; the record stays
+  `proposed` until they are ruled.~~ *Record pass 3, 2026-12-15:* no row is
+  open. F5, F7, U3 and U6 were ruled by the owner on 2026-12-15, U5 is
+  decided by A24 and the 2026-12-11 request, and U8 and K1 to K4 are new
+  decided rows. Rows whose check another record's change runs say "verified
+  by" that record: L8, F5 and P12's root half by the S4 record, U8's 0025
+  half by 0025's PLAN. Out of scope: M10, F8, U1.
+* *Record pass 3:* **a prerequisite still to be written.** go-mcp-lib's own
+  record that ships `ImageResult` and `ResourceLinkResult` in core `v0.2.0`
+  (F7) is not yet written. Its acceptance, its tag and the tag's push come
+  before P5. A24, the primary
+  whose `Store` or broker fails to start,
   was ruled by the owner on 2026-12-13 (degraded mode). A9 was closed by the cryptographic review, and P4–P7 were ruled by the
   owner, both on 2026-12-11; P9–P11 were ruled by the owner on 2026-12-13.
   A1, A20 and M12 are decided subject to P0's go-mcp-lib checks, and reopen
-  if those checks fail. The status moves to `accepted` when the owner
+  if those checks fail (*record pass 2:* the checks are specified in 15's P0
+  row). The status moves to `accepted` when the owner
   accepts the record.
 
 ## Pros and Cons of the Options
@@ -1907,6 +2278,28 @@ That is its planted defect, and it was reproduced on 2026-12-11.
   [0043-REPORT-relocate-the-fleet-module-from-go-mcp-lib-into-magictools.md](../reports/0043-REPORT-relocate-the-fleet-module-from-go-mcp-lib-into-magictools.md)
   S1 until the move's own record pair exists (owner direction, 2026-12-13;
   row P11). PS and P1–P4 need S1 only; P5 also needs S2 (15).
+  *Record pass 2, 2026-12-15:* the pair exists and is done:
+  [0048-MADR-relocate-the-fleet-module-from-go-mcp-lib-into-magictools.md](0048-MADR-relocate-the-fleet-module-from-go-mcp-lib-into-magictools.md)
+  (`accepted`) and its PLAN (`implemented`). This record now cites 0048 for
+  the module, its boundary check, its CI legs and its tag rules; P5's need
+  for S2 is row F7.
+* *Record pass 3, 2026-12-15:* **prerequisite of P5, still to be written:**
+  go-mcp-lib's own record that ships `ImageResult` and `ResourceLinkResult`
+  and cuts core `v0.2.0` (row F7). It lifts the hub's go-mcp-lib pause for
+  that purpose only; its acceptance, tag and push come before P5.
+* *Record pass 3:* the S4 record, not yet written, carries the one S4 change
+  of row K1 and amends 0048's B3 into F5's rule; 0048 itself is not edited
+  here.
+* *Record pass 3:* coordinates with
+  [0025-MADR-make-observability-truthful-and-wire-or-retire-dead-metrics.md](0025-MADR-make-observability-truthful-and-wire-or-retire-dead-metrics.md)
+  and its PLAN: Phase 7's HFSC half is dropped and 0025's E2 discharged by
+  P6 (row U8), under 0025's amendment of 2026-12-15.
+* *Record pass 3:* tests that reach the primary endpoint follow
+  [0049-MADR-make-the-windows-ipc-pipe-name-overridable.md](0049-MADR-make-the-windows-ipc-pipe-name-overridable.md)'s
+  pipe override, and Windows primary-bind tests wait for its build (K3).
+* *Record pass 2:* context, not a dependency:
+  [0050-REPORT-remove-the-execute-pipeline-and-dag-orchestration.md](../reports/0050-REPORT-remove-the-execute-pipeline-and-dag-orchestration.md)
+  (rows I1 to I5 hold whether or not its removal lands, and in either order).
 * Shares `fleet/internal/{ipc,frame,handshake}` with
   [0046-MADR-build-cssa-into-fleet-as-the-telemetry-and-logging-engine.md](0046-MADR-build-cssa-into-fleet-as-the-telemetry-and-logging-engine.md),
   built here in phase PS (P9). 0046's Appendix A.9 is CSSA's delta on A.6,
@@ -2063,12 +2456,15 @@ ruling).**
 3. The remaining unverified item "whether production MagicTools can log at
    trace" (P0) is now governed by 0047; P0 could cite it and narrow the check.
 4. 0043-REPORT records only the 2026-12-11 direction; the move's own record
-   should carry the 2026-12-13 direction.
+   should carry the 2026-12-13 direction. *Closed (record pass 2):* 0048's
+   Context carries it.
 5. Number 0046 is used by both a MADR and
    `docs/reports/0046-REPORT-research-the-ledger-signals-and-the-sub-server-log-channel.md`;
    confirm that a research report may share its MADR's number.
 6. This record's frontmatter and grounding header name `95927a7`; every cited
    line still holds at `2f795ed`, so only the label is stale. P0 re-grounds.
+   *Closed (record pass 2):* re-grounded at `f7aa23c`; the frontmatter and
+   the grounding header name it.
 
 **Follow-ups** from the delta check of that amendment (2026-12-13), not
 folded here:
@@ -2133,7 +2529,9 @@ folded here:
 * The move's own record pair now exists, `proposed`:
   [0048-MADR-relocate-the-fleet-module-from-go-mcp-lib-into-magictools.md](0048-MADR-relocate-the-fleet-module-from-go-mcp-lib-into-magictools.md)
   and its PLAN. Section 15 and row P11 cite 0043-REPORT S1 "until the move's
-  own MADR and PLAN are written"; from here they mean 0048.
+  own MADR and PLAN are written"; from here they mean 0048. *Record pass 2,
+  2026-12-15:* 0048's MADR is now `accepted` and its PLAN `implemented`;
+  section 15 and row P11 say so.
 
 **Amendment 2026-12-13 (record pass 2 of 0048): the gate's scope, and the
 legacy fixture.**
@@ -2159,7 +2557,11 @@ legacy fixture.**
   is therefore enforced from S1 by 0048's boundary case `no-direct-go-sdk`
   (0048 row B5), with the same tags and platforms; S4's record enables only
   the root half. Code copied into `fleet/` is rebased onto go-mcp-lib before it
-  lands, or the case fails.
+  lands, or the case fails. *Record pass 2, 2026-12-15:* confirmed wired:
+  `scripts/fleet_boundary_check.py:19,302-336`, run in CI's "Fleet boundary
+  check" step; the fleet module imports no go-sdk package at `f7aa23c`. The
+  three files named in the first bullet are a snapshot; if 0050-REPORT's
+  removal lands first, two of them are deleted and the tag stays (row I4).
 * The legacy recall fixture. The go-sdk amendment above said "0048's row C7
   puts that fixture to the owner". The owner ruled the work greenfield
   (2026-12-13, quoted in 0048 section 9): the fixture and its two tests are
@@ -2168,6 +2570,154 @@ legacy fixture.**
   `fleet/go.sum` lines.
 * Annotated, not rewritten: row P12 and the go-sdk amendment above keep their
   text; this note governs where they differ.
+
+**Amendment 2026-12-15: record pass 2 (owner request; post-move
+re-grounding).**
+
+This is this record's own second pass. The heading "record pass 2 of 0048"
+above names 0048's pass, not this one; where this record says "record pass
+2" without "of 0048", it means this amendment.
+
+* **Trigger.** The owner's request and scope ruling of 2026-12-15, quoted in
+  Context. The duckduckgo work is held (F8).
+* **Grounding.** Re-read at this repository's `f7aa23c` and go-mcp-lib's
+  `23c8bca`. Of 90 citations checked, 81 held, 2 moved
+  (`fleet/diagnostics.RegisterTool`, `orchestrator.Owned`), 5 changed (the
+  two revision labels, the move's status in 2 and 15, and 0048's status in
+  the go-sdk amendment) and 2 are gone (go-mcp-lib's `fleet/go.mod:3` and its
+  `fleet/` directory). Each is fixed in place, struck or annotated.
+* **Changed, by section.** Context (the 2026-12-15 request); grounding (header,
+  four cells, and the table "Grounding added in record pass 2"); 2 (where
+  HFSC lives, the boundary check's share of L3, the build-tag rule, the
+  fleet module's requirements, the `go` line, the root requirement); 9 and 10
+  (relocated citations; what `hfscmcp` needs from go-mcp-lib); 14 (the
+  `main.go` overlap, the Tier-1 gate and the second structured diversion,
+  the tool count, the retired items, the trace prefix); 15 (prerequisites
+  met, the state of the order, P0's checks, PS, P5, P6, duckduckgo held,
+  other adopters); rows A1, A20, M12, L8 and P11 annotated; rows F1 to F8, U1
+  to U7 and I1 to I5 added; Consequences; Confirmation; Relationships;
+  follow-ups 4 and 6 closed.
+* **Unchanged.** A.6 (construction, transcript, labels, flow, vectors V1 and
+  V2) and section 7's handshake parameters, which 0046's A.9 extends; every
+  owner ruling of 2026-12-11 and 2026-12-13; every decided row other than
+  those annotated.
+
+**Move impact, closed.** Each place where this record assumed the fleet
+module still lived in go-mcp-lib, or named a path, tag, CI leg or order the
+move changed:
+
+| # | Assumption | Closed by |
+| :--- | :--- | :--- |
+| MI1 | Grounded at `95927a7` and go-mcp-lib `53010eb` | Frontmatter and grounding header name `f7aa23c` and `23c8bca`; follow-up 6 closed |
+| MI2 | HFSC goes in `fleet/` "once the move is done"; no work in go-mcp-lib's `fleet` | 2, first paragraph struck and re-stated; row F1 |
+| MI3 | go-mcp-lib's `fleet/go.mod:3` declares `go 1.27.5` | 2, "Go and JSON v2": this repository's `fleet/go.mod:3`, held by 0048 `fleet-go-line` |
+| MI4 | `hfscmcp` needs a core tag newer than `v0.1.0` | Row F7 ~~(open)~~ (*record pass 3:* decided, `v0.2.0` before P5), with the facts in grounding and 10 |
+| MI5 | go-winio "already a root-module dependency"; the dependency list read as the root's | 2, dependencies: `fleet/go.mod`'s own requirements, phase by phase; row F2 |
+| MI6 | Root requirement "at a tag or through an in-repository `replace`, as the move's own record decides" | 2, root requirement; row F5 ~~(open)~~ (*record pass 3:* decided, root `replace` and tag gate) |
+| MI7 | `v0.1.0` "which `fleet/v0.1.0` also names" | Grounding "Runtime helpers" cell: two `fleet/` tag lines, one per repository |
+| MI8 | `orchestrator.Owned()`, `fleet/diagnostics.RegisterTool` | 9 and 10 cite `fleet/orchestrator/orchestrator.go:32` and `fleet/diagnostics/tool.go:87` |
+| MI9 | 15 "Prerequisites": no record pair; P0 at "relocated paths" | 15 items 1 and 2 struck and annotated: satisfied by 0048; the relocated citations listed |
+| MI10 | Order S1 to S5 as future | 15, "state of the order" |
+| MI11 | PS copies HFSC source that imports go-sdk | PS row: nothing copied unchanged; 0048 B5 refuses it |
+| MI12 | P6 adds a root `require`; who tags | Rows F5 and F6 |
+| MI13 | duckduckgo will import `fleet/hfsc` | Row F8 (out of scope, held); 15's contract annotated |
+| MI14 | duckduckgo 0018 F4, F5, F8, F10 need amending | 15 adds F12; row F8 leaves all of them to that repository |
+| MI15 | L8's test `TestRootModuleFleetRequirement` | L8 re-pointed to 0048's B3 case as the S4 record amends it |
+| MI16 | P11's `TestFleetModuleRelocated` | P11 re-pointed to 0048's `module-path` case |
+| MI17 | Native qualification and race targets | Row F4; Confirmation annotated |
+| MI18 | Relationships cite 0043 until the pair exists | Relationships cite 0048 |
+| MI19 | Follow-up 4 | Closed: 0048 carries the 2026-12-13 direction |
+| MI20 | The fleet half of `TestNoDirectGoSDKImports` from S1 | Confirmed wired; the go-sdk scope amendment annotated |
+
+**Amendment 2026-12-15: record pass 3 (owner rulings; missing-case
+review).**
+
+Accepted by the owner on 2026-12-15 ("Accept all; draft PLANs
+(Recommended)"). Its PLAN is to be written next; no code before the PLAN is
+approved and the owner says `do phase N`.
+
+* **Trigger.** The owner's rulings of 2026-12-15 on rows F5, F7, U3 and U6,
+  on 0046's row J1, and on a missing-case review's items M1, M2 and M4, each
+  quoted in Context. The review's items M5 and M6 are decided under standing
+  rules; U5 under A24 and the 2026-12-11 request.
+* **Changed.** Frontmatter `consulted`; Context (the rulings); section 2
+  (the core tag, F5's mechanism, B3's amendment as the S4 change's job);
+  section 10 (`v0.2.0`; the helpers used as written); section 14 (U5, U6,
+  U3 and U8, the handler deletion, U1's alignment with 0046 Y9); section 15
+  (prerequisites 3 to 5, the state of the order, phases P0, P5, P6, P8, and
+  the note on K3 and K4); state table (preamble; F5, F7, U3, U5 and U6
+  decided with their options struck; F6's test cell; L8 and P12 marked
+  "verified by"; U1 aligned; U8 and K1 to K4 added); Consequences;
+  Confirmation; Relationships; this outline.
+* **Unchanged.** A.6 and section 7's handshake parameters; every owner
+  ruling before 2026-12-15; every decided row other than those listed.
+* **0048 follow-on, not made here.** The S4 change amends 0048's B3
+  (`root-not-requiring-fleet`) into F5's rule and adds the release check
+  (row F5). This record does not edit 0048.
+* **0025.** Its MADR and PLAN carry a dated amendment (2026-12-15) for
+  0046's J1 and this record's U8: Phases 12 and 13 superseded by 0046,
+  Phase 7's HFSC half dropped. The amendment was re-approved by the owner
+  on 2026-12-15 ("Accept all; draft PLANs (Recommended)").
+
+**Follow-ups from record pass 3** (not folded; for the owner or the next
+review):
+
+* P3-1 — U5's option (a) leaves a squeeze-bypassed or presentation-owned
+  tool's oversize *text* block on today's handling, centre-truncation, which
+  sits uneasily with the 2026-12-11 request ("any large content … provided by
+  a standard resource link"). Whether those blocks also become links is not
+  ruled.
+* P3-2 (closed in record pass 3: `XDG_RUNTIME_DIR` and `ipc.AuthFilePath` added to K3) — K3's list of variables comes from the review. `ipc.AuthFilePath`
+  also reads `XDG_RUNTIME_DIR` first (`internal/ipc/ipc.go:28-39`), and the
+  service writes the auth file after binding (`main.go:640` at 0049's
+  grounding); a test that writes it may need `XDG_RUNTIME_DIR` set as well.
+
+**Phase outline the PLAN will take** (noted, not written: the PLAN follows
+~~the owner's rulings on F5, F7, U3, U5 and U6, and~~ this record's
+acceptance; *record pass 3:* those rows are decided, and the order below
+follows rows F7 and K1):
+
+1. **P0**: re-ground at the PLAN's HEAD; the go-mcp-lib checks of 15's P0
+   row (A1, A20, M12, and which helpers exist); the mcplib emitter census
+   (read-only, duckduckgo included); jsonschema-go post-processing; the trace
+   level under 0047; `fleet_boundary_check.py` exit 0; whether 0049 and
+   0050-REPORT's removal have landed.
+2. **PS**: `fleet/internal/{ipc,frame,handshake}` with A.6 vectors; opens with
+   0048's `module-path` case (P11); adds `x/sys` and `go-winio` (F2).
+3. **P1**, **P2**, **P3**, **P4** as in 15, each adding its own requirements
+   (F2) and native-test files without new tags (F3).
+4. **The core release gate** of F7, ~~if the ruling is option (a)~~ *record
+   pass 3:* ruled, a hard prerequisite of P5: go-mcp-lib's
+   own record (not yet written) and its `v0.2.0` tag, accepted, tagged and
+   pushed, outside this PLAN; this PLAN records the tag and moves
+   `fleet/go.mod` to it as P5's first step.
+5. **P5**: `hfscmcp`; then the `fleet/v0.3.0` tag (*record pass 3:* or
+   `fleet/v0.4.0` if 0046's tag is first, K2), its CHANGELOG entry and the
+   consumer-smoke extension (F4, F6, K2).
+6. **P6**, with the S4 record: the root requirement by F5's mechanism and B3
+   amended; the broker, boot order and secondaries; the Tier-1 replacement
+   as U5 and U6 rule; legacy retirement (14, U4, U7); the dashboard as U3
+   rules (I1); `main.go` re-grounded (I3); the inventory rows (I5).
+   *Record pass 3 (K1):* all of it inside the one S4 change, which also
+   carries MagicTools' runtime migration, the root `require` and `replace`
+   with B3's amendment and the release check (F5), and the one deletion of
+   the go-sdk log handler; U8's allow-list entry removed; K3's isolation gate
+   built. Then 0046's CS4, then its CS5.
+7. **P7** and **P8** as in 15; P8 records each native test as run, not
+   skipped (F3). *Record pass 3 (K4):* P8 adds only the second-account runs
+   and the benchmarks; every earlier phase ran natively where it added
+   `_windows.go` code.
+
+*Record pass 3:* the combined order across 0025, 0044, 0046 and 0047: 0025's
+Phases 6 to 8 soon (its own PLAN); P0 with 0046's CS0 and 0047's LV0; PS, and
+P1 to P4 with 0046's CS1 beside them; 0046's CS2 after PS and its CS3 (with
+0047's LV1) after CS2 and P1; go-mcp-lib's `v0.2.0` record; P5 and its tag;
+the S4 change (runtime migration, root `require` and `replace`, P6, the
+handler deletion); 0046's CS4; 0046's CS5 with 0047's LV2 and LV3, beside
+P7; P8 with 0046's CS6.
+
+Each phase's exit: no blocker, every decided row it owns tested, every plant
+caught in a scratch copy.
 
 **PLAN.** A PLAN is not part of this record. It follows once this record is
 accepted, starting with P0, then PS.

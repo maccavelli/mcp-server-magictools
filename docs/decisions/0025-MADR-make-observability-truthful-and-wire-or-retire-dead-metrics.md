@@ -251,7 +251,7 @@ re-zeroed counter) caught by the guard tests.
 | get_health_report fleet ping (C4) | decided 2026-12-10, decision-maker: owner — "keep the live fleet ping in the report" | `TestHealthReportKeepsFleetPing`: the report still pings the fleet, and its annotation and description state the known cost (up to 5 s per server; a server can restart after 3 consecutive failures). |
 | Sync-state staleness and INDEX_ERROR asymmetry (C2) | decided 2026-12-10 (owner, batch) | Health tick owns the parity computation; all four outcomes map to explicit state. `TestSyncParityOwnedByHealthTick`. |
 | DiagnosticStats.TotalKeys scope (C3) | decided 2026-12-10 (owner, batch); amended 2026-12-10 (owner) — rename | `TotalKeys` counts only `tool:` keys under a total-sounding name; rename it to say it counts `tool:` keys, so it is not read against the TTL totals, which count all namespaces. Cache misses stay in the cache block. `TestTotalKeysMatchesItsName`. |
-| Dead lifecycle/HFSC counters (E1, E2) | decided 2026-12-10 (owner, batch) | Wire restarts, OOM, reconnect, config-reload, hfsc-fail, and swept. `TestLifecycleAndHFSCCountersWired`. |
+| Dead lifecycle/HFSC counters (E1, E2) | decided 2026-12-10 (owner, batch); E2 amended 2026-12-15, re-approved by the owner on 2026-12-15 (see "Amendment 2026-12-15") | Wire restarts, OOM, reconnect, config-reload, ~~hfsc-fail, and swept~~. `TestLifecycleAndHFSCCountersWired`. *Amendment 2026-12-15:* E2 (`hfsc_fail`, `hfsc_swept`) is not wired; it is discharged when 0044's phase P6 deletes the legacy HFSC registry with those counters, their snapshot keys and the dashboard's HFSC cards (0044 rows U3 and U8). |
 | CSSA dispatcher and cssa_sync (E3) | decided 2026-12-10, decision-maker: owner — "delete cssaWorker and cssa_sync" | `TestCSSAWorkerAndCssaSyncDeleted`: no `cssaWorker` and no `cssa_sync` writer or surface remain. |
 | Unsurfaced ProxyOptimization/search counters (E4, E5) | decided 2026-12-10 (owner, batch) | Add to snapshot and `self_check`. `TestDeclaredCounterHasWriterAndReader` asserts every declared counter has a writer and a reader. |
 | Panic counter coverage (E6) | decided 2026-12-10 (owner, batch) | All recovery paths increment; surfaced in the snapshot. `TestPanicsRecoveredSurfaced`. |
@@ -264,12 +264,12 @@ re-zeroed counter) caught by the guard tests.
 | Flush retry idempotence (D6) | decided 2026-12-10 (owner, batch) | Make apply idempotent or collect-and-apply inside one retry-safe closure. `TestFlushRetryIdempotent` with an injected conflict. |
 | Cache items cost and cleaners (A3, A4) | decided 2026-12-10 (owner, batch); amended 2026-12-10 (owner) — real cleaners | O(1) Len; implement the TTL cleaners, start them in production, and fix the misleading test. `TestCacheLenAndCleaners`. |
 | L2 TTL resurrection (A5) | decided 2026-12-10 (owner, batch) | Honour persisted ExpiresAt; promotion TTL equals the remaining TTL. `TestL2HonoursExpiresAt`. |
-| Token ledgers (B6) | decided 2026-12-10, decision-maker: owner — "unify so the breaker includes backplane spend" | `TestBreakerIncludesBackplaneSpend`: one ledger; the breaker counts backplane spend together with downstream token spend. |
+| Token ledgers (B6) | decided 2026-12-10, decision-maker: owner — "unify so the breaker includes backplane spend"; superseded 2026-12-15 by 0046 row T5, re-approved by the owner on 2026-12-15 (see "Amendment 2026-12-15") | `TestBreakerIncludesBackplaneSpend`: one ledger; the breaker counts backplane spend together with downstream token spend. *Amendment 2026-12-15:* not built here. 0046 row T5 (`TestBreakerReadsPoolLedger`) keeps the ruling's one ledger including backplane spend, the breaker reading the LLM pool's total with its persisted quota, and retires downstream `token_spend` per 0046's Q6 L1 instead of adding it. |
 | ReadMemStats cadence (B7), GOMEMLIMIT read (B8) | decided 2026-12-10 (owner, batch) | Flush-tick capture; read the effective limit. `TestRuntimeFlushAndMemoryLimit`. |
 | Severity/enrichment mismatches (C5, C6) | decided 2026-12-10 (owner, batch) | Case-normalised enrichment gate; CRITICAL mapped to real levels or removed; metadata counts real matches. `TestSeverityEnrichmentMatches`. |
 | EMATracker marshalling race (C7) | decided 2026-12-10 (owner, batch) | Snapshot method under RLock. `TestEMATrackerMarshallingRace`. |
-| Dashboard recent_errors fields (F1), ring log rendering (F2) | decided 2026-12-10 (owner, batch); amended 2026-12-10 (owner) — render, not remove | JSON tags and real fields; strip the 2-byte prefix and render logs. `TestDashboardLogFieldsAndRingPrefix`. |
-| Gauge overflow and UDP trim (F3, F4, F5) | decided 2026-12-10 (owner, batch) | Ring-side priority trim and a visible overflow counter; UDP hard budget enforcement; reconnect semantics. `TestGaugeOverflowAndUDPTrim`. |
+| Dashboard recent_errors fields (F1), ring log rendering (F2) | decided 2026-12-10 (owner, batch); amended 2026-12-10 (owner) — render, not remove; superseded 2026-12-15 by 0046 rows J1 and Y10, re-approved by the owner on 2026-12-15 (see "Amendment 2026-12-15") | JSON tags and real fields; strip the 2-byte prefix and render logs. `TestDashboardLogFieldsAndRingPrefix`. *Amendment 2026-12-15:* not built here. 0046's step 2 renders log records, with their time and fields, through its read API (`TestDashboardLogsFromReadAPI`, 0046 row J1), and its step 3 deletes the ring slog handler and its prefix (0046 row Y10). |
+| Gauge overflow and UDP trim (F3, F4, F5) | decided 2026-12-10 (owner, batch); superseded 2026-12-15 by 0046 rows P5, R13 and Y10, re-approved by the owner on 2026-12-15 (see "Amendment 2026-12-15") | Ring-side priority trim and a visible overflow counter; UDP hard budget enforcement; reconnect semantics. `TestGaugeOverflowAndUDPTrim`. *Amendment 2026-12-15:* not built here. 0046's read API serves bounded snapshots and pages (its rows P5, R13) from its step 2, and its step 3 deletes the mmap gauge slot and the UDP server (its row Y10, `TestNoLegacyTelemetryPaths`). |
 | Config-limit and Servers-map races (G1, G2) | decided 2026-12-10 (owner, batch) | Lock or snapshot the fields. `TestConfigLimitAndServersMapRace`. |
 | Tracker fallback orphans (G3) | decided 2026-12-10 (owner, batch) | Store-back or panic-on-impossible. `TestTrackerFallbackStored`. |
 | Ranking/search behaviour | out of scope | This record changes measurement only; D2's display fix must not alter fused scores. Existing search tests stay green. |
@@ -277,6 +277,47 @@ re-zeroed counter) caught by the guard tests.
 | mcplib-owned get_internal_logs schema | out of scope | Dependency-owned; tracked by 0015 S5. |
 | dash --find (F6) | out of scope | Already documented as a limitation in the guide; a feature, not a defect fix. |
 | android stub cost (F7), O(n²) sorts (G5), ErrorRing ordering (G4) | out of scope | L-severity; recorded, no work proposed now. |
+
+### Amendment 2026-12-15: Phases 12 and 13 superseded, Phase 7 cut
+
+**Status of this amendment: re-approved by the owner on 2026-12-15
+("Accept all; draft PLANs (Recommended)").**
+
+* **Rulings.** The owner ruled on 2026-12-15, on row J1 of
+  [0046-MADR-build-cssa-into-fleet-as-the-telemetry-and-logging-engine.md](0046-MADR-build-cssa-into-fleet-as-the-telemetry-and-logging-engine.md),
+  verbatim: "Split: 0025 keeps 6-8 (Recommended)"; and on row U3 of
+  [0044-MADR-build-hfsc-into-fleet-as-the-large-content-engine.md](0044-MADR-build-hfsc-into-fleet-as-the-large-content-engine.md),
+  verbatim: "Remove cards, drop 7's HFSC (Recommended)" (its row U8 records
+  the effect here).
+* **What stays here.** The PLAN keeps Phases 6, 7 and 8, the live-defect
+  fixes (E3; E1, E4/E5, E6; E7/E8), and runs soon. 0046's step 2 verifies
+  Phase 6 rather than executing it (0046 row J2). Phases 0 to 5, 9 to 11, 14
+  and 15 are unchanged.
+* **Phase 7's scope cut.** Its HFSC half is dropped: it wires neither
+  `HFSCReassemblyFails` nor `HFSCSweptStale`, starts no sweep, and leaves
+  `internal/hfsc/registry.go` alone. Row E2 is discharged when 0044's P6
+  deletes the legacy registry with those counters, their snapshot keys and
+  the dashboard's HFSC cards (0044 rows U3, U8). Until then
+  `TestDeclaredCounterHasWriterAndReader` carries the two writerless
+  counters on its explicit allow-list (Confirmation item 4), and the S4
+  change that carries 0044's P6 removes the entry.
+* **Phases 12 and 13 superseded** by
+  [0046-MADR-build-cssa-into-fleet-as-the-telemetry-and-logging-engine.md](0046-MADR-build-cssa-into-fleet-as-the-telemetry-and-logging-engine.md).
+  The rows they carry now point there:
+
+  | Row here | PLAN phase | 0046 rows | Where it lands in 0046 |
+  | --- | --- | --- | --- |
+  | B6, token ledger | 12 | T5 (and Q6 L1) | Step 3 (CS5): the breaker reads the LLM pool's total with its persisted quota, keeping this record's one-ledger ruling including backplane spend; downstream `token_spend` is retired, not added |
+  | B6, velocity read by the tick | 12 | C1, O4 | Step 2 (CS4): reads never mutate collection; the inventory maps the gauge to a descriptor or a recorded retirement |
+  | F1, F2, Logging tab and ring prefix | 13 | J1, L5, Y10 | Step 2 renders log records through the read API (`TestDashboardLogsFromReadAPI`); step 3 deletes the ring slog handler and its prefix |
+  | F3, gauge overflow | 13 | P5, R13, Y10 | Step 2's bounded snapshots and pages; step 3 deletes the mmap gauge slot |
+  | F4, F5, UDP trim and reconnects | 13 | Y10 | Step 3 deletes the UDP server; the dashboard no longer reads it after step 2 |
+
+* **Cost.** The defects of B6 and F1–F5 stay live until 0046's steps 2 and
+  3, which follow 0044's P6 in the S4 change (0046 row K1); accepted rows of
+  this record move to a `proposed` one.
+* **Unchanged.** Every other row, every ruling of 2026-12-10, and the
+  inventory above.
 
 ## Consequences
 

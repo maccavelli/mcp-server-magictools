@@ -66,7 +66,7 @@ This tree holds three kinds of document:
 | 0024 | MADR | [0024-MADR-add-llm-setup-and-rename-thinking-keys-to-reasoning.md](decisions/0024-MADR-add-llm-setup-and-rename-thinking-keys-to-reasoning.md) | accepted |
 | 0024 | PLAN | [0024-PLAN-add-llm-setup-and-rename-thinking-keys-to-reasoning.md](decisions/0024-PLAN-add-llm-setup-and-rename-thinking-keys-to-reasoning.md) | proposed |
 | 0025 | MADR | [0025-MADR-make-observability-truthful-and-wire-or-retire-dead-metrics.md](decisions/0025-MADR-make-observability-truthful-and-wire-or-retire-dead-metrics.md) | accepted |
-| 0025 | PLAN | [0025-PLAN-make-observability-truthful-and-wire-or-retire-dead-metrics.md](decisions/0025-PLAN-make-observability-truthful-and-wire-or-retire-dead-metrics.md) | proposed |
+| 0025 | PLAN | [0025-PLAN-make-observability-truthful-and-wire-or-retire-dead-metrics.md](decisions/0025-PLAN-make-observability-truthful-and-wire-or-retire-dead-metrics.md) | accepted |
 | 0026 | MADR | [0026-MADR-run-the-windows-service-as-the-logged-in-user.md](decisions/0026-MADR-run-the-windows-service-as-the-logged-in-user.md) | accepted |
 | 0026 | PLAN | [0026-PLAN-run-the-windows-service-as-the-logged-in-user.md](decisions/0026-PLAN-run-the-windows-service-as-the-logged-in-user.md) | implemented |
 | 0027 | MADR | [0027-MADR-make-the-installers-honour-the-canonical-release-contract.md](decisions/0027-MADR-make-the-installers-honour-the-canonical-release-contract.md) | accepted |
@@ -97,12 +97,12 @@ This tree holds three kinds of document:
 | 0042 | MADR | [0042-MADR-move-the-go-pin-to-1-27-5-and-check-the-go-version-of-release-assets.md](decisions/0042-MADR-move-the-go-pin-to-1-27-5-and-check-the-go-version-of-release-assets.md) | accepted |
 | 0042 | PLAN | [0042-PLAN-move-the-go-pin-to-1-27-5-and-check-the-go-version-of-release-assets.md](decisions/0042-PLAN-move-the-go-pin-to-1-27-5-and-check-the-go-version-of-release-assets.md) | in-progress |
 | 0043 | REPORT | [0043-REPORT-relocate-the-fleet-module-from-go-mcp-lib-into-magictools.md](reports/0043-REPORT-relocate-the-fleet-module-from-go-mcp-lib-into-magictools.md) | complete |
-| 0044 | MADR | [0044-MADR-build-hfsc-into-fleet-as-the-large-content-engine.md](decisions/0044-MADR-build-hfsc-into-fleet-as-the-large-content-engine.md) | proposed |
+| 0044 | MADR | [0044-MADR-build-hfsc-into-fleet-as-the-large-content-engine.md](decisions/0044-MADR-build-hfsc-into-fleet-as-the-large-content-engine.md) | accepted |
 | 0045 | MADR | [0045-MADR-automate-the-configure-smokes-and-scan-release-assets-in-ci.md](decisions/0045-MADR-automate-the-configure-smokes-and-scan-release-assets-in-ci.md) | accepted |
 | 0045 | PLAN | [0045-PLAN-automate-the-configure-smokes-and-scan-release-assets-in-ci.md](decisions/0045-PLAN-automate-the-configure-smokes-and-scan-release-assets-in-ci.md) | in-progress |
-| 0046 | MADR | [0046-MADR-build-cssa-into-fleet-as-the-telemetry-and-logging-engine.md](decisions/0046-MADR-build-cssa-into-fleet-as-the-telemetry-and-logging-engine.md) | proposed |
+| 0046 | MADR | [0046-MADR-build-cssa-into-fleet-as-the-telemetry-and-logging-engine.md](decisions/0046-MADR-build-cssa-into-fleet-as-the-telemetry-and-logging-engine.md) | accepted |
 | 0046 | REPORT | [0046-REPORT-research-the-ledger-signals-and-the-sub-server-log-channel.md](reports/0046-REPORT-research-the-ledger-signals-and-the-sub-server-log-channel.md) | complete |
-| 0047 | MADR | [0047-MADR-control-fleet-log-levels-from-the-dashboard-and-the-agent.md](decisions/0047-MADR-control-fleet-log-levels-from-the-dashboard-and-the-agent.md) | proposed |
+| 0047 | MADR | [0047-MADR-control-fleet-log-levels-from-the-dashboard-and-the-agent.md](decisions/0047-MADR-control-fleet-log-levels-from-the-dashboard-and-the-agent.md) | accepted |
 | 0048 | MADR | [0048-MADR-relocate-the-fleet-module-from-go-mcp-lib-into-magictools.md](decisions/0048-MADR-relocate-the-fleet-module-from-go-mcp-lib-into-magictools.md) | accepted; record passes 6 and 7 (2026-12-15) accepted, no row open |
 | 0048 | PLAN | [0048-PLAN-relocate-the-fleet-module-from-go-mcp-lib-into-magictools.md](decisions/0048-PLAN-relocate-the-fleet-module-from-go-mcp-lib-into-magictools.md) | implemented — tag `fleet/v0.2.0` published 2026-12-15; hand-offs made (duckduckgo notice; go-mcp-lib 0016 Phase 9 gate) |
 | 0049 | MADR | [0049-MADR-make-the-windows-ipc-pipe-name-overridable.md](decisions/0049-MADR-make-the-windows-ipc-pipe-name-overridable.md) | accepted |

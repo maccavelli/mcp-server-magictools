@@ -1,6 +1,6 @@
 ---
-status: proposed
-date: 2026-12-10
+status: accepted
+date: 2026-12-15
 associated-madr: "0025-MADR-make-observability-truthful-and-wire-or-retire-dead-metrics.md"
 ---
 
@@ -43,14 +43,25 @@ The same amendment added row A7 (align-cache clocks) to Phase 5, and made C1's p
 ## Prerequisites
 
 * The MADR is `accepted`.
-* The owner approves this plan before Phase 0 runs. Until then the plan stays `proposed`.
+* The owner approves this plan before Phase 0 runs. *Amendment 2026-12-15:* the owner re-approved the plan as amended (status `accepted`); each phase still waits for the owner's `do phase N`.
 * No built binary of this module is run. Tests stay inside `go test`, per [0010-MADR-make-tests-unable-to-signal-real-processes.md](0010-MADR-make-tests-unable-to-signal-real-processes.md).
+
+## Amendment 2026-12-15
+
+**Status of this amendment: re-approved by the owner on 2026-12-15 ("Accept all; draft PLANs (Recommended)"). The plan is `accepted` for Phases 0 to 11, 14 and 15 as amended; each phase waits for the owner's `do phase N`, and no phase runs before it.**
+
+The MADR's "Amendment 2026-12-15" records the rulings: on row J1 of [0046-MADR-build-cssa-into-fleet-as-the-telemetry-and-logging-engine.md](0046-MADR-build-cssa-into-fleet-as-the-telemetry-and-logging-engine.md), verbatim, "Split: 0025 keeps 6-8 (Recommended)", and on row U3 of [0044-MADR-build-hfsc-into-fleet-as-the-large-content-engine.md](0044-MADR-build-hfsc-into-fleet-as-the-large-content-engine.md), verbatim, "Remove cards, drop 7's HFSC (Recommended)". In this plan:
+
+* Phases 6, 7 and 8 stay and run soon. Phase 6 must be done before 0046's step 2 (CS4) starts, which verifies it (0046 row J2).
+* Phase 7 drops its HFSC half: row E2, the `internal/hfsc/registry.go` file, and the HFSC cases of `TestLifecycleAndHFSCCountersWired` (struck below). E2 is discharged by 0044's P6 (0044 rows U3, U8). `TestDeclaredCounterHasWriterAndReader` allow-lists `HFSCReassemblyFails` and `HFSCSweptStale` until the S4 change that carries 0044's P6 removes them and the entry.
+* Phases 12 and 13 are superseded by 0046 and do not run here. Their rows point at 0046's: B6 to T5 (and C1, O4 for the velocity read); F1 and F2 to J1 and Y10; F3 to P5, R13 and Y10; F4 and F5 to Y10. Their three tests leave this plan.
+* Every other phase, row and test is unchanged.
 
 ## Implementation Steps
 
 ### Row to test to phase
 
-Thirty-four decided rows, thirty-four tests, each row in exactly one phase.
+Thirty-four decided rows, thirty-four tests, each row in exactly one phase. *Amendment 2026-12-15 (re-approved):* the lines for B6, F1/F2 and F3/F4/F5 leave this plan for 0046, and E2 leaves Phase 7's line; the rest stand.
 
 | Row | Test | Phase |
 | --- | --- | --- |
@@ -71,7 +82,7 @@ Thirty-four decided rows, thirty-four tests, each row in exactly one phase.
 | C3 | `TestTotalKeysMatchesItsName` | 5 |
 | C5, C6 | `TestSeverityEnrichmentMatches` | 5 |
 | E3 | `TestCSSAWorkerAndCssaSyncDeleted` | 6 |
-| E1, E2 | `TestLifecycleAndHFSCCountersWired` | 7 |
+| E1, ~~E2~~ | `TestLifecycleAndHFSCCountersWired` (E1 only; E2 discharged by 0044's P6, amendment 2026-12-15) | 7 |
 | E4, E5 | `TestDeclaredCounterHasWriterAndReader` | 7 |
 | E6 | `TestPanicsRecoveredSurfaced` | 7 |
 | E7, E8 | `TestBootRelayAndReconcilerWired` | 8 |
@@ -83,9 +94,9 @@ Thirty-four decided rows, thirty-four tests, each row in exactly one phase.
 | D4 | `TestFlushTimestampAligned` | 11 |
 | B3 | `TestSearchLatencySplitPerLeg` | 11 |
 | B4 | `TestLastValueFieldsMatchName` | 11 |
-| B6 | `TestBreakerIncludesBackplaneSpend` | 12 |
-| F1, F2 | `TestDashboardLogFieldsAndRingPrefix` | 13 |
-| F3, F4, F5 | `TestGaugeOverflowAndUDPTrim` | 13 |
+| B6 | ~~`TestBreakerIncludesBackplaneSpend`~~ superseded: 0046 row T5 (amendment 2026-12-15) | ~~12~~ |
+| F1, F2 | ~~`TestDashboardLogFieldsAndRingPrefix`~~ superseded: 0046 rows J1, Y10 (amendment 2026-12-15) | ~~13~~ |
+| F3, F4, F5 | ~~`TestGaugeOverflowAndUDPTrim`~~ superseded: 0046 rows P5, R13, Y10 (amendment 2026-12-15) | ~~13~~ |
 | G1, G2 | `TestConfigLimitAndServersMapRace` | 14 |
 | G3 | `TestTrackerFallbackStored` | 14 |
 
@@ -259,20 +270,20 @@ Exit criterion: no blocker, every row in this phase tested, plants caught.
 
 ### Phase 7 — Wire lifecycle, HFSC, proxy, and panic counters
 
-Rows E1/E2, E4/E5, E6. Each wired counter gains its writer and a reader in this phase.
+Rows E1/~~E2~~, E4/E5, E6. Each wired counter gains its writer and a reader in this phase. *Amendment 2026-12-15 (re-approved):* E2, the HFSC half, is dropped; 0044's P6 discharges it by deleting the legacy registry (0044 rows U3, U8).
 
 #### Files
 
 * `internal/telemetry/lifecycle_events.go`, `internal/client/lifecycle.go`, `internal/client/health_monitor.go`
-* `internal/hfsc/registry.go` (`FinalizeStream` failure paths and `cleanStaleArtifacts`)
+* ~~`internal/hfsc/registry.go` (`FinalizeStream` failure paths and `cleanStaleArtifacts`)~~ (amendment 2026-12-15: not touched)
 * `internal/telemetry/optimization_metrics.go`, `internal/telemetry/search_metrics.go`
 * `internal/client/snapshot_helpers.go`, `internal/handler/diagnostic_handlers.go`
 * `internal/handler/proxy_handlers.go`, `internal/handler/list_tools_handler.go`, `cmd/mcp-server-magictools/main.go` (`panicAudit`)
 
 #### Tests and plants
 
-* `TestLifecycleAndHFSCCountersWired` (`internal/client`): a health restart, an OOM restart, a reconnection, a config reload, an HFSC reassembly failure, and a stale sweep each move their counter, and the snapshot reads it. Plant: `orchestrateRestart` bumps only `srv.RestartCount`, or `cleanStaleArtifacts` leaves `HFSCSweptStale` at zero.
-* `TestDeclaredCounterHasWriterAndReader` (`internal/telemetry`): every declared counter in `internal/telemetry` has a production writer and a production reader. The E4 and E5 counters (`TemplatesServed`, `Tier1AutoExecutions`, `Tier2StructuredErrs`, `InlineExecutions`, `InlineSkipped`, `ExtraFieldsStripped`, `IndexDriftHits`, `ActionVerbBoostsApplied`, `DynamicGapPassesSafe`, `BM25SquashDeltas`, `LearningWeight`) are in the snapshot and in `self_check`. Counters Phase 6 deleted are absent, so they are not on the allow-list. Plant: leave `IndexDriftHits` or `TemplatesServed` with no reader.
+* `TestLifecycleAndHFSCCountersWired` (`internal/client`): a health restart, an OOM restart, a reconnection, ~~a config reload, an HFSC reassembly failure, and a stale sweep~~ and a config reload each move their counter, and the snapshot reads it (amendment 2026-12-15: the HFSC cases are dropped). Plant: `orchestrateRestart` bumps only `srv.RestartCount`~~, or `cleanStaleArtifacts` leaves `HFSCSweptStale` at zero~~.
+* `TestDeclaredCounterHasWriterAndReader` (`internal/telemetry`): every declared counter in `internal/telemetry` has a production writer and a production reader. The E4 and E5 counters (`TemplatesServed`, `Tier1AutoExecutions`, `Tier2StructuredErrs`, `InlineExecutions`, `InlineSkipped`, `ExtraFieldsStripped`, `IndexDriftHits`, `ActionVerbBoostsApplied`, `DynamicGapPassesSafe`, `BM25SquashDeltas`, `LearningWeight`) are in the snapshot and in `self_check`. Counters Phase 6 deleted are absent, so they are not on the allow-list. Plant: leave `IndexDriftHits` or `TemplatesServed` with no reader. *Amendment 2026-12-15:* `HFSCReassemblyFails` and `HFSCSweptStale`, which have no writer, are on the explicit allow-list, each entry naming 0044 row U8; the S4 change that carries 0044's P6 deletes them and the entry.
 * `TestPanicsRecoveredSurfaced` (`internal/handler`): the `list_tools` recovery, the align_tools recovery, `panicAudit`, and the other in-module recoveries this phase touches each call `RecordPanic`, and the snapshot reads `GetPanicCount`. Plant: one of those paths recovers and leaves the counter unchanged.
 
 Run the phase recipe.
@@ -365,6 +376,8 @@ Exit criterion: no blocker, every row in this phase tested, plants caught.
 
 ### Phase 12 — Unify the token ledger
 
+**Superseded by [0046-MADR-build-cssa-into-fleet-as-the-telemetry-and-logging-engine.md](0046-MADR-build-cssa-into-fleet-as-the-telemetry-and-logging-engine.md) (amendment 2026-12-15, re-approved by the owner).** This phase does not run under this plan. Row B6 points at 0046 row T5 (the breaker reads the LLM pool's total with its persisted quota; downstream `token_spend` is retired per 0046's Q6 L1, not added), and the velocity read at 0046 rows C1 and O4. The text below is kept as written.
+
 Row B6.
 
 #### Files
@@ -383,6 +396,8 @@ Run the phase recipe.
 Exit criterion: no blocker, every row in this phase tested, plants caught.
 
 ### Phase 13 — Render dashboard logs and bound the transports
+
+**Superseded by [0046-MADR-build-cssa-into-fleet-as-the-telemetry-and-logging-engine.md](0046-MADR-build-cssa-into-fleet-as-the-telemetry-and-logging-engine.md) (amendment 2026-12-15, re-approved by the owner).** This phase does not run under this plan. Rows F1 and F2 point at 0046 rows J1 (log records rendered through the read API in its step 2) and Y10 (the ring slog handler deleted in its step 3); F3 at rows P5, R13 and Y10; F4 and F5 at row Y10 (the UDP server deleted in its step 3). The text below is kept as written.
 
 Rows F1/F2, F3/F4/F5.
 
@@ -422,7 +437,7 @@ Exit criterion: no blocker, every row in this phase tested, plants caught.
 
 ### Phase 15 — Docs, full suite, and gates
 
-No new test. The thirty-three names above are the whole test list.
+No new test. The thirty-three names above are the whole test list. *Amendment 2026-12-15 (re-approved):* less the three tests of Phases 12 and 13, which 0046 supersedes.
 
 * `docs/guides/dashboard-and-observability.md`: last-tick `self_check`, the fleet-ping cost on `get_health_report`, the retired namespaces, the wired boot, relay, and reconciler series, and the logging tab showing real log lines.
 * Update this plan's execution record. Set this plan's `status` to `implemented` only when every criterion below is met, and set the docs index row to match, in that same commit.
@@ -448,7 +463,7 @@ Rollback is reverting the phase commits in reverse order. A reverted binary writ
 
 ## Completion Criteria
 
-* All thirty-three decided rows have their named tests green, each seen red on a scratch clone, and each plant caught.
+* All thirty-three decided rows have their named tests green, each seen red on a scratch clone, and each plant caught. *Amendment 2026-12-15 (re-approved):* the rows that move to 0046 (B6, F1–F5) and E2, discharged by 0044's P6, are not counted here.
 * `self_check` serves the last health tick with `readOnlyHint` still true. `get_health_report` still pings the fleet and states the cost.
 * `go test ./...` exits 0, `-race` is clean on the packages Phases 2, 3, and 14 name, and `make check-records` and `make markdownlint` exit 0.
 * This plan's status is `implemented` only when the list above is met.

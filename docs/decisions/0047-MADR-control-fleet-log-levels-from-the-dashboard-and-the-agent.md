@@ -1,8 +1,8 @@
 ---
-status: proposed
-date: 2026-12-13
+status: accepted
+date: 2026-12-15
 decision-makers: repository owner
-consulted: "0046-MADR (CSSA; its owner rulings Q3, Q10 G3, Q13, Q15, Q16, Q18 and Q20, its cryptographic review K1-K17, and its second delta re-check, 2026-12-12); 0038-REPORT C5 (remote log-level dial); the fresh full review of this record, 2026-12-12 (G1-G30); owner rulings of 2026-12-13 (G6, G7, G9, G18); the first delta check of this record (2026-12-13, E-1 to E-6) and the owner's rulings on it (U15 here, Q28 in 0046); this repository at 2f795ed"
+consulted: "0046-MADR (CSSA; its owner rulings Q3, Q10 G3, Q13, Q15, Q16, Q18 and Q20, its cryptographic review K1-K17, and its second delta re-check, 2026-12-12); 0038-REPORT C5 (remote log-level dial); the fresh full review of this record, 2026-12-12 (G1-G30); owner rulings of 2026-12-13 (G6, G7, G9, G18); the first delta check of this record (2026-12-13, E-1 to E-6) and the owner's rulings on it (U15 here, Q28 in 0046); this repository at 2f795ed; record pass 2 (2026-12-15): the owner's request and scope ruling of 2026-12-15 (quoted in Context), this repository re-read at f7aa23c (the label 2f795ed above is the first pass's), 0046-MADR after its own record pass 2 of the same day, 0044-MADR after its record pass 2, 0048-MADR (accepted) and its PLAN (implemented), and 0050-REPORT as context only; record pass 3 (2026-12-15): the owner's rulings of 2026-12-15 on 0046's row J1 and 0044's rows F5, F7, U3 and U6, and on a missing-case review of 0044 and 0046 (items M1, M2 and M4; quoted in Context), that review's items M5 and M6 decided under standing rules (this repository's CLAUDE.md, 0010, and 0048's PLAN row H1), 0044-MADR and 0046-MADR after their record passes 3 of the same day, 0049-MADR (accepted) and its PLAN (in progress), and internal/handler/inventory.go at 69f0985 for row Y2"
 informed: "every fleet MCP server that forwards logs to MagicTools over the CSSA log channel; the MagicTools dashboard"
 ---
 
@@ -147,10 +147,53 @@ six were recorded in 0046 and keep that attribution:
   way the server gets the dial if it starts within the TTL and opens a log
   session, rounded up as U15 says.
 
+**Owner request, 2026-12-15 (record pass 2).** Quoted: "hold the duckduckgo
+work, we need to focus on the CSSA and HFSC refactoring now that /fleet is
+migrated to magictools." Scope ruling: "0044, 0046 and 0047 (Recommended)".
+This pass follows 0046's record pass 2 of the same day. It re-grounds this
+record at `f7aa23c` after the fleet move
+([0048-MADR-relocate-the-fleet-module-from-go-mcp-lib-into-magictools.md](0048-MADR-relocate-the-fleet-module-from-go-mcp-lib-into-magictools.md),
+implemented 2026-12-15), closes the four places where the move touches it,
+and adds rows Y1 to Y3: every 0046 dependency checked after 0046's pass 2,
+the owner's
+[0050-REPORT-remove-the-execute-pipeline-and-dag-orchestration.md](../reports/0050-REPORT-remove-the-execute-pipeline-and-dag-orchestration.md)
+(context only), and where this record's code ships. No owner ruling changes,
+and no row is open. The pass is summarised in More Information, "Amendment
+2026-12-15: record pass 2".
+
+**Owner rulings, 2026-12-15 (record pass 3).** The owner ruled 0044's and
+0046's open rows and three items of a missing-case review of those two
+records. None changes a ruling of this record. Those that touch it, verbatim
+and dated:
+
+* Review item M1, 2026-12-15: "S4+P6, then CS4, CS5 (Recommended)". The
+  ruling's text: "One S4 change carries the runtime move, the root require,
+  HFSC P6 and the shared handler deletion; then CSSA CS4, then CS5. 0046
+  reworded to 'with or after P6'." This record's MagicTools side lands in
+  0046's CS5, so after that S4 change and after CS4.
+* Review item M4, 2026-12-15: "Split the cutover (Recommended)" (0046 row
+  Y10). MagicTools' internal legacy goes at 0046's CS5; the legacy that
+  faces sub-servers, `ORCHESTRATOR_LOG_LEVEL` and `MCP_LOG_FILE` among it,
+  waits for the sub-server adoptions. Row Y1 checks this record's
+  dependencies against it.
+
+Review items M5 (live-service isolation) and M6 (hosts) are decided here
+under standing rules, rows K3 and K4. Row Y2's citation is corrected. No
+row is open. The pass is summarised in More Information, "Amendment
+2026-12-15: record pass 3".
+
 ### Grounding facts
 
 Read on 2026-12-12 at HEAD `2f795ed`; the rows marked (G) were read on
 2026-12-13, at the same HEAD, to fold the fresh full review.
+
+*Record pass 2, 2026-12-15:* every row below was re-read at `f7aa23c` and
+held, each line range unchanged; of this record's 21 citations, 20 held and
+one changed, the `consulted` label, which now names `f7aa23c`. No file this
+table cites moved with the fleet module. 0050-REPORT's removal, if it lands,
+moves lines in `main.go` and `handlers.go` and edits `inventory.go` only
+after line 400, so the ranges cited here for the two tools this record
+changes are untouched by it (row Y2).
 
 | Subject | Fact | Evidence |
 | :--- | :--- | :--- |
@@ -623,7 +666,14 @@ decided by owner ruling U10, V31 by U11, V32 by U12, U15 and U16, V12 by U12
 and U16, V33 by U13, and V21 and V22 by U14 (the fleet-wide level). Rows
 V38–V40, which the same-day per-server answer added, were withdrawn with it
 and are not reused. No row is open. The fresh full review and the first delta check are folded (More
-Information); the record stays `proposed` until the owner accepts it.
+Information); ~~the record stays `proposed` until the owner accepts it~~ the owner accepted it on 2026-12-15.
+*Record pass 2 (2026-12-15):* rows Y1–Y3 are added, a letter new to this
+table; each names its plant in the test cell. No earlier row changes. No row
+is open.
+*Record pass 3 (2026-12-15):* rows Y1 and Y2 are annotated; rows K3 and K4
+are added, carrying a missing-case review's items M5 and M6 (review IDs).
+They keep the IDs 0044 and 0046 give the same rulings; K1 and K2 are those
+records' only. No V or U row changes. No row is open.
 
 | ID | Condition | Outcome | Test |
 | :--- | :--- | :--- | :--- |
@@ -680,6 +730,11 @@ Information); the record stays `proposed` until the owner accepts it.
 | U14 | The sub-server configured level (full review G18) | decided (owner re-ruling, 2026-12-13, "Fleet-wide wording"; supersedes the same-day answer "honour the per-server level", which the owner withdrew after it emerged that managed servers come from `servers.yaml`, whose entries have no log-level member, while `IDEServerEntry` is the config file's `mcpServers` entry that the IDE overlay replaces) — one fleet-wide sub-server level, `mcpLogLevel`, else `logLevel`, else `INFO`, passed at spawn in `MCP_CSSA_LOG_LEVEL` (0046 row L15 owns the variable); the per-entry `logLevel` stays unread, as today; per-server quieting is not available, and a dial can still raise one server | V21, V22 |
 | U15 | A fleet-wide dial reaching a server whose log session opens with under 60 s left (delta check E-6) | decided (owner ruling, 2026-12-13) — round up to 60 s: the collector relays the dial with max(remaining TTL, 60) s; the server may stay raised up to 60 s past the dial's end; audited like any relay at a log session's open | V32 |
 | U16 | A sleeping or not yet started server under an agent dial for "all", which Q28 makes not cut over (second delta check, fill 5b) | decided (owner ruling, 2026-12-13) — reported by last known state: `deferred`, `targetState: not_running` if its last instance had opened a CSSA session, `unavailable`, `targetState: not_cut_over` otherwise; the collector keeps, per managed server, whether its last instance opened a CSSA session, across sleeps and respawns, until the process ends; either way the server gets the dial if it starts within the TTL and opens a log session, rounded up as U15 says | V12, V32 |
+| Y1 | Every 0046 section and row this record builds on, after 0046's record pass 2 of 2026-12-15 (record pass 2) | decided — each still exists with the content cited, and only one changed: 0046 section 3 and row L11 (severity); section 5 and rows L2, L7, L9, L14, L19, L20, with A.11 (redaction, the fleet log file, `get_internal_logs`' `source`); section 6, its method rows for `cssa.logs.setLevel` and `cssa.control.setLevel`, "Log channel" with rows W6, W10, W14, A14, A17, and "Signaling" with rows L15, Q23, Q28 (transport, log session, cut over, `MCP_CSSA_LOG_LEVEL`); section 7 and rows A6, A15, A20–A23, Q24, with A.9 steps 5 and 6 (the control role and credential, the primary); section 8 and rows P2, Q26, with A.8's `cssa.policy.changed` (pressure, `admissionFloor`); section 9, row D5 and the Sizes rows pointing to V34 here (in-process restart); A.4's level DTO rows, A.5's 3001, 3004, 3005 and 3010, A.8's `cssa.control.audit` pointer, and rows S8, S13, S17, S18 (golden test, restricted profile, events); section 14 step 3 (landing). The change: step 3's prerequisites, now after step 2 with S4 and 0044's F5 (0046 rows Y5, J1), which this record's "Landing" follows; 0046's new rows Y1–Y9, I1–I4 and J1–J2 change no row cited here. *Record pass 3, 2026-12-15:* checked again after 0046's pass 3. Changed: L20 and Q28 (and O3, O5, not cited here) are amended by 0046's new row Y10, so the last cutover, which deletes `ORCHESTRATOR_LOG_LEVEL`, `MCP_LOG_FILE` and the legacy file's tail, waits for the sub-server adoptions and falls outside 0046's PLAN; and section 14's step 3 (CS5) now follows step 2 (CS4), which lands with or after 0044's P6, after the one S4 change (0046 K1). Each dependency here still holds: every rule this record states "until the last cutover" (the legacy `ORCHESTRATOR_LOG_LEVEL` in section 1, the legacy restart of section 2 and row V27, which "is deleted with the last cutover") stays true and simply stays in force through 0046's PLAN; this record's landing follows step 3 wherever it falls ("Landing"). 0046's J1, Y10 and K1–K4 change no section, row or appendix entry this row lists otherwise | Phase LV0 of this record's PLAN: a Python read of 0046's headings and state table that every section, appendix entry and row ID listed here exists, failing with the missing name; `python3 scripts/check_records.py --check-all` (every relative link resolves); plant: a scratch copy of 0046 with row A15 renamed makes the read fail naming A15 |
+| Y2 | 0050-REPORT's removal against this record's two tools and grounding (record pass 2) | decided — no dependence: the removal keeps `analyze_system_logs` and `update_config` (it deletes four other tools, ~~`inventory.go:401,450,483,513`~~ `inventory.go:401,450,483,512`, *record pass 3:* `generate_audit_report`'s name is at `:512`, its title at `:513`), edits `inventory.go` only after line 400, below this record's entries at `:135-170,251-289`, and moves lines in `main.go` and `handlers.go` above the ranges cited; phase LV0 re-grounds them at its HEAD | `TestAnalyzeSystemLogsSetLevelTargets` (V6) and `TestUpdateConfigLevelIsAgentDial` (V11) on a tree with the removal and on one without; plant: a scratch inventory without `analyze_system_logs` fails V6's test |
+| Y3 | Where this record's code lands and ships, after the move (record pass 2) | decided — its fleet side, the A.1, A.2 and A.4 DTOs in `fleet/cssa/wire` and the producer's `cssa.logs.setLevel` handling with its monotonic TTL and its floors, lands in 0046's phase CS3 and ships in 0046's tag (0046 row Y6), held to 0046's golden test (S8); its MagicTools side, the dial function and table, the per-target lock, the audit, the relay, configured-change detection, the two tools, the reserved name and the dashboard dial, lands in 0046's phase CS5 (section 14 step 3), after S4; this record cuts no tag and adds no root requirement (0046 row Y5) | 0046's `TestSchemasMatchAppendixA` (S8) over these DTOs and `TestProducerSetLevel` (V13), both in `fleet/` at 0046's tag; `fleet_consumer_smoke.py` case `consumer-tagged` at that tag; plant: an A.2 member renamed in a scratch copy fails S8 |
+| K3 | Tests in phase LV2 that could reach the live service: a test that binds the primary endpoint or resolves the default cache or store root, as the collector's dial function, audit and relay tests do through 0046's collector (missing-case review item M5; record pass 3) | decided (standing rules: this repository's CLAUDE.md, "A built binary beside the live service", and [0010-MADR-make-tests-unable-to-signal-real-processes.md](0010-MADR-make-tests-unable-to-signal-real-processes.md); as 0044 and 0046 row K3) — every LV2 test that reaches `ipc.ListenPrimary` (`internal/ipc/ipc_unix.go:13-31`), `ipc.AuthFilePath` (`internal/ipc/ipc.go:29` reads `XDG_RUNTIME_DIR`; added in record pass 3), `config.DefaultCacheDir` or `hfsc.DefaultRoot` (or 0046's CSSA root, its sibling) sets `TMPDIR`, `HOME`, `XDG_CACHE_HOME` and `XDG_RUNTIME_DIR`, and 0049's `MCP_MAGIC_TOOLS_PIPE_NAME`, to `t.TempDir()` values with `t.Setenv` before the call. LV3 runs inside 0046's CS5, so its tests fall under CS5's rule. Windows primary-bind tests wait for 0049's build (its PLAN is in progress) and skip, naming it, until then. No test runs a built binary; the fleet log file and the config file a test writes are its own, under `t.TempDir()` | 0044's `TestTestsIsolateFromLiveService`, extended in LV2 to this record's tests; plant: a scratch LV2 test calling `ListenPrimary` without the pipe override fails the gate, naming the test |
+| K4 | Hosts for this record's native and race runs (missing-case review item M6; record pass 3) | decided (standing rules: 0048's PLAN row H1, and local first, CI last; as 0044 and 0046 row K4) — each LV phase that adds `_windows.go` code passes natively on the Windows laptop (`run-on-host --need windows`) before its push; Linux runs go to the Linux host (`--need linux`, with `--race` for a race run), never WSL and never `--distro`; native runs happen per phase, so nothing of this record waits for 0046's CS6 or 0044's P8 | The PLAN's execution record: for each LV phase that adds a `_windows.go` file, a `--need windows` run of its packages, exit 0, before the push; 0048 PLAN H1's read that every `run-on-host` line names `--need` and none `--distro`; plants: a scratch execution-record line with `--distro` fails the read; a scratch LV phase that adds a `_windows.go` file with no `--need windows` run fails it |
 
 ## Consequences
 
@@ -728,6 +783,11 @@ Information); the record stays `proposed` until the owner accepts it.
 * The second delta check failed on four narrow defects. On 2026-12-13 the
   owner authorised one confirmation limited to this fold, beyond the
   two-pass budget.
+* *Record pass 2 (2026-12-15):* rows Y1–Y3 are decided; no row is open. 0046
+  carries one open row, J1, which concerns 0025's PLAN and no row here.
+* *Record pass 3 (2026-12-15):* rows K3 and K4 are decided; no row is open
+  here, and ~~0046 carries one open row~~ 0046's J1 is ruled, so neither
+  0044 nor 0046 carries an open row.
 
 ## Pros and Cons of the Options
 
@@ -797,7 +857,11 @@ The producer runs a dial's TTL on its monotonic clock from receipt
 Members of MagicTools' own MCP tools, declared from Go types as
 [0033-MADR-standardize-the-sub-server-contract-on-declared-schemas-from-go-types.md](0033-MADR-standardize-the-sub-server-contract-on-declared-schemas-from-go-types.md)
 requires. Level names are upper case in both tools, as MagicTools'
-configuration and `update_config` already spell them.
+configuration and `update_config` already spell them. *(Record pass 2: 0048
+names the home of 0033's proposed `presentation` package as this repository's
+`fleet/presentation`; it is not built, MagicTools' tool schemas are still its
+static embedded inventory (`internal/handler/inventory.go`, follow-up G22),
+and these members depend on neither.)*
 
 | Tool | Members |
 | :--- | :--- |
@@ -862,7 +926,20 @@ This record uses four:
   which brings the dial function, its audit and the fleet log file. Until
   then `update_config` keeps today's behaviour for `logLevel` and
   `mcpLogLevel`, and `analyze_system_logs` gains no `setLevel`. 0046's
-  section 14 carries the same order.
+  section 14 carries the same order. *Record pass 2, 2026-12-15 (rows Y1,
+  Y3):* 0046's step 3 now sits after its step 2, which lands with S4,
+  MagicTools' runtime migration, for which no record exists yet, by the root
+  consumption mechanism 0044's row F5 leaves to the owner (0046 row Y5); it
+  is phase CS5 of 0046's outline. This record's fleet side ships earlier, in
+  0046's phase CS3 and its tag (0046 row Y6). The move changed none of this
+  order; it only made S4 and F5 the remaining gates. *Record pass 3,
+  2026-12-15:* F5 is ruled. 0046's step 2 (CS4) now lands with or after
+  0044's P6, after the one S4 change that carries MagicTools' runtime
+  migration, the root `require` and `replace`, P6 and the go-sdk log
+  handler's deletion (0046 row K1); step 3 (CS5), and with it this record's
+  MagicTools side, follows CS4. Through 0044's P5 that chain also waits for
+  go-mcp-lib's core `v0.2.0` record (0044 F7), not yet written. The fleet
+  side still ships in 0046's CS3 and its tag.
 
 **Departures from 0038 C5**, so that nothing changes silently. C5: "The
 control channel can temporarily raise one source's log level ... under a
@@ -1022,3 +1099,80 @@ check's follow-ups not settled above, not folded).
 * Delta follow-up 6 — the 7 s lock wait against a holder's worst case (2 s + 5 s + 2 s), and a configured change holding the lock across U11 retries.
 * Delta E-6 residue — a U11 retry after an A to B to A edit resolves to no change, and stops with nothing audited or relayed; unstated.
 * Confirmation follow-up 4 (2026-12-13) — U12 does not point to its refinement by U16.
+
+**Amendment 2026-12-15: record pass 2 (owner request; post-move
+re-grounding).**
+
+* **Trigger.** The owner's request and scope ruling of 2026-12-15, quoted in
+  Context, after 0044's and 0046's record passes 2 of the same day.
+* **Grounding.** Re-read at `f7aa23c`: of 21 citations, 20 held and one
+  changed (the `consulted` label); none moved, because this record names no
+  fleet path, module, tag or `go.mod`.
+* **Changed, by section.** Frontmatter (`date`, `consulted`); Context (the
+  2026-12-15 request); grounding (header); State table (preamble, rows
+  Y1–Y3); Confirmation; Appendix A.3 (the 0033 note); More Information,
+  "Landing" and this amendment.
+* **Unchanged.** Every owner ruling U1–U16, every V row, Appendix A.1, A.2,
+  A.4 and A.5.
+
+**Move impact, closed.** The four places where the move touches this record:
+
+| # | Assumption | Closed by |
+| :--- | :--- | :--- |
+| N1 | `consulted`: "this repository at 2f795ed" | Frontmatter and grounding header name `f7aa23c`; the old label kept as the first pass's |
+| N2 | Everything lands with 0046's section 14 step 3 | "Landing" annotated: step 3 now waits for S4 and 0044's F5 through 0046's step 2; the fleet side ships earlier, in 0046's tag (Y3) |
+| N3 | Tool inputs "declared from Go types as 0033 requires" | A.3 annotated: 0033's `presentation` package has its home named in this repository's `fleet/` by 0048 and is not built; follow-up G22 stands |
+| N4 | The transport, control role, log channel, error catalog and pressure policy inherited from 0046 | Row Y1: each checked after 0046's pass 2, by section and row; one change, step 3's prerequisites |
+
+**Amendment 2026-12-15: record pass 3 (owner rulings on 0044 and 0046;
+missing-case review).**
+
+Accepted by the owner on 2026-12-15 ("Accept all; draft PLANs
+(Recommended)"). Its PLAN is to be written next; no code before the PLAN is
+approved and the owner says `do phase N`.
+
+* **Trigger.** The owner's rulings of 2026-12-15 on 0044's and 0046's open
+  rows and on a missing-case review's items M1, M2 and M4, quoted in
+  Context where they touch this record; the review's items M5 and M6
+  decided under standing rules.
+* **Changed.** Frontmatter `consulted`; Context (the rulings); State table
+  (preamble; Y1 re-checked against 0046's pass 3; Y2's citation corrected
+  to `inventory.go:512`; K3 and K4 added); Confirmation; "Landing"; this
+  amendment and the outline.
+* **Unchanged.** Every owner ruling U1–U16, every V row, Appendix A.
+* **Dependencies.** 0046's Y10 amends L20 and Q28 so the last cutover falls
+  outside 0046's PLAN; this record's "until the last cutover" rules stay in
+  force through it (row Y1). Nothing else here depends on a row 0046's
+  pass 3 changed.
+
+**Phase outline the PLAN will take** (noted, not written: the PLAN follows
+this record's and 0046's acceptance). Phase names are this record's own,
+`LV0` to `LV3`, placed against 0046's `CS` phases and 0044's `P` phases.
+*Record pass 3:* every phase follows K4 for hosts, and LV2 and LV3 follow K3:
+
+1. **LV0**, with 0046's CS0 and beside 0044's P0: re-ground every cited line
+   at the PLAN's HEAD; row Y1's read of 0046; whether 0050-REPORT's removal
+   has landed (Y2).
+2. **LV1**, inside 0046's CS3, so after 0044's PS and before 0046's tag
+   (`fleet/v0.4.0` after 0044's P5 and its `fleet/v0.3.0`, or `fleet/v0.3.0`
+   before it; 0046 row Y6): the A.1, A.2 and A.4 DTOs under 0046's golden
+   test, and the producer's `cssa.logs.setLevel` handling. Rows V13, V14
+   (producer half), V19, V33 (producer half), Y3.
+3. **LV2**, inside 0046's CS5, after S4 (~~beside or after 0044's P6~~
+   *record pass 3:* after the one S4 change that carries 0044's P6, and
+   after 0046's CS4, 0046 K1; beside
+   its P7): the collector's dial function and table, the per-target lock,
+   the audit and its durability, the relay, configured-change detection and
+   the legacy restart. Rows V1–V5, V10, V14–V35, V37; *record pass 3:* K3.
+4. **LV3**, inside 0046's CS5: `analyze_system_logs`' `setLevel`,
+   `update_config`'s level keys, and the dashboard dial over the control
+   session. Rows V6–V9, V11, V12, V36, Y2.
+
+~~Native runs of these tests ride 0046's CS6 and 0044's P8.~~ *Record pass
+3 (K4):* native runs happen in each phase that adds `_windows.go` code,
+before its push. Each phase's exit:
+no blocker, every decided row it owns tested, every plant caught in a scratch
+copy.
+
+**PLAN.** A PLAN is not part of this record. It follows once this record and
+0046 are accepted, starting with LV0.
