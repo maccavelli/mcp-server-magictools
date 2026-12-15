@@ -742,7 +742,7 @@ only the gate's marker, locks, logs and result files, which the owner may delete
 | pass 5, record pass 3: the restorer, the restore lock, the stale-marker refusal, the baseline and rendered plants, L9a, L13a, L3a, L24, L15a, L2a, L20m and L20n built tests first over fakes, each plant caught; CL1 as amended by CL2 (L25, L11a, L10a, L12a, L10b, P1c, P1d, CL2, RT1) | Phase 11 | proposed |
 | pass 5, record pass 3: the pipe-name record built; W2 tests first, plants caught; the Windows-only cases green on the laptop with `break-then-taskkill` seen failing there; then the Windows gate run (O4, W2, L11a) | Phase 12 step 3a | waits for the pipe-name record |
 | pass 5, record pass 3: no plant left `not-judged` (P1c) | Phase 14 step 2 | proposed |
-| pass 6: the contract reads `continue-on-error:`, `if:`, `shell:`, `defaults:` and its layout on every step and job, and pins `make race` and the three-GOOS Lint body; every workflow plant FAILs, every checker plant CAUGHT, 0048's plant file still CAUGHT; `ci.yml` unchanged; the four layout bypasses of the review (M1 to M4) FAIL `layout` (CC1 to CC20) | Phase 15 | approved; build waits for the owner's "do phase 15" |
+| pass 6: the contract reads `continue-on-error:`, `if:`, `shell:`, `defaults:` and its layout on every step and job, and pins `make race` and the three-GOOS Lint body; every workflow plant FAILs, every checker plant CAUGHT, 0048's plant file still CAUGHT; `ci.yml` unchanged; the four layout bypasses of the review (M1 to M4) FAIL `layout` (CC1 to CC20) | Phase 15 | built (Phase 15, pass 2, 2026-12-15, after the review of pass 1); awaiting review and the owner's commit |
 
 ## Pass history
 
@@ -1958,3 +1958,285 @@ Phase 12 readings already made:
 * `make check-records` and `make markdownlint`.
 
 **Exit.** No blocker remains. Every G, L and L20 case passes. Every plant run in units A to D was caught. `CLAUDE.md` carries CL1 (committed `9261832`). One item is open: step 4's deletion of `scripts/plant_branch.py` and its test. The session's permission check refused `git rm`, and the owner runs it. Phase 11 closes with the owner's commit of that deletion and of this staged set. By L23, no local gate run (Phase 12) starts before that commit.
+
+### Phase 15, pass 1 (2026-12-15)
+
+The owner said "proceed" on 2026-12-15. A delegated agent built Phase 15 on this macOS machine at HEAD `f7aa23c`. No
+built binary of this module ran, and no service was touched. Every run's log is in the session's scratch space under
+the `mt0045-p15` prefix (not committed). `ci.yml` is unchanged (CC13).
+
+**Step 1, re-ground (read only).** No cited file changed between `c3bb6b2` and HEAD (`git diff --stat c3bb6b2 HEAD --
+scripts .github Makefile`: empty). Every line E21 and E23 cite reads as the MADR states: `if_value()` `:106-121`,
+`steps()` `:150-159`, `step_value()` `:323-330`, `run_block()` `:420-443`, `check_fleet_consumer_smoke()` `:491-510`;
+the Lint step `ci.yml:120-127`, "Workflow contract" `:156-160`, `race` `:237-254`, `go-native` `:257-325`, the step
+`if:` lines `:310`, `:314`, `:320`, `:324`, the `shell:` lines `:364`, `:504`, `defaults:` `:269-271`. `Makefile:67-69`
+is `race`, and `:79-85` is `lint`'s root part. Its fleet line is `:86`, one line past E24's range. No row changes.
+0048's three anchors are at `0048-fleet-move.json:114`, `:116` and `:118`. The scratch helper ran E22's six plants and
+E25's four on scratch copies of `ci.yml` against the HEAD checker: each exited 0 with no `FAIL` line. `actionlint` gave
+exit 0 on M1, M2 and M4. M3 written as `"if": false` exited 1, but only on actionlint's `if-cond` rule ("constant
+expression "false" in condition"), so actionlint reads the quoted key as `if`. With a non-constant value, `"if":
+github.event_name == 'pull_request'`, actionlint exited 0 and the checker exited 0 with no `FAIL`. E25 gives no value,
+so no row changes.
+
+**Step 2, red first.** `ci_contract_check_test.py` gained 46 `PLANTS` entries, 4 `EQUIVALENTS` and the eight
+`REQUIRED_CASES`. That is 45 plants named by CC1 to CC9 and CC17 to CC20, plus one more: `CC7 Race run as a literal
+block`. It tests CC7's word "inline", which no listed plant reached. The first run against the unchanged checker
+(`red.log`), before that extra plant was written, exited 1 with 57 `FAIL` lines: 8 `case-present`, 45 plants and 4
+equivalents, each as below. With the extra plant (`red2.log`; added to this entry in pass 2, at the review's request)
+the test exited 1 with 58 `FAIL` lines:
+
+* 8 `case-present` lines, the first ``FAIL case-present no-continue-on-error: the checker prints no `ok
+  no-continue-on-error` on the unplanted base``.
+* 46 plant lines, each `exit 0, no FAIL <case> line`, the first three:
+  * `FAIL CC1 continue-on-error on the fleet test step: exit 0, no FAIL no-continue-on-error line`
+  * `FAIL CC1 continue-on-error on the root Vet step: exit 0, no FAIL no-continue-on-error line`
+  * `FAIL CC1 continue-on-error on the Race step: exit 0, no FAIL no-continue-on-error line`
+* 4 equivalent lines, each `a valid rewrite fails <case>` (the case did not exist).
+
+No anchor missed: none printed `anchor occurs`.
+
+**Step 3, the checker.** Eight cases were added: `no-continue-on-error`, `step-if-pinned`, `job-if-pinned`,
+`step-shell-pinned`, `race-make-race`, `lint-three-goos` and `layout` in `CASES`, and `defaults-pinned` in `TEXT_CASES`,
+because it reads the workflow's top level. The readers:
+
+* `step_attr()` reads a key eight spaces in, or on the step's first line. It drops the key's quotes and folds
+  more-indented lines.
+* `job_attr()` does the same four spaces in. The job-level `if:` is read through the existing `if_value()`.
+* `STEP_IF_ALLOWED` and `STEP_SHELL_ALLOWED` hold the allowed triples. A step takes the first unused triple it matches,
+  so each triple matches exactly one step.
+* `LINT_BODY` is compared through `run_block()`. The docstring names it the third place a golangci-lint bump must
+  change.
+* `layout` treats block-scalar bodies (`run: |`, `if: >-`) as opaque.
+
+The docstring lists the eight cases with their rows. Results:
+
+* The checker on the tree: exit 0, 30 cases `ok`.
+* `ci_contract_check_test.py`: exit 0, 105 `ok`. That is the unplanted base, the 97 plants (72 `PLANTS` and 25
+  `FLEET_PLANTS`, among them the T1 to T3 plants, CC10), the 6 equivalents and `checker-timeout`.
+* A read with the scratch helper: CC11's three anchors each occur once in the changed checker. CC19 holds: the CC1
+  quoted-key plant prints both `FAIL no-continue-on-error` and `FAIL layout`.
+
+**Step 4, checker plants (CC12).** The new file `scripts/plants/0045-ci-contract.json` has 16 cases. `run-heavy --
+python3 scripts/plant.py scripts/plants/0045-ci-contract.json` exited 0 with `16/16 plants caught` (158 s). Each line
+reads `CAUGHT <plant>: FAIL <workflow plant>: exit …, no FAIL <case> line`:
+
+| Checker plant | Workflow plant that then FAILs |
+| :--- | :--- |
+| CC1 step-level read skipped | `CC1 continue-on-error on the root Vet step` |
+| CC2 job-level read skipped | `CC2 continue-on-error on the race job` |
+| CC3 allowlist by job and name only | `CC3 pwsh harness if changed to Linux` |
+| CC3 continuation not folded | `CC3 allowed if continued with && false` |
+| CC4 job-level `if:` read on `go` only | `CC4 if false on the race job` |
+| CC5 allowlist by job only | `CC5 Smokes shell changed to sh` |
+| CC6 matrix rows not read | `CC6 go-native Windows row shell pwsh` |
+| CC6 `matrix:` key check skipped | `CC6 go-native matrix given a second key` |
+| CC7 substring compare | `CC7 Race runs make race \|\| true` |
+| CC8 subset compare | `CC8 Lint GOOS=windows line deleted` |
+| CC9 indent test skipped | `CC9 race steps re-indented to four spaces` |
+| CC17 first-key indent test skipped | `CC17 race job keys at six spaces` |
+| CC18 one-space test skipped | `CC18 a step opened by a dash and three spaces` |
+| CC18 lone-dash test skipped | `CC18 a lone dash before the Vet keys` |
+| CC19 quoted-key test skipped | `CC19 quoted if key on the race job` |
+| CC20 one-line test skipped | `CC20 go-native Windows row in block form` |
+
+**Step 5, 0048's plants (CC11).** This ran in a scratch clone of HEAD with the three phase files overlaid (the tree to
+be staged), and with `fleet/` replaced by the extraction of `git archive fleet/v0.2.0 fleet` (23 members; `git status`
+showed no `fleet/` difference). `FLEET_COPY_SOURCE` pointed at the extraction of go-mcp-lib's `git archive
+ce43c6728f33e2293aef3927bf221a194060f0b0 fleet`. `run-heavy -- env FLEET_COPY_SOURCE=… python3 scripts/plant.py
+scripts/plants/0048-fleet-move.json --repo <clone>` exited 0 with `64/64 plants caught` (83 s). The three contract
+plants are among them:
+
+* `CAUGHT G1 check weakened: gofmt's fleet argument matched as a substring (pass 2): FAIL gofmt names a fleet
+  subdirectory: exit 0, no FAIL fleet-gofmt line`
+* `CAUGHT G2 check weakened: the fleet tidy body checked as a subset, lines between not read (pass 2 delta): FAIL fleet
+  tidy exits 0 before the comparison: exit 0, no FAIL fleet-tidy line`
+* `CAUGHT G2 check weakened: trailing whitespace not dropped from the fleet tidy body (pass 2 delta): FAIL
+  fleet-tidy-trailing-whitespace: a valid rewrite fails fleet-tidy`
+
+**Step 6, other hosts and gates.** `python3 scripts/ci_contract_check_test.py` ran on the Linux machine with
+`run-on-host --need linux --no-wsl`: exit 0, 105 `ok`, 12 s. `python scripts/ci_contract_check_test.py` ran on the
+Windows laptop, natively, with `run-on-host --need windows`: exit 0, 105 `ok`, 22 s. The macOS run above gave the same
+105 `ok`. No Go file changed, so no `go test`, `make race` or fuzz ran. `actionlint .github/workflows/ci.yml` exit 0.
+The records check and markdownlint results are in the closing paragraph.
+
+**Not in the diff.** `ci.yml` and its "Workflow contract" step are unchanged (CC13, CC14). CC14's CI observation, the
+eight new cases `ok` in that step's log, waits for the owner's push. During the build, another stream's uncommitted
+edit to `docs/reports/0050-REPORT-remove-the-execute-pipeline-and-dag-orchestration.md` appeared in the tree. It was
+not touched and not staged.
+
+**Follow-ups (CC15, outside this phase):**
+
+1. Removing `go-native`'s Windows row, or a `smoke` or `installer-check` row, fails no case.
+2. The `run` lines of root steps other than Race and Lint ("Vet", "Test (cgo-free, all packages)", and `go-native`'s
+   "Build", "Vet" and "Test") are not pinned: a step can be emptied with its name kept.
+3. The `Makefile`'s root recipe lines behind `make race` and `make lint` are not read, because `ci.yml` is this
+   checker's only input.
+4. The reusable publish workflow's own content is not read.
+
+Two more were found here:
+
+* `step_name()`, which the older cases use, reads a name only from a step's first line. So a step whose `name:` is its
+  second key is "not found" by them, though the new cases name it through `step_attr()`.
+* The plant names `release does not need smoke` and `release does not need smoke (tag case)` predate this phase; the
+  first is a prefix of the second. `plant.py` matches a `FAIL <test>` line by prefix, so a checker plant naming the
+  first could be caught by the second. No checker plant names either.
+
+**Status.** Built; awaiting review and the owner's commit. The staged set is the three script files and this PLAN.
+`python3 scripts/check_records.py --check-all` exit 0; `npx --yes markdownlint-cli2@0.23.2 --no-globs` over this PLAN
+exit 0 (its first run flagged two MD029 list prefixes in this entry, fixed before staging).
+
+### Phase 15, pass 2 (2026-12-15)
+
+The code review of pass 1 returned REQUEST CHANGES with four blockers, each under a decided row (CC1 to CC6, CC9), so
+this is a fix pass inside Phase 15 on the owner's "proceed" of 2026-12-15. A delegated agent built it on this macOS
+machine at HEAD `f7aa23c`, over the staged pass-1 files. No built binary of this module ran, and no service was
+touched. Logs are in the session's scratch space under the `mt0045-p15b` prefix (not committed). `ci.yml` is unchanged
+(CC13). The files are the same four.
+
+**Blockers.**
+
+1. *Key spellings the readers cannot see (CC1 to CC6, CC9).* `key :`, `key<TAB>:`, the explicit `? key` / `: value`
+   form and `!!str key:` are the real key to YAML, but `STEP_KEY`, `JOB_KEY`, `if_value()` and `TOP_DEFAULTS` need
+   `key:` at once. `layout` now reads every key line by its spelling. A line at column 0 that is not a comment must
+   match `^[A-Za-z0-9_-]+:(\s|$)`. Under `jobs:`, outside block-scalar bodies, a non-list line four or eight spaces in
+   must be a key and a colon. A step's first line after its six spaces and dash already had to be one (CC18's
+   `STEP_FIRST_LINE`). Quoted keys stay allowed by this rule, so CC19 alone FAILs them and its checker plant stays
+   caught. Lines six and ten spaces in (`permissions`, `env`, `strategy`, `defaults: run:`, `with`) are left to the
+   cases that read them. `layout` moved to `TEXT_CASES`, since it now reads the top level.
+2. *Matrix rows (CC6).* `flow_row()` splits on commas, so a value holding `, shell: bash` won. `defaults-pinned` now
+   FAILs a `go-native` row whose split repeats a key, and a row holding `[`, `]`, `{`, `}` or a quote inside its
+   braces. Today's two `go-native` rows hold none; `smoke`'s `ext: ""` rows are not `go-native`'s and are not read.
+3. *A new job with no `if:` (CC4).* `JOB` skips a job key two spaces in written `"extra":` or `extra: # new`, so
+   their lines joined the job before (here `smoke`, whose job `if:` the case skips). `layout` now FAILs any
+   structural line under four spaces in inside `jobs:`. Only a bare job key, which `JOB` takes as a job, never
+   reaches a block.
+4. *Anchors and aliases (CC9).* `ANCHOR_OR_ALIAS` now reads a name as `[^\s,\[\]{}]+` and allows a node tag
+   (`!\S*` and spaces) before the `&` or `*`.
+
+**Plants weaken one check each.** `pinned_step_key()` became `keyed_steps()` and `unallowed()`, called from
+`check_step_if_pinned()` and `check_step_shell_pinned()`, each on its own lines. The CC3 value plant now weakens
+the `if` call's comparison. The CC3 fold plant now reads the `if` values inline only. The CC5 plant weakens the
+`shell` call. None of the three touches `folded()` or a line another case runs. Every anchor in
+`0045-ci-contract.json` occurs once in the checker, and no two cases share one (checked by the scratch writer
+before it wrote the file). 0048's three contract anchors (CC11) were not edited.
+
+**Step 2, red first.** `ci_contract_check_test.py` gained 23 `PLANTS` entries. Against the pass-1 checker (the staged
+copy) the test exited 1 with 23 `FAIL` lines, all of them new plants and nothing else (565 `ok`). Each read
+`FAIL <plant>: exit 0, no FAIL <case> line`:
+
+| Workflow plant (red on pass 1, `exit 0`) | Case |
+| :--- | :--- |
+| `CC9 layout: continue-on-error space colon on Vet` | `layout` |
+| `CC9 layout: continue-on-error tab colon on Vet` | `layout` |
+| `CC9 layout: explicit continue-on-error key on Vet` | `layout` |
+| `CC9 layout: tagged continue-on-error key on Vet` | `layout` |
+| `CC9 layout: if space colon on Vet` | `layout` |
+| `CC9 layout: shell space colon on Vet` | `layout` |
+| `CC9 layout: continue-on-error space colon on the race job` | `layout` |
+| `CC9 layout: if space colon on the race job` | `layout` |
+| `CC9 layout: defaults space colon on the race job` | `layout` |
+| `CC9 layout: continue-on-error tab colon on the race job` | `layout` |
+| `CC9 layout: explicit continue-on-error key on the race job` | `layout` |
+| `CC9 layout: tagged if key on the race job` | `layout` |
+| `CC9 layout: explicit top-level defaults key` (`shell: "true {0}"`) | `layout` |
+| `CC9 layout: tagged top-level defaults key` | `layout` |
+| `CC4 layout: a new job with a quoted key` | `layout` |
+| `CC4 layout: a new job key with a trailing comment` | `layout` |
+| `CC6 go-native Windows row repeats shell` | `defaults-pinned` |
+| `CC6 go-native Windows row hides shell in a quoted value` | `defaults-pinned` |
+| `CC6 go-native Windows row shell inside a flow sequence` | `defaults-pinned` |
+| `CC6 go-native Windows row shell inside a quoted string` | `defaults-pinned` |
+| `CC9 layout: an anchor with a dot name on Vet` | `layout` |
+| `CC9 layout: a dot-named anchor and its alias` | `layout` |
+| `CC9 layout: a tagged anchor on Vet` | `layout` |
+
+A spaced key on a step's first line (`- continue-on-error : true`, six spaces in) gets no test here. It was not red:
+the pass-1 checker already printed `FAIL layout: go: a step line that is not six spaces, a dash, one space and a
+key`, and so does this one.
+
+**Step 3, the checker.** `ci_contract_check.py` on the tree: exit 0, 30 cases `ok`. `ci_contract_check_test.py`:
+exit 0, 128 `ok`. That is 105 from pass 1 plus the 23 new plants.
+
+**Step 4, checker plants (CC12).** `run-heavy -- python3 scripts/plant.py scripts/plants/0045-ci-contract.json` exited
+0 with `23/23 plants caught` (263 s). Each line reads `CAUGHT <plant>: FAIL <workflow plant>: exit …, no FAIL <case>
+line`:
+
+| Checker plant | Workflow plant that then FAILs |
+| :--- | :--- |
+| CC1 step-level read skipped | `CC1 continue-on-error on the root Vet step` |
+| CC2 job-level read skipped | `CC2 continue-on-error on the race job` |
+| CC3 allowlist by job and name only (now on the `if` call) | `CC3 pwsh harness if changed to Linux` |
+| CC3 continuation not folded (now `if` values read inline) | `CC3 allowed if continued with && false` |
+| CC4 job-level `if:` read on `go` only | `CC4 if false on the race job` |
+| CC4 lines under four spaces in not read (pass 2) | `CC4 layout: a new job with a quoted key` |
+| CC5 allowlist by job only (now on the `shell` call) | `CC5 Smokes shell changed to sh` |
+| CC6 matrix rows not read | `CC6 go-native Windows row shell pwsh` |
+| CC6 `matrix:` key check skipped | `CC6 go-native matrix given a second key` |
+| CC6 a repeated row key not read (pass 2) | `CC6 go-native Windows row repeats shell` |
+| CC6 a nested or quoted row value not read (pass 2) | `CC6 go-native Windows row hides shell in a quoted value` |
+| CC7 substring compare | `CC7 Race runs make race \|\| true` |
+| CC8 subset compare | `CC8 Lint GOOS=windows line deleted` |
+| CC9 indent test skipped | `CC9 race steps re-indented to four spaces` |
+| CC9 key lines four and eight spaces in not read for spelling (pass 2) | `CC9 layout: continue-on-error space colon on Vet` |
+| CC9 top-level lines not read for spelling (pass 2) | `CC9 layout: explicit top-level defaults key` |
+| CC9 anchor name from `[A-Za-z0-9_-]` only (pass 2) | `CC9 layout: an anchor with a dot name on Vet` |
+| CC9 a tag before an anchor not read (pass 2) | `CC9 layout: a tagged anchor on Vet` |
+| CC17 first-key indent test skipped | `CC17 race job keys at six spaces` |
+| CC18 one-space test skipped | `CC18 a step opened by a dash and three spaces` |
+| CC18 lone-dash test skipped | `CC18 a lone dash before the Vet keys` |
+| CC19 quoted-key test skipped | `CC19 quoted if key on the race job` |
+| CC20 one-line test skipped | `CC20 go-native Windows row in block form` |
+
+**Step 5, 0048's plants (CC11).** As in pass 1, a scratch clone of HEAD had the three script files overlaid, with
+`fleet/` replaced by the extraction of `git archive fleet/v0.2.0 fleet` (23 members), and `FLEET_COPY_SOURCE` set to
+the `fleet/` of go-mcp-lib's `git archive ce43c6728f33e2293aef3927bf221a194060f0b0 fleet` (29 members;
+`fleet_copy_diff_check.py --target fleet` printed `ok copy-diff` on the unplanted clone). `run-heavy -- env
+FLEET_COPY_SOURCE=… python3 scripts/plant.py scripts/plants/0048-fleet-move.json --repo <clone>` exited 0 with
+`64/64 plants caught` (48 s), the three contract plants among them:
+
+* `CAUGHT G1 check weakened: gofmt's fleet argument matched as a substring (pass 2): FAIL gofmt names a fleet
+  subdirectory: exit 0, no FAIL fleet-gofmt line`
+* `CAUGHT G2 check weakened: the fleet tidy body checked as a subset, lines between not read (pass 2 delta): FAIL fleet
+  tidy exits 0 before the comparison: exit 0, no FAIL fleet-tidy line`
+* `CAUGHT G2 check weakened: trailing whitespace not dropped from the fleet tidy body (pass 2 delta): FAIL
+  fleet-tidy-trailing-whitespace: a valid rewrite fails fleet-tidy`
+
+**Step 6, hosts and gates.** `ci_contract_check_test.py` exit 0 with 128 `ok` on each of:
+
+* this macOS machine, under `python3` 3.14.10 and under `/usr/bin/python3` 3.9.6;
+* the Linux machine, through `run-on-host --need linux --no-wsl` (14 s);
+* the Windows laptop, natively, through `run-on-host --need windows` with `python` (27 s).
+
+`actionlint .github/workflows/ci.yml` exit 0. No Go file changed, so no `go test`, `make race` or fuzz ran.
+
+**The review's planted inputs.** The checker ran over the review's 35 planted copies of `ci.yml`. 30 now exit 1, among
+them every spelling, row, job-key and anchor input of the four blockers. Five exit 0:
+
+* Three are valid controls that must pass: `crlf-base`, `comment-name-run`, and `coe-in-run-body` (the keys are inside
+  a `run: |` body, which stays opaque).
+* `race-makeflags` is the env neutering, a follow-up below.
+* `upper-key` (`Continue-On-Error: true`) is not the `continue-on-error` key: GitHub's keys are case-sensitive, and
+  `actionlint` rejects it as an unexpected key.
+
+`coe-false-comment` and `if-trailing-comment` still FAIL their cases; that false positive is a follow-up below.
+
+**Follow-ups.** CC15's list from pass 1 gains a fifth item:
+
+**5. Env neutering.** `env: MAKEFLAGS: -n` on the Race or Lint step, a job-level `env:`, or a write to `$GITHUB_ENV`
+can turn `make race` or `make lint` into a no-op. No case reads `env:` for that.
+
+Three more were found here:
+
+* A trailing comment on a valid value FAILs: `if: … # c` FAILs `step-if-pinned`, and `continue-on-error: false # ok`
+  FAILs `no-continue-on-error`, because the value readers keep the comment. The key-spelling rule did not change this.
+  Today's `ci.yml` has no trailing comment on an `if:`, `shell:`, `continue-on-error:` or `defaults:` line.
+* A plain-scalar continuation line that starts with `&&` now FAILs `layout` as an anchor named `&`, because the wider
+  name class reads it. An example is the `&& false` line of the `CC3 allowed if continued with && false` plant, which
+  now FAILs both `step-if-pinned` and `layout`. That is why the CC3 fold plant's line shows `exit 1`. The CC3 fold
+  plant is still caught by its `step-if-pinned` line. A valid `if:` continued over plain lines that start with `&&`
+  would FAIL. Today's `ci.yml` folds its long `if:` values with `>-`, which stays opaque, so the tree passes.
+* The key-spelling rule reads key lines at 0, 4 and 8 spaces only. A spaced or explicit key six or ten spaces in
+  (under `env:`, `with:`, `permissions:`, `strategy:`) is left to the case that reads that block. `GOWORK : off` reads
+  the same as `GOWORK: off`.
+
+**Status.** Built; awaiting review and the owner's commit. The staged set is the three script files and this PLAN.

@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
-"""Tests for ci_contract_check.py (0045-MADR C8, K1; 0048-MADR G11): each case seen failing on a planted copy of ci.yml.
+"""Tests for ci_contract_check.py (0045-MADR C8, K1, CC1 to CC20; 0048-MADR G11): each case seen failing on a planted
+copy of ci.yml.
 
 Each plant replaces one anchor (which must occur exactly once) in a copy of the base workflow, written to a
 temporary directory; the checker must then print `FAIL <case>` for the plant's case and exit 1. The unplanted base
@@ -113,6 +114,196 @@ PLANTS: list[tuple[str, str, str, str]] = [
      "    needs: [go, go-native, smoke, race, fleet]\n    if: >-\n"
      "      !cancelled() && needs.go.result == 'success' && needs.go-native.result == 'success' &&\n"
      "      needs.fleet.result == 'success' &&\n"),
+]
+
+# 0045-MADR pass 6, rows CC1 to CC9 and CC17 to CC20: every step's and job's continue-on-error:, if:, shell: and
+# defaults:, the race and Lint steps, and the layout the line reader reads.
+ROOT_VET = "      - name: Vet\n        run: go vet ./...\n\n      - name: Test (cgo-free, all packages)\n"
+FLEET_TEST = "      - name: Test (fleet, cgo-free)\n"
+RACE_STEP = "      - name: Race\n        run: make race\n"
+RACE_JOB = "  race:\n    name: Go race detector (linux/amd64)\n"
+RACE_HEAD = (RACE_JOB + "    runs-on: ubuntu-24.04\n    timeout-minutes: 25\n    env:\n      CGO_ENABLED: \"1\"\n"
+             "    steps:\n")
+RACE_STEPS = (
+    "    env:\n      CGO_ENABLED: \"1\"\n    steps:\n"
+    "      - name: Checkout\n        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1\n\n"
+    "      - name: Set up Go\n        uses: actions/setup-go@b7ad1dad31e06c5925ef5d2fc7ad053ef454303e # v7.0.0\n"
+    "        with:\n          go-version-file: go.mod\n          cache: true\n\n" + RACE_STEP
+)
+NATIVE_JOB = "  go-native:\n    name: Go (${{ matrix.label }})\n"
+DARWIN_ROW = "          - { runner: macos-15, label: darwin/arm64, shell: bash }\n"
+WINDOWS_ROW = "          - { runner: windows-2025, label: windows/amd64, shell: bash }\n"
+NATIVE_HEAD = (
+    NATIVE_JOB + "    strategy:\n      fail-fast: false\n      matrix:\n        include:\n" + DARWIN_ROW + WINDOWS_ROW
+    + "    runs-on: ${{ matrix.runner }}\n    timeout-minutes: 30\n    env:\n      CGO_ENABLED: \"0\"\n"
+    "    defaults:\n      run:\n        shell: ${{ matrix.shell }}\n    steps:\n"
+)
+NATIVE_COMMENT = "\n  # Cross-compiling proves a target links; native execution proves it works.\n"
+LINT_HEAD = "      - name: Lint\n        run: |\n"
+LINT_ROOT = '          GOLANGCI_LINT="$(go env GOPATH)/bin/golangci-lint" make lint\n'
+LINT_WINDOWS = '          GOOS=windows CGO_ENABLED=0 GOLANGCI_LINT="$(go env GOPATH)/bin/golangci-lint" make lint\n'
+LINT_DARWIN = '          GOOS=darwin CGO_ENABLED=0 GOLANGCI_LINT="$(go env GOPATH)/bin/golangci-lint" make lint\n'
+PWSH_HARNESS = "      - name: Installer (PowerShell harness, pwsh)\n        if: runner.os == 'Windows'\n"
+
+
+def vet_with(extra: str) -> str:
+    """ROOT_VET with extra step-level lines after its name."""
+
+    return ROOT_VET.replace("      - name: Vet\n", "      - name: Vet\n" + extra, 1)
+
+
+PLANTS += [
+    # CC1: continue-on-error: on a step, wherever the step can carry it.
+    ("CC1 continue-on-error on the fleet test step", "no-continue-on-error",
+     FLEET_TEST, FLEET_TEST + "        continue-on-error: true\n"),
+    ("CC1 continue-on-error on the root Vet step", "no-continue-on-error",
+     ROOT_VET, vet_with("        continue-on-error: true\n")),
+    ("CC1 continue-on-error on the Race step", "no-continue-on-error",
+     RACE_STEP, "      - name: Race\n        continue-on-error: true\n        run: make race\n"),
+    ("CC1 continue-on-error as the Lint step's first key", "no-continue-on-error",
+     LINT_HEAD, "      - continue-on-error: true\n        name: Lint\n        run: |\n"),
+    ("CC1 continue-on-error ${{ true }} on Vet", "no-continue-on-error",
+     ROOT_VET, vet_with("        continue-on-error: ${{ true }}\n")),
+    ("CC1 continue-on-error as a quoted key on Vet", "no-continue-on-error",
+     ROOT_VET, vet_with('        "continue-on-error": true\n')),
+    # CC2: continue-on-error: on a job.
+    ("CC2 continue-on-error on the race job", "no-continue-on-error",
+     RACE_JOB, RACE_JOB + "    continue-on-error: true\n"),
+    ("CC2 continue-on-error expression on the go-native job", "no-continue-on-error",
+     NATIVE_JOB, NATIVE_JOB + "    continue-on-error: ${{ matrix.label == 'windows/amd64' }}\n"),
+    # CC3: a step-level if: only on the four allowed (job, step, value) triples.
+    ("CC3 if false on the fleet test step", "step-if-pinned", FLEET_TEST, FLEET_TEST + "        if: false\n"),
+    ("CC3 if false on the root Vet step", "step-if-pinned", ROOT_VET, vet_with("        if: false\n")),
+    ("CC3 if ${{ false }} on the Race step", "step-if-pinned",
+     RACE_STEP, "      - name: Race\n        if: ${{ false }}\n        run: make race\n"),
+    ("CC3 if false as the Lint step's first key", "step-if-pinned",
+     LINT_HEAD, "      - if: false\n        name: Lint\n        run: |\n"),
+    ("CC3 pwsh harness if changed to Linux", "step-if-pinned",
+     PWSH_HARNESS, PWSH_HARNESS.replace("'Windows'", "'Linux'")),
+    ("CC3 allowed if continued with && false", "step-if-pinned", PWSH_HARNESS, PWSH_HARNESS + "          && false\n"),
+    # CC4: a job-level if: only where T1 and T2 pin it.
+    ("CC4 if false on the race job", "job-if-pinned", RACE_JOB, RACE_JOB + "    if: false\n"),
+    ("CC4 pull-request if on the go-native job", "job-if-pinned",
+     NATIVE_JOB, NATIVE_JOB + "    if: github.event_name == 'pull_request'\n"),
+    ("CC4 a new job extra with if false", "job-if-pinned", "  # The race detector needs cgo.",
+     "  extra:\n    runs-on: ubuntu-24.04\n    if: false\n    steps:\n      - name: Extra\n        run: echo extra\n\n"
+     "  # The race detector needs cgo."),
+    # CC5: a step-level shell: only on the two allowed triples.
+    ("CC5 shell true {0} on the root Vet step", "step-shell-pinned", ROOT_VET, vet_with('        shell: "true {0}"\n')),
+    ("CC5 shell pwsh on the fleet test step", "step-shell-pinned", FLEET_TEST, FLEET_TEST + "        shell: pwsh\n"),
+    ("CC5 Smokes shell changed to sh", "step-shell-pinned",
+     "      - name: Smokes\n        shell: bash\n", "      - name: Smokes\n        shell: sh\n"),
+    # CC6: defaults: only on go-native, exactly; its rows shell: bash; its matrix: holds include only.
+    ("CC6 a top-level defaults", "defaults-pinned", "permissions:\n  contents: read\n\njobs:\n",
+     "permissions:\n  contents: read\n\ndefaults:\n  run:\n    shell: \"true {0}\"\n\njobs:\n"),
+    ("CC6 go-native Windows row shell pwsh", "defaults-pinned", WINDOWS_ROW, WINDOWS_ROW.replace("bash", "pwsh")),
+    ("CC6 installer-check given defaults", "defaults-pinned",
+     "    runs-on: ${{ matrix.runner }}\n    timeout-minutes: 15\n    steps:\n",
+     "    runs-on: ${{ matrix.runner }}\n    timeout-minutes: 15\n    defaults:\n      run:\n"
+     "        shell: ${{ matrix.shell }}\n    steps:\n"),
+    ("CC6 go-native defaults given working-directory", "defaults-pinned",
+     "        shell: ${{ matrix.shell }}\n", "        shell: ${{ matrix.shell }}\n        working-directory: fleet\n"),
+    ("CC6 go-native matrix given a second key", "defaults-pinned",
+     "      matrix:\n        include:\n" + DARWIN_ROW, "      matrix:\n        shell: [pwsh]\n        include:\n" + DARWIN_ROW),
+    # CC7: the race job runs exactly `make race`, in one step named Race.
+    ("CC7 Race step removed", "race-make-race", "\n" + RACE_STEP, "\n"),
+    ("CC7 Race runs make test", "race-make-race", RACE_STEP, RACE_STEP.replace("make race", "make test")),
+    ("CC7 Race runs make race || true", "race-make-race", RACE_STEP, RACE_STEP.replace("make race", "make race || true")),
+    ("CC7 Race step renamed", "race-make-race", RACE_STEP, RACE_STEP.replace("name: Race", "name: Race (all)")),
+    ("CC7 a second step named Race", "race-make-race", RACE_STEP, RACE_STEP + "\n" + RACE_STEP),
+    ("CC7 Race run as a literal block", "race-make-race", RACE_STEP,
+     "      - name: Race\n        run: |\n          make race\n"),
+    # CC8: the Lint step's body is LINT_BODY exactly.
+    ("CC8 Lint GOOS=windows line deleted", "lint-three-goos", LINT_WINDOWS, ""),
+    ("CC8 Lint GOOS=darwin line deleted", "lint-three-goos", LINT_DARWIN, ""),
+    ("CC8 Lint root make lint || true", "lint-three-goos", LINT_ROOT, LINT_ROOT.replace("make lint\n", "make lint || true\n")),
+    ("CC8 Lint set -euo pipefail removed", "lint-three-goos", LINT_HEAD + "          set -euo pipefail\n", LINT_HEAD),
+    ("CC8 Lint GOOS=windows changed to GOOS=linux", "lint-three-goos",
+     "GOOS=windows CGO_ENABLED=0 GOLANGCI_LINT", "GOOS=linux CGO_ENABLED=0 GOLANGCI_LINT"),
+    ("CC8 Lint golangci-lint at latest", "lint-three-goos",
+     "golangci-lint/v2/cmd/golangci-lint@v2.15.0", "golangci-lint/v2/cmd/golangci-lint@latest"),
+    # CC9: list-item indents, flow-mapping steps, anchors and aliases.
+    ("CC9 Vet as a flow-mapping step", "layout", ROOT_VET,
+     "      - { name: Vet, run: go vet ./..., continue-on-error: true }\n\n      - name: Test (cgo-free, all packages)\n"),
+    ("CC9 race steps re-indented to four spaces", "layout", RACE_STEPS,
+     "".join(line[2:] if line.startswith("      ") else line for line in RACE_STEPS.splitlines(True))),
+    ("CC9 Race run anchored and aliased into go-native", "layout", RACE_STEP + NATIVE_COMMENT + NATIVE_HEAD,
+     "      - name: Race\n        run: &race make race\n" + NATIVE_COMMENT + NATIVE_HEAD
+     + "      - name: Race\n        run: *race\n\n"),
+    # CC17 (review M1): job keys at six spaces, with a job-level continue-on-error and a compact steps:.
+    ("CC17 race job keys at six spaces", "layout", RACE_HEAD,
+     "  race:\n      name: Go race detector (linux/amd64)\n      runs-on: ubuntu-24.04\n      timeout-minutes: 25\n"
+     "      continue-on-error: true\n      env:\n        CGO_ENABLED: \"1\"\n      steps:\n"),
+    # CC18 (review M2): a step line is six spaces, a dash, one space and a key; no lone dash.
+    ("CC18 a step opened by a dash and three spaces", "layout", ROOT_VET,
+     "      -   name: Vet\n          continue-on-error: true\n          run: go vet ./...\n\n"
+     "      - name: Test (cgo-free, all packages)\n"),
+    ("CC18 a lone dash before the Vet keys", "layout", ROOT_VET,
+     "      -\n        name: Vet\n        continue-on-error: true\n        run: go vet ./...\n\n"
+     "      - name: Test (cgo-free, all packages)\n"),
+    # CC19 (review M3): no quoted key at job or step level.
+    ("CC19 quoted if key on the race job", "layout", RACE_JOB, RACE_JOB + '    "if": false\n'),
+    ("CC19 quoted shell key on a step", "layout", ROOT_VET, vet_with("        'shell': pwsh\n")),
+    # CC20 (review M4): each matrix row a one-line flow mapping.
+    ("CC20 go-native Windows row in block form", "layout", WINDOWS_ROW,
+     "          - runner: windows-2025\n            label: windows/amd64\n            shell: pwsh\n"),
+]
+
+# Phase 15 pass 2 (review of pass 1). Key spellings YAML reads as the real key and the readers do not see: a key line
+# at column 0, 4 or 8 is a bare key and a colon, or it FAILs layout (CC1 to CC6, CC9).
+TOP_ANCHOR = "permissions:\n  contents: read\n\njobs:\n"
+RELEASE_COMMENT = "  # Stage the release on every run"
+
+
+PLANTS += [
+    ("CC9 layout: continue-on-error space colon on Vet", "layout",
+     ROOT_VET, vet_with("        continue-on-error : true\n")),
+    ("CC9 layout: continue-on-error tab colon on Vet", "layout",
+     ROOT_VET, vet_with("        continue-on-error\t: true\n")),
+    ("CC9 layout: explicit continue-on-error key on Vet", "layout",
+     ROOT_VET, vet_with("        ? continue-on-error\n        : true\n")),
+    ("CC9 layout: tagged continue-on-error key on Vet", "layout",
+     ROOT_VET, vet_with("        !!str continue-on-error: true\n")),
+    ("CC9 layout: if space colon on Vet", "layout", ROOT_VET, vet_with("        if : false\n")),
+    ("CC9 layout: shell space colon on Vet", "layout", ROOT_VET, vet_with("        shell : pwsh\n")),
+    ("CC9 layout: continue-on-error space colon on the race job", "layout",
+     RACE_JOB, RACE_JOB + ("    continue-on-error : true\n")),
+    ("CC9 layout: if space colon on the race job", "layout",
+     RACE_JOB, RACE_JOB + ("    if : github.event_name == 'push'\n")),
+    ("CC9 layout: defaults space colon on the race job", "layout",
+     RACE_JOB, RACE_JOB + ("    defaults :\n      run:\n        shell: sh\n")),
+    ("CC9 layout: continue-on-error tab colon on the race job", "layout",
+     RACE_JOB, RACE_JOB + ("    continue-on-error\t: true\n")),
+    ("CC9 layout: explicit continue-on-error key on the race job", "layout",
+     RACE_JOB, RACE_JOB + ("    ? continue-on-error\n    : true\n")),
+    ("CC9 layout: tagged if key on the race job", "layout", RACE_JOB, RACE_JOB + ("    !!str if: false\n")),
+    ("CC9 layout: explicit top-level defaults key", "layout", TOP_ANCHOR,
+     "permissions:\n  contents: read\n\n? defaults\n:\n  run:\n    shell: \"true {0}\"\n\njobs:\n"),
+    ("CC9 layout: tagged top-level defaults key", "layout", TOP_ANCHOR,
+     "permissions:\n  contents: read\n\n!!str defaults:\n  run:\n    shell: sh\n\njobs:\n"),
+    # CC4: a job whose key line the job reader skips joins the job before it (here smoke, whose if: is not read).
+    ("CC4 layout: a new job with a quoted key", "layout", RELEASE_COMMENT,
+     "  \"extra\":\n    runs-on: ubuntu-24.04\n    if: github.event_name == 'push'\n    steps:\n"
+     "      - name: Extra\n        run: echo extra\n\n" + RELEASE_COMMENT),
+    ("CC4 layout: a new job key with a trailing comment", "layout", RELEASE_COMMENT,
+     "  extra: # new\n    runs-on: ubuntu-24.04\n    if: github.event_name == 'push'\n    steps:\n"
+     "      - name: Extra\n        run: echo extra\n\n" + RELEASE_COMMENT),
+    # CC6: a go-native row is split on commas, so a repeated key or a nested or quoted value hides the real shell.
+    ("CC6 go-native Windows row repeats shell", "defaults-pinned",
+     WINDOWS_ROW, WINDOWS_ROW.replace("shell: bash", "shell: pwsh, shell: bash")),
+    ("CC6 go-native Windows row hides shell in a quoted value", "defaults-pinned",
+     WINDOWS_ROW, WINDOWS_ROW.replace("shell: bash", "\"shell\": pwsh, x: \"a, shell: bash, b\"")),
+    ("CC6 go-native Windows row shell inside a flow sequence", "defaults-pinned",
+     WINDOWS_ROW, WINDOWS_ROW.replace("shell: bash", "shell: pwsh, x: [a, shell: bash, b]")),
+    ("CC6 go-native Windows row shell inside a quoted string", "defaults-pinned",
+     WINDOWS_ROW, WINDOWS_ROW.replace("shell: bash", "shell: pwsh, x: \"a, shell: bash, b\"")),
+    # CC9: an anchor or alias name may start with any character but whitespace and , [ ] { }, and may follow a tag.
+    ("CC9 layout: an anchor with a dot name on Vet", "layout",
+     ROOT_VET, ROOT_VET.replace("run: go vet", "run: &.v go vet")),
+    ("CC9 layout: a dot-named anchor and its alias", "layout", ROOT_VET,
+     "      - name: Vet\n        run: &.v go vet ./...\n\n      - name: Vet again\n        run: *.v\n\n"
+     "      - name: Test (cgo-free, all packages)\n"),
+    ("CC9 layout: a tagged anchor on Vet", "layout", ROOT_VET, ROOT_VET.replace("run: go vet", "run: !!str &v go vet")),
 ]
 
 # 0048-MADR section 11, "Fleet legs" (G20): (anchor in the workflow before the move, replacement). Phase 2 writes these.
@@ -251,6 +442,14 @@ EQUIVALENTS: list[tuple[str, str, str, str]] = [
     ("fleet-tidy-trailing-whitespace", "fleet-tidy",
      "          go mod tidy\n          if ! diff -q go.mod /tmp/fleet-go.mod.bak",
      "          go mod tidy  \t\n          if ! diff -q go.mod /tmp/fleet-go.mod.bak"),
+    # 0045-MADR pass 6. CC1: continue-on-error: false is allowed.
+    ("CC1-continue-on-error-false-on-Vet", "no-continue-on-error", ROOT_VET, vet_with("        continue-on-error: false\n")),
+    # CC9, CC17 and CC20: the base as it is, named by what layout must accept in it (anchor and replacement equal):
+    # a glob in a run body that is not an alias, the job keys four spaces in, the one-line flow-mapping matrix rows.
+    ("CC9-base-glob-in-run-body", "layout", '          cp -f go-bin/"${NAME}"-* staging/\n',
+     '          cp -f go-bin/"${NAME}"-* staging/\n'),
+    ("CC17-base-job-keys-at-four", "layout", RACE_HEAD, RACE_HEAD),
+    ("CC20-base-one-line-rows", "layout", DARWIN_ROW + WINDOWS_ROW, DARWIN_ROW + WINDOWS_ROW),
 ]
 
 
@@ -278,10 +477,11 @@ def run_equivalents(original: str, equivalents: list[tuple[str, str, str, str]])
     return failed, lines_out
 
 
-# Cases the checker must print `ok` for on the base workflow (T1, T2, L20c; 0048-MADR G11).
+# Cases the checker must print `ok` for on the base workflow (T1, T2, L20c; 0048-MADR G11; 0045-MADR CC10).
 REQUIRED_CASES = ["smoke-tag-only", "release-tag-needs-smoke", "smoke-no-live", "fleet-gofmt", "fleet-tidy",
                   "fleet-vet-test", "fleet-native", "fleet-consumer-smoke", "fleet-boundary-step", "tags-v-only",
-                  "fleet-vulncheck", "fleet-gowork-off"]
+                  "fleet-vulncheck", "fleet-gowork-off", "no-continue-on-error", "step-if-pinned", "job-if-pinned",
+                  "step-shell-pinned", "defaults-pinned", "race-make-race", "lint-three-goos", "layout"]
 CHECK_TIMEOUT = 60.0
 
 

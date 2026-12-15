@@ -35,6 +35,35 @@ The nested fleet module's legs (0048-MADR G1 to G3, G6 to G8, G11, G16, G17, G20
                             running the installed govulncheck in source mode (G16)
   fleet-gowork-off          every step with `working-directory: fleet` sets GOWORK off, and there is one (G17)
 
+The attributes every step and job can carry, the race and Lint steps, and the reader's layout (0045-MADR pass 6, rows
+CC1 to CC20):
+
+  no-continue-on-error      continue-on-error: is absent or exactly false on every job and every step; a step's key is
+                            read eight spaces in or on its first line, and a quoted key is the same key (CC1, CC2)
+  step-if-pinned            a step-level if: only on STEP_IF_ALLOWED's four (job, step name, value) triples, each on
+                            exactly one step; the value folded over more-indented lines, as T3 folds (CC3)
+  job-if-pinned             no job-level if: except on smoke, release, installer-check and publish, whose exact
+                            strings T1 and T2 pin (CC4)
+  step-shell-pinned         a step-level shell: only on STEP_SHELL_ALLOWED's two triples, each on exactly one step (CC5)
+  defaults-pinned           no workflow-level defaults:; a job-level one only on go-native, exactly
+                            `run: shell: ${{ matrix.shell }}`; each go-native matrix row sets shell: bash, repeats no
+                            key and holds no [, { or quote inside its braces, and its matrix: holds no key but include
+                            (CC6)
+  race-make-race            the race job has one step named Race, whose run is exactly `make race`, inline (CC7)
+  lint-three-goos           the go job's one Lint step has LINT_BODY as its `run: |` body, under run_block() (CC8)
+  layout                    every line at column 0 but a comment is a bare key and a colon; under jobs:, outside
+                            block-scalar bodies: no line is under four spaces in but a bare job key, every key line
+                            four or eight spaces in is a key and a colon (so `key :`, `key<TAB>:`, `? key` and
+                            `!!str key:` FAIL), a list item is six spaces in (a step) or ten under include: (a matrix
+                            row), no step is a flow mapping, and no line holds an anchor or alias, tagged or not,
+                            whatever its name (CC9); each job's first line, and its steps:, if:, continue-on-error:,
+                            defaults: and needs:, are four spaces in (CC17); each step line is six spaces, a dash, one
+                            space and a key, and no step opens with a lone dash (CC18); no key at job or step level is
+                            quoted (CC19); each matrix row is a one-line { ... } (CC20)
+
+LINT_BODY is the third place a golangci-lint bump must change, with ci.yml's Lint step and the Makefile's lint hint
+(CC8's maintenance cost): a bump that misses it fails lint-three-goos.
+
 Each prints `ok <case>` or `FAIL <case>: <why>` and the run goes on; exit 1 on any FAIL, 2 when the file cannot be
 read or holds no jobs.
 
@@ -44,6 +73,7 @@ read or holds no jobs.
 from __future__ import annotations
 
 import argparse
+import operator
 import re
 import sys
 from collections.abc import Callable
@@ -584,6 +614,415 @@ def check_tags_v_only(text: str) -> list[str]:
     return [] if tags == ["v*"] else [f"on.push.tags is {tags}, want exactly ['v*']"]
 
 
+# 0045-MADR pass 6 (CC1 to CC20): every step's and job's continue-on-error:, if:, shell: and defaults:, the race and
+# Lint steps, and the layout the line reader reads.
+BLOCK_INDICATOR = re.compile(r"^[|>](?:[1-9][+-]?|[+-][1-9]?)?$")
+# A step key eight spaces in, or on the step's first line after its dash; a quoted key is the same key.
+STEP_KEY = re.compile(r"""^(?:      - |        )(["']?)([A-Za-z0-9_-]+)\1:(?:\s+(.*))?$""")
+JOB_KEY = re.compile(r"""^    (["']?)([A-Za-z0-9_-]+)\1:(?:\s+(.*))?$""")
+# A continuation line is indented past its key: past column 8 for a step key, past column 4 for a job key.
+STEP_FOLD = " " * 9
+JOB_FOLD = " " * 5
+COE = "continue-on-error"
+
+
+def folded(lines: list[str], index: int, rest: str, fold: str) -> str:
+    """A key's value as one string: its inline part, then every following line indented past the key, joined by a
+    single space (T3's fold); a block indicator alone (`>-`, `|`) is dropped, as if_value() drops it."""
+
+    parts: list[str] = [rest] if rest and not BLOCK_INDICATOR.match(rest) else []
+    for follower in lines[index + 1:]:
+        if follower.startswith(fold) and follower.strip():
+            parts.append(follower.strip())
+        elif follower.strip():
+            break
+    return " ".join(parts)
+
+
+def step_attr(step: list[str], key: str) -> str | None:
+    """A step key's value (CC1, CC3, CC5): read eight spaces in or on the step's first line, the key's quotes dropped,
+    folded over more-indented continuation lines. None when the step has no such key."""
+
+    for index, line in enumerate(step):
+        match = STEP_KEY.match(line)
+        if match and match.group(2) == key:
+            return folded(step, index, (match.group(3) or "").strip(), STEP_FOLD)
+    return None
+
+
+def step_inline(step: list[str], key: str) -> str | None:
+    """A step key's inline part only, the text on its own line (CC7: the race step's run is inline)."""
+
+    for line in step:
+        match = STEP_KEY.match(line)
+        if match and match.group(2) == key:
+            return (match.group(3) or "").strip()
+    return None
+
+
+def job_attr(block: list[str], key: str) -> str | None:
+    """A job key's value (CC2, CC6): four spaces in, the key's quotes dropped, folded as step_attr() folds."""
+
+    for index, line in enumerate(block):
+        match = JOB_KEY.match(line)
+        if match and match.group(2) == key:
+            return folded(block, index, (match.group(3) or "").strip(), JOB_FOLD)
+    return None
+
+
+def step_label(step: list[str], index: int) -> str:
+    """The step's name, or its position in its job when it has none (CC3)."""
+
+    return step_attr(step, "name") or f"#{index + 1}"
+
+
+def check_no_continue_on_error(all_jobs: dict[str, list[str]]) -> list[str]:
+    """CC1, CC2: continue-on-error: is absent or exactly false on every job and every step."""
+
+    problems: list[str] = []
+    for job, block in all_jobs.items():
+        job_value = job_attr(block, COE)
+        if job_value not in (None, "false"):
+            problems.append(f"job {job} has {COE}: {job_value!r}, want none or false")
+        step_values = [(index, step, step_attr(step, COE)) for index, step in enumerate(steps(block))]
+        for index, step, value in step_values:
+            if value not in (None, "false"):
+                problems.append(f"{job} step {step_label(step, index)!r} has {COE}: {value!r}, want none or false")
+    return problems
+
+
+# CC3 and CC5: the only (job, step name, value) triples that may carry a step-level if: or shell:, each on one step.
+STEP_IF_ALLOWED = (
+    ("go-native", "Fleet consumer smoke", "runner.os != 'Windows'"),
+    ("go-native", "Fleet consumer smoke", "runner.os == 'Windows'"),
+    ("go-native", "Installer (PowerShell harness, pwsh)", "runner.os == 'Windows'"),
+    ("go-native", "Installer (PowerShell harness, Windows PowerShell 5.1)", "runner.os == 'Windows'"),
+)
+STEP_SHELL_ALLOWED = (
+    ("smoke", "Smokes", "bash"),
+    ("installer-check", "Install the staged release with its own installer", "bash"),
+)
+
+
+Triple = tuple[str, "str | None", str]
+KeyedStep = tuple[str, int, list[str], str]
+
+
+def keyed_steps(all_jobs: dict[str, list[str]], key: str) -> list[KeyedStep]:
+    """(job, position, step, value) for every step that carries key, its value read by step_attr() (CC3, CC5)."""
+
+    out: list[KeyedStep] = []
+    for job, block in all_jobs.items():
+        for index, step in enumerate(steps(block)):
+            value = step_attr(step, key)
+            if value is not None:
+                out.append((job, index, step, value))
+    return out
+
+
+def unallowed(found: list[KeyedStep], key: str, allowed: tuple[tuple[str, str, str], ...],
+              same: Callable[[Triple, Triple], bool] = operator.eq) -> list[str]:
+    """Every found step matches an allowed (job, step name, value) triple exactly, and each triple matches exactly one
+    step: a step takes the first triple it matches that no earlier step took (CC3, CC5). Each case calls this from
+    its own lines, so that a plant weakens one case only."""
+
+    problems: list[str] = []
+    unused: list[Triple] = list(allowed)
+    for job, index, step, value in found:
+        triple = (job, step_attr(step, "name"), value)
+        match = next((entry for entry in unused if same(entry, triple)), None)
+        if match is None:
+            problems.append(f"{job} step {step_label(step, index)!r} has {key}: {value!r}, which no unused "
+                            f"allowed triple names")
+            continue
+        unused.remove(match)
+    problems.extend(f"no step is {job} {name!r} with {key}: {value!r}" for job, name, value in unused)
+    return problems
+
+
+def check_step_if_pinned(all_jobs: dict[str, list[str]]) -> list[str]:
+    """CC3: a step-level if: only on STEP_IF_ALLOWED's triples, each on exactly one step."""
+
+    found = keyed_steps(all_jobs, "if")
+    return unallowed(found, "if", STEP_IF_ALLOWED)
+
+
+def check_step_shell_pinned(all_jobs: dict[str, list[str]]) -> list[str]:
+    """CC5: a step-level shell: only on STEP_SHELL_ALLOWED's triples, each on exactly one step."""
+
+    found = keyed_steps(all_jobs, "shell")
+    return unallowed(found, "shell", STEP_SHELL_ALLOWED)
+
+
+# CC4: T1 and T2 pin these jobs' if: exactly, in their own cases; no other job carries one.
+T_IF_JOBS = ("smoke", "release", "installer-check", "publish")
+
+
+def check_job_if_pinned(all_jobs: dict[str, list[str]]) -> list[str]:
+    unpinned = [(job, block) for job, block in all_jobs.items() if job not in T_IF_JOBS]
+    return [f"job {job} has if: {if_value(block)!r}; only {', '.join(T_IF_JOBS)} carry one (T1, T2)"
+            for job, block in unpinned if if_value(block) is not None]
+
+
+# CC6: go-native's defaults:, exactly, and its matrix.
+NATIVE_DEFAULTS = ["run:", "shell: ${{ matrix.shell }}"]
+TOP_DEFAULTS = re.compile(r"""^(["']?)defaults\1\s*:""")
+MATRIX_KEY = re.compile(r"""^      (["']?)matrix\1:""")
+
+
+def indent_of(line: str) -> int:
+    return len(line) - len(line.lstrip(" "))
+
+
+def matrix_of(block: list[str]) -> tuple[list[str], list[str]]:
+    """The keys directly under the job's `matrix:` (eight spaces in), quotes dropped, and its list items, each
+    without its dash."""
+
+    keys: list[str] = []
+    rows: list[str] = []
+    inside = False
+    for line in block:
+        if MATRIX_KEY.match(line):
+            inside = True
+            continue
+        if not inside or not line.strip() or line.lstrip().startswith("#"):
+            continue
+        if indent_of(line) <= 6:
+            break
+        if line.lstrip().startswith("-"):
+            rows.append(line.strip()[1:].strip())
+        elif indent_of(line) == 8:
+            keys.append(line.strip().split(":", 1)[0].strip("\"'"))
+    return keys, rows
+
+
+def flow_row(row: str) -> dict[str, str]:
+    """A one-line `{ key: value, ... }` matrix row as a mapping; empty when the row is not one."""
+
+    if not (row.startswith("{") and row.endswith("}")):
+        return {}
+    out: dict[str, str] = {}
+    for item in row[1:-1].split(","):
+        key, sep, value = item.partition(":")
+        if sep:
+            out[key.strip()] = value.strip()
+    return out
+
+
+# CC6 (pass 2): flow_row() splits on commas, so a row is read only when the split is the mapping YAML reads: no key
+# twice, and no flow sequence, nested mapping or quoted scalar inside the braces. Today's go-native rows hold none.
+ROW_NESTING = re.compile(r"""[\[\]{}"']""")
+
+
+def row_inner(row: str) -> str:
+    """A one-line `{ ... }` row without its braces; any other row as it is."""
+
+    return row[1:-1] if row.startswith("{") and row.endswith("}") else row
+
+
+def row_keys(row: str) -> list[str]:
+    """The keys of a row as flow_row() splits it, in order, repeats kept."""
+
+    return [key.strip() for key, sep, _ in (item.partition(":") for item in row_inner(row).split(",")) if sep]
+
+
+def check_defaults_pinned(text: str) -> list[str]:
+    """CC6: no workflow-level defaults:; a job-level one only on go-native, exactly NATIVE_DEFAULTS; each go-native
+    matrix row sets shell: bash, repeats no key and holds no [, { or quote inside its braces; go-native's matrix:
+    holds no key but include."""
+
+    problems: list[str] = []
+    if any(TOP_DEFAULTS.match(line) for line in text.splitlines()):
+        problems.append("the workflow has a top-level defaults:")
+    all_jobs = jobs(text)
+    for job, block in all_jobs.items():
+        if job != "go-native" and job_attr(block, "defaults") is not None:
+            problems.append(f"job {job} has defaults:; only go-native may")
+    native = all_jobs.get("go-native")
+    if native is None:
+        return [*problems, "no go-native job"]
+    if child_lines(native, "defaults") != NATIVE_DEFAULTS:
+        problems.append(f"go-native's defaults are {child_lines(native, 'defaults')}, want {NATIVE_DEFAULTS}")
+    keys, rows = matrix_of(native)
+    extra = [key for key in keys if key != "include"]
+    if extra:
+        problems.append(f"go-native's matrix: holds {extra} beside include")
+    if not rows:
+        problems.append("go-native's matrix has no include rows")
+    bad = [row for row in rows if flow_row(row).get("shell") != "bash"]
+    if bad:
+        problems.append(f"go-native's matrix rows without shell: bash: {bad}")
+    repeated = [row for row in rows if len(set(row_keys(row))) != len(row_keys(row))]
+    if repeated:
+        problems.append(f"go-native's matrix rows that repeat a key: {repeated}")
+    nested = [row for row in rows if ROW_NESTING.search(row_inner(row))]
+    if nested:
+        problems.append(f"go-native's matrix rows holding a [, {{ or quote inside the braces: {nested}")
+    return problems
+
+
+def check_race_make_race(all_jobs: dict[str, list[str]]) -> list[str]:
+    """CC7: the race job has exactly one step named Race, and its run is exactly `make race`, inline."""
+
+    block = all_jobs.get("race")
+    if block is None:
+        return ["no race job"]
+    problems: list[str] = []
+    found = one_step(block, "race", "Race", problems)
+    if found is None:
+        return problems
+    race_run = step_attr(found[1], "run")
+    if (step_inline(found[1], "run"), race_run) != ("make race", "make race"):
+        problems.append(f"the Race step runs {race_run!r}, want exactly make race, inline")
+    return problems
+
+
+# CC8: the go job's Lint step body, line for line under run_block(). The third place a golangci-lint bump must change,
+# beside ci.yml's Lint step and the Makefile's lint hint: a bump that misses it fails lint-three-goos.
+LINT_BODY = [
+    "set -euo pipefail",
+    "go install github.com/golangci/golangci-lint/v2/cmd/golangci-lint@v2.15.0",
+    "GOLANGCI_LINT=\"$(go env GOPATH)/bin/golangci-lint\" make lint",
+    "# Every release target, so files built only for Windows or macOS are linted too (0029).",
+    "GOOS=windows CGO_ENABLED=0 GOLANGCI_LINT=\"$(go env GOPATH)/bin/golangci-lint\" make lint",
+    "GOOS=darwin CGO_ENABLED=0 GOLANGCI_LINT=\"$(go env GOPATH)/bin/golangci-lint\" make lint",
+]
+
+
+def first_difference(got: list[str], want: list[str]) -> str:
+    index = next((n for n, (a, b) in enumerate(zip(got, want)) if a != b), min(len(got), len(want)))
+    shown = got[index] if index < len(got) else "<end of block>"
+    wanted = want[index] if index < len(want) else "<end of block>"
+    return f"its line {index + 1}: {shown!r}, want {wanted!r}"
+
+
+def check_lint_three_goos(all_jobs: dict[str, list[str]]) -> list[str]:
+    block = all_jobs.get("go")
+    if block is None:
+        return ["no go job"]
+    problems: list[str] = []
+    found = one_step(block, "go", "Lint", problems)
+    if found is None:
+        return problems
+    lint_body = run_block(found[1])
+    if lint_body is None:
+        problems.append("the Lint step has no literal `run: |` block")
+    elif lint_body != LINT_BODY:
+        problems.append(f"the Lint step's run block differs at {first_difference(lint_body, LINT_BODY)}")
+    return problems
+
+
+# CC9 and CC17 to CC20: the layout the reader reads. Block-scalar bodies (`run: |`, `if: >-`) are opaque.
+LIST_ITEM = re.compile(r"^-(?:\s|$)")
+KEY_HEAD = re.compile(r"""^(["']?)([A-Za-z0-9_-]+)\1:(?:\s|$)""")
+JOB_FIRST_KEY = re.compile(r"""^    (?:"[^"]*"|'[^']*'|[A-Za-z0-9_-]+):(?:\s|$)""")
+STEP_FIRST_LINE = re.compile(r"""^      - (?:"[^"]*"|'[^']*'|[A-Za-z0-9_-]+):(?:\s|$)""")
+QUOTED_KEY = re.compile(r"""^["'][^:]*:""")
+ONE_LINE_ROW = re.compile(r"^- \{[^{}]*\}$")
+# An anchor or alias name is any run of characters but whitespace and , [ ] { } (pass 2), and a node tag may come
+# before it (`!!str &v`).
+ANCHOR_NAME = r"[^\s,\[\]{}]+"
+NODE_TAG = r"(?:!\S*\s+)?"
+ANCHOR_OR_ALIAS = re.compile(r"(?:^-\s+|^|:\s+|[\[{,]\s*)" + NODE_TAG + r"[&*]" + ANCHOR_NAME)
+LAYOUT_KEYS = ("steps", "if", "continue-on-error", "defaults", "needs")
+KEY_COLUMN = re.compile(r"^ *(?:- +)?")
+# Pass 2: a key line at column 0 is a bare key and a colon; at a job's four spaces or a step's eight, a key (quoted
+# keys are CC19's to FAIL) and a colon. `key :`, `key<TAB>:`, `? key` / `: value` and `!!str key:` are the same key
+# to YAML and invisible to the readers, so they FAIL here.
+TOP_KEY_LINE = re.compile(r"^[A-Za-z0-9_-]+:(?:\s|$)")
+KEY_LINE = re.compile(r"""^(?:"[^"]*"|'[^']*'|[A-Za-z0-9_-]+):(?:\s|$)""")
+KEY_INDENTS = (4, 8)
+
+
+def structural(block: list[str]) -> list[str]:
+    """The job's lines a YAML reader parses as structure: the body of a block scalar is dropped, and so are blank and
+    comment lines."""
+
+    out: list[str] = []
+    body_past: int | None = None
+    for line in block:
+        if not line.strip():
+            continue
+        if body_past is not None and indent_of(line) > body_past:
+            continue
+        body_past = None
+        if line.lstrip().startswith("#"):
+            continue
+        out.append(line)
+        value = line.split(":", 1)[1].split(" #", 1)[0].strip() if ":" in line else ""
+        if BLOCK_INDICATOR.match(value):
+            body_past = KEY_COLUMN.match(line).end()
+    return out
+
+
+def misplaced_job_keys(lines: list[str]) -> list[str]:
+    """CC17: the job's first line when it is not a key four spaces in, and every steps:, if:, continue-on-error:,
+    defaults: or needs: key outside the steps at another indent."""
+
+    out = [] if lines and JOB_FIRST_KEY.match(lines[0]) else [lines[0].strip() if lines else "<no keys>"]
+    region = None
+    for line in lines:
+        key = KEY_HEAD.match(line.strip())
+        if indent_of(line) == 4 and key:
+            region = key.group(2)
+        elif key and key.group(2) in LAYOUT_KEYS and region != "steps":
+            out.append(line.strip())
+    return out
+
+
+def layout_problems(job: str, block: list[str]) -> list[str]:
+    lines = structural(block)
+    problems: list[str] = []
+    off_indent = misplaced_job_keys(lines)
+    if off_indent:
+        problems.append(f"{job}: job keys not four spaces in: {off_indent}")
+    region = sub = None
+    for line in lines:
+        indent = indent_of(line)
+        text = line.strip()
+        item = bool(LIST_ITEM.match(text))
+        head = text[1:].lstrip() if item else text
+        key = KEY_HEAD.match(head)
+        if indent < 4:
+            problems.append(f"{job}: a line {indent} spaces in under jobs: that is not a bare job key: {text!r}")
+        elif indent in KEY_INDENTS and not item and not KEY_LINE.match(text):
+            problems.append(f"{job}: a key line {indent} spaces in that is not a key and a colon: {text!r}")
+        if indent == 4 and not item and key:
+            region, sub = key.group(2), None
+        elif indent == 8 and not item and key and region == "strategy":
+            sub = key.group(2)
+        if item and indent != 6 and not (indent == 10 and region == "strategy" and sub == "include"):
+            problems.append(f"{job}: a list item {indent} spaces in: {text!r}")
+        if item and indent == 6 and head.startswith("{"):
+            problems.append(f"{job}: a step written as a flow mapping: {text!r}")
+        if ANCHOR_OR_ALIAS.search(text):
+            problems.append(f"{job}: a YAML anchor or alias: {text!r}")
+        if item and indent == 6 and region == "steps" and text != "-" and not STEP_FIRST_LINE.match(line):
+            problems.append(f"{job}: a step line that is not six spaces, a dash, one space and a key: {text!r}")
+        if item and indent == 6 and text == "-":
+            problems.append(f"{job}: a lone dash opens a step")
+        if QUOTED_KEY.match(head) and (indent in (4, 8) or (item and indent == 6)):
+            problems.append(f"{job}: a quoted key: {text!r}")
+        if item and indent == 10 and region == "strategy" and not ONE_LINE_ROW.match(text):
+            problems.append(f"{job}: a matrix row that is not a one-line {{ ... }}: {text!r}")
+    return problems
+
+
+def top_level_problems(text: str) -> list[str]:
+    """Pass 2: every line at column 0 but a comment is a bare key and a colon. No block-scalar body reaches column 0,
+    since a body is indented past its key."""
+
+    return [f"top level: a key line that is not a bare key and a colon: {line!r}" for line in text.splitlines()
+            if line[:1].strip() and not line.startswith("#") and not TOP_KEY_LINE.match(line)]
+
+
+def check_layout(text: str) -> list[str]:
+    """CC9, CC17 to CC20: FAIL on a layout the line reader cannot see, so that it reads only the layout it checks."""
+
+    return top_level_problems(text) + [problem for job, block in jobs(text).items()
+                                       for problem in layout_problems(job, block)]
+
+
 CASES: dict[str, Check] = {
     "release-read-only": check_release_read_only,
     "smoke-no-secrets": check_smoke_no_secrets,
@@ -606,11 +1045,19 @@ CASES: dict[str, Check] = {
     "fleet-boundary-step": check_fleet_boundary_step,
     "fleet-vulncheck": check_fleet_vulncheck,
     "fleet-gowork-off": check_fleet_gowork_off,
+    "no-continue-on-error": check_no_continue_on_error,
+    "step-if-pinned": check_step_if_pinned,
+    "job-if-pinned": check_job_if_pinned,
+    "step-shell-pinned": check_step_shell_pinned,
+    "race-make-race": check_race_make_race,
+    "lint-three-goos": check_lint_three_goos,
 }
 
 # Cases that read the workflow's text outside jobs:.
 TEXT_CASES: dict[str, Callable[[str], list[str]]] = {
     "tags-v-only": check_tags_v_only,
+    "defaults-pinned": check_defaults_pinned,
+    "layout": check_layout,
 }
 
 
