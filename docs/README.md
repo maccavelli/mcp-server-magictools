@@ -104,7 +104,7 @@ This tree holds three kinds of document:
 | 0046 | REPORT | [0046-REPORT-research-the-ledger-signals-and-the-sub-server-log-channel.md](reports/0046-REPORT-research-the-ledger-signals-and-the-sub-server-log-channel.md) | complete |
 | 0047 | MADR | [0047-MADR-control-fleet-log-levels-from-the-dashboard-and-the-agent.md](decisions/0047-MADR-control-fleet-log-levels-from-the-dashboard-and-the-agent.md) | proposed |
 | 0048 | MADR | [0048-MADR-relocate-the-fleet-module-from-go-mcp-lib-into-magictools.md](decisions/0048-MADR-relocate-the-fleet-module-from-go-mcp-lib-into-magictools.md) | accepted; record pass 5 (2026-12-15) accepted, no row open |
-| 0048 | PLAN | [0048-PLAN-relocate-the-fleet-module-from-go-mcp-lib-into-magictools.md](decisions/0048-PLAN-relocate-the-fleet-module-from-go-mcp-lib-into-magictools.md) | proposed — re-grounded in record pass 4, amended in record pass 5 (2026-12-15); nothing run |
+| 0048 | PLAN | [0048-PLAN-relocate-the-fleet-module-from-go-mcp-lib-into-magictools.md](decisions/0048-PLAN-relocate-the-fleet-module-from-go-mcp-lib-into-magictools.md) | in-progress — approved 2026-12-15; re-grounded in record pass 4, amended in record pass 5; Phase 0 running |
 | 0049 | MADR | [0049-MADR-make-the-windows-ipc-pipe-name-overridable.md](decisions/0049-MADR-make-the-windows-ipc-pipe-name-overridable.md) | accepted |
 | 0049 | PLAN | [0049-PLAN-make-the-windows-ipc-pipe-name-overridable.md](decisions/0049-PLAN-make-the-windows-ipc-pipe-name-overridable.md) | in-progress |
 

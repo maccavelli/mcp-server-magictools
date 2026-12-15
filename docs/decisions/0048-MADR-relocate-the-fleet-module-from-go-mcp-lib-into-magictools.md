@@ -62,6 +62,10 @@ section 12 and recorded as rows: the import sort of four test files (C11), the C
 fleet `go` line (G21, which closes the row record pass 4 left open). Section 12 also writes in the review's
 no-ruling items (the `@latest` read, the go-mcp-lib commit order) and a nit. No row is open.
 
+**Owner ruling, 2026-12-15 (record pass 6, narrow).** On the PLAN's Deviation 1 (G12: the root lint config finds 6 issues
+in the moved code): "Fix at the copy, in 0048 (Recommended)". Recorded in section 13 and row C12; sections 1 and 2 and
+rows C1, C4, G1, G12 and the Neutral consequence are annotated. No row is open.
+
 **Scope.** This record decides the move only: stage S1 of 0043 ("Owner direction 2026-12-11", D6), work packages WP0
 to WP2 in this repository. MagicTools' runtime migration from mcplib to go-mcp-lib (0043 S4) is a separate, later
 record; 0043 D7 item 4 keeps the two apart so that S1 changes nothing in the binary. go-mcp-lib's removal of its copy
@@ -132,6 +136,11 @@ E2d prove it mechanical and a no-op for the binary.
   `fleet/CHANGELOG.md` records each tag, starting with v0.2.0 (~~"moved from `github.com/maccavelli/go-mcp-lib/fleet`
   v0.1.0; no API change"~~ *record pass 3:* "moved from go-mcp-lib's fleet module at commit <SHA>, which is
   `fleet/v0.1.0` with no API change"; the entry never spells the old import path, because `no-old-path` fails on it).
+  *Record pass 6 (C12), 2026-12-15:* "which is `fleet/v0.1.0` with no API change" no longer holds as written, because six
+  sites differ from the source. The entry keeps the pass 3 sentence's first clause and SHA (`changelog-source` is
+  unchanged), and reads "…at commit <SHA>, which is `fleet/v0.1.0` with no API change and the six lint fixes of the
+  repository's lint configuration (diagnostics `Buffer.init`, the `type` schema key, and recall's session `Close` and
+  `Wait` calls and one test helper)". No exported identifier or signature changes.
 * `fleet/go.mod` requires `github.com/maccavelli/go-mcp-lib v0.1.0`, the published tag, with no `replace` (row M3).
   The bump to a newer core tag is 0043 S2, under its own record. This is the dependency the "Dependencies" rule of
   `CLAUDE.md` requires a record to name: go-mcp-lib core v0.1.0, and through it, as `// indirect` only, the set
@@ -153,7 +162,10 @@ E2d prove it mechanical and a no-op for the binary.
 
 **Moves** (row C1): ~~the 21 tracked files other than `closure_test.go`~~ the 17 tracked files other than
 `closure_test.go`, `recall/legacy_test.go` and the three `recall/testdata/legacyrecall/*.txt` fixture files (record
-pass 2, C7), taken from the go-mcp-lib commit row C9 records, byte for byte, except (*record pass 5, 2026-12-15,
+pass 2, C7), taken from the go-mcp-lib commit row C9 records, byte for byte, except (*record pass 6, 2026-12-15, row C12:* "byte for
+byte" is further qualified: after the path rewrite and `gofmt`, six lint-driven fixes (the sixth bullet below) are
+applied (the last bullet of this list), so the copy differs from the source by the C11 import moves and exactly those six sites, nothing else;
+*record pass 5, 2026-12-15,
 row C11:* "byte for byte" held only before the path rewrite; the rewrite puts `…/mcp-server-magictools/fleet/<pkg>`
 after `…/go-mcp-lib/mcp` in the import block of 4 test files, which `gofmt -l` then lists, so those 4 files are also
 passed through `gofmt -w` and differ from the source by exactly the moved import line, see the end of this list):
@@ -169,8 +181,14 @@ passed through `gofmt -w` and differ from the source by exactly the moved import
   `fleet/recall/recall_test.go:20-23` and `fleet/stdio/stdio_test.go:14-17` (go-mcp-lib at `ce43c67`): the rewritten
   `fleet/<pkg>` line sorts after the `…/go-mcp-lib/…` lines and moves to the end of its block. Nothing else in those
   files changes.
+* *Record pass 6 (C12):* the six behaviour-preserving lint fixes, applied after the rewrite and `gofmt`, at
+  `fleet/diagnostics/buffer.go` (`Buffer.init`), `fleet/diagnostics/tool.go` (the `type` schema key),
+  `fleet/recall/recall.go` (three session calls) and `fleet/recall/recall_test.go` (`chainMentions`), exactly as row C12
+  specifies.
 
-No production logic changes (row C4). Production code stays 1,162 lines in 8 files.
+~~No production logic changes (row C4). Production code stays 1,162 lines in 8 files.~~ *Record pass 6 (C12):* no
+production behaviour changes (row C4). The fixes add a few lines in 3 production files and change one test helper; the
+production line count after them is recorded in Phase 2's execution entry (it was 1,162 in 8 files at the source).
 
 **Replaced** (row C2): `closure_test.go`'s two tests (`TestCoreClosureExcludesFleet`, `TestFleetModuleRequiresRoot`)
 assert go-mcp-lib's parent directory. Boundary cases B1 to B3 (section 3) take their place.
@@ -235,7 +253,7 @@ to a recipe or a step: each target gains one explicit `fleet/` line, and each st
 
 | Root-only gate (0043 landing inventory; 0045) | Fleet coverage | Row |
 | :--- | :--- | :--- |
-| `go` job, gofmt (`gofmt -l cmd internal`) | `gofmt -l cmd internal fleet` (*record pass 5, C11:* clean only because the 4 unsorted test import blocks were passed through `gofmt -w` in the move) | G1 |
+| `go` job, gofmt (`gofmt -l cmd internal`) | `gofmt -l cmd internal fleet` (*record pass 5, C11:* clean only because the 4 unsorted test import blocks were passed through `gofmt -w` in the move; *record pass 6, C12:* and the six fixes are gofmt-clean) | G1 |
 | `go` job, tidy check (root `go.mod`, `go.sum`) | a second step in `fleet/` over `fleet/go.mod` and `fleet/go.sum` | G2 |
 | `go` job, vet and cgo-free test | `go vet ./...` and `CGO_ENABLED=0 go test ./...` in `fleet/` | G3 |
 | `go` job, three-GOOS `make lint` | the `Makefile` `lint` target's second line: `golangci-lint run -c ../.golangci.yml ./...` in `fleet/`, under each GOOS | G4 |
@@ -247,7 +265,7 @@ to a recipe or a step: each target gains one explicit `fleet/` line, and each st
 | `Makefile:25` `git describe --tags --always --dirty` | `--match 'v[0-9]*'`, so a nearer `fleet/v*` tag never becomes the local version string | G10 |
 | `scripts/ci_contract_check.py` (0045 C8) | new cases `fleet-gofmt`, `fleet-tidy`, `fleet-vet-test`, `fleet-native`, `fleet-consumer-smoke`, `fleet-boundary-step` and `tags-v-only`, so a later edit cannot drop fleet coverage; *record pass 2:* `fleet-vulncheck` (X11) and `fleet-gowork-off` (every step with `working-directory: fleet` sets `GOWORK: off`; X14) | G11 |
 | `release` job, govulncheck over the assets only (~~`ci.yml:340-350`~~ *record pass 4:* `ci.yml:345-355`) | *record pass 2 (X11):* one step after "Release assets carry no linked vulnerable code", `working-directory: fleet`, runs the same pinned `govulncheck` in source mode, `govulncheck ./...`, which exits non-zero on a called vulnerability; S1 puts no fleet code in an asset, so the asset scan never sees the library. No new job and no new setup-go step | G16 |
-| `.golangci.yml` | used as-is from `fleet/` (0043); Phase 0 counts its findings on the moved code under each GOOS, and any finding is a deviation put to the owner, never a code or config change inside this record. *Record pass 5 (C11):* the count is taken on the scratch move after its `gofmt -w` of the 4 test files, as Phase 2 will apply it; an import-order finding on an unsorted block would be C11's, not a deviation | G12 |
+| `.golangci.yml` | used as-is from `fleet/` (0043); Phase 0 counts its findings on the moved code under each GOOS, and any finding is a deviation put to the owner, never a code or config change inside this record. *Record pass 5 (C11):* the count is taken on the scratch move after its `gofmt -w` of the 4 test files, as Phase 2 will apply it; an import-order finding on an unsorted block would be C11's, not a deviation. *Record pass 6, 2026-12-15 (Deviation 1, row C12):* the count on the unfixed scratch move was 6 (errcheck 4, errorlint 1, goconst 1), identical under linux, windows and darwin; the owner ruled the fixes into the copy, so the config is still used as-is and the code changes at exactly the six sites of C12; the count after them must be 0 under all three | G12 |
 | `internal/testsafety` (0010) | ~~one allowlist entry: `fleet/recall/legacy_test.go`, primitive `test-exec-nonliteral`, count 1, with the reason "starts the test's own fixture, built into a temporary directory, and stops it by closing its stdin; never signals"~~ *record pass 2:* no allowlist entry; no carried file has a process site (C7). The walk keeps `fleet/` | G13 |
 | `scripts/go_pin_check.py` (0042) | `one-go-mod` allows exactly `fleet/go.mod` besides the root's; `go-line` and `no-toolchain` read `fleet/go.mod` as well as the root's~~; `stray-version` allows the fixture line `go 1.27.0` in `fleet/recall/testdata/legacyrecall/go.mod.txt` by exact text (as 0042 S18 allows history lines)~~ (struck, record pass 2: the fixture is not carried, so `stray-version` gets no allowance). The script stays out of CI (0042 S24) | G14 |
 
@@ -408,6 +426,7 @@ relocation amendment 2026-12-13", re-checked after both record passes:
 | Moved bytes (record pass 5) | C11: 4 test files carry the gofmt-sorted import line; C4 accepts exactly those moves | FR56 compares go-mcp-lib's `fleet/` with itself, and FR57 compares test names, so neither reads the moved bytes: no change |
 | CI window (record pass 5) | E7: the coordinator holds every other stream's commits and pushes on `main` from Phase 1's commit until `fleet/v0.2.0` is pushed | no FR row: go-mcp-lib's Phase 9 does not read this repository's CI (FR50) |
 | `fleet/go.mod` `go` line (record pass 5) | G21: `fleet-go-line` compares it with the root's line in CI; M4's `go-line` check | FR41 cites M4's `go-line` check; unchanged |
+| Moved bytes, lint fixes (record pass 6) | C12: six behaviour-preserving lint fixes at the copy (section 13); C4 accepts exactly them beside C11's moves, checked by `fleet_copy_diff_check.py`; `fleet/CHANGELOG.md` names them | FR56 compares go-mcp-lib's `fleet/` with itself at the copy source commit and FR57 compares test names (none added, removed or renamed), so neither reads the fixed bytes. This record's expectation: go-mcp-lib 0016's "Moved bytes" row gains a line citing C12 for completeness; no FR row changes. It is a go-mcp-lib edit under that repository's own record, not made here |
 
 Re-checked in record pass 5 (2026-12-15) against go-mcp-lib 0016's record pass 4, the same day: each row added above
 matches that record's consistency table in substance, and FR50 and FR59 agree with P2 (1) and P7 as amended.
@@ -570,6 +589,50 @@ review cited `:12-14`, off by one line at `dcf4d44`) and `:125-129` ("Workflow c
 **Status.** Record pass 5 has no open row. The whole record, passes 1 to 5, is `accepted`; the decision of
 2026-12-13 was never changed. The PLAN stays `proposed` until the owner approves it and says `proceed`.
 
+### 13. Record pass 6, 2026-12-15: six lint fixes at the copy (Deviation 1)
+
+Phase 0 pass 1 of the PLAN stopped at G12: in the scratch move (source `ce43c6728f33e2293aef3927bf221a194060f0b0`, six
+rewrites, `gofmt -w` of 4 files), `golangci-lint` v2.15.0 with the root `.golangci.yml` finds 6 issues in `fleet/`, the
+same 6 under linux, windows and darwin; the root module lints clean with the same binary and config. The three
+resolutions were put to the owner; the owner ruled, 2026-12-15: "Fix at the copy, in 0048 (Recommended)". Option 2 (fix
+in go-mcp-lib first) and option 3 (a path exclusion in `.golangci.yml`, a workaround) are not taken. Records only: no
+build, run, staging or tag; the source was read at `ce43c67` with `git show`. The config matters to three of the fixes:
+`errcheck` runs with `check-blank: true`, so `_ = f()` on an error is itself a finding, and `_test.go` files are excluded
+from `errcheck`, `goconst`, `revive` and `gocritic` only (not `errorlint`).
+
+The fixes are decided in row C12. Per site, with the source text read at `ce43c67`:
+
+* **Site 1, `fleet/diagnostics/buffer.go:102`** (`Buffer.init`): `b.options, _ = BufferOptions{}.resolved()`, commented
+  "The zero options always resolve." Ignoring the error does not hide a real failure: `resolved` returns an error only for a
+  negative bound (none in the zero value) or for `MaxLineBytes < 64` or `>= MaxBytes`; with the zero value `MaxBytes` becomes
+  `DefaultMaxBytes` (2 MiB, `2<<20`) and `MaxLineBytes` becomes `min(DefaultMaxLineBytes, MaxBytes-1)`, that is
+  `min(65536, 2097151) = 65536`, which is at least `minLineBytes` (64) and below `MaxBytes`. So the branch is unreachable
+  and no row is open; the check is made explicit. The fix keeps every reachable behaviour.
+* **Sites 2 to 4, `fleet/recall/recall.go:264`, `:273`, `:284`** (`Client.serve`): `_ = session.Close()` (the lost race with
+  `Close`), `_ = session.Wait(ctx)` (in the goroutine that signals `ended`) and `_ = session.Close()` (after `withdraw`).
+  All three are best-effort cleanup on a session already finished or failed; `serve` returns a bool, and the caller has no
+  recovery, so there is no error-return path to join. Logging would add a line to the logger's output (an observable change),
+  and `_ =` is the finding under `check-blank`, so the fix is a one-line package helper `ignoreErr(error)` whose body is empty,
+  called as `ignoreErr(session.Close())` and `ignoreErr(session.Wait(ctx))`, with a comment saying why the error is dropped.
+* **Site 5, `fleet/diagnostics/tool.go:97`** (`RegisterTool`): the `"type"` key appears 3 times in the input schema literal
+  (`:97`, `:100`, `:104`). The fix is a package-level `const schemaTypeKey = "type"` used at all three, so `goconst` stops
+  counting a repeated literal; the map keys, and so the JSON schema, are the same.
+* **Site 6, `fleet/recall/recall_test.go:633`** (`chainMentions`): `switch wrapped := err.(type) { case interface{ Unwrap()
+  []error }: … default: return chainMentions(errors.Unwrap(err), text) }`. The fix is `errors.As` against a `multi
+  interface{ Unwrap() []error }` target; on a match, loop over its children and return false when none mentions the text,
+  otherwise fall through to `chainMentions(errors.Unwrap(err), text)`. For a chain whose top error is the joined error
+  (the case `TestServerErrorBodyClassified` and the other callers build) the result is the same. For a chain whose first
+  error wraps a joined error deeper in, `errors.As` finds that inner joined error where the type switch recursed one
+  `Unwrap` at a time, and so skips the `Error()` text of the single-wrapping errors between them; that differs from the
+  source only if such an intermediate error's text omits its cause's, which the library's wrappers and the test's chains do
+  not do (assumption: Phase 2 runs all 35 tests, which pin the helper's callers, and does not otherwise prove it). The
+  helper is a boolean predicate used only in tests.
+
+**Consequences for other claims.** go-mcp-lib's `fleet/` is untouched, so its FR56 (tree compared with itself at the copy
+source) and FR57 (test names) read nothing that C12 changes; C10's 35 test names are unchanged (no `func Test*` is added,
+removed or renamed). Exported API: none changes. The module's behaviour: none changes. `fleet/CHANGELOG.md` records the
+six fixes (section 1).
+
 ### State table
 
 Every decided row names its test or check. The PLAN sees each fail on a planted defect, in a scratch copy, before it
@@ -583,10 +646,10 @@ counts. An open row keeps this record `proposed`.
 | M4 | The fleet module's `go` line | decided — `go 1.27.5`, no `toolchain` line. *Record pass 5 (G21):* equal to the root's `go` line at every commit | `go_pin_check.py` `go-line`, `no-toolchain` over `fleet/go.mod` (G14); plants: `go 1.27.0`, a `toolchain` line. *Record pass 5:* and, in CI, `fleet-go-line` (G21) with its three plants |
 | M5 | The root module during S1 | decided — root `go.mod`, `go.sum` and package list unchanged; no root import of fleet | `root-not-requiring-fleet`; plant: a `require` of the fleet module in a scratch root `go.mod`; Phase 2 `git diff --exit-code -- go.mod go.sum` exit 0 |
 | M6 | Licence of the moved sources (0043 D5, D7 item 9) | ~~**open**~~ decided (owner ruling, record pass 2: "Root LICENSE, checked in the zip (Recommended)") — Apache-2.0 from the repository's root `LICENSE`, which Go's module zip for a subdirectory module is expected to carry when the subdirectory has none; no `fleet/LICENSE`. If the zip lacks it, Phase 3 stops as a deviation for the owner. (Pass 1 options: (a), this ruling; (b) a copy in `fleet/`; (c) another licence.) | Phase 3 zip read (P3); plant: the same read over a scratch zip with `LICENSE` removed prints `FAIL` |
-| C1 | The moved tree | decided — ~~21 files; 8 module-path rewrites (E1)~~ 17 files; 6 module-path rewrites (record pass 2: E1's 8 less `legacy_test.go` and `go.mod.txt`); old prefix absent. *Record pass 5 (C11):* "byte for byte" is the source's bytes plus the rewrites plus the `gofmt -w` of 4 test files (section 2) | `no-old-path`; plant: one old import restored in a test file; Phase 2: `git ls-files fleet` lists the ~~21~~ 17 moved files and `fleet/CHANGELOG.md`, nothing else |
+| C1 | The moved tree | decided — ~~21 files; 8 module-path rewrites (E1)~~ 17 files; 6 module-path rewrites (record pass 2: E1's 8 less `legacy_test.go` and `go.mod.txt`); old prefix absent. *Record pass 5 (C11):* "byte for byte" is the source's bytes plus the rewrites plus the `gofmt -w` of 4 test files (section 2). *Record pass 6 (C12):* plus the six lint fixes of C12 | `no-old-path`; plant: one old import restored in a test file; Phase 2: `git ls-files fleet` lists the ~~21~~ 17 moved files and `fleet/CHANGELOG.md`, nothing else |
 | C2 | `closure_test.go` | decided — not carried; B1 to B3 replace its two tests | the B1 to B3 plants below |
 | C3 | Comments that cite FA16 | decided — `fleet/doc.go`'s comment and `fleet/go.mod`'s `replace` comment rewritten or removed; comment only | `no-old-path` (`FA16 option A`); plant: the old comment restored; `gofmt -l fleet` empty (*record pass 5, C11:* it is empty only after the `gofmt -w` of the 4 test files; C11's plant is this check's plant too) |
-| C4 | Production logic | decided — unchanged | Phase 2: `git diff --no-index --stat` between a scratch copy of go-mcp-lib's `fleet/` at the ~~Phase 0 head~~ C9 commit (record pass 4: the same commit, named by C9) and `fleet/` lists only the files of C1 and C3 and `go.sum`; reviewed line by line. *Record pass 5 (C11):* the review accepts, in the 4 test files of section 2, exactly the moved import line and the one-line path rewrite, and in no other file anything beyond C1 and C3; any other changed line is a FAIL |
+| C4 | Production logic | decided — unchanged. *Record pass 6 (C12):* no production behaviour changes; production text differs from the source at exactly C12's sites 1 to 5 (3 files), and the one test helper at site 6 | Phase 2: `git diff --no-index --stat` between a scratch copy of go-mcp-lib's `fleet/` at the ~~Phase 0 head~~ C9 commit (record pass 4: the same commit, named by C9) and `fleet/` lists only the files of C1 and C3 and `go.sum`; reviewed line by line. *Record pass 5 (C11):* the review accepts, in the 4 test files of section 2, exactly the moved import line and the one-line path rewrite, and in no other file anything beyond C1 and C3; any other changed line is a FAIL. *Record pass 6 (C12):* the review is mechanical: `scripts/fleet_copy_diff_check.py` (C12) accepts, beside the above, only C12's six fixes, and any other changed line is a FAIL |
 | C5 | go-mcp-lib's gate wiring, inventory, docs and tag | decided — none moves; removed by go-mcp-lib's own record; the tag stays | Phase 0 E5a plant (an `internal/` import refused by the compiler) recorded; `git ls-files` shows no go-mcp-lib script copied |
 | C7 | The legacy recall fixture, a go-sdk v1.6.1 server in `testdata` | ~~**open**~~ decided (owner ruling, record pass 2: "consider this greenfield, …", quoted in section 9) — not carried: `recall/legacy_test.go` (`TestMain`, `TestLegacyServerCalls`, `TestLegacyServerRestart`) and `recall/testdata/legacyrecall/{go.mod.txt,go.sum.txt,main.go.txt}` stay out of `fleet/`. `recall`'s dual-era claim is not proven against a real old-era server here; no backward-compatibility work replaces it. No allowlist entry (G13), no 0010 note (R1), no fixture-line allowance (G14). (Pass 1 options: (a) keep; (b) emulate; (c) drop, this ruling.) | Phase 2: `git ls-files fleet` names no `legacy_test.go` and no `testdata/legacyrecall`; the PLAN's carried-test comparison (C10) passes; plant: `legacy_test.go` restored in a scratch copy makes that comparison print `FAIL` naming `TestLegacyServerCalls`, `TestLegacyServerRestart` and `TestMain` |
 | C10 | The carried test set (record pass 2, X6) | decided — exactly 35 `func Test*` move: diagnostics 12, orchestrator 6, recall 15 (`TestExtractKeepsDataBytes` and the 14 of `recall_test.go`), stdio 2. Of go-mcp-lib's 40, the 2 closure tests are replaced by B1 to B3 (C2) and the 3 of `legacy_test.go` are dropped (C7); no `TestMain` remains | Phase 2 and Phase 3: a Python comparison of the `func Test*` names under `fleet/` (at the tag, in Phase 3) with go-mcp-lib's list at the C9 commit minus those five names prints no difference; plant: one carried test deleted in a scratch copy, and the comparison prints `FAIL` naming it |
@@ -608,7 +671,7 @@ counts. An open row keeps this record `proposed`.
 | G9 | setup-go steps | decided — still 4; 0042 S2 unchanged | `go_pin_check.py` `ci-go-source` ok; plant: a fifth setup-go step for fleet |
 | G10 | The local version string with a nearer `fleet/v*` tag | decided — `git describe --tags --match 'v[0-9]*' --always --dirty` | `describe-match`; plant: `--match` removed; Phase 1 scratch repository with `v1.0.0` then a later `fleet/v0.2.0` prints `v1.0.0-1-g…` |
 | G11 | A later workflow edit dropping fleet coverage | decided — the contract check fails | each `fleet-*` case's plant above |
-| G12 | Root lint config over the moved code | decided — used as-is; a finding stops the phase as a deviation (*record pass 5, C11:* counted after the `gofmt -w`, as in section 4) | Phase 0: `golangci-lint run -c ../.golangci.yml ./...` in the scratch move, under each GOOS, 0 findings |
+| G12 | Root lint config over the moved code | decided — used as-is; a finding stops the phase as a deviation (*record pass 5, C11:* counted after the `gofmt -w`, as in section 4). *Record pass 6, 2026-12-15 (C12):* Phase 0 found 6 findings (PLAN Deviation 1); the owner ruled the fixes into the copy, so G12 now means 0 findings after C12's six fixes | Phase 0: `golangci-lint run -c ../.golangci.yml ./...` in the scratch move, under each GOOS, 0 findings. *Record pass 6:* Phase 0's count was 6, so the 0 is read after C12's fixes: Phase 1's first step re-runs it as a scratch lint over the fixed copy, linux, windows and darwin, each exit 0; Phase 2 repeats it in the tree through `make lint` (G4) |
 | G13 | The process-safety guard over `fleet/` | decided — ~~one allowlist entry with 0010's amendment~~ no allowlist entry and no 0010 note (record pass 2, C7: no carried process site); the walk keeps `fleet/` | `TestModuleSafety` passes with `fleet/` present and the allowlist unchanged; plant: ~~the entry removed gives exactly one finding at `fleet/recall/legacy_test.go:202` (E6)~~ a scratch fleet test calling `exec.Command(name)` with a non-literal name gives exactly one finding, at that file. *Record pass 4:* the walk is `internal/testsafety/guard.go:231-243` at `dcf4d44`, and walking `fleet/` is wanted |
 | G14 | `go_pin_check.py` default mode with a second `go.mod` ~~and the fixture line~~ | decided — `one-go-mod` allows exactly `fleet/go.mod`; `go-line`, `no-toolchain` read both; ~~`stray-version` allows the fixture line by exact text~~ `stray-version` unchanged (record pass 2: no fixture) | the script's tests; plants: a third `go.mod` (`one-go-mod` FAIL), ~~the fixture line changed to `go 1.27.4`~~ a scratch file under `fleet/` naming `go 1.27.4` (`stray-version` FAIL); Phase 0 sees ~~both FAIL~~ `one-go-mod` FAIL, and only it, on the scratch move before the amendment. *Record pass 4:* the existing test case `one-go-mod` (`go_pin_check_test.py:254`) plants `internal/forks/hnsw/go.mod` (`:235`), which stays a FAIL, so its expected set `{"one-go-mod", "stray-version"}` is kept; new cases: a tree with `fleet/go.mod` at `go 1.27.5` passes every case; `fleet/go.mod` at `go 1.27.0` gives `go-line` and `stray-version`; with a `toolchain` line, `no-toolchain`. `go-line` and `no-toolchain` read `fleet/go.mod` when it exists and report nothing for it when it does not: its absence is `module-path`'s FAIL, so Phase 1's amended script passes on HEAD before the move |
 | G15 | A built binary | decided — no MagicTools binary runs outside hosted CI; ~~fleet tests start only the fixture they built~~ the carried fleet tests start no process (record pass 2) | `TestModuleSafety`; the PLAN's prerequisites |
@@ -636,6 +699,7 @@ counts. An open row keeps this record `proposed`.
 | G21 | A CI check of `fleet/go.mod`'s `go` line (record pass 4) | ~~**open**~~ decided (owner ruling, record pass 5: "fleet-go-line case (Recommended)") — option (a): the boundary case `fleet-go-line` compares `fleet/go.mod`'s `go` line with the root `go.mod`'s line as read (not a literal) and refuses a `toolchain` line in `fleet/go.mod`; it lives in `scripts/fleet_boundary_check.py` with the other boundary cases and runs in CI's "Fleet boundary check" step. Options (b) and (c) are not taken. ~~(a) a boundary case `fleet-go-line`; (b) `go_pin_check.py --toolchain` reads `fleet/go.mod` too; (c) local only~~ | `fleet-go-line`, tested in `scripts/fleet_boundary_check_test.py`; plants, each in a scratch copy: fleet at a newer patch than the root (`go 1.27.6` against `go 1.27.5`); a `toolchain go1.27.6` line in `fleet/go.mod`; the root raised to `go 1.27.6` while `fleet/go.mod` stays at `go 1.27.5`; each prints `FAIL fleet-go-line` naming the two lines |
 | C11 | Import order of 4 moved test files after the path rewrite (record pass 5) | decided (owner ruling, record pass 5: "Let gofmt re-sort (Recommended)") — after the rewrite, `gofmt -w` runs over `fleet/diagnostics/tool_test.go`, `fleet/orchestrator/orchestrator_test.go`, `fleet/recall/recall_test.go` and `fleet/stdio/stdio_test.go`, so each rewritten `fleet/<pkg>` import line moves to the end of its block; C4's copy review accepts exactly those moved lines | `gofmt -l fleet` prints nothing (exit 0 and empty output, status captured before any filter); C4's `git diff --no-index` names, in those 4 files, only the moved import line and the rewrite; plant: in a scratch copy, one of the 4 blocks restored to the unsorted order, so that `gofmt -l fleet` lists that file |
 | E7 | Another stream pushes to `main` while the move's run is in flight (record pass 5) | decided (owner ruling, record pass 5: "Freeze other streams (Recommended)") — from Phase 1's commit until `fleet/v0.2.0` is pushed, the coordinator holds every other stream's commits and pushes on this repository's `main`; 0045 Phases 12 to 14 and 0049 wait. Reason: `ci.yml` `cancel-in-progress` per ref (`:14-15`), and Phase 1's commit alone is red at "Workflow contract" (`:125-129`) | Phase 3: `git log <Phase 0 head>..origin/main` names only the move's commits (Phase 1's and Phase 2's), and the G19 run's `headSha` equals Phase 2's commit; plant: a scratch clone where one other commit sits between Phase 0 head and the move's commits makes the comparison print `FAIL` naming it |
+| C12 | Six lint findings in the moved code (record pass 6; PLAN Deviation 1) | decided (owner ruling, record pass 6: "Fix at the copy, in 0048 (Recommended)") — the six sites of section 13 are fixed in the copy, behaviour-preserving, after the path rewrite and `gofmt`: (1) `fleet/diagnostics/buffer.go` `Buffer.init`: `options, err := BufferOptions{}.resolved()`, `panic(err)` on a non-nil error, then `b.options = options` (the branch is unreachable: the zero options resolve, section 13), the comment kept and extended with the reason; (2) `fleet/diagnostics/tool.go`: `const schemaTypeKey = "type"`, used at the 3 schema-literal keys (`:97`, `:100`, `:104`); (3), (4) and (5) `fleet/recall/recall.go` `Client.serve` (`:264`, `:273`, `:284`): `ignoreErr(session.Close())`, `ignoreErr(session.Wait(ctx))`, `ignoreErr(session.Close())`, with `func ignoreErr(error) {}` and a comment that these are best-effort cleanup calls on a finished or failed session whose error nobody can act on (`_ =` is itself a finding under `check-blank`); (6) `fleet/recall/recall_test.go` `chainMentions`: the type switch becomes `var multi interface{ Unwrap() []error }` and `if errors.As(err, &multi) { for _, inner := range multi.Unwrap() { if chainMentions(inner, text) { return true } }; return false }`, then `return chainMentions(errors.Unwrap(err), text)`. No other line of any carried file changes beyond C1, C3 and C11. Names `ignoreErr` and `schemaTypeKey` collide with no identifier in `diagnostics` or `recall` at `ce43c67` (read with `git grep`); Phase 1 or 2's compile confirms. `fleet/CHANGELOG.md` names the six fixes (section 1). Site 1 hides no real failure (proved in section 13), so no row is open | (a) the copy's diff against the source: `scripts/fleet_copy_diff_check.py --source <git archive of C9's fleet> --target fleet` prints `ok copy-diff` and exits 0 only when the changed lines are exactly C1's rewrites, C3's comment and `go.mod` edit, C11's four moved import lines, `go.sum`, `CHANGELOG.md`, and C12's six fixes, each as the exact lines above (a table in the script, tested in `scripts/fleet_copy_diff_check_test.py` over temporary trees); (b) `golangci-lint run -c ../.golangci.yml ./...` in `fleet/` (`make lint`, G4) exit 0 under linux, windows and darwin, status captured before any filter; (c) the 35 carried tests pass (`CGO_ENABLED=0 go test -count=1 ./...` in `fleet/`, and C10's comparison). Plants, each in a scratch copy: one site restored to the source text (for example `_ = session.Close()` back at `recall.go:264`) makes (b) FAIL naming that file and line; one unrelated extra edit in a carried file (one comment line changed in the non-test file of `fleet/stdio/`) makes (a) print `FAIL copy-diff` naming the file and line; a site fixed some other way than the table (`logger.Debug` added in place of `ignoreErr`) makes (a) FAIL |
 | P8 | The type of `fleet/v0.2.0` (record pass 5) | decided (owner ruling, record pass 5: "Annotated (Recommended)") — an annotated tag, as the root tags are. Every comparison peels it: `git rev-parse fleet/v0.2.0^{commit}` equals the G19 run's `headSha` and is an ancestor of `origin/main`; Phase 3 records both the tag object's SHA and the commit's SHA | Phase 3: the two-line `ls-remote` read of section 7 (1); `git cat-file -t fleet/v0.2.0` prints `tag`; plant: in a scratch clone, a tag (annotated or lightweight) on the parent commit makes the peeled-SHA comparison print `FAIL`; a lightweight tag makes `git cat-file -t` print `commit` and the two-line read fail |
 | E5 | `main` ahead of or behind `origin/main` at Phase 0 (record pass 4) | decided — Phase 0 stops until `main` is level with `origin/main` after `git fetch origin`; the owner pushes unpushed commits first (a `.md`-only push is exempt from CL1; any other follows E6). At `dcf4d44` it is level | Phase 0 step 1: `git status --short --branch` prints `## main...origin/main` and nothing else |
 | E6 | 0045's smoke-gate push requirement (CL1) starting before or during the move (record pass 4) | decided (`CLAUDE.md` CL1; 0045 L21, L22) — each push follows `CLAUDE.md` as it reads then; Phase 1 and Phase 2 are pushed together at Phase 3; if CL1 names a commit, the three-host `make smoke-gate` passes at the commit being pushed, clean tree, before the push; a failure is a deviation for the owner; exit 3 or `stale-marker` stops all work against the service. No heavy run of this plan shares a host with a running gate | Phase 3 step 0: CL1's sentence read back and quoted in the execution record; if started, the three gate result files (`result-<run id>.json`) named, each exit 0 |
@@ -657,11 +721,14 @@ counts. An open row keeps this record `proposed`.
 * Bad, because for a window two copies of the source exist, one per repository, until go-mcp-lib's removal phase. Only
   this one is canonical once go-mcp-lib's FA16 is superseded.
 * Bad, because duckduckgo stays on the old path until its own record, and receives fixes only after it moves.
-* Neutral, because the version number jumps from v0.1.0 at the old path to v0.2.0 at the new one with no code change,
-  by owner ruling.
+* Neutral, because the version number jumps from v0.1.0 at the old path to v0.2.0 at the new one with ~~no code change~~
+  *record pass 6 (C12):* no API or behaviour change and six lint fixes at the copy, by owner ruling.
 
 ### Confirmation
 
+* *Record pass 6 (C12):* the copy's diff against the source names only C1's rewrites, C3, C11's moves and C12's six fixes
+  (`fleet_copy_diff_check.py`); the root lint config exits 0 on `fleet/` under linux, windows and darwin; the 35 carried tests
+  pass; the check is seen to fail on both of C12's plants before it counts.
 * Every decided row's check is first seen to fail on its plant in a scratch copy; the PLAN's execution record holds
   the failure text.
 * Phase 0 re-runs E1, E2a to E2d, E5a, E5b and E6 at the current heads before any write.
@@ -730,7 +797,12 @@ repository at `dcf4d44`, go-mcp-lib at `ce43c67`) read, without running anything
 `CLAUDE.md` whole, 0045 rows T1 to T3, L21, L22 and its PLAN Phases 12 to 14; go-mcp-lib's `git log`, tags and
 `rev-list --count v0.1.0..HEAD`. Record pass 5 (2026-12-15) read, without running anything but `git`: the four import
 blocks and `ci.yml:1-16` and `:122-131` cited in section 12, and `git diff --stat ce43c67 c070de7 -- fleet` in
-go-mcp-lib. gofmt's re-sort of the 4 blocks is derived from the import paths, not run: Phase 0 step 5 runs it.
+go-mcp-lib. gofmt's re-sort of the 4 blocks is derived from the import paths, not run: Phase 0 step 5 runs it (it ran, PLAN Phase 0
+pass 1). Record pass 6 (2026-12-15, this repository at `476af4c`, go-mcp-lib at `ce43c67`) read, without running anything
+but `git`: the source text of the six sites with `git show ce43c67:fleet/...` (`diagnostics/buffer.go` whole,
+`diagnostics/tool.go:60-125`, `recall/recall.go:225-300`, `recall/recall_test.go:600-670`), `git grep` for the names
+`ignoreErr`, `schemaTypeKey` and `"type"` over the two packages, the root `.golangci.yml`, and the PLAN's Phase 0 pass 1
+entry and Deviation 1. The six fixes were not compiled or linted: Phase 1's first step does that on a scratch copy.
 
 **PLAN.**
 [0048-PLAN-relocate-the-fleet-module-from-go-mcp-lib-into-magictools.md](0048-PLAN-relocate-the-fleet-module-from-go-mcp-lib-into-magictools.md).
@@ -745,3 +817,7 @@ re-reads). Section 11 adds rows G18 to G21, E5 and E6; ~~G21 is open, so that pa
 *Record pass 5, 2026-12-15:* the owner ruled G21 and three more rows (section 12: C11, E7, P8). No row is open; the
 whole record is `accepted`, as the owner's acceptance of 2026-12-13 stands and each ruling is quoted. The PLAN stays
 `proposed` until the owner approves it and says `proceed`.
+
+*Record pass 6, 2026-12-15:* the owner ruled the PLAN's Deviation 1: "Fix at the copy, in 0048 (Recommended)" (section 13,
+row C12). No row is open, so the record stays `accepted`; the PLAN was approved and is `in-progress` (Phase 0 pass 1
+stopped at G12).
