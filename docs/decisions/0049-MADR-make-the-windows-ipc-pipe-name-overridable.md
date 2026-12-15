@@ -1,5 +1,5 @@
 ---
-status: proposed
+status: accepted
 date: 2026-12-13
 decision-makers: repository owner
 consulted: "0045-MADR rows O4, W2, I2, L3a, L18, L24, E17 and E20, and 0045-PLAN Phase 12 step 3a (at 6554e79); the pass-5 missing-case review of 0045, item M6 (session scratch, not committed); the pass-1 missing-case review of this record, items M1 and M2 (session scratch, not committed); 0026-MADR (the Windows service as the logged-in user, D4 and D7); this repository at aa32e90 (code unchanged since 6554e79); go-winio v0.6.2 pipe.go; go-selfupdate-lib v1.26.3 selfupdate/service/taskscheduler/lifecycle.go; the Go 1.27.5 os/user sources"
@@ -411,3 +411,7 @@ The consumer is
 rows O4 and W2, and
 [0045-PLAN-automate-the-configure-smokes-and-scan-release-assets-in-ci.md](0045-PLAN-automate-the-configure-smokes-and-scan-release-assets-in-ci.md)
 Phase 12 step 3a.
+
+## Acceptance (2026-12-14)
+
+The owner accepted this record and approved its PLAN on 2026-12-14, verbatim: "Accept, build later". That followed record passes 1 to 3, the missing-case review and two delta checks; record pass 3 counts as a failure of the record under the pass rule. No row is open. The build waits until magictools 0045 Phase 11 is closed and committed, so only one magictools build stream runs at a time. X1's amendment of 0045 is made the same day.

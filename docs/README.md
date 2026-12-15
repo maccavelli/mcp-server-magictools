@@ -105,8 +105,8 @@ This tree holds three kinds of document:
 | 0047 | MADR | [0047-MADR-control-fleet-log-levels-from-the-dashboard-and-the-agent.md](decisions/0047-MADR-control-fleet-log-levels-from-the-dashboard-and-the-agent.md) | proposed |
 | 0048 | MADR | [0048-MADR-relocate-the-fleet-module-from-go-mcp-lib-into-magictools.md](decisions/0048-MADR-relocate-the-fleet-module-from-go-mcp-lib-into-magictools.md) | accepted |
 | 0048 | PLAN | [0048-PLAN-relocate-the-fleet-module-from-go-mcp-lib-into-magictools.md](decisions/0048-PLAN-relocate-the-fleet-module-from-go-mcp-lib-into-magictools.md) | proposed |
-| 0049 | MADR | [0049-MADR-make-the-windows-ipc-pipe-name-overridable.md](decisions/0049-MADR-make-the-windows-ipc-pipe-name-overridable.md) | proposed |
-| 0049 | PLAN | [0049-PLAN-make-the-windows-ipc-pipe-name-overridable.md](decisions/0049-PLAN-make-the-windows-ipc-pipe-name-overridable.md) | proposed |
+| 0049 | MADR | [0049-MADR-make-the-windows-ipc-pipe-name-overridable.md](decisions/0049-MADR-make-the-windows-ipc-pipe-name-overridable.md) | accepted |
+| 0049 | PLAN | [0049-PLAN-make-the-windows-ipc-pipe-name-overridable.md](decisions/0049-PLAN-make-the-windows-ipc-pipe-name-overridable.md) | in-progress |
 
 ## I want to…
 

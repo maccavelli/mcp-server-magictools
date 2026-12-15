@@ -1,5 +1,5 @@
 ---
-status: proposed
+status: in-progress
 date: 2026-12-13
 associated-madr: "0049-MADR-make-the-windows-ipc-pipe-name-overridable.md"
 ---
@@ -256,3 +256,7 @@ reverted build never reads, and the default file is never written under an overr
 ## Execution record
 
 Not started.
+
+## Approval (2026-12-14)
+
+The owner approved this PLAN on 2026-12-14, verbatim: "Accept, build later". No phase has started. Phase 0 starts once magictools 0045 Phase 11 is committed and the owner says `proceed`.
