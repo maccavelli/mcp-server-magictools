@@ -98,6 +98,7 @@ This tree holds three kinds of document:
 | 0042 | PLAN | [0042-PLAN-move-the-go-pin-to-1-27-5-and-check-the-go-version-of-release-assets.md](decisions/0042-PLAN-move-the-go-pin-to-1-27-5-and-check-the-go-version-of-release-assets.md) | in-progress |
 | 0043 | REPORT | [0043-REPORT-relocate-the-fleet-module-from-go-mcp-lib-into-magictools.md](reports/0043-REPORT-relocate-the-fleet-module-from-go-mcp-lib-into-magictools.md) | complete |
 | 0044 | MADR | [0044-MADR-build-hfsc-into-fleet-as-the-large-content-engine.md](decisions/0044-MADR-build-hfsc-into-fleet-as-the-large-content-engine.md) | accepted |
+| 0044 | PLAN | [0044-PLAN-build-hfsc-into-fleet-as-the-large-content-engine.md](decisions/0044-PLAN-build-hfsc-into-fleet-as-the-large-content-engine.md) | accepted |
 | 0045 | MADR | [0045-MADR-automate-the-configure-smokes-and-scan-release-assets-in-ci.md](decisions/0045-MADR-automate-the-configure-smokes-and-scan-release-assets-in-ci.md) | accepted |
 | 0045 | PLAN | [0045-PLAN-automate-the-configure-smokes-and-scan-release-assets-in-ci.md](decisions/0045-PLAN-automate-the-configure-smokes-and-scan-release-assets-in-ci.md) | in-progress |
 | 0046 | MADR | [0046-MADR-build-cssa-into-fleet-as-the-telemetry-and-logging-engine.md](decisions/0046-MADR-build-cssa-into-fleet-as-the-telemetry-and-logging-engine.md) | accepted |
