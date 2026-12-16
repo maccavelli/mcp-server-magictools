@@ -97,11 +97,12 @@ This tree holds three kinds of document:
 | 0042 | MADR | [0042-MADR-move-the-go-pin-to-1-27-5-and-check-the-go-version-of-release-assets.md](decisions/0042-MADR-move-the-go-pin-to-1-27-5-and-check-the-go-version-of-release-assets.md) | accepted |
 | 0042 | PLAN | [0042-PLAN-move-the-go-pin-to-1-27-5-and-check-the-go-version-of-release-assets.md](decisions/0042-PLAN-move-the-go-pin-to-1-27-5-and-check-the-go-version-of-release-assets.md) | in-progress |
 | 0043 | REPORT | [0043-REPORT-relocate-the-fleet-module-from-go-mcp-lib-into-magictools.md](reports/0043-REPORT-relocate-the-fleet-module-from-go-mcp-lib-into-magictools.md) | complete |
-| 0044 | MADR | [0044-MADR-build-hfsc-into-fleet-as-the-large-content-engine.md](decisions/0044-MADR-build-hfsc-into-fleet-as-the-large-content-engine.md) | accepted |
-| 0044 | PLAN | [0044-PLAN-build-hfsc-into-fleet-as-the-large-content-engine.md](decisions/0044-PLAN-build-hfsc-into-fleet-as-the-large-content-engine.md) | accepted |
+| 0044 | MADR | [0044-MADR-build-hfsc-into-fleet-as-the-large-content-engine.md](decisions/0044-MADR-build-hfsc-into-fleet-as-the-large-content-engine.md) | accepted; record pass 5 (2026-12-15) accepted, no row open |
+| 0044 | PLAN | [0044-PLAN-build-hfsc-into-fleet-as-the-large-content-engine.md](decisions/0044-PLAN-build-hfsc-into-fleet-as-the-large-content-engine.md) | accepted; record pass 5 amendment re-approved (2026-12-15) |
 | 0045 | MADR | [0045-MADR-automate-the-configure-smokes-and-scan-release-assets-in-ci.md](decisions/0045-MADR-automate-the-configure-smokes-and-scan-release-assets-in-ci.md) | accepted |
 | 0045 | PLAN | [0045-PLAN-automate-the-configure-smokes-and-scan-release-assets-in-ci.md](decisions/0045-PLAN-automate-the-configure-smokes-and-scan-release-assets-in-ci.md) | in-progress |
-| 0046 | MADR | [0046-MADR-build-cssa-into-fleet-as-the-telemetry-and-logging-engine.md](decisions/0046-MADR-build-cssa-into-fleet-as-the-telemetry-and-logging-engine.md) | accepted |
+| 0046 | MADR | [0046-MADR-build-cssa-into-fleet-as-the-telemetry-and-logging-engine.md](decisions/0046-MADR-build-cssa-into-fleet-as-the-telemetry-and-logging-engine.md) | accepted; record pass 5 (2026-12-15) accepted, no row open |
+| 0046 | PLAN | [0046-PLAN-build-cssa-into-fleet-as-the-telemetry-and-logging-engine.md](decisions/0046-PLAN-build-cssa-into-fleet-as-the-telemetry-and-logging-engine.md) | accepted (2026-12-15) |
 | 0046 | REPORT | [0046-REPORT-research-the-ledger-signals-and-the-sub-server-log-channel.md](reports/0046-REPORT-research-the-ledger-signals-and-the-sub-server-log-channel.md) | complete |
 | 0047 | MADR | [0047-MADR-control-fleet-log-levels-from-the-dashboard-and-the-agent.md](decisions/0047-MADR-control-fleet-log-levels-from-the-dashboard-and-the-agent.md) | accepted |
 | 0048 | MADR | [0048-MADR-relocate-the-fleet-module-from-go-mcp-lib-into-magictools.md](decisions/0048-MADR-relocate-the-fleet-module-from-go-mcp-lib-into-magictools.md) | accepted; record passes 6 and 7 (2026-12-15) accepted, no row open |

@@ -2,7 +2,7 @@
 status: accepted
 date: 2026-12-15
 decision-makers: repository owner
-consulted: "the owner's request of 2026-12-11 (quoted in Context); 0034-MADR and 0035-MADR (HFSC drafts); 0039-REPORT (HFSC redesign, with its web research and adversarial amendments); 0043-REPORT (fleet relocation, owner direction 2026-12-11); 0038-REPORT (CSSA boundary); go-mcp-lib 0016-MADR FA13, FA14, FA21, FA29, FA39-FA45 and its source at 53010eb (mcp/, protocol/owned.go, protocol/schema.json, MCP revision 2026-07-28); mcp-server-duckduckgo 0018-MADR draft and internal/engine at 320409b; this repository at 95927a7; the Go 1.27.5 standard library read through go doc and GOROOT sources; an independent strongest-tier design review of the first draft (57 findings) and an independent cryptographic review of the grant handshake (15 findings), with dispositions in More Information; a read-only consistency check of this record against 0046-MADR, 0047-MADR, 0043-REPORT and 0035-MADR at 2f795ed (2026-12-13), and the owner rulings of 2026-12-13 on its two questions; record pass 2 (2026-12-15): the owner's request and scope ruling of 2026-12-15 (quoted in Context), this repository re-read at f7aa23c (the labels 95927a7 and 53010eb above are the first pass's), go-mcp-lib at 23c8bca, the fleet module as published at fleet/v0.2.0 (f26781a), 0048-MADR (accepted) and its PLAN (implemented), scripts/fleet_boundary_check.py, and 0050-REPORT as context only; record pass 3 (2026-12-15): the owner's rulings of 2026-12-15 on rows F5, F7, U3 and U6, on 0046's row J1 and on a missing-case review's items M1, M2 and M4 (quoted in Context), that review's items M5 and M6 decided under standing rules (this repository's CLAUDE.md, 0010, and 0048's PLAN row H1), 0025-MADR (accepted) and its PLAN (proposed, not executed), 0049-MADR (accepted) and its PLAN (in progress), and this repository at 69f0985 for the lines rows K1 and K3 cite; record pass 4 (2026-12-15): the owner's rulings of 2026-12-15 on a review of this record's draft PLAN (items G1 and G2) and on go-mcp-lib's 0024-MADR-release-core-v0-2-0-with-the-image-and-resource-link-helpers.md (its O2 and O3), quoted in Context, that review's item G3 decided under the standing live-service rule (this repository's CLAUDE.md and 0010), this repository at 36010d3 (root go.mod:32, fleet/go.mod:17, internal/config/config.go:193-202), go-mcp-lib at 23c8bca (mcp/session.go:32,48-49), and go doc os.TempDir, os.UserCacheDir and os.UserHomeDir (go1.27.5); record pass 4, 2026-12-15, second set: go-mcp-lib 0024's further rulings of 2026-12-15 (O5 (a), O6 (a)) and its rows V47, V52, V53 and V54 (0024 being amended), go doc os.UserConfigDir (go1.27.5), and this repository at 36010d3 for internal/config/config.go, paths.go and discovery.go, internal/ipc and fleet/ (row K3's search)"
+consulted: "the owner's request of 2026-12-11 (quoted in Context); 0034-MADR and 0035-MADR (HFSC drafts); 0039-REPORT (HFSC redesign, with its web research and adversarial amendments); 0043-REPORT (fleet relocation, owner direction 2026-12-11); 0038-REPORT (CSSA boundary); go-mcp-lib 0016-MADR FA13, FA14, FA21, FA29, FA39-FA45 and its source at 53010eb (mcp/, protocol/owned.go, protocol/schema.json, MCP revision 2026-07-28); mcp-server-duckduckgo 0018-MADR draft and internal/engine at 320409b; this repository at 95927a7; the Go 1.27.5 standard library read through go doc and GOROOT sources; an independent strongest-tier design review of the first draft (57 findings) and an independent cryptographic review of the grant handshake (15 findings), with dispositions in More Information; a read-only consistency check of this record against 0046-MADR, 0047-MADR, 0043-REPORT and 0035-MADR at 2f795ed (2026-12-13), and the owner rulings of 2026-12-13 on its two questions; record pass 2 (2026-12-15): the owner's request and scope ruling of 2026-12-15 (quoted in Context), this repository re-read at f7aa23c (the labels 95927a7 and 53010eb above are the first pass's), go-mcp-lib at 23c8bca, the fleet module as published at fleet/v0.2.0 (f26781a), 0048-MADR (accepted) and its PLAN (implemented), scripts/fleet_boundary_check.py, and 0050-REPORT as context only; record pass 3 (2026-12-15): the owner's rulings of 2026-12-15 on rows F5, F7, U3 and U6, on 0046's row J1 and on a missing-case review's items M1, M2 and M4 (quoted in Context), that review's items M5 and M6 decided under standing rules (this repository's CLAUDE.md, 0010, and 0048's PLAN row H1), 0025-MADR (accepted) and its PLAN (proposed, not executed), 0049-MADR (accepted) and its PLAN (in progress), and this repository at 69f0985 for the lines rows K1 and K3 cite; record pass 4 (2026-12-15): the owner's rulings of 2026-12-15 on a review of this record's draft PLAN (items G1 and G2) and on go-mcp-lib's 0024-MADR-release-core-v0-2-0-with-the-image-and-resource-link-helpers.md (its O2 and O3), quoted in Context, that review's item G3 decided under the standing live-service rule (this repository's CLAUDE.md and 0010), this repository at 36010d3 (root go.mod:32, fleet/go.mod:17, internal/config/config.go:193-202), go-mcp-lib at 23c8bca (mcp/session.go:32,48-49), and go doc os.TempDir, os.UserCacheDir and os.UserHomeDir (go1.27.5); record pass 4, 2026-12-15, second set: go-mcp-lib 0024's further rulings of 2026-12-15 (O5 (a), O6 (a)) and its rows V47, V52, V53 and V54 (0024 being amended), go doc os.UserConfigDir (go1.27.5), and this repository at 36010d3 for internal/config/config.go, paths.go and discovery.go, internal/ipc and fleet/ (row K3's search); record pass 5 (2026-12-15): the owner's ruling of 2026-12-15 on where the grant is stripped (quoted in Context), the PLAN's Phase P0 pass 1 finding 1, and go-mcp-lib at its tag v0.1.0 and at 23c8bca (mcp/middleware.go, the Observation slot); record pass 5, second set (2026-12-15): go-mcp-lib's docs/decisions/0025-MADR-add-a-pre-observation-request-hook.md and the owner's rulings of 2026-12-15 on its rows H02, H26 and H12 (quoted in Context), and go-sdk v1.8.0 mcp/shared.go:349 (its invalid-params reply)"
 informed: "every fleet MCP server that will import github.com/maccavelli/mcp-server-magictools/fleet; mcp-server-duckduckgo as the first adopter (its adoption held by the owner, 2026-12-15; row F8); the go-mcp-lib session for the runtime seams named in rows M10 and M12, and for the core release of row F7"
 ---
 
@@ -137,6 +137,41 @@ stays at 4 MiB), V53 (a new Stdio constructor taking `*Limits`) and V54
 this record uses in section 10 and rows G4 and G7; go-mcp-lib has no
 `FrameBytes` getter. The pass is summarised in More
 Information, "Amendment 2026-12-15: record pass 4".
+
+**Owner ruling, 2026-12-15 (record pass 5).** The PLAN's Phase P0 (pass 1,
+2026-12-15, finding 1) found that go-mcp-lib's `Observation`, `Authorize`
+and `Admission` layers run before the tool handler and see the per-call
+grant in the request `_meta`, and that the server takes one `Observation`
+layer only (`mcp/middleware.go:144,154` at `v0.1.0`; `:145,155` at
+`23c8bca`). The chosen option, verbatim and dated, is a decided row:
+
+* P0 finding 1, 2026-12-15: "Ask go-mcp-lib for a hook". Row G8.
+
+~~go-mcp-lib's own record for that hook (a pre-observation hook, or several
+`Observation` layers) is being drafted; its file name is not fixed, so this
+record calls it "go-mcp-lib's pre-observation hook record". Which core
+release carries it, `v0.2.0` or a later tag, is that record's open question.~~
+*Record pass 5, second set, 2026-12-15:* go-mcp-lib's record for that hook
+is `docs/decisions/0025-MADR-add-a-pre-observation-request-hook.md` (in
+go-mcp-lib, not this repository's 0025), and the owner ruled its three open
+rows on 2026-12-15. Each chosen option, verbatim and dated, is quoted where
+a row here uses it:
+
+* Its H02, 2026-12-15: "Declarative RedactMeta (Recommended)". go-mcp-lib
+  adds `(*Server).RedactMeta(keys ...string) error`; registered `_meta` keys
+  are stripped before every layer (`Observation`, `Authorize`, `Admission`)
+  and before logs, and a handler reads them through `RedactedMeta(ctx, key)
+  (jsontext.Value, bool)`. Row G8.
+* Its H26, 2026-12-15: "Fold into v0.2.0 (Recommended)". The hook ships in
+  go-mcp-lib `v0.2.0` together with 0024, so `v0.2.0` has four new names in
+  total. Fallback: if 0025's build stops, 0024 tags alone and the hook moves
+  to `v0.3.0`. Row G8 and the PLAN's Gate R.
+* Its H12, 2026-12-15: "Broker scrubs by value (Recommended)". go-sdk's
+  refusal of params it cannot decode quotes the raw params, grant included;
+  that is this record's to fix. Row G9.
+
+The pass is summarised in More Information, "Amendment 2026-12-15: record
+pass 5".
 
 ### Grounding facts
 
@@ -1167,10 +1202,24 @@ bytes, paths, tokens, grants, or the raw input.
   a caller cannot inject one (rows A10, A21).
 * The grant is never a business argument. It is redacted from every log and
   frame tap before formatting (13).
-* In the child, `hfscmcp` extracts the grant into a context value of an
+* ~~In the child, `hfscmcp` extracts the grant into a context value of an
   unexported type, and **removes the key** from the parameters the tool
   handler receives. P0 confirms that go-mcp-lib allows the removal, or raises
-  a runtime request (row A20).
+  a runtime request (row A20).~~ *Record pass 5, second set, 2026-12-15
+  (row G8; go-mcp-lib 0025's H02, "Declarative RedactMeta (Recommended)"):*
+  in the child, `hfscmcp` registers `io.github.maccavelli/hfscGrant` with
+  go-mcp-lib's `(*Server).RedactMeta`, so go-mcp-lib **removes the key**
+  before every layer and every log, and the delivery path reads the grant
+  with `RedactedMeta(ctx, key)`; `hfscmcp` holds it in no context value of
+  its own (rows A20, G8).
+* *Record pass 5, second set (row G9; go-mcp-lib 0025's H12, "Broker scrubs
+  by value (Recommended)"):* a child whose go-sdk cannot decode the
+  `tools/call` params answers `-32602` with the raw params, grant included,
+  quoted in the error text (go-sdk v1.8.0 `mcp/shared.go:349`). The broker
+  removes the call's `secret` and `grantId` by value from every child error
+  frame and error text before logging or relaying it. The revocation on a
+  JSON-RPC error (Lifetime, below) limits the damage of a leak; it is not the
+  fix.
 * The grant fields other than the three sent to the child (audience, limits,
   tool, child generation, expiry) live only in the broker's table, and only
   the broker enforces them. Nothing the child sends can change them
@@ -1489,7 +1538,18 @@ only; a bump of `fleet/go.mod`'s core requirement also rebuilds the four
 moved packages, which import go-mcp-lib, so it runs the whole fleet leg of CI
 (row F4). *Record pass 4, 2026-12-15 (rows G4, G5):* `v0.2.0` also carries
 go-mcp-lib 0024's lifted codec bound (its O2) and `mcp.ResourceError` (its
-O3); `hfscmcp` needs both, at that tag.
+O3); `hfscmcp` needs both, at that tag. *Record pass 5, 2026-12-15 (row
+G8):* P0 confirmed the removal for the handler and for later user links,
+but go-mcp-lib's `Observation`, `Authorize` and `Admission` layers run
+before both and still see the key, and the one `Observation` slot is an
+adopter's. `hfscmcp` therefore also needs go-mcp-lib's pre-observation hook
+record (a pre-observation hook, or several `Observation` layers), at the
+release that record tags. *Record pass 5, second set, 2026-12-15:* that
+record is go-mcp-lib's
+`docs/decisions/0025-MADR-add-a-pre-observation-request-hook.md`; by its H02
+and H26 rulings `hfscmcp` calls `(*Server).RedactMeta` and reads
+`RedactedMeta`, both in core `v0.2.0` beside 0024's helpers (or in `v0.3.0`
+under H26's fallback).
 
 ### 11. Media handling and derivations (package `media`)
 
@@ -1605,7 +1665,11 @@ ingests, keyed by (source key, policy), with `x/sync/singleflight`:
     `_meta["io.github.maccavelli/hfscGrant"]` becomes `"[REDACTED]"`, in both
     directions and at every level, including error-level decode remnants. A
     frame that cannot be parsed for redaction is not logged; only its length
-    and method are.
+    and method are. *Record pass 5, second set, 2026-12-15 (row G9):* this
+    redaction is by key, so it does not cover a grant quoted inside an error
+    text, such as go-sdk's invalid-params reply (v1.8.0
+    `mcp/shared.go:349`), which carries no `_meta` key. That case is G9's
+    scrub by value.
   * Before forwarding a child result upstream, the broker removes any
     `io.github.maccavelli/hfscGrant` member from its `_meta`, and refuses with
     an `isError` any result whose encoded bytes contain the call's secret
@@ -1799,6 +1863,19 @@ having work done in it." The move comes first:
    (Recommended)"). Read grants and `hfsc.route` stay reserved, `route`
    returns `-32601`, and a later greenfield MADR and PLAN design them when
    they are needed. P8 does not depend on P7.
+8. *Record pass 5, 2026-12-15 (row G8):* **go-mcp-lib's pre-observation
+   hook record is a hard prerequisite of P5**, beside item 5. P5 does not
+   start until that record is accepted and the release that carries the
+   hook is tagged and pushed; ~~whether that release is `v0.2.0` or a later
+   tag is that record's open question, and~~ P5's first step moves
+   `fleet/go.mod` to whichever tag carries both item 5's helpers and the
+   hook. PS and P1–P4 do not wait for it. *Record pass 5, second set,
+   2026-12-15:* the record is go-mcp-lib's
+   `docs/decisions/0025-MADR-add-a-pre-observation-request-hook.md`, and its
+   H26 ruling, "Fold into v0.2.0 (Recommended)", puts the hook in `v0.2.0`
+   with 0024, so items 5 and 8 wait for the same tag. Under H26's fallback
+   (0025's build stops, 0024 tags alone), `v0.2.0` meets item 5 only, and
+   G8 needs `v0.3.0`.
 
 **Order.** It follows 0043-REPORT D6: S1 relocate fleet, S2 a new go-mcp-lib
 core tag, S3 the CSSA and HFSC engines (this record covers HFSC and, in phase
@@ -1838,8 +1915,8 @@ PLAN phases:
 | P2 | `wire`: DTOs per Appendix A, schemas, golden fixtures, fuzzed params (the frame codec is PS's) |
 | P3 | `broker` and `remote` on the PS packages: `jsonrpc` and `spool`, grants, reconnect |
 | P4 | `media` (validator, probes, image deriver) and `httpsrc` |
-| P5 | `hfscmcp`: links, resources, parts, the four tools, `Deliver`, progress. *Record pass 2:* at the core version of row F7; ends with the `fleet/v0.3.0` tag and its CHANGELOG entry (F6) and the consumer smoke extended to the HFSC packages (F4). *Record pass 3:* starts only after go-mcp-lib's `v0.2.0` record is accepted and the tag pushed (F7), and its first step moves `fleet/go.mod` to `v0.2.0`; the tag is `fleet/v0.3.0`, or `fleet/v0.4.0` if 0046's tag is cut first, and its entry lists any CSSA package present as "unstable, unreleased" (K2) |
-| P6 | MagicTools broker, registry opt-in, Tier-1 replacement, legacy retirement. Moves `ipc.ListenPrimary` ahead of the boot sequence that spawns children, and gives secondaries their own `Store` (14; rows A22, A23, L7, P10). Adds the root module's requirement on the fleet module and records the `go mod graph` change (2; row L8). *Record pass 2:* by row F5's mechanism, with S4; applies rows U3 to U7 and I1 to I5. *Record pass 3:* inside the one S4 change of row K1, with the root `require` and `replace` and B3's amendment (F5); applies U8, deletes the go-sdk log handler once (K1), adds `MCP_HFSC_ENDPOINT` to the spawn environment (K1), and builds K3's isolation gate |
+| P5 | `hfscmcp`: links, resources, parts, the four tools, `Deliver`, progress. *Record pass 2:* at the core version of row F7; ends with the `fleet/v0.3.0` tag and its CHANGELOG entry (F6) and the consumer smoke extended to the HFSC packages (F4). *Record pass 3:* starts only after go-mcp-lib's `v0.2.0` record is accepted and the tag pushed (F7), and its first step moves `fleet/go.mod` to `v0.2.0`; the tag is `fleet/v0.3.0`, or `fleet/v0.4.0` if 0046's tag is cut first, and its entry lists any CSSA package present as "unstable, unreleased" (K2). *Record pass 5, 2026-12-15 (G8):* also waits for go-mcp-lib's pre-observation hook record, accepted, with the release carrying the hook tagged and pushed (prerequisite 8); `hfscmcp` strips the grant through that hook. *Record pass 5, second set, 2026-12-15:* that is go-mcp-lib's `v0.2.0` (H26), or `v0.3.0` under H26's fallback; `hfscmcp` registers the grant key with `RedactMeta` and reads it with `RedactedMeta` (G8) |
+| P6 | MagicTools broker, registry opt-in, Tier-1 replacement, legacy retirement. Moves `ipc.ListenPrimary` ahead of the boot sequence that spawns children, and gives secondaries their own `Store` (14; rows A22, A23, L7, P10). Adds the root module's requirement on the fleet module and records the `go mod graph` change (2; row L8). *Record pass 2:* by row F5's mechanism, with S4; applies rows U3 to U7 and I1 to I5. *Record pass 3:* inside the one S4 change of row K1, with the root `require` and `replace` and B3's amendment (F5); applies U8, deletes the go-sdk log handler once (K1), adds `MCP_HFSC_ENDPOINT` to the spawn environment (K1), and builds K3's isolation gate. *Record pass 5, second set, 2026-12-15:* the broker's scrub by value of child error frames and error texts (G9) |
 | ~~P7~~ | ~~Read grants and routing between sub-servers (`hfsc.route`)~~ *Record pass 4, 2026-12-15 (rows G2, G6):* dropped by owner ruling, "Defer to its own pair (Recommended)". Read grants and `hfsc.route` stay reserved (`route` is `-32601`, built and tested in P3); a later greenfield record pair designs them |
 | P8 | Benchmarks and native qualification on all three OSes; defaults amended here if needed. *Record pass 3 (K4):* each earlier phase already passed natively where it added `_windows.go` code, so P8 adds only the second-account runs (A18, L5) and the benchmarks. *Record pass 4 (G2):* P8 follows P6 and does not wait on P7, which is dropped |
 
@@ -1928,6 +2005,16 @@ second set:* row G7 (a reader frame smaller than the sender's, go-mcp-lib
 test transport), and K3 and G3 (fourteen variables; seven functions and nine
 helpers) are annotated. No row is open.
 
+*Record pass 5, 2026-12-15:* row G8 (where `hfscmcp` strips the grant,
+owner ruling "Ask go-mcp-lib for a hook") is added at the table's end,
+decided; rows A1 and A20 are annotated with it. No row is open.
+*Record pass 5, second set, 2026-12-15:* G8 is rewritten for go-mcp-lib
+0025's rulings H02 and H26 (`RedactMeta`, `RedactedMeta`, `v0.2.0`); row G9
+(go-sdk's invalid-params reply quoting the grant, go-mcp-lib 0025's ruling
+H12; its ID, not this record's 0035 mapping's H12) is added, decided; rows
+A5 and A20 are annotated with them. 158 rows, 154 decided, 4 out of scope.
+No row is open.
+
 | ID | Condition | Outcome | Test |
 | :--- | :--- | :--- | :--- |
 | S1 | `Options.Root` set | decided — used after an ownership and permission check | `TestNewExplicitRoot` |
@@ -1976,11 +2063,11 @@ helpers) are annotated. No row is open.
 | W5 | JSON-RPC batch | decided — `-32600` | `TestBatchRejected` |
 | W6 | Notification (no `id`) | decided — connection closed | `TestNotificationClosesConnection` |
 | W7 | Pre-auth connection flood, or any deviation from hello-then-auth (another method, a notification, a batch, a second hello, a frame over 4 KiB, no first frame within 2 s) | decided — at most 8 pending, with the oldest evicted; each deviation closes the connection; 10 s to authenticate | `TestPreAuthStateMachine`, `TestPreAuthEvictOldest`, `FuzzHello`, `FuzzAuth` |
-| A1 | Grant sent in params `_meta` and received | decided — `CallToolWithParams` with `RequestMetaObject.Additional`; P0 proves the round trip, and the row reopens if it fails (*record pass 2:* P0's check is specified in 15, at the core version of F7) | `TestGrantRoundTripParamsMeta` |
+| A1 | Grant sent in params `_meta` and received | decided — `CallToolWithParams` with `RequestMetaObject.Additional`; P0 proves the round trip, and the row reopens if it fails (*record pass 2:* P0's check is specified in 15, at the core version of F7). *Record pass 5, 2026-12-15 (G8):* the grant still reaches `hfscmcp` and the tool's delivery path when go-mcp-lib's pre-observation hook strips it from every layer's view (*record pass 5, second set:* through `RedactedMeta`, G8) | `TestGrantRoundTripParamsMeta` |
 | A2 | Forged server proof | decided — the client refuses before sending its proof | `TestClientVerifiesServerFirst` |
 | A3 | Unknown, replayed, expired, revoked, exhausted, or currently attached grant | decided — the hello response is computed by the same code (dummy key) and has the same shape, selection and lengths; a failed auth closes identically with no response; no allocation | `TestGrantUnknownIndistinguishable`, `TestUnknownGrantSameCodePath` |
 | A4 | Grant ceiling exceeded | decided — `too_large` at begin or at the first excess byte | `TestGrantCeiling` |
-| A5 | Grant appears in a log, event, error, frame tap, or result, with the log level at **trace**; a child echoes its request `_meta` into its result and stderr | decided — never. Taps redact before formatting; the echoed key is removed and a result containing the secret is refused. The canary is checked in the log file, Badger, `GlobalLogBuffer`, the ring buffer, the MCP log bridge, `get_internal_logs` output, proxy history, and results | `TestGrantCanaryAbsent` (trace level) |
+| A5 | Grant appears in a log, event, error, frame tap, or result, with the log level at **trace**; a child echoes its request `_meta` into its result and stderr | decided — never. Taps redact before formatting; the echoed key is removed and a result containing the secret is refused. The canary is checked in the log file, Badger, `GlobalLogBuffer`, the ring buffer, the MCP log bridge, `get_internal_logs` output, proxy history, and results. *Record pass 5, second set, 2026-12-15 (G9):* the key-based tap redaction does not reach a grant quoted inside a child's error text; the broker's scrub by value does (G9) | `TestGrantCanaryAbsent` (trace level; *record pass 5, second set:* with G9's decode-failure case) |
 | A6 | Reader principal is not the audience | decided — `-32602` with the uniform `data`. *Record pass 4 (G5):* built with `mcp.ResourceError(uri)` (go-mcp-lib 0024 O3, core `v0.2.0`) | `TestForeignAudienceUnavailable` |
 | A7 | Server not opted in, or tool not listed in the registry | decided — no grant minted (the parser is P6 work, 0036 F4) | `TestNoGrantWithoutOptIn` |
 | A8 | Orchestrated authorization fails | decided — `isError`; never an inline fallback | `TestNoInlineFallbackOnAuthFailure` |
@@ -1995,7 +2082,7 @@ helpers) are annotated. No row is open.
 | A17 | Proof comparison | decided — `hmac.Equal` on decoded bytes only; a source scan finds no string or `bytes.Equal` comparison of proofs | `TestProofCompareConstantTime` |
 | A18 | Peer that is a different user | decided — Linux and Darwin: closed by the peer UID check before any byte is read. Windows: refused by the pipe's current-user-SID DACL before a connection exists. Both checked natively in P8 with a second account | `TestPeerUIDMismatchRefused`, `TestNamedPipeSecondAccountRefused` (native) |
 | A19 | Secret of 42 or 44 characters, padded, in the standard alphabet, or with non-zero trailing bits | decided — treated as no grant | `TestSecretFormat` |
-| A20 | Child tool handler inspects its request `_meta` | decided — the grant key is absent; P0 confirms go-mcp-lib allows the removal, and the row reopens if it does not (*record pass 2:* unverified at `23c8bca`; the handler's `Params` is an owned snapshot, `mcp/request.go:12-15`, so a wrapper deleting the key before the inner handler is P0's check, 15; a go-mcp-lib change it needs is go-mcp-lib's record and gates P5 under F7) | `TestChildHandlerCannotSeeGrant` |
+| A20 | Child tool handler inspects its request `_meta` | decided — the grant key is absent; P0 confirms go-mcp-lib allows the removal, and the row reopens if it does not (*record pass 2:* unverified at `23c8bca`; the handler's `Params` is an owned snapshot, `mcp/request.go:12-15`, so a wrapper deleting the key before the inner handler is P0's check, 15; a go-mcp-lib change it needs is go-mcp-lib's record and gates P5 under F7). *Record pass 5, 2026-12-15 (G8):* P0 (pass 1, finding 1) confirmed the removal for the handler and later user links, but go-mcp-lib's `Observation`, `Authorize` and `Admission` layers run first and still see the key, and the server takes one `Observation` layer (`mcp/middleware.go:144,154` at `v0.1.0`); the removal is made through go-mcp-lib's pre-observation hook (row G8), which gates P5 (15, prerequisite 8). *Record pass 5, second set, 2026-12-15:* G8 governs this row: the key is registered with go-mcp-lib's `RedactMeta` and the delivery path reads it with `RedactedMeta`; no wrapper of `hfscmcp`'s deletes it from `RequestContext.Params`, so a plant that disables such a wrapper no longer applies | `TestChildHandlerCannotSeeGrant` (*record pass 5, second set:* the handler's `Params` has no key while `RedactedMeta` returns the grant; G8's test covers the layers) |
 | A21 | Outbound `_meta` | decided — built from an allowlist; inbound `_meta` is never copied | `TestOutboundMetaAllowlist` |
 | A22 | A second MagicTools instance, an instance whose primary bind failed, or a stdio-mode instance spawns children (14) | decided (owner ruling, 2026-12-13, P10) — it is a secondary: it opens its own `hfsc.Store` for its Tier-1 replacement and serves its own links, resources and tools; it runs no broker and mints no grants; its children get no `MCP_HFSC_ENDPOINT` | `TestSecondaryInstanceNoBroker` |
 | A23 | The primary exits while a secondary runs; the secondary then spawns a child | decided (owner ruling, 2026-12-13, P10) — no promotion: the secondary stays a secondary, starts no broker, and the new child gets no endpoint | `TestNoPromotionWhenPrimaryExits` |
@@ -2086,6 +2173,8 @@ helpers) are annotated. No row is open.
 | G5 | The `-32602` resource error and its `data` (go-mcp-lib 0024's ruling O3; record pass 4) | decided (owner ruling, 2026-12-15, verbatim: "Add mcp.ResourceError(uri) (Recommended)") — go-mcp-lib adds `mcp.ResourceError(uri)` in core `v0.2.0`, which emits `-32602` with `data: {"uri"}`. Rows A6 and M9, section 10's resource error and A.4's resource error `data` hold as written, and `hfscmcp` builds every resource-read refusal with it, so no package here needs go-sdk's error type (P12). The stop rule of G4 applies | `TestResourceNotFoundUniform` (M9) and `TestForeignAudienceUnavailable` (A6) assert, over an in-memory client, that the wire error is `-32602` with `data` exactly `{"uri": <requested uri>}`. Plant: a scratch `hfscmcp` that returns a plain Go error for an expired publication (no `data`) fails `TestResourceNotFoundUniform` |
 | G6 | Read grants, `hfsc.route` routing and the reserved `attach` beyond `hfsc/1` (PLAN review item G2; record pass 4) | out of scope — deferred by the owner, 2026-12-15 ("Defer to its own pair (Recommended)"), to a later greenfield MADR and PLAN, written when needed. Reserved here until then, at the lines of record pass 3 (`36010d3`): section 8's `hfsc.stat`, `hfsc.read`, `hfsc.release` and `hfsc.route` rows (MADR:1051-1054); section 9's read-grant sentence (MADR:1205-1206); row A12 (MADR:1852); A.3's `RouteParams` / `RouteResult` (MADR:2152); the one-grant-per-session rule and `hfsc.attach` reserved (MADR:900, 1045; the cryptographic review's C5, MADR:2379), with A.6's reserved attach construction and vector V2 | — |
 | G7 | A reader whose frame is smaller than the sender's (go-mcp-lib 0024 V47; record pass 4, 2026-12-15) | decided (go-mcp-lib 0024's rows V47 and V53 and its rulings O5 (a) and O2, as recorded there on 2026-12-15; this record's section 10) — a message over the receiver's frame ends the receiver's session with `ErrResourceLimit` (0024 V47), so HFSC never configures a reader frame smaller than the sender's. The serving process computes its budgets (10) from the one `FrameBytes` value it configures and passes in `hfscmcp`'s options (go-mcp-lib has no getter; `0` means the 4 MiB default). MagicTools passes that value to its server transport's `Limits`, to each Command client's `Limits` and to `hfscmcp`, and raises HTTP `EventBytes` with it. A sub-server raises its frame only through 0024's new Stdio constructor taking `*Limits` (V53), passes the same value to `hfscmcp`, and never sets it above the frame of MagicTools' Command client that reads it. A value above 4 MiB is configured only when the reader (the host for resource reads and tool results; MagicTools' Command client for a child's inline results) reads at least that much | `TestReaderFrameNotBelowSender` (P5; extended in P6): (1) `hfscmcp` computes `readMax` and `partSize` from its `FrameBytes` option alone, and `0` gives the 4 MiB defaults; (2) over `transport.IO` pipes, with the sender at 16 MiB and the reader at the default, a 5 MiB read ends the reader's session with `ErrResourceLimit`, and with both at 16 MiB it is delivered (0024 V47, pinned so a go-mcp-lib change is noticed); (3) P6: MagicTools' server `Limits`, each Command client's `Limits` and `hfscmcp`'s option are built from the one configured value, with `EventBytes` raised with it. Plants, each in a scratch copy: `hfscmcp` taking its frame from a package constant instead of its option fails (1); MagicTools' wiring with the Command client on default `Limits` while the server's frame is 16 MiB fails (3) |
+| G8 | The per-call grant in a child's request `_meta`, seen by go-mcp-lib's layers that run before the tool handler: the one `Observation` layer, `Authorize` and `Admission` (PLAN Phase P0 pass 1, finding 1; record pass 5, 2026-12-15) | decided (owner ruling, 2026-12-15, verbatim: "Ask go-mcp-lib for a hook") — ~~`hfscmcp` strips the grant from every layer's view through go-mcp-lib's pre-observation hook (a pre-observation hook, or several `Observation` layers, as that go-mcp-lib record decides), and the tool's delivery path still receives the grant (A1), carried in an unexported context value. No layer and no log, at any level including trace, ever sees the grant (A5, A20), and `hfscmcp` does not occupy an adopter's `Observation` slot. The hook is go-mcp-lib's own record, not this repository's (0043 S2); P5 waits for it to be accepted and for the release carrying it to be tagged and pushed (15, prerequisite 8; the PLAN's Gate R); whether that release is `v0.2.0` or later is that record's open question.~~ *Record pass 5, second set, 2026-12-15 (go-mcp-lib's `docs/decisions/0025-MADR-add-a-pre-observation-request-hook.md`; the owner's rulings of 2026-12-15 on its H02, verbatim: "Declarative RedactMeta (Recommended)", and its H26, verbatim: "Fold into v0.2.0 (Recommended)"):* `hfscmcp` registers `io.github.maccavelli/hfscGrant` with go-mcp-lib's `(*Server).RedactMeta(keys ...string) error` when it registers its tools, so go-mcp-lib strips the key before every layer (`Observation`, `Authorize`, `Admission`, user links) and before logs. The tool's delivery path reads the grant with `RedactedMeta(ctx, key) (jsontext.Value, bool)` (A1); `hfscmcp` does not extract it into a context value of its own. No layer and no log, at any level including trace, ever sees the grant (A5, A20), and `hfscmcp` does not occupy an adopter's `Observation` slot. The grant is the object `{grantId, secret, expiresAt}` (A.3), not a token string: `grantId` is 32 lowercase hex characters, `secret` is 43 base64url characters and `expiresAt` an RFC 3339 UTC timestamp (A.1). go-mcp-lib's `_meta` projection sorts the object's members and drops whitespace; the three values, strings holding no `<`, `>` or `&`, arrive byte for byte. The hook is go-mcp-lib's own record, not this repository's (0043 S2). By H26 it ships in go-mcp-lib `v0.2.0` with 0024, which gives `v0.2.0` four new names in total; P5 waits for `v0.2.0`, carrying both records, to be tagged and pushed (15, prerequisites 5 and 8; the PLAN's Gate R). Fallback (H26): if 0025's build stops, 0024 tags `v0.2.0` alone and the hook moves to `v0.3.0`; Gate R then needs `v0.3.0` for this row. If the hook as tagged cannot hide the grant from a layer, P5 stops and this row reopens | `TestGrantHiddenFromEveryLayer` (P5), over a go-mcp-lib client and server at the tag carrying the hook (*record pass 5, second set:* `v0.2.0`, or `v0.3.0` under H26's fallback), with the grant in `Meta.Additional`: an adopter's `Observation` layer, an `Authorize` layer, an `Admission` layer, a user link and a log capture at trace level each see no grant key or value, and the tool's delivery path receives the grant (*record pass 5, second set:* through `RedactedMeta`, its `grantId`, `secret` and `expiresAt` equal to the values sent); plants, each in a scratch copy: ~~the strip moved from the hook to the first user link, so the grant leaks to the `Observation` layer, FAILs naming that layer; the hook not installed FAILs naming every layer and the log capture~~ *record pass 5, second set:* the `RedactMeta` registration replaced by a deletion in the first user link, so the grant leaks to the `Observation` layer, FAILs naming that layer; the `RedactMeta` call removed FAILs naming every layer and the log capture |
+| G9 | A child's go-sdk cannot decode the proxied `tools/call` params and answers `-32602` with the raw params, grant included, quoted in the error text (go-sdk v1.8.0 `mcp/shared.go:349`); the reply reaches the broker before any go-mcp-lib layer of the child ran, so `RedactMeta` cannot help (go-mcp-lib 0025's row H12, its ID; record pass 5, second set, 2026-12-15) | decided (owner ruling, 2026-12-15, on go-mcp-lib 0025's H12, verbatim: "Broker scrubs by value (Recommended)") — the broker removes the call's `secret` and `grantId` **by value** from every child error frame and from every error text before logging or relaying it: the frame taps of section 13, `GlobalLogBuffer` and so `get_internal_logs`, the MCP log bridge, proxy history, and the error relayed upstream to the caller. Value matching is exact, because hex, base64url and RFC 3339 contain no characters that JSON escapes, so the values stay byte for byte inside go-sdk's `%q` quoting and the JSON string around it. Section 13's key-based frame-tap redaction (the `_meta` member's value set to `"[REDACTED]"`) does not cover this reply, whose grant sits inside an error string, not under the `_meta` key. Limit on the damage, not the fix: section 9 revokes the grant on any JSON-RPC error, so a grant that leaked this way is already revoked | `TestGrantCanaryAbsent` (A5), case `child-decode-failure` (P6): a test child answers the proxied `tools/call` with go-sdk v1.8.0's invalid-params reply (`mcp/shared.go:349`'s form, the params with the grant canary quoted in its message); the canary's `secret` and `grantId` reach no log (the log file, Badger, `GlobalLogBuffer`, the ring buffer, the MCP log bridge), no `get_internal_logs` result and no relayed error, while the relayed error keeps its code `-32602`. Plant, in a scratch copy: the scrub disabled, so the canary appears in the trace log and the relayed error, FAILs naming each sink |
 
 ## Consequences
 
@@ -2190,7 +2279,10 @@ helpers) are annotated. No row is open.
   2026-12-15, G3 is decided under the standing live-service rule, and G6 is
   out of scope (deferred to its own record pair), so the out-of-scope rows
   are M10, F8, U1 and G6. *Record pass 4, 2026-12-15, second set:* G7 is
-  added, decided on go-mcp-lib 0024's V47 and V53; no row is open.
+  added, decided on go-mcp-lib 0024's V47 and V53; no row is open. *Record
+  pass 5, 2026-12-15:* G8 (owner ruling "Ask go-mcp-lib for a hook") and,
+  in its second set, G9 (owner ruling on go-mcp-lib 0025's H12, "Broker
+  scrubs by value (Recommended)") are added, decided; no row is open.
 * *Record pass 3:* **a prerequisite still to be written.** go-mcp-lib's own
   record that ships `ImageResult` and `ResourceLinkResult` in core `v0.2.0`
   (F7) is not yet written. Its acceptance, its tag and the tag's push come
@@ -2940,6 +3032,72 @@ review):
 accepted pass 4 and its PLAN: "Accept both (Recommended)". This record's
 status stays `accepted`; the PLAN's status is `accepted`.
 
+**Amendment 2026-12-15: record pass 5 (owner ruling on the PLAN's P0
+finding 1).**
+
+The status stays `accepted`. Record pass 5 records one owner ruling as a
+decided row; it reopens no row.
+
+* **Trigger.** The PLAN's Phase P0, pass 1 (2026-12-15), finding 1:
+  go-mcp-lib's `Observation`, `Authorize` and `Admission` layers run before
+  the tool handler and see the grant in request `_meta`; only one
+  `Observation` layer is allowed (`mcp/middleware.go:144,154` at `v0.1.0`).
+* **Owner ruling, 2026-12-15, as a row.** G8, "Ask go-mcp-lib for a hook":
+  `hfscmcp` strips the grant from every layer's view through go-mcp-lib's
+  pre-observation hook record (being drafted in go-mcp-lib; its file name is
+  not fixed), and the tool's delivery path still receives it (A1).
+* **Changed.** Frontmatter `consulted`; Context (the ruling); section 10
+  ("What `hfscmcp` needs from go-mcp-lib"); section 15 (prerequisite 8
+  added; the P5 row annotated); the state table (preamble; rows A1 and A20
+  annotated; row G8 added); the phase outline's item 4.
+* **Gate R.** The PLAN's Gate R is extended: P5 also waits for go-mcp-lib's
+  pre-observation hook record to be accepted and its release tagged and
+  pushed. Whether that release is `v0.2.0` or later is that record's open
+  question. The PLAN carries the matching amendment, which waits for the
+  owner's re-approval.
+* **Unchanged.** A.6 and section 7's handshake parameters; every owner
+  ruling before this pass; every decided row other than those listed.
+
+*Record pass 5, second set (2026-12-15).* go-mcp-lib's record for the hook
+is now named, `docs/decisions/0025-MADR-add-a-pre-observation-request-hook.md`
+(in go-mcp-lib), and the owner ruled its rows H02 ("Declarative RedactMeta
+(Recommended)"), H26 ("Fold into v0.2.0 (Recommended)") and H12 ("Broker
+scrubs by value (Recommended)") on 2026-12-15.
+
+* **Changed.** Frontmatter `consulted`; Context (the three rulings); section
+  9 (the child's grant through `RedactMeta` and `RedactedMeta`; the scrub by
+  value); section 10's pass-5 note; section 13 (the key-based redaction's
+  reach); section 15 (prerequisite 8 named and its fallback; the P5 and P6
+  rows annotated); the state table (preamble; G8 rewritten; G9 added; A1, A5
+  and A20 annotated); Confirmation; the phase outline's item 4.
+* **G8.** `hfscmcp` registers the grant key with `RedactMeta` and the
+  delivery path reads it with `RedactedMeta`, not from a context value of
+  its own. The grant is the object `{grantId, secret, expiresAt}` (A.3,
+  A.1), not a token string; go-mcp-lib's `_meta` projection sorts its
+  members and drops whitespace, and the values arrive byte for byte. Gate R:
+  P5 waits for go-mcp-lib `v0.2.0`, carrying 0024 and 0025, tagged and
+  pushed; under H26's fallback G8 needs `v0.3.0`. A20's wrapper plant no
+  longer applies; A20 points at G8.
+* **G9.** The broker removes the call's `secret` and `grantId` by value from
+  child error frames and error texts before logging or relaying them; A5's
+  test gains the go-sdk decode-failure case. Revocation on a JSON-RPC error
+  (section 9) limits the damage and is not the fix.
+* **Reported, not edited here.** go-mcp-lib's 0025 MADR, in its H12 option
+  (a) and its More Information, "Facts for magictools' 0044" (its lines
+  231-236 and 340-345 as read on 2026-12-15), describes the grant as an
+  ASCII JSON string and says this record's frame-tap redaction covers
+  go-sdk's invalid-params reply under H12 (a). Neither holds: the grant is an object (G8), and the key-based
+  redaction does not reach a value inside an error text (G9). This
+  repository does not edit go-mcp-lib (0043 D7 item 10); the coordinator
+  carries it there.
+* **Unchanged.** A.6 and section 7's handshake parameters; every owner
+  ruling before this pass; every decided row other than those listed.
+
+**Acceptance of record pass 5, 2026-12-15.** The owner accepted record pass
+5 with both of its sets and the PLAN's amendment: "Accept all, commit
+(Recommended)", subject to the coordinator's final delta check. This
+record's status stays `accepted`.
+
 **Phase outline the PLAN will take** (noted, not written: the PLAN follows
 ~~the owner's rulings on F5, F7, U3, U5 and U6, and~~ this record's
 acceptance; *record pass 3:* those rows are decided, and the order below
@@ -2958,7 +3116,14 @@ follows rows F7 and K1):
    pass 3:* ruled, a hard prerequisite of P5: go-mcp-lib's
    own record (not yet written) and its `v0.2.0` tag, accepted, tagged and
    pushed, outside this PLAN; this PLAN records the tag and moves
-   `fleet/go.mod` to it as P5's first step.
+   `fleet/go.mod` to it as P5's first step. *Record pass 5, 2026-12-15
+   (G8):* the gate also holds go-mcp-lib's pre-observation hook record,
+   accepted, with the release carrying the hook tagged and pushed
+   (`v0.2.0` or later; 15, prerequisite 8). *Record pass 5, second set,
+   2026-12-15:* that record is go-mcp-lib's
+   `docs/decisions/0025-MADR-add-a-pre-observation-request-hook.md`, folded
+   into `v0.2.0` by its H26; under H26's fallback the gate needs `v0.3.0`
+   for G8.
 5. **P5**: `hfscmcp`; then the `fleet/v0.3.0` tag (*record pass 3:* or
    `fleet/v0.4.0` if 0046's tag is first, K2), its CHANGELOG entry and the
    consumer-smoke extension (F4, F6, K2).

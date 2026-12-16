@@ -2,7 +2,7 @@
 status: accepted
 date: 2026-12-15
 decision-makers: repository owner
-consulted: "a fresh full review of this record as split (2026-12-12, findings F1-F39 and owner questions OQ1-OQ5; F1-F24 folded 2026-12-13 with the owner's rulings Q23-Q27, F25-F39 kept as follow-ups); a delta check of that fold (2026-12-13, D-1 to D-6, folded with the owner's ruling Q28, its other follow-ups kept); 0038-REPORT (CSSA redesign, its web research W1-W11 and review amendments G1-G6, H1-H5, C1-C7); 0025-MADR and 0025-PLAN (observability truthfulness; dead-dispatcher deletion; the owner's B6 token-ledger ruling); 0033-MADR (declared schemas); 0043-REPORT (fleet relocation and owner direction 2026-12-11); 0044-MADR (HFSC, its handshake Appendix A.6 and its cryptographic review); an independent review of this record's first draft (2026-12-11, findings R1-R49, folded 2026-12-12); a focused cryptographic review of Appendix A.9 (2026-12-12, findings K1-K17, folded); a delta-only re-check (2026-12-12, folded with its 11 follow-ups); a second, confirming delta re-check (2026-12-12, failed; log-level control split into 0047-MADR-control-fleet-log-levels-from-the-dashboard-and-the-agent.md by owner ruling, the rest folded); 0046-REPORT (Q6 and Q10 research); MCP 2026-07-28 and SEP-2577 (Logging deprecated); MCP SEP-414; this repository at 2508239; go-mcp-lib at 9695072; the Go 1.27.5 standard library (log/slog, testing/slogtest, hash/crc32, encoding/json/v2, net, os) read through go doc and a build probe; golang.org/x/sys v0.50.0; record pass 2 (2026-12-15): the owner's request and scope ruling of 2026-12-15 (quoted in Context), this repository re-read at f7aa23c (the labels 2508239, 2f795ed, 9695072 and 8df5892 above and below are the first pass's), go-mcp-lib at 23c8bca and at its tag v0.1.0, the fleet module as published at fleet/v0.2.0 (f26781a), 0048-MADR (accepted) and its PLAN (implemented), scripts/fleet_boundary_check.py and scripts/fleet_consumer_smoke.py, golang.org/x/sys v0.41.0 (the fleet module's) beside v0.50.0 (the root's), 0044-MADR after its own record pass 2 (2026-12-15), 0025-PLAN (proposed, not executed), and 0050-REPORT as context only; record pass 3 (2026-12-15): the owner's rulings of 2026-12-15 on this record's row J1, on 0044's rows F5, F7, U3 and U6, and on a missing-case review's items M1, M2 and M4 (quoted in Context), that review's items M5 and M6 decided under standing rules (this repository's CLAUDE.md, 0010, and 0048's PLAN row H1), 0044-MADR after its record pass 3 of the same day, 0025-MADR (accepted) and its PLAN (proposed, not executed), 0049-MADR (accepted) and its PLAN (in progress), and this repository at 69f0985 for the lines rows K1 and K3 cite"
+consulted: "a fresh full review of this record as split (2026-12-12, findings F1-F39 and owner questions OQ1-OQ5; F1-F24 folded 2026-12-13 with the owner's rulings Q23-Q27, F25-F39 kept as follow-ups); a delta check of that fold (2026-12-13, D-1 to D-6, folded with the owner's ruling Q28, its other follow-ups kept); 0038-REPORT (CSSA redesign, its web research W1-W11 and review amendments G1-G6, H1-H5, C1-C7); 0025-MADR and 0025-PLAN (observability truthfulness; dead-dispatcher deletion; the owner's B6 token-ledger ruling); 0033-MADR (declared schemas); 0043-REPORT (fleet relocation and owner direction 2026-12-11); 0044-MADR (HFSC, its handshake Appendix A.6 and its cryptographic review); an independent review of this record's first draft (2026-12-11, findings R1-R49, folded 2026-12-12); a focused cryptographic review of Appendix A.9 (2026-12-12, findings K1-K17, folded); a delta-only re-check (2026-12-12, folded with its 11 follow-ups); a second, confirming delta re-check (2026-12-12, failed; log-level control split into 0047-MADR-control-fleet-log-levels-from-the-dashboard-and-the-agent.md by owner ruling, the rest folded); 0046-REPORT (Q6 and Q10 research); MCP 2026-07-28 and SEP-2577 (Logging deprecated); MCP SEP-414; this repository at 2508239; go-mcp-lib at 9695072; the Go 1.27.5 standard library (log/slog, testing/slogtest, hash/crc32, encoding/json/v2, net, os) read through go doc and a build probe; golang.org/x/sys v0.50.0; record pass 2 (2026-12-15): the owner's request and scope ruling of 2026-12-15 (quoted in Context), this repository re-read at f7aa23c (the labels 2508239, 2f795ed, 9695072 and 8df5892 above and below are the first pass's), go-mcp-lib at 23c8bca and at its tag v0.1.0, the fleet module as published at fleet/v0.2.0 (f26781a), 0048-MADR (accepted) and its PLAN (implemented), scripts/fleet_boundary_check.py and scripts/fleet_consumer_smoke.py, golang.org/x/sys v0.41.0 (the fleet module's) beside v0.50.0 (the root's), 0044-MADR after its own record pass 2 (2026-12-15), 0025-PLAN (proposed, not executed), and 0050-REPORT as context only; record pass 3 (2026-12-15): the owner's rulings of 2026-12-15 on this record's row J1, on 0044's rows F5, F7, U3 and U6, and on a missing-case review's items M1, M2 and M4 (quoted in Context), that review's items M5 and M6 decided under standing rules (this repository's CLAUDE.md, 0010, and 0048's PLAN row H1), 0044-MADR after its record pass 3 of the same day, 0025-MADR (accepted) and its PLAN (proposed, not executed), 0049-MADR (accepted) and its PLAN (in progress), and this repository at 69f0985 for the lines rows K1 and K3 cite; record pass 5 (2026-12-15): the owner's rulings of 2026-12-15 on the PLAN's schema-generator item PR7 and on get_internal_logs' members and output bound (quoted in Context), this repository at 4544c76 (fleet/diagnostics/tool.go, internal/handler/diagnostic_handlers.go), mcplib v1.4.1 diagnostic.go in the module cache, and go-mcp-lib's 0024-MADR-release-core-v0-2-0-with-the-image-and-resource-link-helpers.md, its row V48"
 informed: "every fleet MCP server that will import github.com/maccavelli/mcp-server-magictools/fleet; mcp-server-duckduckgo as the first downstream adopter, under its own record (row Q29, owner ruling 2026-12-13, which removed mcp-server-recall, mcp-server-socratic-thinker and mcp-server-magicdev as following adopters of this work)"
 ---
 
@@ -246,6 +246,19 @@ rows). Those that bind this record, verbatim and dated, each a decided row:
 Review items M5 (live-service isolation) and M6 (hosts) are decided under
 standing rules, rows K3 and K4. No row is open. The pass is summarised in
 More Information, "Amendment 2026-12-15: record pass 3".
+
+**Owner rulings, 2026-12-15 (record pass 5).** A review of this record's
+draft PLAN put two items to the owner. Verbatim and dated:
+
+* The PLAN's item PR7, the schema generator's dependency, 2026-12-15:
+  "Stdlib generator". Row S8's generator uses the standard library only.
+  The review found that this needs no amendment here, so no row changes;
+  section 2 is annotated for later readers.
+* `get_internal_logs`' members and output bound, 2026-12-15: "Keep args,
+  cap at 256 KiB (Recommended)". Row L21.
+
+No row is open. The pass is summarised in More Information, "Amendment
+2026-12-15: record pass 5".
 
 ### Grounding facts
 
@@ -562,6 +575,12 @@ Rules (gate test X3):
   schemas are validated by fleet code against a restricted schema profile
   (section 3), so no runtime JSON Schema validator is a dependency (review
   R9). Anything else needs an amendment.
+
+  *Record pass 5, 2026-12-15 (annotation only; owner ruling on the PLAN's
+  PR7, "Stdlib generator"):* row S8's schema generator, in `cssa/wire`'s
+  tests, uses the standard library only (reflection over the DTOs) and
+  does not import `jsonschema-go`. "As in 0044" means test-only, not 0044's
+  generator module, and the list above is unchanged.
 * **No side effects at import.** No `init` work, no global logger
   replacement, no listener or goroutine started without an explicit call.
   Environment reads are confined to the host helpers of section 7 and A.7,
@@ -999,6 +1018,19 @@ slog / runtime / domain events
 * **`get_internal_logs`** (review R46). `cssamcp.RegisterInternalLogsTool(server,
   reader, domain, opts)` registers the tool over the redacted ring. The tool
   name and its text output are unchanged for existing callers.
+  *Record pass 5, 2026-12-15 (row L21; owner ruling "Keep args, cap at 256
+  KiB (Recommended)"):* "unchanged" holds for its input too. Today's tool,
+  mcplib's `RegisterDiagnosticTool`, takes `max_lines` and `session_id`
+  (mcplib v1.4.1 `diagnostic.go:14-15`, default 25 and cap 1000 at
+  `:19-20`); the moved fleet copy has the same members and defaults and a
+  256 KiB text cap (`fleet/diagnostics/tool.go:19-21`, the cap at `:21`).
+  The CSSA tool keeps `max_lines` (default 25, cap 1000) and `session_id`,
+  beside Q10's `source`, and caps its text at 256 KiB: it keeps the newest
+  whole records and, when it leaves any out, adds one truncation line,
+  because 1000 records of up to
+  16 KiB each (L3) exceed go-mcp-lib's default 4 MiB frame (its 0024 row
+  V48). `InternalLogsOptions` gains `MaxLines` and `MaxOutputBytes` (A.7);
+  A.11 lists the members.
   `fleet/diagnostics.RegisterTool(server, buffer, …)`, whose signature takes a
   `*Buffer`, keeps working and is marked deprecated. Each adopter moves at its
   cutover, and the last cutover deletes it (*record pass 3, row Y10:* a
@@ -2193,6 +2225,12 @@ missing-case review's items M1, M2, M5 and M6 (review IDs, not rows). A test
 cell that says "verified by" names the record whose change runs the check,
 so the PLAN can map it; "the S4 record" is not yet written. No row is open.
 
+**Record pass 5** (2026-12-15). New row L21 (`get_internal_logs`' members
+and output bound, owner ruling "Keep args, cap at 256 KiB (Recommended)"),
+placed after L20; the moved IDs L16 to L18 stay unused. It closes the
+PLAN's follow-up 1. The owner's ruling on the PLAN's PR7 ("Stdlib
+generator") changes no row; section 2 is annotated. No row is open.
+
 | ID | Condition | Outcome | Test |
 | :--- | :--- | :--- | :--- |
 | S1 | Record with two bodies, or a body that does not match `kind` | decided — rejected | `TestRecordUnion` |
@@ -2308,6 +2346,7 @@ so the PLAN can map it; "the S4 record" is not yet written. No row is open.
 | L15 | Spawn by the primary, before the last cutover, of a server that is orchestrated (`ORCHESTRATOR_ENABLED: "1"`), whose child speaks CSSA, and whose child does not; of one not orchestrated; by a secondary; any spawn after the last cutover; any spawn's LLM token, with the backplane enabled and disabled; the resolved configured level; in the child, `MCP_CSSA_LOG_LEVEL` present and not a level name, missing with `MCP_CSSA_ENDPOINT` present, and no CSSA variable at all (Q10, Q17; owner rulings Q23, Q24, Q25, Q28; full review F18, F20; delta check D-5) | decided — `MCP_CSSA_ENDPOINT`, `MCP_CSSA_CREDENTIAL` and `MCP_CSSA_LOG_LEVEL`, `logsAllowed` set, and `MCP_LOG_FILE` (the legacy file from step 3, L20) and `ORCHESTRATOR_LOG_LEVEL`; that child opens the `logs` profile, ignores the legacy variables, and is cut over once its current instance opens a CSSA session; that child uses the legacy variables, has no log channel and is not cut over; the legacy variables, no CSSA variable and no upstream export; the same (A23); no legacy variable; `MCP_LLM_TOKEN` minted per spawn and revoked at exit, and none, as today; `MCP_CSSA_LOG_LEVEL` carries the fleet-wide resolved configured level (`mcpLogLevel`, else `logLevel`, else `INFO`; rule in 0047), always a level name; `INFO` and one warning; no log session and one warning; no warning and no log channel | `TestSpawnLogSignal`, `TestSpawnLLMTokenPerSpawn` |
 | L19 | A child's `get_internal_logs`, registered by the same `cssamcp.RegisterInternalLogsTool`, with no `source`; with `*`; with any name, `magictools` included (second re-check follow-up 6) | decided (gap fill, owner ruling Q21) — the same declared input schema as the gateway's (A.11); the child's own ring; the same; a tool error naming it | `TestChildInternalLogsSource` |
 | L20 | From section 14 step 3, any spawn before the last cutover, its child speaking CSSA or not; `analyze_system_logs` before the last cutover; the last cutover (full review F8; owner ruling Q28) | decided — `MCP_LOG_FILE` names `<name>.legacy.log` beside the configured `<name>.log`, never the fleet log file; a child that does not speak CSSA appends to it, and one that does ignores it; it tails the fleet log file and the legacy file; `MCP_LOG_FILE` leaves every spawn and the legacy tail stops. *Record pass 3 (row Y10):* that last case faces sub-servers, so it waits for their adoptions and is outside this PLAN while duckduckgo is held; the PLAN tests the first three cases | `TestLegacyChildLogFileSeparate` |
+| L21 | `get_internal_logs`, the gateway's or a child's copy, called with `max_lines` absent, zero or negative, within 1 to 1000, or above 1000; with `session_id`, matching or matching nothing; with matching records whose text exceeds 256 KiB, up to 1000 records of 16 KiB each (L3); `InternalLogsOptions.MaxLines` or `MaxOutputBytes` zero, negative or above the ruled bound (PLAN follow-up 1; record pass 5, 2026-12-15) | decided (owner ruling, 2026-12-15, verbatim: "Keep args, cap at 256 KiB (Recommended)") — the tool keeps today's members beside Q10's `source` (L7, L19): `max_lines` asks for the newest records, 25 when absent, zero or negative, at most 1000; `session_id` keeps only records whose rendered line contains it, as today, and the empty-result texts stay `[NO LOGS AVAILABLE]` and `[NO LOGS AVAILABLE FOR SESSION]` (`fleet/diagnostics/tool.go:28-29`). The result text is capped at 256 KiB (262,144 bytes, the fleet copy's cap at `tool.go:21`): the newest whole records that fit are kept, never a part of one, and, when any are ~~left out~~ left out by the byte cap, one truncation line, inside the cap, names how many older matching records were ~~left out~~ left out by the byte cap (none when all fit); a record is at most 16 KiB (L3), so the newest always fits. Without the cap, 1000 records of 16 KiB exceed go-mcp-lib's default 4 MiB frame (its 0024 row V48). `InternalLogsOptions` gains `MaxLines` (zero means 1000) and `MaxOutputBytes` (zero means 262,144); a negative value, `MaxLines` above 1000 or `MaxOutputBytes` above 262,144 is a registration error, so the ruled bounds are ceilings a host may only lower, and the default of 25 is lowered to `MaxLines` when that is smaller (A.7, A.11). *Record pass 5, 2026-12-15 (floor):* `MaxOutputBytes` must be at least one maximum record (16 KiB, 16,384 bytes, L3) plus the truncation line at its longest, the line naming 999 records left out by the byte cap (at most 1000 are asked for and at least one is kept); a lower non-zero value is a registration error, under the same rule as a value above 262,144, so "the newest always fits" holds for every accepted value | `TestInternalLogsOutputBounded`: `max_lines` absent, 0 and −1 return 25 small records with no truncation line, 5000 returns 1000; `session_id` keeps only matching records, and one matching nothing returns `[NO LOGS AVAILABLE FOR SESSION]`; 1000 records of 16 KiB return text of at most 262,144 bytes holding only whole records, the newest kept, and exactly one truncation line naming the count left out by the byte cap; the same on a child's copy (L19); options of −1, `MaxLines` 1001 and `MaxOutputBytes` 262,145 fail registration; *record pass 5 (floor):* `MaxOutputBytes` one byte below the floor fails registration, and at the floor it registers and 1000 records of 16 KiB return the newest record whole and one truncation line naming 999; plant: the cap removed in a scratch copy, so 1000 × 16 KiB exceeds 4 MiB, FAILs; *record pass 5 (floor):* plant: the floor check removed in a scratch copy, so `MaxOutputBytes` 1 registers and the newest record does not fit, FAILs |
 | C1 | Several dashboards reading | decided — collection unchanged; no extra samples | `TestReadsAreSideEffectFree` |
 | C2 | Expensive collector failure | decided — last success and error reported; no zeros | `TestCollectorFailureReported` |
 | C3 | Resident memory or host CPU on macOS or Windows (review R36) | decided — `unavailable`, reason `unsupported_os` | `TestRuntimeSamplerUnsupportedOS` |
@@ -2726,7 +2765,7 @@ Field names are Go-exported forms of the wire members.
 | `metric.Registration` | `interface{ Unregister() error }` |
 | `cssamcp.Install` | `func Install(s *mcp.Server, e *cssa.Engine) error`: installs the observation middleware in `Server.Observation`; returns go-mcp-lib's error when an observer is already installed (section 13) |
 | `cssamcp.Wrap` | `func Wrap(e *cssa.Engine, next mcp.Middleware) mcp.Middleware`: the same middleware, recording into `e`, composed in front of a host's own observer |
-| `cssamcp.RegisterInternalLogsTool` | `func RegisterInternalLogsTool(s *mcp.Server, r query.Reader, domain string, opts InternalLogsOptions) error`; `InternalLogsOptions{DefaultSource string}` (empty means the serving process's own source); input members in A.11 |
+| `cssamcp.RegisterInternalLogsTool` | `func RegisterInternalLogsTool(s *mcp.Server, r query.Reader, domain string, opts InternalLogsOptions) error`; ~~`InternalLogsOptions{DefaultSource string}` (empty means the serving process's own source)~~ *record pass 5, 2026-12-15 (row L21):* `InternalLogsOptions{DefaultSource string; MaxLines int; MaxOutputBytes int}` (`DefaultSource` empty means the serving process's own source; `MaxLines` zero means 1000, `MaxOutputBytes` zero means 262,144; a negative value or one above those bounds is a registration error; *record pass 5, floor:* so is a non-zero `MaxOutputBytes` below one 16 KiB record plus the longest truncation line, row L21); input members in A.11 |
 
 ### A.8 v1 events, state schemas, and derived series
 
@@ -2938,7 +2977,7 @@ requires.
 
 | Tool | New input and result members |
 | :--- | :--- |
-| `get_internal_logs` | Input `source?`: a managed-server name, `magictools`, or `*`. Absent means the serving process's own source. An unknown name is a tool error naming it. A child's copy declares the same input; there, absent and `*` read its own ring and every name is unknown (row L19) |
+| `get_internal_logs` | Input `source?`: a managed-server name, `magictools`, or `*`. Absent means the serving process's own source. An unknown name is a tool error naming it. A child's copy declares the same input; there, absent and `*` read its own ring and every name is unknown (row L19). *Record pass 5, 2026-12-15 (row L21):* today's members are kept: `max_lines?` (integer; absent, zero or negative means 25; at most 1000, or `InternalLogsOptions.MaxLines` when lower) and `session_id?` (string; keeps only records whose rendered line contains it). Result: text only, at most 256 KiB (or `MaxOutputBytes` when lower), the newest whole records, plus one truncation line naming how many were ~~left out~~ left out by the byte cap when any were |
 | `analyze_system_logs`, `update_config` | Their log-level members are defined in 0047 Appendix A.3 |
 
 ## More Information
@@ -3417,6 +3456,43 @@ from the review; `ipc.AuthFilePath` also reads `XDG_RUNTIME_DIR` first
 (`internal/ipc/ipc.go:28-39`), so a CS5 test that writes the auth file (T10)
 may need it set as well.
 
+**Amendment 2026-12-15: record pass 5 (owner rulings on the PLAN review).**
+
+The status stays `accepted`. Record pass 5 records two owner rulings; it
+reopens no row.
+
+* **Trigger.** A review of this record's draft PLAN put to the owner its
+  item PR7 (the schema generator's dependency) and its follow-up 1 (no row
+  bounded `get_internal_logs`' result under go-mcp-lib's frame, and section
+  5's "unchanged for existing callers" did not match A.11, which declared
+  only `source?`). Each ruling is quoted in Context.
+* **Owner rulings, 2026-12-15.** PR7, "Stdlib generator": S8's generator
+  uses the standard library only; the review found this needs no
+  amendment, so section 2 is annotated and no row changes.
+  `get_internal_logs`, "Keep args, cap at 256 KiB (Recommended)": row L21.
+* **Changed.** Frontmatter `consulted`; Context (the rulings); section 2
+  (annotation); section 5 (`get_internal_logs`); the state table (preamble;
+  row L21 added); A.7 (`InternalLogsOptions`); A.11 (`get_internal_logs`);
+  the phase outline's CS3 item. *Floor fix:* row L21 (outcome and test)
+  and A.7 again, A.11's wording.
+* **Unchanged.** Appendix A.9 and every vector; every owner ruling Q1–Q29;
+  every decided row other than L21. The PLAN's follow-up 1 cited go-mcp-lib
+  0024's V51 for the default 4 MiB frame; the row that keeps that default
+  is V48, which L21 cites.
+* **L21's floor (record pass 5, 2026-12-15, a review fix inside the
+  ruling).** "The newest always fits" held only for the 256 KiB ceiling: a
+  host lowering `MaxOutputBytes` below one record could break it. L21 now
+  requires `MaxOutputBytes` to be at least one maximum record (16 KiB) plus
+  the truncation line at its longest; a lower non-zero value is a
+  registration error, consistent with L21's own registration-error rule.
+  L21's test gains the floor case and its plant; A.7 is annotated; "left
+  out" in L21 and A.11 reads "left out by the byte cap".
+
+**Acceptance of record pass 5, 2026-12-15.** The owner accepted record pass
+5 and this record's PLAN: "Accept all, commit (Recommended)", subject to
+the coordinator's final delta check. This record's status stays
+`accepted`; the PLAN's status is `accepted`.
+
 **Phase outline the PLAN will take** (noted, not written: the PLAN follows
 ~~the owner's ruling on J1 and~~ this record's acceptance; ~~it needs 0044's F5
 ruled before phase CS4, and the S4 record~~ *record pass 3:* J1 and 0044's
@@ -3451,7 +3527,8 @@ service's paths:
    first. It does not wait for 0044's core-release gate (Y7). *Record pass
    3:* its entry lists any HFSC package present as "unstable, unreleased",
    and its tag tests take the tag as a parameter (K2); Y7's pinned `v0.1.0`
-   build runs here.
+   build runs here. *Record pass 5, 2026-12-15:* row L21 (`get_internal_logs`'
+   members and 256 KiB cap) is tested here, with `cssamcp`.
 5. **CS4**, section 14's step 2, ~~with S4, beside or before 0044's P6 (each
    lands with S4, the root requirement added once by F5's mechanism)~~
    *record pass 3 (owner ruling M1, row K1):* with or after P6, that is
