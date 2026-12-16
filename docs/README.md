@@ -105,6 +105,7 @@ This tree holds three kinds of document:
 | 0046 | PLAN | [0046-PLAN-build-cssa-into-fleet-as-the-telemetry-and-logging-engine.md](decisions/0046-PLAN-build-cssa-into-fleet-as-the-telemetry-and-logging-engine.md) | accepted (2026-12-15) |
 | 0046 | REPORT | [0046-REPORT-research-the-ledger-signals-and-the-sub-server-log-channel.md](reports/0046-REPORT-research-the-ledger-signals-and-the-sub-server-log-channel.md) | complete |
 | 0047 | MADR | [0047-MADR-control-fleet-log-levels-from-the-dashboard-and-the-agent.md](decisions/0047-MADR-control-fleet-log-levels-from-the-dashboard-and-the-agent.md) | accepted |
+| 0047 | PLAN | [0047-PLAN-control-fleet-log-levels-from-the-dashboard-and-the-agent.md](decisions/0047-PLAN-control-fleet-log-levels-from-the-dashboard-and-the-agent.md) | proposed (2026-12-16) |
 | 0048 | MADR | [0048-MADR-relocate-the-fleet-module-from-go-mcp-lib-into-magictools.md](decisions/0048-MADR-relocate-the-fleet-module-from-go-mcp-lib-into-magictools.md) | accepted; record passes 6 and 7 (2026-12-15) accepted, no row open |
 | 0048 | PLAN | [0048-PLAN-relocate-the-fleet-module-from-go-mcp-lib-into-magictools.md](decisions/0048-PLAN-relocate-the-fleet-module-from-go-mcp-lib-into-magictools.md) | implemented — tag `fleet/v0.2.0` published 2026-12-15; hand-offs made (duckduckgo notice; go-mcp-lib 0016 Phase 9 gate) |
 | 0049 | MADR | [0049-MADR-make-the-windows-ipc-pipe-name-overridable.md](decisions/0049-MADR-make-the-windows-ipc-pipe-name-overridable.md) | accepted |

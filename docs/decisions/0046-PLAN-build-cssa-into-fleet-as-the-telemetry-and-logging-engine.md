@@ -220,6 +220,7 @@ scripts); it never reverts or rewrites the earlier phase's lines without a devia
 | File | Writers, in landing order | Note |
 | :--- | :--- | :--- |
 | `fleet/go.mod`, `fleet/go.sum` | 0044's PS, P1, P2, P4, P5; this PLAN's CS1 and CS2 between or beside them | CSSA adds no direct requirement (Y2). CS1 and CS2 write the files only through a re-tidy after a rebase~~, or if PR7's option 1 is ruled (after 0044's P2)~~ (*record pass 5, 2026-12-15:* clause dropped; 0044's P2 makes `jsonschema-go` direct, and PR7 is ruled for the standard library). `runtimemetrics` and `collect` import `x/sys` only once PS has made it direct; before that, `runtimemetrics` uses `syscall`'s `GetProcessTimes` on Windows (section 2 allows either) |
+| `fleet/cssa/collect/**` | 0046's CS2, then 0047's LV1 inside CS3 | *(2026-12-16 amendment, 0047's LR4, owner ruling "In LV1, inside CS3 (Recommended)":)* CS2 builds `collect`; LV1's step 5 adds the collector-side plumbing for the level dial (the `cssa.control.setLevel` dispatch to a host function, the per-session `cssa.logs.setLevel` request, the hook at log-session open, per-server cut-over state, the public control-session client) on CS2's tree before CSSA's tag; no other LV phase writes it. 0047's PLAN carries the same row |
 | `fleet/CHANGELOG.md` | 0044's P5 and this PLAN's CS3, in whichever order the tags are cut (K2) | Each entry names the other engine's packages present as "unstable, unreleased"; `changelog-source` stays at one occurrence |
 | `scripts/fleet_consumer_smoke.py`, `scripts/fleet_consumer_smoke_test.py` | 0044's P5 (its eight packages) and CS3 (the twelve public CSSA packages, Y4) | `PACKAGES` gains each engine's list; neither removes the other's |
 | `scripts/fleet_boundary_check.py`, `scripts/fleet_boundary_check_test.py` | 0044's P5 and CS3 (`changelog-unreleased`, whichever lands first adds it), and the S4 change (B3's amendment and the release check) | The other of P5 and CS3 only calls the case. A case added under another name or interface is a deviation, not a reuse |
@@ -764,7 +765,9 @@ Files: `fleet/cssa/cssamcp/**`, `fleet/cssa/hfsccssa/**`, `fleet/cssa/cssatest/*
 and its tests; `fleet/diagnostics/tool.go` (the deprecation) and its test; `fleet/cssa/boundary_test.go` (X3 extended);
 `fleet/CHANGELOG.md`; `scripts/fleet_consumer_smoke.py`, `scripts/fleet_consumer_smoke_test.py`;
 `scripts/fleet_boundary_check.py` and `scripts/fleet_boundary_check_test.py` if step 8 adds the case;
-`scripts/plants/0046-cs3.json`.
+`scripts/plants/0046-cs3.json`. *(2026-12-16 amendment, 0047's LR4, owner ruling "In LV1, inside CS3
+(Recommended)":)* also `fleet/cssa/collect/**`, written by 0047's LV1 (step 5) for the level dial's collector-side
+plumbing, on CS2's tree and before the tag; see [Shared-file ownership](#shared-file-ownership).
 
 Hosts: the three hosts; race on Linux for `./cssa/...` and `./orchestrator`; the two Python test files under `python3`
 and `/usr/bin/python3` (3.9).
