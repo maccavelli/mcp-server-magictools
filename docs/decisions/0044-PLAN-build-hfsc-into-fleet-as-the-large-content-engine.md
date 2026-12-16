@@ -886,3 +886,218 @@ second account is a stop, never a skip that passes.
 
 Passes are numbered as they run: `Phase <name>, pass <n> (<date>)`, each with the commands, exit codes and output that
 verify it, the plants' `CAUGHT` lines, and a dated deviation entry for every departure from this PLAN.
+
+### Phase P0, pass 1 (2026-12-15)
+
+Run on the owner's approval of 2026-12-15 ("Approved to commit to main/master and proceed"), P0 only. Read-only
+against the tree: scratch modules and one scratch clone under `<scratch>/mt0044-p0/`, no file of the tree changed
+except this entry. No built binary of this module ran, the live MagicTools service was not touched, and no heavy run
+was needed (this macOS machine only; single-package and scratch-module `go test` runs). `<scratch>` stands for the
+session's scratch directory.
+
+**Verdict: P0's exit criterion is met.** A1, A20 and M12 (string and integer tokens) pass, each with its plant caught;
+no citation changed; no decided row changes. P0's other findings, below, go to the owner.
+
+#### Step 1: heads
+
+| Repository | Head | `git status --short --branch` |
+| :--- | :--- | :--- |
+| this repository | `8418c2a` | `## main...origin/main [ahead 3]`, nothing else (clean) |
+| go-mcp-lib | `257307e` | `## main...origin/main [ahead 1]`, nothing else (clean) |
+
+go-mcp-lib's `git diff --stat 23c8bca 257307e` lists `docs/README.md` and 0024's MADR and PLAN only, so its code at
+`257307e` is its pushed `main`, `23c8bca`.
+
+#### Step 2: citations re-grounded
+
+Method: a Python read of the MADR extracted every `file:line` citation (189), and a search added the seven `0039:N`
+citations and the two prose ones (`line 534`, `line 31`): 198 in all. Each was read at HEAD: this repository at
+`8418c2a`, go-mcp-lib at `257307e`, Go 1.27.5's `GOROOT/src`, the module cache for `go-winio@v0.6.2` and
+`x/sys@v0.50.0`, and mcp-server-duckduckgo at `320409b` (its HEAD). `git diff --stat f7aa23c 8418c2a` outside `docs/`
+lists only `scripts/ci_contract_check.py`, its test and `scripts/plants/0045-ci-contract.json`, none of which the MADR
+cites, so every cited code file of this repository is byte-identical to the revision the record last grounded it at;
+each cited line was still read and matched against the MADR's claim.
+
+| Group | Citations | HELD | MOVED | CHANGED |
+| :--- | ---: | ---: | ---: | ---: |
+| This repository: code, `go.mod`, `fleet/go.mod`, `fleet/CHANGELOG.md`, `scripts/`, `ci.yml`, `Makefile`, `.golangci.yml` (with the bare `:N` continuations and the two prose cites) | 150 | 150 | 0 | 0 |
+| go-mcp-lib (`mcp/`, `protocol/`) | 28 | 28 | 0 | 0 |
+| Go standard library and module cache (`sniff.go`, `buildcfg/exp.go`, `syscall_bsd.go`, `syscall_linux.go`, `go-winio` `pipe.go`, `x/sys` `zsyscall_windows.go`) | 6 | 6 | 0 | 0 |
+| mcp-server-duckduckgo `internal/engine/video.go:62-84` (unchanged since `320409b`) | 1 | 1 | 0 | 0 |
+| 0039-REPORT (`0039:393`, `:443`, `:793`, `:922`, `:980`, `:1005-1021`, `:1423`; no commit touches it since `95927a7`) | 7 | 7 | 0 | 0 |
+| The MADR's own lines in row G6, pinned "at the lines of record pass 3 (`36010d3`)" | 6 | 0 | 6 | 0 |
+| **Total** | **198** | **192** | **6** | **0** |
+
+MOVED, all in row G6's cell and all pinned to `36010d3`: MADR:1051-1054 is now 1101-1104; MADR:1205-1206 is 1255-1256;
+MADR:1852 is 1990 (row A12); MADR:2152 is 2319; MADR:900 and 1045 are 950 and 1095; MADR:2379 is 2555. At HEAD those
+lines carry record pass 4's own G2 and G6 annotations (P7 struck through, `hfsc.route` `-32601`), which is what row G6
+decides; their meaning is unchanged.
+
+Notes on reading: the cell at MADR:196 cites `Makefile` lines `:65`, `:69`, `:73`, `:77`, `:86` and
+`scripts/fleet_consumer_smoke.py` `PACKAGES` at `:40`; all held. Row K3's `config.go:525`, `:526`, `:530-536` and
+`:539` are `internal/config/config.go` (`New`, `EnvDBPath`, the legacy migration, `ResolvePaths`); held.
+`ipc.ListenPrimary` has one production call site, `cmd/mcp-server-magictools/main.go:534`, as MADR:169 says; two
+tests in `internal/ipc/ipc_integration_unix_test.go` also call it.
+
+Drift in this PLAN's own citations, all pinned to `36010d3` (annotated here, not edited above): MADR:1346 is now 1448;
+MADR:2327 is 2503; MADR:566 is 616; MADR:1827 is 1965; MADR:1711 is 1836; 0046-MADR:3420-3478 is 3420-3481 (record
+pass 4 inserted three lines at 3466); 0047-MADR:1148-1175 is 1148-1177. `CLAUDE.md:30-36`, `:36-40`, `:45-48` and
+`Makefile:88` held. The state table, counted by a Python read of its ID and Outcome cells: 156 rows, 152 decided (147
+"decided" and five "**decided**": F5, F7, U3, U5, U6), 4 out of scope (M10, F8, U1, G6), 0 open, no duplicate ID, as
+this PLAN states.
+
+#### Step 3: go-mcp-lib checks
+
+Scratch module `example.com/mt0044p0` (`<scratch>/mt0044-p0/gomcp`), `go 1.27.5`, `GOWORK=off`, no `replace`, requiring
+`github.com/maccavelli/go-mcp-lib v0.1.1-0.20261215203904-23c8bca31709`, the pseudo-version of the pushed `main`
+`23c8bca`, resolved through `proxy.golang.org` (`env GOWORK=off GOFLAGS=-mod=mod go list -m -json
+github.com/maccavelli/go-mcp-lib@23c8bca`, origin hash `23c8bca317097d5d8b154f881670ce8dde4aade9`). Tidy selected
+go-sdk `v1.8.0`. Pair: `mcp.InMemoryTransport()`, `mcp.NewServer`, `mcp.NewClient`, a tool registered with
+`mcp.AddTool`.
+
+Command: `env GOWORK=off GOFLAGS=-mod=readonly CGO_ENABLED=0 go -C <scratch>/mt0044-p0/gomcp test -count=1 -v ./...`,
+exit 0, six tests `PASS`. Each plant is the same command with `P0_PLANT=<name>` and `-run '^<Test>$'`, exit 1.
+
+| Row | Test | Result (exit 0 run) | Plant (`P0_PLANT`) | Plant run: exit 1, CAUGHT by |
+| :--- | :--- | :--- | :--- | :--- |
+| A1 | `TestA1GrantRoundTrip` | `CallToolWithParams` with `Meta.Additional["io.github.maccavelli/hfscGrant"]`; the handler reads `"grant-canary-0044"` | `a1`: the grant written into the tool arguments instead | `FAIL A1 handler saw grant <absent>, want "grant-canary-0044"` |
+| A20 | `TestA20WrapperRemovesGrant` | a wrapper around the tool handler moves the grant to an unexported context value and deletes the key from `RequestContext.Params`; the inner handler's `Params` has no key | `a20wrap`: the deletion removed | `FAIL A20 inner handler's Params still carries "io.github.maccavelli/hfscGrant"` |
+| A20 | `TestA20MiddlewareView` | a stripper as the first `UseMiddleware` link: a later link's `Parameters()` and the handler's `Params` have no key; the `Observation` layer, outside it, still sees it (reported, see the finding below) | `a20mw`: the deletion removed | `FAIL A20 later-user-link still sees …` and `FAIL A20 handler still sees …` |
+| A20 | `TestA20ObservationStrip` | the stripper installed as the `Observation` layer: `Authorize`, `Admission`, a user link and the handler all see no key | `a20obs`: the deletion removed | four `FAIL A20 <layer> still sees …` lines (authorize, admission, user-link, handler) |
+| M12 | `TestM12StringToken` | request `progressToken` `"tok-0044"`; the handler calls `ServerSession.NotifyProgress`; the client's `Progress` callback receives `"tok-0044"`, progress 0.5 | `m12str`: the notification not sent | `FAIL progress notification never arrived` (5 s bound) |
+| M12 | `TestM12IntegerToken` | request `progressToken` integer `7` (`ProgressTokenFromInteger`); the handler reads it with `AsInteger()` and sends `int64(7)` through `NotifyProgressWithParams`; the client receives `json.Number` `7`, a JSON number token, not a string | `m12int`: the token stringified before sending | `FAIL M12 integer token delivered as string 7` |
+
+Harness corrections inside this pass, before any check was judged: the first build failed to compile
+(`CallToolResult.IsError` is a `protocol.Field[bool]`), and the first run of the integer case failed in the harness
+itself, whose type switch accepted `float64`, `int64` and `int` but not `json.Number`, the type the SDK's decoder gives
+a JSON number. `json.Number` comes only from a number token; the `m12int` plant shows a string token arrives as a Go
+`string`. Neither was a go-mcp-lib failure.
+
+Recorded for Gate R, not judged here, at `23c8bca`: `ImageResult` and `ResourceLinkResult` exist
+(`mcp/results.go:45,57`), with `TextResult` (`:12`), `JSONResult` (`:21`) and `ErrorResult` (`:35`); the protocol
+constructors `ContentBlockFromTextContent`, `…ImageContent`, `…AudioContent`, `…ResourceLink` and
+`…EmbeddedResource` exist (`protocol/owned.go:841,857,873,889,905`); `mcp.ResourceError` does not exist (`git grep`
+for `func ResourceError` at `23c8bca` finds nothing). The codec bound is still 4 MiB: `codec.DefaultBounds` sets
+`MaxFrameBytes: 4 << 20` (`codec/codec.go:25`; ceiling 64 MiB, `:39`); the transport frame defaults to 4 MiB, explicit
+to 16 MiB, 64 MiB with `AllowLargeFrames` (`internal/transporthandle/policy.go:36,43`).
+
+#### M10: request draft for go-mcp-lib
+
+For the coordinator to carry to go-mcp-lib's own record; this repository does not edit go-mcp-lib, and M10 stays out
+of scope here.
+
+> **Request (from mcp-server-magictools 0044, row M10): let a server declare tool `_meta` and server `extensions`.**
+> At `23c8bca`, `mcp.ToolRegistration` has no `Meta` (`mcp/tools.go:26-33`), and the server capabilities go-mcp-lib
+> builds declare only tools, prompts and resources (`mcp/server.go:191-200`), although the 2026-07-28 binding has
+> `ServerCapabilities.Extensions` and `.Experimental` (`protocol/owned.go:4220-4221`) and the SDK's `Tool` has `_meta`.
+> Asked: (1) an optional `Meta` on `ToolRegistration`, emitted as the tool's `_meta` in `tools/list` on both eras and
+> validated by the protocol codec, so a producer can declare, per tool, the HFSC classes it produces (for example
+> `io.github.maccavelli/hfsc: {"produces": ["image"]}`); (2) an optional server `extensions` declaration on
+> `ServerOptions`, emitted in `server/discover` and `initialize`, so a server can advertise `io.github.maccavelli/hfsc`
+> with its protocol version; (3) the client side reading both (`ClientSession.ListTools` and
+> `ClientSession.Capabilities`). Acceptance: a tool registered with `Meta` lists it unchanged; an invalid `_meta` is
+> refused at registration; a declared extension appears in the discover and initialize results and reads back through
+> `Capabilities`. Until it ships, 0044 uses the registry declaration of section 9, and nothing in 0044 waits on it.
+
+#### Step 4: the mcplib HFSC emitter census
+
+Command: `python3 <scratch>/mt0044-p0/census.py <coordinator>/fleet/repos.toml`, exit 0: for each of the ten
+repositories the coordinator registers, `git grep -F -c` at HEAD over tracked files for `HFSC_STREAM|`,
+`HFSC_FINALIZE|` and `hfsc_stream`. A second run, exit 0, searched for `/hfsc"` (an import of an `hfsc` package) and
+`mcplib/hfsc`.
+
+| Repository (HEAD) | Go files | Go test files | Other files |
+| :--- | ---: | ---: | ---: |
+| magic-cli-remote (`9e26d284`), gobble-cli (`3e16518`), acp-go-sdk2 (`629b869`), go-selfupdate-lib (`9dd954d`), go-llmprovider-sdk (`3f75581`), go-tui-lib (`68a168c`), go-shared (`e4deec5`) | 0 | 0 | 0 |
+| mcp-server-duckduckgo (`320409b`) | 0 | 0 | 0 |
+| go-mcp-lib (`257307e`) | 0 | 0 | 1 (its 0016 MADR) |
+| this repository (`8418c2a`) | 3 | 1 | 4 (0044 MADR and PLAN, 0038 and 0039 REPORTs) |
+
+This repository's Go hits: the one emitter, `internal/util/hfsc/dispatch.go` (`HFSC_STREAM|v2|` at `:110`,
+`HFSC_FINALIZE|v2|` at `:139`, and one `hfsc_stream`); the receivers `internal/client/lifecycle.go` (`:302`) and
+`internal/handler/proxy_handlers.go` (three `hfsc_stream`, the trap); the test `internal/hfsc/registry_test.go`. The
+import search finds Go hits only in this repository (`internal/client/lifecycle.go` and `manager.go` import
+`internal/hfsc`); no Go file in any registered repository imports an mcplib `hfsc` package (documentation mentions
+only: go-llmprovider-sdk 1, this repository 5, go-mcp-lib 2). mcp-server-duckduckgo requires go-mcp-lib `v0.1.0` and
+`go-mcp-lib/fleet v0.1.0` and emits nothing. Census: **one emitter in the fleet, MagicTools' own sender copy, which P6
+retires.**
+
+#### Step 5: jsonschema-go post-processing
+
+Scratch module `example.com/mt0044p0schema` (`<scratch>/mt0044-p0/schema`), requiring go-mcp-lib `v0.1.0` as
+`fleet/go.mod` does. `env GOWORK=off GOFLAGS=-mod=mod go mod tidy` selected **`github.com/google/jsonschema-go
+v0.4.3`**, the version already in the graph through go-sdk `v1.8.0`; `go list -m -versions` shows `v0.4.4` published.
+`jsonschema.For[WriteParams](nil)` on A.3's `WriteParams` infers the types, `required` and `additionalProperties:
+false`; post-processing sets A.1's patterns (`uploadId`, `epoch` `^[0-9a-f]{32}$`; `partSha256` `^[0-9a-f]{64}$`), the
+A.1 integer bounds (0…9007199254740991), `length` ≥ 1 and `contentEncoding: base64`. The resolved schema accepts a
+valid instance and rejects eight bad ones. Command `env GOWORK=off GOFLAGS=-mod=readonly CGO_ENABLED=0 go test
+-count=1 -v ./...`, exit 0. Plant `P0_PLANT=schema` (post-processing skipped): exit 1, six `FAIL … accepted` lines
+(uppercase `uploadId`, short `epoch`, negative `offset`, `offset` over 2^53−1, zero `length`, 63-hex `partSha256`); the
+unknown member and the missing `data` are refused by inference alone.
+
+#### Step 6: trace level (A5)
+
+Production MagicTools can reach trace: `--debug` sets `util.LevelTrace`, then `--log-level`, then the configured
+`logLevel` (`cmd/mcp-server-magictools/main.go:227-237`, held; 0047's grounding row at its line 211). Under 0047, trace
+comes only from a person: the dashboard dial may raise to `TRACE` (0047 rows U7, V1) and the config file may set it
+(V21), while every tool refuses it (U5, V7, V11). So A5's canary test runs at trace as written.
+
+#### Step 7: fleet boundary and go-sdk
+
+`python3 scripts/fleet_boundary_check.py --root <repo>`, exit 0, twelve `ok` lines (`module-path` to `fleet-go-line`).
+`env GOWORK=off GOFLAGS=-mod=readonly go -C fleet list -deps=false -test -f '{{.ImportPath}} {{join .Imports " "}} {{join
+.TestImports " "}} {{join .XTestImports " "}}' ./...`, exit 0: 14 package lines, 0 naming
+`github.com/modelcontextprotocol/go-sdk` (control: 9 name go-mcp-lib). `git status --porcelain` empty afterwards.
+
+#### Step 8: root versions (F2, G1)
+
+`env GOWORK=off GOFLAGS=-mod=readonly go list -m …` in the root: `golang.org/x/sys v0.50.0` (`go.mod:30`),
+`golang.org/x/sync v0.25.0` (`:29`), `github.com/Microsoft/go-winio v0.6.2` (`:6`), `golang.org/x/text v0.44.0`
+(`:32`, a direct requirement, so in the root graph). `fleet/go.mod` has `x/sync v0.20.0`, `x/sys v0.41.0` and
+`x/text v0.14.0` as `// indirect` (`:15-17`) and no `go-winio`. P1's `x/text` requirement is therefore `v0.44.0`, and
+F2's plant ("`x/sys` one minor above the root's") is `v0.51.0`.
+
+#### Step 9: neighbouring records
+
+- 0049: not landed. Its PLAN is `in-progress` with "Not started" in its execution record, and `git grep
+  MCP_MAGIC_TOOLS_PIPE_NAME -- '*.go'` at HEAD finds nothing. Windows primary-bind tests skip, naming 0049 (Q7, K3).
+- 0050-REPORT's removal: not landed. `cmd/mcp-server-magictools/main.go:77` and `:462` still hold the pipeline gate
+  and `RegisterPipelineTools`, and `internal/handler/inventory_titles_test.go:13-30` lists 18 native tools,
+  `execute_pipeline`, `validate_pipeline_step`, `cross_server_quality_gate` and `generate_audit_report` among them.
+  **Native tool count: 18** (I5).
+- 0025: Phases 6 to 8 have not run (its PLAN is `accepted`, its execution record "Empty until the phases run.").
+  `TestDeclaredCounterHasWriterAndReader` does not exist yet (`git grep` at HEAD finds nothing); 0025's Phase 7 puts
+  it in `internal/telemetry` with the two-counter allow-list entry naming 0044 row U8 (0025 PLAN, Phase 7, "Tests and
+  plants"). P6 re-grounds the file it created.
+
+#### Step 10: `TestModuleSafety` and a fleet `go list` test
+
+`env GOWORK=off GOFLAGS=-mod=readonly go test -count=1 -run '^TestModuleSafety$' -v ./internal/testsafety` at HEAD:
+exit 0. In a scratch clone (`git clone --no-hardlinks` of this repository into `<scratch>/mt0044-p0/mtclone`), a file
+`fleet/p0probe_test.go` calling `exec.Command("go", "list", "-m", "-json", "all")`: the same command exits 0, so a
+literal program name is accepted (`internal/testsafety/guard_primitives.go:343-348` flags only a non-constant name in
+a test, and `go` is not in `cmdWords`, `internal/testsafety/guard.go:124-131`). Control, the same file with the name
+from `os.Getenv`: exit 1, `rule B: fleet/p0probe_test.go:12: primitive "test-exec-nonliteral" is not on the
+allowlist`, which shows the guard walks `fleet/` (no nested-module skip, `guard.go:231-243`). `TestImportBoundaries`
+and `TestRequirementsNotAboveRoot` may therefore run `go` by its literal name.
+
+#### Findings for the owner
+
+1. **A20, where the grant is visible.** go-mcp-lib's receiving chain nests observation, the mandatory gate, output
+   validation, authorization, admission, user links and dispatch, in that order (`mcp/middleware.go:16-17`), and
+   `Observation` takes a single link (a second install is an error, `:142-145`). A stripper in the first user link
+   hides the key from later links and from the handler, but `Observation`, `Authorize` and `Admission` still see it; a
+   stripper installed as the `Observation` layer hides it from every other layer, but then occupies the one slot an
+   adopter would use for its own observation. A20's decided outcome (the child's tool handler never sees the key)
+   holds either way, so nothing stops; which placement `hfscmcp` uses in P5, and what an adopter is told, is a P5
+   design point for the owner.
+2. **The go-mcp-lib revision.** Step 3 asks for "the pushed `main` commit that 0024 will tag". 0024 is accepted but not
+   built, so that commit does not exist yet; the checks ran at the pushed `main`, `23c8bca`, whose code equals the
+   local head `257307e`. 0024's build changes the codec bound, adds `mcp.ResourceError` and a Stdio constructor;
+   P5's own `TestGrantRoundTripParamsMeta`, `TestChildHandlerCannotSeeGrant` and `TestDeliverSendsProgress` re-prove
+   A1, A20 and M12 against the `v0.2.0` tag, and Gate R reads that tree.
+3. **jsonschema-go.** Tidy selects `v0.4.3` today; `v0.4.4` is published. F2 takes "what `go mod tidy` selects" at P2.
+
+No deviation entry: no step departed from this PLAN except as noted in finding 2, which changes no decided row.
+The scratch scripts (`cites.py`, `dump.py`, `selfref.py`, `extcites.py`, `census.py`, `rowcount.py`) and the two
+scratch modules stay outside the tree, as P0's "Files: none in the tree" requires.
