@@ -310,18 +310,19 @@ case in `index.go:440-456`, `domain_visibility.go`, and rows in
 - `internal/handler/constants.go`: `toolExecutePipeline`,
   `toolValidatePipelineStep`, `toolGenerateAuditReport`,
   `urnMagictoolsGenerateAuditReport` and the `urn*` orchestration
-  constants (`urnGoModernizer*`, `urnBrainstorm*`, `stageName` usages),
-  `role*` and any `phase*` constants. Check for other readers of the
-  `urn*` constants before deleting — `audit_report_helpers.go:92-204` is one
-  (deleted), and `main.go` greps clean today except the registration line.
+  constants (`urnGoModernizer*`, `urnBrainstorm*`). Verified 2026-12-15: the
+  only non-pipeline reader is the mutation-mandate block in
+  `proxy_pipeline_helpers.go:142-145` (`urnBrainstormAntithesisSkeptic`,
+  `urnGoModernizerGenerateImplPlan`), which §4.1/§8.2 may drop — if it
+  survives, those two constants stay with it. Everything else lives in
+  deleted files.
 - `internal/handler/inventory.go`: the four tool entries
   (~lines 400-543). Own-tool surface drops 18 → 14.
 - `internal/handler/prompts.go:13-40`: the `pipeline-start` prompt; after
   removal `RegisterPrompts` registers nothing (decide: delete the function +
   its call at `main.go:463`, or leave the empty shell — MADR to decide).
-- `internal/handler/prompts_middleware_helpers.go` — check whether it is
-  pipeline-only or shared; inspect before deleting (not yet opened; listed
-  for the PLAN, not yet verified).
+- `internal/handler/prompts_middleware_helpers.go` — verified 2026-12-15:
+  no reference to the pipeline (zero grep hits); it stays untouched.
 
 ### 4.7 Tests that reference the pipeline but stay (edited)
 
