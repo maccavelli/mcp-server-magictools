@@ -1,6 +1,6 @@
 ---
 status: accepted
-date: 2026-12-15
+date: 2026-12-18
 associated-madr: "0046-MADR-build-cssa-into-fleet-as-the-telemetry-and-logging-engine.md"
 ---
 
@@ -14,8 +14,8 @@ P0, PS and P1 to P8 belong to
 [0044-PLAN-build-hfsc-into-fleet-as-the-large-content-engine.md](0044-PLAN-build-hfsc-into-fleet-as-the-large-content-engine.md)
 (`accepted` 2026-12-15; its P7 is dropped, 0044 rows G2 and G6), and LV0 to LV3 to the PLAN of
 [0047-MADR-control-fleet-log-levels-from-the-dashboard-and-the-agent.md](0047-MADR-control-fleet-log-levels-from-the-dashboard-and-the-agent.md),
-not yet written; this PLAN names them only to place its own phases against them, and cites the LV phases by 0047's
-MADR phase outline.
+~~not yet written~~ *record pass 6, 2026-12-17:* written, status `proposed`, not approved; this PLAN names them only to place its own phases against them, and cites the LV phases by 0047's
+MADR phase outline and, where 0047's PLAN has a step, by that PLAN.
 
 Nothing here runs until the owner approves this PLAN and says `proceed`, `execute the plan` or `do phase N`.
 
@@ -33,6 +33,26 @@ its map row and CS3's step 1, with its test case and plant, and "left out" read 
 **Accepted, 2026-12-15.** The owner ruled "Accept all, commit (Recommended)", subject to the coordinator's final delta
 check: this PLAN is `accepted`, as is the MADR's record pass 5. Each phase still waits for the owner's `do phase N`;
 the owner commits and cuts tags.
+
+**Amendment, 2026-12-17 (record pass 6).** Factual re-ground at `753abd4`. No decided row changes. The status stays
+`accepted`. CS0 has not run. Code since `8418c2a` outside `docs/` is `CLAUDE.md` from line 131, so the smoke-gate
+cites hold. Sampled production lines in the MADR's grounding still match. 0025's PLAN is `accepted` and unexecuted.
+go-mcp-lib's 0024 and 0025 are `accepted` and untagged; this PLAN still does not wait on `v0.2.0` (row Y7). 0047's
+PLAN exists and is `proposed`, so PR8 is not met. The unblocked CSSA work is CS0, then CS1 beside 0044's PS. CS2
+waits for PS. CS3's tag waits for PR8. CS4 waits for the S4 record and for 0025's Phase 6.
+
+**Amendment, 2026-12-18 (record pass 7).** Follows the MADR's record pass 7. No decided row changes. Replaced text is
+struck through, not deleted. The status stays `accepted`.
+
+- 0044's PS has run passes 1 and 2 (2026-12-18, 0044's PLAN execution record) and has not exited; its code is
+  uncommitted, so PR4 is still not met.
+- CS2's queue is met by PS. PS pass 1's `Listen` refused a non-zero queue (0044 PS deviation 3), which would have
+  stopped CS2 at its step 1. The owner ruled on 2026-12-18, verbatim, "Implement the queue in PS now (Recommended)"
+  (0044 row G10): PS builds the non-zero queue before it exits. CS2 configures 16 slots, a queue of 64 and the 10 s
+  queue wait, and edits nothing under `fleet/internal/`. PR4's row, CS2's steps 1 and 2 and A19's map row are
+  annotated.
+- The S4 record is written: [0053-MADR-move-the-magictools-runtime-onto-go-mcp-lib.md](0053-MADR-move-the-magictools-runtime-onto-go-mcp-lib.md)
+  and its PLAN, both `proposed` (PR9 already says so).
 
 ## Goal
 
@@ -129,12 +149,12 @@ Facts this PLAN rests on, read at `8418c2a`:
 | PR1 | This PLAN approved, and the owner says `proceed` or `do phase CS0` | CS0 | not yet |
 | PR2 | 0048 implemented, `fleet/v0.2.0` published (row Y1) | CS1 | met (0048 PLAN `implemented`) |
 | PR3 | 0044's PLAN accepted, so PS, P1 and P5 have an approved recipe | CS0 | met (accepted 2026-12-15; committed at `8418c2a`) |
-| PR4 | 0044's PS landed: `fleet/internal/{ipc,frame,handshake}` with HFSC's vectors V1 and V2 | CS2 | not yet |
+| PR4 | 0044's PS landed: `fleet/internal/{ipc,frame,handshake}` with HFSC's vectors V1 and V2 | CS2 | not yet. *Record pass 7, 2026-12-18:* PS has run two passes and has not exited; its code is uncommitted. By the owner's ruling of 2026-12-18 (0044 row G10) PS also builds the non-zero admission queue CS2 needs |
 | PR5 | 0044's P1 landed: `fleet/hfsc` (`hfsccssa` imports it, section 2) | CS3 | not yet |
 | PR6 | CS0's T2 observation-slot check passed at the core version `fleet/go.mod` requires (row Y7) | CS3 | not yet run |
 | PR7 | The owner's ruling on the schema generator's dependency (see [Schema generator dependency, ruled](#schema-generator-dependency-ruled)) | CS1's S8 step | ~~**open**~~ met: ruled 2026-12-15, "Stdlib generator" (*record pass 5*) |
-| PR8 | 0047's PLAN approved, and its LV1 landed inside CS3 (the tag carries 0047's fleet side, row Y6) | CS3's tag step | 0047 PLAN not yet written |
-| PR9 | The S4 record (MADR and PLAN) accepted and approved, and its one change landed: the runtime move, the root `require` and `replace => ./fleet` with the release tag gate (0044 F5), 0044's P6, and the go-sdk log handler's deletion (row K1) | CS4 | not yet written |
+| PR8 | 0047's PLAN approved, and its LV1 landed inside CS3 (the tag carries 0047's fleet side, row Y6) | CS3's tag step | ~~0047 PLAN not yet written~~ *record pass 6, 2026-12-17:* written, `proposed`, not approved; LV1 not landed. The prerequisite is unchanged |
+| PR9 | The S4 record (MADR and PLAN) accepted and approved, and its one change landed: the runtime move, the root `require` and `replace => ./fleet` with the release tag gate (0044 F5), 0044's P6, and the go-sdk log handler's deletion (row K1) | CS4 | ~~not yet written~~ *2026-12-17:* [0053-MADR-move-the-magictools-runtime-onto-go-mcp-lib.md](0053-MADR-move-the-magictools-runtime-onto-go-mcp-lib.md) and its PLAN, both `proposed`. The gate is unchanged |
 | PR10 | 0025's PLAN Phase 6 executed (rows J2, O2) | CS4's first CSSA commit | not executed at drafting (0046 J1); CS0 records it |
 | PR11 | CS0's sibling search found no `HFSC_LLM_TRACE` producer, or the owner has ruled on each one found (rows O7, Y9) | the S4 change, and so CS4 | not yet run |
 | PR12 | 0049's build landed, for Windows primary-bind tests (K3) | CS4's and CS5's Windows primary-bind runs; until then they skip, naming 0049 | 0049 PLAN `in-progress` |
@@ -486,7 +506,7 @@ rulings follow the phase rows; out-of-scope rows close the table.
 | A16 | CS2 | `TestHelloRoleFit`, `TestCSSAHandshakeVectors` | a producer hello with only `instanceId` usable; the interval encoded as `10.0`, and the vectors do not change |
 | A17 | CS2 | `TestLogsAllowedInUsable` | `logsAllowed` left out of `usable` |
 | A18 | CS2 | `TestUnknownGrantSameCodePath` (CSSA cases) | an early return for an unknown credential before the proof is computed |
-| A19 | CS2 | `TestPreAuthQueueEvictOldest` | the newest connection refused when the queue is full; A.6's timers started at accept instead of the slot; no 10 s queue limit |
+| A19 | CS2 | `TestPreAuthQueueEvictOldest` (*record pass 7, 2026-12-18:* on CSSA's settings over PS's queue, 0044 G10, which PS tests with its own `TestPreAuthQueue`) | the newest connection refused when the queue is full; A.6's timers started at accept instead of the slot; no 10 s queue limit (*record pass 7:* each planted in a scratch copy of CSSA's settings or of PS's queue, never in the tree) |
 | A20 | CS2 (native Windows for the DACL) | `TestRunFilesCreatedPrivate` | the file written and then `chmod`ed; an existing file overwritten (`O_EXCL` dropped) |
 | A21 | CS2 | `TestControlSessionCap` | a third control session admitted; `busy` sent before the proof is verified |
 | A22 | CS2 | `TestDiscoveryPointerContents` | the pointer written in place, with no rename; `controlCredentialPath` omitted |
@@ -679,7 +699,10 @@ Steps:
 
 Files: `fleet/cssa/*.go` and tests; `fleet/cssa/{wire,logs,redact,metric,query,dashboard,runtimemetrics}/**`,
 including `runtimemetrics`' `*_linux.go`, `*_darwin.go` and `*_windows.go`; `fleet/cssa/internal/{ring,window,state}/**`;
-`fleet/cssa/boundary_test.go`; `scripts/plants/0046-cs1.json`. No file outside `fleet/cssa/` and the plants file.
+`fleet/cssa/boundary_test.go`; `fleet/doc.go` (*record pass 6, 2026-12-17:* extend the package list so it names
+`cssa` once the package exists; do not list `cssa/internal` or `fleet/internal`); `scripts/plants/0046-cs1.json`.
+~~No file outside `fleet/cssa/` and the plants file.~~ *Record pass 6:* `fleet/doc.go` is the one file outside that
+set, a comment-only extension of the module's package list.
 
 Hosts: the three hosts, fleet test lines; `runtimemetrics`' `_windows.go` natively on the Windows laptop before any
 push (K4), C3 natively on each; race on Linux for `./cssa/...`; `FuzzRecord`, `FuzzManifest` and `FuzzCatalog` on
@@ -699,13 +722,15 @@ Starts after 0044's PS has landed (PR4).
 Steps:
 
 1. Re-ground 0044's `fleet/internal/{ipc,frame,handshake}` API as PS built it, and record it; a parameter CSSA needs
-   that PS did not provide stops the phase ([Stop rules](#stop-rules)).
+   that PS did not provide stops the phase ([Stop rules](#stop-rules)). *Record pass 7, 2026-12-18:* the admission
+   queue is one PS provides (0044 row G10: a queue length and a queue wait in the listener's admission setting), so
+   this step records it and the stop does not fire on it unless PS as committed lacks it.
 2. Write each package's tests from the map, red, then:
    - `cssa/internal/export`: the outbox with its record and byte caps, deadlines and jittered backoff, immutable sent
      batches with `sentAt` re-stamped, coalescing before sending only, producer gap reports, the default and log
      exporters, log batching and the four-append window, heartbeats, `cssa.closing` back-off.
    - `collect`: the listener on `fleet/internal/ipc` with CSSA's settings (256 KiB frame, 16 pre-auth slots and a
-     queue of 64), the A.9 handshake through `fleet/internal/handshake` with CSSA's labels, transcript, `usable`
+     queue of 64; *record pass 7:* and the 10 s queue wait, all set on PS's admission setting, 0044 G10), the A.9 handshake through `fleet/internal/handshake` with CSSA's labels, transcript, `usable`
      predicate and session rules, the credential table and roles, both profiles, dedup per (managed server,
      `instanceId`, channel), ingress re-redaction, per-source stores, the reader methods and subscriptions,
      `current.json`, `reader.json` and `control.json` created `0600` with `O_CREAT|O_EXCL` (a user-private DACL on

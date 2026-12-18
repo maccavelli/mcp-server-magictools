@@ -1,6 +1,6 @@
 ---
 status: in-progress
-date: 2026-12-11
+date: 2026-12-18
 associated-madr: "0040-MADR-stop-the-health-monitor-crash-looping-sub-servers-it-cannot-ping.md"
 ---
 
@@ -43,6 +43,12 @@ Amendment 2026-12-11: this pass changes only the MADR/PLAN pair and the
 `docs/README.md` index/discovery rows. It does not change product code, guides
 or `CLAUDE.md`, and it does not run a built binary beside the live service.
 Phase 6 below is drafted for those remaining items and is not executed.
+
+Amendment 2026-12-18 (record pass 4): Phase 7 is added for MADR row S11
+(owner ruling "Amend 0040 (Recommended)"). Its scope is the gateway's log
+call sites that write a sub-server's rejected-request error, in
+`internal/client` and `internal/handler`, and their tests. It is drafted,
+not executed, and needs the owner's `do phase 7`.
 
 ## Grounding Reference
 
@@ -248,6 +254,55 @@ approves this phase by name.
    `accepted` under the repository's open-row rule. Do not claim `accepted` or
    PLAN `implemented` until all of those are recorded.
 
+*Record pass 4, 2026-12-18:* the owner disabled `ddg-search` in the
+gateway's configuration on 2026-12-18 until mcp-server-duckduckgo is rebuilt
+on go-mcp-lib `v0.2.0` (MADR More Information, record pass 4). Step 4's
+live check against `ddg-search` cannot run while it is disabled. Whether
+step 4 waits for the re-enable or is redefined is the owner's question;
+this pass does not change it.
+
+## Phase 7 — name the server on every rejected-request log line (row S11; proposed, not executed)
+
+**Status 2026-12-18: drafted by record pass 4 from the owner's ruling
+"Amend 0040 (Recommended)"; not approved for execution.** It changes product
+code and tests. Stop before step 1 until the owner says `do phase 7`. It
+does not depend on Phase 6.
+
+1. Re-ground at the HEAD the phase starts from: list every gateway log call
+   that can write an error returned by a sub-server session (`Ping`,
+   `CallTool`, the tool-list refresh, `Connect` and the handshake, and any
+   logger the gateway hands to a client library), with file:line and
+   whether it carries `server`. `internal/client/health_monitor.go:153-159`
+   (`ping failed`) already does at `753abd4`. The live log may be sampled
+   only through the read-only MCP `get_internal_logs` tool, after
+   `align_tools(full_schema=true)`, as pass 3 did. A source that cannot
+   carry the name (a library logger the gateway cannot wrap) stops the
+   phase for the owner.
+2. Red first: write `TestRejectedRequestLogNamesServer` in the package of
+   each call site, one case per site, each driving an in-memory or injected
+   session whose call fails with an error carrying `canonical request
+   rejected`, and asserting through a captured slog handler that every
+   record holding that text has `server` equal to the sub-server's name. See
+   each case fail where step 1 found the name missing.
+3. Add the `server` attribute at each site, or log through a logger with
+   `server` bound once per sub-server. The level and message do not change.
+4. Plant, in a scratch copy: the `server` attribute removed from one site;
+   that site's case fails, naming it. Restore and diff-verify the copy.
+5. `go test ./internal/client/ ./internal/handler/ -count=1` and the same
+   with `-race` (single packages; the race run on the Linux machine through
+   `run-on-host --need linux --no-wsl --race`), each exit 0. No test signals
+   a process it did not start (0010).
+6. Live outcome, the owner's act: after the owner installs a build with
+   Phase 7 and re-enables `ddg-search`, a sample of the debug log shows no
+   `canonical request rejected` line without `server`. mcp-server-duckduckgo's
+   0019 Phase 2 check relies on this.
+
+Files: the `internal/client` and `internal/handler` files step 1 lists, and
+their tests. Exit criterion: no blocker from review, S11's test green with
+every case, the plant caught, and the runs in step 5 exit 0. The live
+outcome in step 6 is recorded when the owner has deployed; it is not part
+of the code exit.
+
 ## Verification
 
 * `go test ./internal/client/... ./internal/handler/...` and the same under
@@ -297,6 +352,10 @@ in-memory only; `servers.yaml` and `config.yaml` are untouched.
    integration test and plant, S9's plant is recorded, a post-`5280404` live
    redeploy shows the bounded cadence, and the operator guide subsection exists.
    Only then can the MADR become `accepted` and this PLAN `implemented`.
+* *Record pass 4, 2026-12-18:* Phase 7, when separately approved: S11's test
+   green with every case and its plant caught; the live check of step 6
+   recorded after the owner's deploy. This PLAN is `implemented` only when
+   Phase 6 and Phase 7 both hold.
 
 ## Execution Record
 
@@ -536,3 +595,33 @@ Not done in pass 3, and why:
   `CLAUDE.md` reword: the owner asked for the MADR and PLAN. The first two are
   written into Phase 6; `CLAUDE.md` needs its own record or explicit approval.
 * No staging, commit, push, tag or identifier scan: none was requested.
+
+**2026-12-18, pass 4 — records only** (two owner rulings of 2026-12-18,
+relayed by the coordinator).
+
+No product code, configuration, live service or log was changed, read or
+run by this pass; it edits only the two 0040 records and `docs/README.md`.
+
+1. **"Disable ddg-search until v0.2.0".** An owner action taken on
+   2026-12-18: the owner turns `ddg-search` off in the gateway's
+   configuration until mcp-server-duckduckgo is rebuilt on go-mcp-lib
+   `v0.2.0`, which carries the ping fix `53010eb` (an ancestor of
+   go-mcp-lib's `main` `ee7a367`; `git tag --contains ee7a367` is empty).
+   No agent made or checked the change. Consequence: Phase 6 step 4's live
+   cadence check against `ddg-search` cannot run until it is re-enabled
+   (noted under Phase 6).
+2. **"Amend 0040 (Recommended)".** MADR row S11 is added, decided, and Phase
+   7 is drafted. Trigger: the coordinator's count on 2026-12-18, 6,888 of
+   20,666 `canonical request rejected` lines in the gateway's debug log with
+   no server name; mcp-server-duckduckgo's 0019 Phase 2 restart-loop check
+   depends on the name. Re-grounded at `753abd4`: `ping failed` carries
+   `server` (`internal/client/health_monitor.go:153-159`), so the unnamed
+   lines come from other call sites, which Phase 7 step 1 lists. Placement:
+   Phase 7 rather than Phase 6, because Phase 6 is unapproved and its live
+   step now waits on `ddg-search` being re-enabled; the PLAN keeps one phase
+   per row group.
+
+Not done in pass 4, and why: no code (Phase 7 is not approved); no
+re-count of the debug log (the count is the coordinator's, and this pass
+reads no live state); no staging or commit (the owner commits records on
+their word).

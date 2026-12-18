@@ -1,6 +1,6 @@
 ---
 status: accepted
-date: 2026-12-15
+date: 2026-12-18
 associated-madr: "0044-MADR-build-hfsc-into-fleet-as-the-large-content-engine.md"
 ---
 
@@ -74,6 +74,49 @@ amendment below changes it and is not in force for execution until the owner re-
   PLAN; `internal/handler/diagnostic_handlers.go` listed with 0046's writers; the two tables compared file by file and
   agree.
 
+**Amendment, 2026-12-17 (record pass 6).** Factual re-ground at `753abd4`. No decided row changes. Replaced text is
+struck through, not deleted. The status stays `accepted`.
+
+- Code since P0's `8418c2a` is `CLAUDE.md` only, and that diff starts at line 131, so `CLAUDE.md:30-48` still holds.
+  Sampled production cites (`lifecycle.go:292-308`, `:771`, `:821-854`; `registry.go:57,99,141`; `dispatch.go:22,110,139`;
+  `main.go:520-536`; `telemetry.go:54-57`) still match. `fleet/` still has no `hfsc/` and no `internal/`.
+- Q5 and Q9: go-mcp-lib's 0024 and 0025 are `accepted`, not tagged. ~~0024's Phase 1 has not started;~~ 0025's execution
+  record is "Not started." ~~`mcp.ResourceError` and~~ `RedactMeta` ~~are~~ *is* absent. Gate R is unchanged. *Record
+  pass 7, 2026-12-18:* stale by 2026-12-18. At go-mcp-lib's `main` `ee7a367` (equal to `origin/main`, in no tag),
+  0024's execution record has Phases 0 to 2 done and Phase 3 "has not exited" (its PLAN `:849-863`);
+  `mcp.ResourceError` exists (`mcp/resource_error.go:24`, added in `478b2e5`), as does `transport.StdioWithLimits`
+  (`transport/transport.go:33`). Both ship only when `v0.2.0` is tagged. `RedactMeta` is still absent (0025 not
+  started). Gate R is unchanged.
+- 0046's PLAN exists and is `accepted`. 0047's PLAN exists and is `proposed` (2026-12-16), not approved. The sentence
+  that neither PLAN exists is struck below.
+- P1 extends `fleet/doc.go`'s package list when `fleet/hfsc` exists. PS does not: it adds only `fleet/internal/`.
+- Work that is unblocked is PS, then P1 to P4. P5 waits on Gate R. P6 waits on the S4 record, ~~which is still
+  unwritten~~ *record pass 7, 2026-12-18:* which is written:
+  [0053-MADR-move-the-magictools-runtime-onto-go-mcp-lib.md](0053-MADR-move-the-magictools-runtime-onto-go-mcp-lib.md)
+  and its PLAN, both `proposed`.
+
+**Amendment, 2026-12-18 (record pass 7).** Four owner rulings of 2026-12-18 on Phase PS, and three stale lines
+fixed. Replaced text is struck through, not deleted. The status stays `accepted`. The MADR carries the matching record
+pass 7 (row G10 added; rows W7, P9 and L6 annotated).
+
+- **Fuzz host** (PS deviation 2), verbatim: "On the Linux machine". `FuzzHello` and `FuzzAuth` each run their full
+  10 minutes on the Linux machine through `run-on-host --need linux --no-wsl`, not on this macOS machine. PS's Hosts
+  line and the fuzz line in [Hosts and heavy runs](#hosts-and-heavy-runs) are annotated; the dated entry is in the
+  execution record.
+- **Admission queue** (PS deviation 3), verbatim: "Implement the queue in PS now (Recommended)". PS supports a
+  non-zero `Queue` before it exits (MADR row G10). G10 is added to the map under PS and to PS's rows and steps; P9's
+  map row gains a queued listener; `ErrQueue` and `TestQueueRefused` are removed. 0046's CS2 then configures CSSA's
+  values and edits nothing under `fleet/internal/`.
+- **Plant L6**, verbatim: "Write the plant as mapped (Recommended)". PS's next pass builds L6's plant exactly as the
+  map's L6 row describes. Pass 2's startup-failure plant does not count for L6.
+- **Commits**, verbatim: "Records first, PS code when PS passes (Recommended)", that is: "Fix the stale PS lines,
+  commit the records on your word, and commit the PS code only once PS exits its gates." The records are committed on
+  the owner's word; the PS code (`fleet/internal/**`, `fleet/boundary_test.go`, `fleet/go.mod`, `fleet/go.sum`,
+  `scripts/fleet_boundary_check.py`, `scripts/plants/0044-ps.json`) is committed only after PS's exit holds.
+- **Stale lines fixed.** Pass 6's Q5/Q9 line (`mcp.ResourceError` now exists on go-mcp-lib `main` `ee7a367`,
+  untagged) and its "S4 record is still unwritten" line, above; `docs/README.md`'s "PS not started".
+- **State table:** 159 rows, 155 decided (G10 added), 4 out of scope, none open.
+
 ## Goal
 
 - `fleet/hfsc/...` and `fleet/internal/{ipc,frame,handshake}` exist in the nested module
@@ -85,10 +128,11 @@ amendment below changes it and is not in force for execution until the owner re-
 - MagicTools brokers HFSC (P6) inside the one S4 change of row K1. The legacy logging-tunnel carrier, its registry, its
   sweep, its counters, its dashboard cards and the legacy `artifacts` directory are gone.
 - The MADR's state table has ~~155 rows: **151 decided**~~ ~~156 rows: **152 decided**~~ ~~157 rows: **153 decided**~~
-  158 rows: **154 decided** (*record pass 4, 2026-12-15:* G7 added; *record pass 5, 2026-12-15:* G8 added; *second
-  set:* G9 added), 4 out of scope (M10, F8, U1, G6), none open. Every one of the ~~151~~ ~~152~~ ~~153~~ 154 appears in
+  ~~158 rows: **154 decided**~~ 159 rows: **155 decided** (*record pass 4, 2026-12-15:* G7 added; *record pass 5,
+  2026-12-15:* G8 added; *second set:* G9 added; *record pass 7, 2026-12-18:* G10 added), 4 out of scope (M10, F8,
+  U1, G6), none open. Every one of the ~~151~~ ~~152~~ ~~153~~ ~~154~~ 155 appears in
   [Rows-to-tests map](#rows-to-tests-map). (Record pass 4 added G1 to G5 and G7, decided, and G6, out of scope; before
-  it the table had 149 rows, 146 decided. Record pass 5 added G8 and G9, decided.)
+  it the table had 149 rows, 146 decided. Record pass 5 added G8 and G9, decided. Record pass 7 added G10, decided.)
 
 ## Scope
 
@@ -97,7 +141,7 @@ In scope, by phase (each phase's file list is in its section):
 | Phase | Content | Decided rows whose test it first writes |
 | :--- | :--- | :--- |
 | P0 | Re-ground every cited line; go-mcp-lib checks A1, A20, M12; emitter census; jsonschema-go check; trace level (A5); state of 0025, 0049 and 0050-REPORT | 0 (read-only; gates A1, A20, M12, whose tests P5 writes) |
-| PS | `fleet/internal/{ipc,frame,handshake}`; the module's boundary tests | 16 |
+| PS | `fleet/internal/{ipc,frame,handshake}`; the module's boundary tests | ~~16~~ 17 (with G10, *record pass 7, 2026-12-18*) |
 | P1 | `fleet/hfsc` engine | 35 (with G1) |
 | P2 | `fleet/hfsc/wire` | 3 |
 | P3 | `fleet/hfsc/broker`, `fleet/hfsc/remote` | 22 (with G2) |
@@ -109,8 +153,8 @@ In scope, by phase (each phase's file list is in its section):
 | ~~P7~~ | ~~Read grants and `hfsc.route`~~ dropped (MADR rows G2, G6, owner ruling 2026-12-15); `route` returning `-32601` is tested in P3 (G2) | 0 |
 | P8 | Second-account native runs and benchmarks | 0 (finishes A18 and L5) |
 
-The counts add to ~~151~~ ~~152~~ ~~153~~ 154 (*record pass 4, 2026-12-15*; *record pass 5, 2026-12-15:* G8; *second
-set:* G9). A row split across phases (S14, A13, A18, L5, W1, F2, L1,
+The counts add to ~~151~~ ~~152~~ ~~153~~ ~~154~~ 155 (*record pass 4, 2026-12-15*; *record pass 5, 2026-12-15:* G8;
+*second set:* G9; *record pass 7, 2026-12-18:* G10). A row split across phases (S14, A13, A18, L5, W1, F2, L1,
 L3, G1; *record pass 4, 2026-12-15:* G7, P5 then P6) is counted where its test is first written; the map names every
 phase it touches.
 
@@ -147,7 +191,8 @@ Facts this PLAN rests on, read at `36010d3`:
 - The MADR's state table: ~~149 rows, 146 decided, 3 out of scope~~ ~~155 rows after record pass 4, 151 decided~~ 156
   rows after record pass 4 (with G7, 2026-12-15), 152 decided, 4 out of scope, 0 open (counted by a Python read of the
   table's ID and Outcome cells). *Record pass 5, 2026-12-15:* ~~157 rows, 153 decided (G8 added)~~ 158 rows, 154 decided (G8 and G9 added), 4 out of
-  scope, 0 open, counted the same way at `4544c76` plus this pass.
+  scope, 0 open, counted the same way at `4544c76` plus this pass. *Record pass 7, 2026-12-18:* 159 rows, 155 decided
+  (G10 added), 4 out of scope, 0 open, counted the same way over the working tree's MADR after that pass.
 - *Record pass 4 facts:* root `go.mod:32` requires `golang.org/x/text v0.44.0`; `fleet/go.mod:17` lists `golang.org/x/text
   v0.14.0 // indirect`; go-mcp-lib's `ServerSession.NotifyProgress` takes `progressToken string` (`mcp/session.go:32`),
   and `NotifyProgressWithParams` (`mcp/session.go:48-49`) "supports canonical string and numeric progress tokens".
@@ -160,11 +205,11 @@ Facts this PLAN rests on, read at `36010d3`:
 | Q2 | 0048 implemented, `fleet/v0.2.0` published (P11) | PS | met (0048 PLAN `implemented`) |
 | Q3 | P0's go-mcp-lib checks A1, A20 and M12 pass | PS | not yet run |
 | Q4 | The owner's ruling on the NFC dependency (see [NFC dependency, ruled](#nfc-dependency-ruled)) | P1 | met: ruled 2026-12-15, "Name x/text (Recommended)" (MADR row G1) |
-| Q5 | go-mcp-lib's `docs/decisions/0024-MADR-release-core-v0-2-0-with-the-image-and-resource-link-helpers.md` accepted, core `v0.2.0` tagged and pushed (F7; Gate R), carrying its rulings O2 and O3 as the MADR's rows G4 and G5 assume | P5 | being amended in go-mcp-lib with O2 and O3 |
-| Q6 | The S4 record (MADR and PLAN) accepted and approved; it carries the runtime migration, the root `require` and `replace`, B3's amendment and the release check (K1, F5) | P6 | not yet written |
+| Q5 | go-mcp-lib's `docs/decisions/0024-MADR-release-core-v0-2-0-with-the-image-and-resource-link-helpers.md` accepted, core `v0.2.0` tagged and pushed (F7; Gate R), carrying its rulings O2 and O3 as the MADR's rows G4 and G5 assume | P5 | ~~being amended in go-mcp-lib with O2 and O3~~ *record pass 6, 2026-12-17:* `accepted`; Phase 1 not started; `v0.2.0` not tagged. The gate is unchanged |
+| Q6 | The S4 record (MADR and PLAN) accepted and approved; it carries the runtime migration, the root `require` and `replace`, B3's amendment and the release check (K1, F5) | P6 | ~~not yet written~~ *2026-12-17:* [0053-MADR-move-the-magictools-runtime-onto-go-mcp-lib.md](0053-MADR-move-the-magictools-runtime-onto-go-mcp-lib.md) and its PLAN, both `proposed`; row W1 open. The gate is unchanged |
 | Q7 | 0049's build landed, for Windows primary-bind tests (K3) | P6's Windows primary-bind runs; until then they skip naming 0049 | 0049 PLAN `in-progress` |
 | ~~Q8~~ | ~~An amendment to the MADR adding P7's rows, accepted~~ Withdrawn 2026-12-15: P7 is dropped (MADR rows G2, G6) | — | — |
-| Q9 | *Record pass 5, 2026-12-15 (MADR row G8; section 15, prerequisite 8):* go-mcp-lib's pre-observation hook record accepted, and the release carrying the hook (`v0.2.0` or later, that record's open question) tagged and pushed (Gate R). *Record pass 5, second set, 2026-12-15:* the record is go-mcp-lib's `docs/decisions/0025-MADR-add-a-pre-observation-request-hook.md`; by its H26 ruling, "Fold into v0.2.0 (Recommended)", the release is `v0.2.0`, carrying 0024 and 0025 (four new names in total), tagged and pushed; fallback: if 0025's build stops, 0024 tags alone and the hook moves to `v0.3.0`, which Gate R then needs for G8 | P5 | ~~being drafted in go-mcp-lib; file name not fixed~~ *second set:* named; `proposed` when read on 2026-12-15, with its H02, H26 and H12 ruled by the owner that day; not tagged |
+| Q9 | *Record pass 5, 2026-12-15 (MADR row G8; section 15, prerequisite 8):* go-mcp-lib's pre-observation hook record accepted, and the release carrying the hook (`v0.2.0` or later, that record's open question) tagged and pushed (Gate R). *Record pass 5, second set, 2026-12-15:* the record is go-mcp-lib's `docs/decisions/0025-MADR-add-a-pre-observation-request-hook.md`; by its H26 ruling, "Fold into v0.2.0 (Recommended)", the release is `v0.2.0`, carrying 0024 and 0025 (four new names in total), tagged and pushed; fallback: if 0025's build stops, 0024 tags alone and the hook moves to `v0.3.0`, which Gate R then needs for G8 | P5 | ~~being drafted in go-mcp-lib; file name not fixed~~ *second set:* named; `proposed` when read on 2026-12-15, with its H02, H26 and H12 ruled by the owner that day; not tagged. *Record pass 6, 2026-12-17:* `accepted`; execution record "Not started"; not tagged. The gate is unchanged |
 
 ### NFC dependency, ruled
 
@@ -178,8 +223,8 @@ not chosen.~~
 
 ### Cross-record dependencies on go-mcp-lib's v0.2.0 record
 
-go-mcp-lib's `docs/decisions/0024-MADR-release-core-v0-2-0-with-the-image-and-resource-link-helpers.md` (`proposed`,
-being amended) releases `ImageResult` and `ResourceLinkResult`, which are on go-mcp-lib's `main` since `2773211` and in
+go-mcp-lib's `docs/decisions/0024-MADR-release-core-v0-2-0-with-the-image-and-resource-link-helpers.md` (~~`proposed`,
+being amended~~ *record pass 6, 2026-12-17:* `accepted`, Phase 1 not started, `v0.2.0` not tagged) releases `ImageResult` and `ResourceLinkResult`, which are on go-mcp-lib's `main` since `2773211` and in
 no tag, as core `v0.2.0`. P5 moves only `fleet/go.mod`'s go-mcp-lib requirement to `v0.2.0`. The root `go.mod` does
 not require go-mcp-lib today; its requirement arrives with the S4 change (K1).
 
@@ -243,8 +288,10 @@ from a layer, P5 stops and G8 reopens.
 
 ## Cross-record order
 
-The owner's order of 2026-12-15, with the CSSA and log-level phases beside it. 0046's and 0047's PLANs do not exist
-yet, so their phases are cited from their MADRs' phase outlines:
+The owner's order of 2026-12-15, with the CSSA and log-level phases beside it. ~~0046's and 0047's PLANs do not exist
+yet, so their phases are cited from their MADRs' phase outlines:~~ *Record pass 6, 2026-12-17:* 0046's PLAN exists and
+is `accepted`; 0047's PLAN exists and is `proposed` (not approved). The outlines below stay the citation for phase
+names; the PLANs now carry the steps. The outlines are
 [0046-MADR-build-cssa-into-fleet-as-the-telemetry-and-logging-engine.md](0046-MADR-build-cssa-into-fleet-as-the-telemetry-and-logging-engine.md)
 "Phase outline the PLAN will take" (0046-MADR:3420-3478 at `36010d3`) and
 [0047-MADR-control-fleet-log-levels-from-the-dashboard-and-the-agent.md](0047-MADR-control-fleet-log-levels-from-the-dashboard-and-the-agent.md)
@@ -325,6 +372,10 @@ Every phase that runs tests runs them on three hosts, never WSL:
   - Windows: `run-on-host --need windows -- env GOWORK=off GOFLAGS=-mod=readonly CGO_ENABLED=0 go -C fleet test -count=1 ./...`
   - Race (Linux): `run-on-host --need linux --no-wsl --race -- env GOWORK=off CGO_ENABLED=1 go -C fleet test -race -count=1 ./...`
   - Fuzz (macOS), one target per run: `run-heavy -- env GOWORK=off go -C fleet test -run '^$' -fuzz '^<Target>$' -fuzztime 10m ./<pkg>`
+  - *Record pass 7, 2026-12-18 (owner ruling "On the Linux machine"):* PS's `FuzzHello` and `FuzzAuth` run on the
+    Linux machine instead, one target per run, each its full 10 minutes:
+    `run-on-host --need linux --no-wsl -- env GOWORK=off go -C fleet test -run '^$' -fuzz '^<Target>$' -fuzztime 10m ./internal/handshake`.
+    The other phases' fuzz targets keep the macOS line above.
 
 ### The live service (K3)
 
@@ -444,7 +495,7 @@ fail against the tree as it is (red), then made to pass, and then seen to fail o
 | F2 | PS (extended in P1, P2, P4, P5) | `TestImportBoundaries` (an unnamed dependency fails) and `TestRequirementsNotAboveRoot` (reads `../go.mod` when present, skips in a module cache); 0048's `fleet-tidy` CI step; from P1, `x/text` in both (G1) | a scratch fleet package importing a module section 2 does not name fails L3; a scratch `fleet/go.mod` requiring `x/sys` one minor above the root's (P0 records the root's) fails `TestRequirementsNotAboveRoot`; G1's `x/text` plants |
 | F3 | PS | `fleet_boundary_check.py --case no-direct-go-sdk` (its build-tag rule) | a scratch `//go:build hfscnative` test under `fleet/hfsc`, `FAIL no-direct-go-sdk` naming the tag |
 | L3 | PS (extended each phase) | `TestImportBoundaries` over `fleet/hfsc/...` and `fleet/internal/{ipc,frame,handshake}`; from P1 its allowlist names `golang.org/x/text/unicode/norm` for `hfsc` only (G1) | a scratch `fleet/internal/frame` file importing go-mcp-lib (runtime outside `hfscmcp`); a scratch import of mcplib; F2's unnamed-dependency plant; each FAILs naming the package |
-| P9 | PS | `TestHandshakeVectors`, `TestListenerSettingsIndependent` | the frame ceiling held in a package variable that a second listener's settings overwrite; HFSC's frame and admission assertions then FAIL |
+| P9 | PS | `TestHandshakeVectors`, `TestListenerSettingsIndependent` (*record pass 7, 2026-12-18 (G10):* with a listener whose admission has a non-zero queue beside HFSC's, and HFSC's admission unchanged) | the frame ceiling held in a package variable that a second listener's settings overwrite; HFSC's frame and admission assertions then FAIL; *record pass 7 (G10):* the queue length held in a package variable that HFSC's settings overwrite FAILs |
 | W3 | PS | `TestFrameCeilingBeforeAlloc` | the ceiling check moved after the body read; the test's counting reader sees body bytes consumed and FAILs |
 | W7 | PS | `TestPreAuthStateMachine`, `TestPreAuthEvictOldest`, `FuzzHello`, `FuzzAuth` | a second `hello` accepted; at the cap the newest connection refused instead of the oldest evicted; the 2 s first-frame timer removed |
 | A2 | PS | `TestClientVerifiesServerFirst` | the client sends `auth` before verifying `serverProof` |
@@ -452,9 +503,10 @@ fail against the tree as it is (red), then made to pass, and then seen to fail o
 | A15 | PS | `TestHandshakeVectors`, `TestTranscriptInjective` | the selected `profiles` left out of `T` (a stripped offer is not detected) |
 | A17 | PS | `TestProofCompareConstantTime` (decoded bytes with `hmac.Equal`; a source scan finds no string or `bytes.Equal` proof comparison) | one proof compared with `bytes.Equal` |
 | A19 | PS | `TestSecretFormat` | the secret decoded with `base64.RawURLEncoding` without `Strict()`, so non-zero trailing bits pass |
-| L6 | PS (native Windows) | `TestNamedPipeRejectsRemote`: a dial of the pipe through the SMB loopback path is refused | a scratch listener constructor that creates the pipe with `windows.CreateNamedPipe` without `FILE_PIPE_REJECT_REMOTE_CLIENTS`; the dial connects |
+| L6 | PS (native Windows) | `TestNamedPipeRejectsRemote`: a dial of the pipe through the SMB loopback path is refused | a scratch listener constructor that creates the pipe with `windows.CreateNamedPipe` without `FILE_PIPE_REJECT_REMOTE_CLIENTS`; the dial connects. *Record pass 7, 2026-12-18 (owner ruling "Write the plant as mapped (Recommended)"):* PS's next pass builds this plant exactly as written here, and it is CAUGHT only when the SMB dial connects and `TestNamedPipeRejectsRemote` FAILs on that; PS pass 2's plant, which fails startup before any dial, does not count for L6 |
 | A18 | PS; P8 (second account) | `TestPeerUIDMismatchRefused` (PS: through an unexported own-UID seam, same-user peer seen as foreign; P8: a real second account on Linux and macOS), `TestNamedPipeSecondAccountRefused` (P8, native Windows) | PS: the UID check moved after the first read, so the test sees a byte read; P8: the DACL replaced in a scratch copy by `D:(A;;GA;;;WD)`, the second account connects |
 | L5 | PS (squat); P1 (`TestWindowsNative`); P8 (second account) | `TestNamedPipeSquatFailsStartup` (PS), `TestWindowsNative` (P1: read-only attribute on objects, sharing violation on delete), `TestNamedPipeSecondAccountRefused` (P8); all native Windows | PS: the listener retries under a new name when the name is taken; P1: the read-only attribute not cleared before removal; P8: as A18 |
+| G10 | PS (*record pass 7, 2026-12-18*) | `TestPreAuthQueue`, on a listener with a non-zero queue and short settings, no wall-clock deadline deciding the outcome: (1) slots and queue full, a new connection closes the oldest queued one and is queued; (2) a queued connection is closed at the queue wait; (3) a freed slot goes to the oldest queued connection; (4) a connection's first-frame timer starts at its slot, so one queued longer than the first-frame time is not closed for that while queued; (5) no byte is read from a queued connection; (6) a negative queue, and a non-zero queue with a wait of zero or less, each fail `Listen` and bind nothing. `TestListenerSettingsIndependent` (P9) carries the queued listener beside HFSC's | in scratch copies, each FAILs: the newest connection refused instead of the oldest queued closed (1); the queue wait removed (2); the slot given to the newest queued connection (3); the first-frame and handshake timers started at accept (4); a queued connection's first frame read before its slot (5); a negative queue accepted (6) |
 | S1 | P1 | `TestNewExplicitRoot` | the ownership and permission check skipped (a `0755` root, or one owned by nobody else's fake UID through a seam, accepted) |
 | S2 | P1 (native ×3) | `TestDefaultRootPerOS` | `os.TempDir` used before `os.UserCacheDir` |
 | S3 | P1 | `TestRootFallbackChain` | durability left `process` on the temp fallback; `userTag` computed from the user name instead of the UID |
@@ -598,8 +650,9 @@ fail against the tree as it is (red), then made to pass, and then seen to fail o
 | U1 | — | out of scope (0046 owns `HFSC_LLM_TRACE` and `hfsc_trace`) | — |
 | G6 | — | out of scope (read grants, `hfsc.route` routing and `attach` beyond `hfsc/1`, deferred by the owner to a later greenfield MADR and PLAN; P7 dropped) | — |
 
-Coverage: ~~146 of 146~~ ~~151 of 151~~ ~~152 of 152~~ ~~153 of 153~~ 154 of 154 decided rows mapped (record pass 4
-added G1 to G5, and G7 on 2026-12-15; record pass 5 added G8 and, in its second set, G9 on 2026-12-15). One row (L8) is verified wholly by another record; five (F5, P12, I4, K1, U8)
+Coverage: ~~146 of 146~~ ~~151 of 151~~ ~~152 of 152~~ ~~153 of 153~~ ~~154 of 154~~ 155 of 155 decided rows mapped
+(record pass 4 added G1 to G5, and G7 on 2026-12-15; record pass 5 added G8 and, in its second set, G9 on 2026-12-15;
+record pass 7 added G10 on 2026-12-18). One row (L8) is verified wholly by another record; five (F5, P12, I4, K1, U8)
 are verified in part by another record and in part here. Confirmation's fuzz targets are placed as above
 (`FuzzFrameDecode` PS, `FuzzHello` and `FuzzAuth` PS, `FuzzWireParams` P2, `FuzzSniffTable` P4, `FuzzManifestParse`
 P5); `fstest.TestFS` over `Store.FS()` runs in P1.
@@ -670,7 +723,8 @@ go-mcp-lib fix goes into go-mcp-lib's v0.2.0 record before its tag. A `changed` 
 ### Phase PS: shared packages `fleet/internal/{ipc,frame,handshake}`
 
 Rows: P11, F1, F2, F3, L3, P9, W3, W7, A2, A9, A15, A17, A19, L6; the PS halves of A18 and L5; `FuzzFrameDecode` (W1);
-the fleet halves of P12 and F5 checked at exit; K4.
+the fleet halves of P12 and F5 checked at exit; K4. *Record pass 7, 2026-12-18:* and G10 (the non-zero admission
+queue; owner ruling "Implement the queue in PS now (Recommended)").
 
 *Departure from MADR section 15, recorded 2026-12-15:* section 15's PS row (MADR:1711 at `36010d3`) lists "the socket
 side of S14" in PS. This PLAN builds PS's part of it, the temp fallback and `run/endpoint` by atomic write in
@@ -693,8 +747,18 @@ Steps:
    - `fleet/internal/ipc`: Unix socket with the `0700` directory created before `bind` and checked after, the peer UID
      check before any read, the temp fallback (`os.MkdirTemp(os.TempDir(), "hfsc-")`) and `run/endpoint` by atomic
      write; the `go-winio` named pipe with the DACL-only descriptor and per-start random name; pre-auth admission as a
-     listener setting (HFSC: 8 slots, evict the oldest, no queue); peer PID for diagnostics only.
+     listener setting (HFSC: 8 slots, evict the oldest, no queue); peer PID for diagnostics only. *Record pass 7,
+     2026-12-18 (G10):* the admission setting also carries a queue length and a queue wait, and a non-zero queue
+     works as MADR row G10 decides: accept order, the oldest queued connection closed when the queue is full, a queued
+     connection closed at the queue wait, a freed slot to the oldest queued connection, the timers started at the
+     slot, the peer check at accept and no byte read while queued. `Listen` refuses a negative queue and a non-zero
+     queue with a wait of zero or less. `ErrQueue` and `TestQueueRefused` (pass 1's refusal) are removed. HFSC's
+     values stay 8 slots and queue 0; CSSA's 16, 64 and 10 s are set by 0046's CS2, not here.
 4. `go mod tidy` in `fleet/`: `x/sys` and `go-winio` become direct at the root's versions (F2).
+5. *Record pass 7, 2026-12-18:* G10's tests use goroutines and timers, so under the owner's standing rule for new
+   timing tests they run `-race -count=50` with `GOMAXPROCS=2` on the Linux machine
+   (`run-on-host --need linux --no-wsl --race -- env GOWORK=off CGO_ENABLED=1 GOMAXPROCS=2 go -C fleet test -race -count=50 -run '^(TestPreAuthQueue|TestPreAuthEvictOldest|TestListenerSettingsIndependent)$' ./internal/ipc`)
+   and on this macOS machine (the same command through `run-heavy`), each exit 0, before the owner's commit.
 
 Files: `fleet/boundary_test.go`; `fleet/internal/frame/*.go`; `fleet/internal/handshake/*.go`;
 `fleet/internal/ipc/*.go` including `*_unix.go`, `*_linux.go`, `*_darwin.go`, `*_windows.go` and their tests;
@@ -703,7 +767,10 @@ Files: `fleet/boundary_test.go`; `fleet/internal/frame/*.go`; `fleet/internal/ha
 
 Hosts: the three hosts, fleet test lines; `_windows.go` added, so the Windows laptop runs `./internal/...` natively
 before any push (K4), including `TestNamedPipeSquatFailsStartup` and `TestNamedPipeRejectsRemote`; race on Linux for
-`./internal/...`; `FuzzFrameDecode`, `FuzzHello`, `FuzzAuth` on this macOS machine.
+`./internal/...`; `FuzzFrameDecode`, `FuzzHello`, `FuzzAuth` on this macOS machine. *Record pass 7, 2026-12-18
+(owner ruling "On the Linux machine"):* `FuzzHello` and `FuzzAuth` run on the Linux machine instead, each its full
+10 minutes, by the PS fuzz line in [Hosts and heavy runs](#hosts-and-heavy-runs); `FuzzFrameDecode` ran on this macOS
+machine in pass 1.
 
 Exit: as above. Stop rule: as in [Stop rules](#stop-rules); if `TestNamedPipeRejectsRemote` cannot run because the
 laptop lacks the SMB loopback path, that is a deviation for the owner, not a skip.
@@ -729,7 +796,8 @@ Steps:
 
 Files: `fleet/hfsc/*.go` and tests, including `*_windows.go` for `LockFileEx` and the read-only attribute;
 `fleet/boundary_test.go` (L3's allowlist gains `x/sync` and, for `hfsc` only, `x/text/unicode/norm`);
-`fleet/go.mod`, `fleet/go.sum`; `scripts/plants/0044-p1.json`.
+`fleet/go.mod`, `fleet/go.sum`; `fleet/doc.go` (*record pass 6, 2026-12-17:* extend the package list so it names
+`hfsc` once the package exists; do not list `internal/`); `scripts/plants/0044-p1.json`.
 
 Hosts: the three hosts; S2, S5 and `TestWindowsNative` natively on each; race on Linux for `./hfsc`.
 
@@ -1218,3 +1286,114 @@ and `TestRequirementsNotAboveRoot` may therefore run `go` by its literal name.
 No deviation entry: no step departed from this PLAN except as noted in finding 2, which changes no decided row.
 The scratch scripts (`cites.py`, `dump.py`, `selfref.py`, `extcites.py`, `census.py`, `rowcount.py`) and the two
 scratch modules stay outside the tree, as P0's "Files: none in the tree" requires.
+
+### Phase PS, pass 1 (2026-12-18)
+
+Run on the owner's approval of 2026-12-17 ("approved to proceed"), PS only. Not at the exit. The Windows laptop's
+queue was held by another repository's `python scripts/check_claims.py --self-test --full` for the whole pass (depth 1,
+that job already past 50 minutes at the first claim). Two `run-on-host --need windows` claims were cancelled by the
+harness cap of 600 seconds while still queued. Nothing ran there. `TestNamedPipeSquatFailsStartup` and
+`TestNamedPipeRejectsRemote` have not run, and their plants have not been caught. That is not a skip.
+
+#### What ran
+
+| Command | Host | Exit |
+| :--- | :--- | :--- |
+| `python3 scripts/fleet_boundary_check.py --case module-path` | this macOS machine | 0 |
+| `GOWORK=off go -C fleet test -count=1 ./internal/... .` | this macOS machine | 0 |
+| `python3 scripts/fleet_boundary_check.py` | this macOS machine | 0, after the deviation below |
+| `python3 scripts/ci_contract_check.py` | this macOS machine | 0 |
+| `golangci-lint run` on `fleet/internal/...` and `fleet`, GOOS linux, windows and darwin | this macOS machine | 0 |
+| `run-heavy -- env GOWORK=off GOFLAGS=-mod=readonly CGO_ENABLED=0 go -C fleet test -count=1 ./...` | this macOS machine | 0 |
+| `run-on-host --need linux --no-wsl -- env GOWORK=off GOFLAGS=-mod=readonly CGO_ENABLED=0 go -C fleet test -count=1 ./...` | the Linux machine | 0 |
+| `run-on-host --need linux --no-wsl --race -- env GOWORK=off CGO_ENABLED=1 go -C fleet test -race -count=1 ./internal/...` | the Linux machine | 0 |
+| `run-heavy -- env GOWORK=off go -C fleet test -run '^$' -fuzz '^FuzzFrameDecode$' -fuzztime 8m ./internal/frame` | this macOS machine | 0, 274,369,670 execs, no crash |
+| `python3 scripts/plant.py scripts/plants/0044-ps.json` | this macOS machine | 1, 21/23 caught |
+
+`FuzzHello` was started and killed at about 5m48s of fuzzing by the same 600-second cap, after 245 seconds in the local
+queue. Status 130. It had not crashed. It does not count. `FuzzAuth` was not started.
+
+Plants caught on this machine: P11, F1, F3, F2 (both), L3 (go-mcp-lib and mcplib), P9, W3, W7 (second hello, timer,
+evict), A2, A9 (four), A15, A17, A19, A18. L5 and L6 printed `no tests to run` and were not caught. F1's caught line is
+`FAIL no-host-import` because `go list` refused the new requirement under `-mod=readonly` (`go mod tidy`), not because
+the check named the imported package. The import is in the planted file. A tidy that makes `go list` succeed also pulls
+the host module's indirect requirements, which a plant cannot freeze. The check fails closed either way.
+
+`fleet/go.mod` requires `golang.org/x/sys v0.50.0` and `github.com/Microsoft/go-winio v0.6.2`, the root's versions.
+go-mcp-lib stays `v0.1.0`. `go mod tidy` wrote `fleet/go.sum` in the same change.
+
+#### Deviations
+
+1. **`in_fleet` and the fleet root test binary (2026-12-18).** `fleet/boundary_test.go` is the file this phase names.
+   `go list -test` names that package's binaries `github.com/maccavelli/mcp-server-magictools/fleet.test` and
+   `.../fleet_test`. 0048's `in_fleet` treated both as host imports, so `no-host-import` could not pass with the file
+   this phase requires. `scripts/fleet_boundary_check.py` now treats those two names as the fleet module. No decided
+   row changes. The check exits 0 after the edit.
+2. **Fuzz time (2026-12-18).** The plan's fuzz line is 10 minutes. The harness stops a command at 600 seconds, and a
+   10-minute fuzz plus its startup does not fit. `FuzzFrameDecode` ran 8 minutes and passed. `FuzzHello` did not finish.
+   `FuzzAuth` has not run.
+3. **A non-zero admission queue is refused (2026-12-18).** HFSC's setting is 8 slots and no queue, and that is what is
+   tested. `Listen` returns `ErrQueue` when `Queue` is not 0, rather than ignoring the field. CSSA's queue of 64 is not
+   built here. The field exists. A later phase can implement it without a package global.
+
+No push. The owner commits. This pass is not the exit.
+
+### Phase PS, pass 2 (2026-12-18)
+
+The Windows run the owner asked for. The laptop queue was empty (`depth` 0, `go_jobs` 0).
+
+The first run, `run-on-host --need windows -- sh -c 'env GOWORK=off GOFLAGS=-mod=readonly CGO_ENABLED=0 go -C fleet test -count=1 ./...; python scripts/plant.py scripts/plants/0044-ps.json'`, exit 0 for the wrapper and `TEST_EXIT:1` for the suite. `Dial` before `Accept` deadlocks on a named pipe: go-winio's first instance does not complete a client open until `Accept` is waiting. Unix sockets do not work that way. Four tests failed with `context deadline exceeded`: `TestPeerUIDMismatchRefused`, `TestPeerPIDNotAuthorization`, `TestPreAuthEvictOldest`, `TestNamedPipeRejectsRemote`. The plant file still printed `23/23` and `PLANT_EXIT:0`, which did not count: those four tests already failed without a plant.
+
+The fix is in the tests and in the pipe buffer, not in the peer check. `Accept` is started before `Dial`. The pipe is given a 64 KiB buffer, because a zero buffer makes a one-byte write wait for a reader and deadlocks the UID test. `TestNamedPipeRejectsRemote` dials the SMB path while `Accept` is waiting, and then a local dial must still succeed, so a busy pipe with nobody listening is not mistaken for a remote refusal.
+
+The rerun, `run-on-host --need windows -- sh -c 'env GOWORK=off GOFLAGS=-mod=readonly CGO_ENABLED=0 go -C fleet test -count=1 -timeout 120s ./...; python scripts/plant.py scripts/plants/0044-ps.json'`, finished in 32 seconds. `TEST_EXIT:0`. Every fleet package `ok`, including `internal/ipc` at 0.169s. `PLANT_EXIT:0`, `23/23 plants caught`. L5's line is `--- FAIL: TestNamedPipeSquatFailsStartup (0.01s)`. L6's line is `--- FAIL: TestNamedPipeRejectsRemote (0.01s)`.
+
+L6's catch is not the one the map describes. The plant replaces `listenPipe` with `CreateNamedPipe` and then `ListenPipe` on the same name, so startup fails before any dial. The unplanted test is the evidence that a remote dial does not take the instance: it passed in the suite above. A plant that makes the SMB dial connect is still unwritten.
+
+`FuzzHello` and `FuzzAuth` are still not finished. No push.
+
+The owner asked, 2026-12-18, for a default 128 KiB pipe buffer if there was not one. go-winio's zero is not a buffer: a write waits for a reader. The 64 KiB set in pass 2 was an implementation choice, not a decided row. `defaultPipeBuffer` is now 128 KiB, both directions. Unix sockets are unchanged. The record does not name a pipe buffer.
+
+### Phase PS, owner rulings on the deviations (2026-12-18, record pass 7)
+
+Recorded before PS's next pass. No code ran for this entry; it changes records only. The rulings, verbatim, and what
+each changes:
+
+1. **Deviation 2, fuzz time: "On the Linux machine".** `FuzzHello` and `FuzzAuth` each run their full 10 minutes on
+   the Linux machine through `run-on-host --need linux --no-wsl`, by the PS fuzz line in
+   [Hosts and heavy runs](#hosts-and-heavy-runs), not on this macOS machine. The fuzz time is not shortened. PS's
+   Hosts line is annotated.
+2. **Deviation 3, the admission queue: "Implement the queue in PS now (Recommended)".** PS supports a non-zero `Queue`
+   before it exits. MADR row G10 is added; G10 joins PS's rows, its map row and its step 3, and P9's map row gains a
+   queued listener. Pass 1's refusal (`ErrQueue` at `fleet/internal/ipc/ipc.go:23-26` and `:98-100`,
+   `TestQueueRefused` at `ipc_test.go:190`, in the working tree) is replaced, not kept beside the queue. Files added to
+   PS's scope: none beyond its list (`fleet/internal/ipc/*.go` and their tests, `scripts/plants/0044-ps.json`).
+   0046's CS2 configures CSSA's 16, 64 and 10 s on this mechanism and edits nothing under `fleet/internal/`.
+3. **Plant L6: "Write the plant as mapped (Recommended)".** PS's next pass builds L6's plant exactly as the map's L6
+   row describes: a scratch listener constructor that creates the pipe with `windows.CreateNamedPipe` without
+   `FILE_PIPE_REJECT_REMOTE_CLIENTS`, after which the SMB dial connects and `TestNamedPipeRejectsRemote` FAILs. It runs
+   natively on the Windows laptop. Pass 2's startup-failure catch does not count for L6.
+4. **Commits: "Records first, PS code when PS passes (Recommended)"** ("Fix the stale PS lines, commit the records on
+   your word, and commit the PS code only once PS exits its gates"). The stale lines are fixed in record pass 7 (this
+   PLAN's pass-6 lines, the MADR's pass-6 lines, 0046's pass-6 lines and `docs/README.md`). The records are committed
+   on the owner's word. The PS code stays uncommitted until PS's exit holds.
+
+What PS's exit still needs, from passes 1 and 2 and these rulings:
+
+- `FuzzHello` and `FuzzAuth`, 10 minutes each, on the Linux machine, as above.
+- G10 built red first, its six plants CAUGHT, and its repeat-race runs (PS step 5) exit 0.
+- L6's mapped plant CAUGHT on the Windows laptop.
+- The final tree run on all three hosts: the Linux fleet line and the Linux race line (`./internal/...`), the
+  Windows fleet line with the plant file, and the macOS fleet line. Pass 2's test changes and the 128 KiB pipe buffer
+  have not been run on Linux or Windows since.
+- A `code-reviewer` pass over the staged diff, no blocker ([Delegation](#delegation)).
+- `fleet_boundary_check.py` and the record checks exit 0.
+
+Two questions these rulings leave for the owner:
+
+- PS's next pass is its third build pass. [Stop rules](#stop-rules) make a third build pass a deviation to be put to
+  the owner. These rulings resolve passes 1 and 2's deviations; whether they also authorize the third pass is not
+  recorded.
+- Deviation 2 also recorded that `FuzzFrameDecode` ran 8 minutes, not the PLAN's 10 (pass 1). The ruling names
+  `FuzzHello` and `FuzzAuth` only. Whether the 8-minute run stands, or `FuzzFrameDecode` reruns for 10 minutes on the
+  Linux machine, is not ruled.

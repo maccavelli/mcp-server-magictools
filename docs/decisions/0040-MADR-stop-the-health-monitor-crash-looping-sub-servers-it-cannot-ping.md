@@ -1,8 +1,8 @@
 ---
 status: proposed
-date: 2026-12-11
+date: 2026-12-18
 decision-makers: repository owner
-consulted: "this repository at HEAD on 2026-12-10 and 2026-12-11 (re-grounding); live service ring-buffer logs of both dates via read-only MCP tools; go-mcp-lib at commit 53010eb; mcp-server-duckduckgo v1.4.1-0.20261210002841-4d5e189b45c8"
+consulted: "this repository at HEAD on 2026-12-10 and 2026-12-11 (re-grounding); live service ring-buffer logs of both dates via read-only MCP tools; go-mcp-lib at commit 53010eb; mcp-server-duckduckgo v1.4.1-0.20261210002841-4d5e189b45c8; record pass 4 (2026-12-18): the owner's rulings of 2026-12-18 on the gateway's rejected-request log lines and on disabling ddg-search (quoted in More Information), the coordinator's count of those lines in the gateway's debug log on 2026-12-18, this repository at 753abd4 (internal/client/health_monitor.go:153-159), and go-mcp-lib at ee7a367 (53010eb is its ancestor; no tag contains ee7a367)"
 informed: "operators of the live magictools service"
 ---
 
@@ -90,6 +90,9 @@ row S6 is open~~ **stays `proposed` while state row S10 is open**. Amendment
 not flipped at that time. The 2026-12-11 re-grounding reopened the live
 end-to-end session-close behaviour as state row S10 (`open`), so the status is
 still `proposed`. The struck words stay as the drafting-time reason.
+Record pass 4, 2026-12-18: row S11 (the gateway names the sub-server on
+every rejected-request log line) is added, decided by owner ruling; S10 is
+still open, so the status stays `proposed`.
 
 ### Confirmation
 
@@ -133,6 +136,7 @@ still `proposed`. The struck words stay as the drafting-time reason.
 | S8 | operator `reload_servers` during backoff | decided — a selective reload clears the counter and backoff for each named server through `ResetPingBackoff` (operator intent). A full reload deletes the registry entries, so its state is fresh by construction. **Amended 2026-12-10:** before this, S8 was assumed to ride on S2's reset; with S2 amended it needs its own call | `TestReloadClearsPingBackoff` (handler) | keep backing off |
 | S9 | pinned server fails pings | decided — ping restart still applies (pinning exempts eviction, not health recovery), with the same backoff. **Amendment 2026-12-11:** the S3 fixture sets `PinnedServers` at `internal/client/ping_restart_test.go:247`, but pass 1's plant list records no S9-specific plant; Phase 6 step 3 adds one | `TestPingRestartBackoffSuppresses` (same fixture) | treat pinned as exempt |
 | S10 | ping-triggered teardown where the child exits while `sess.Close()` is in flight, before the 5 s deadline | **open (2026-12-11)** — `closeSubServerSnapshot` selects `closeTimeout` once, before closing the session (`internal/client/connector.go:128-157`), while `spawnProcess`'s Wait goroutine closes and then deletes its `childExits` entry (`internal/client/lifecycle.go:577-580`); the live ring buffer still shows 5.00 s stalls at 22:26:04, 22:26:34 and 22:27:04 on 2026-12-11. Owner approval for Phase 6 is pending | red-first integration test in Phase 6, not yet written | keep a 5 s deadline without reacting to child exit |
+| S11 | the gateway writes a log line carrying a sub-server's rejected request (`canonical request rejected`, raised by the sub-server's go-mcp-lib, S6), from any path: the ping path, a proxied tool call, a tool-list refresh, the handshake, or a line written through a library's logger the gateway configures | **decided (owner ruling, 2026-12-18, verbatim: "Amend 0040 (Recommended)")** — every such line carries a `server` attribute naming the sub-server as registered (for example `ddg-search`); level and message are unchanged. The `ping failed` line already does (`internal/client/health_monitor.go:153-159`). On 2026-12-18 the coordinator counted 6,888 of 20,666 `canonical request rejected` lines in the gateway's debug log with no server name; record pass 4 did not re-read the log. mcp-server-duckduckgo's 0019 Phase 2 restart-loop check counts these lines per server and depends on the name. A line whose source cannot carry the name stops Phase 7 for the owner | `TestRejectedRequestLogNamesServer` (Phase 7): one case per call site Phase 7 step 1 finds; each drives an in-memory or injected session whose call returns an error carrying `canonical request rejected`, and a captured slog handler sees `server` equal to the sub-server's name on every record holding that text | the `server` attribute removed from one call site; that site's case fails, naming it |
 
 ## Consequences
 
@@ -241,3 +245,30 @@ pass, and no built binary of this module was run beside the live service.
   `ping-restart` or `ping failed` mention, and the `docs/README.md` "I want
   to…" matrix had no 0040 row. The index row is added in this pass; guide
   prose remains Phase 6 scope, pending approval.
+
+### 2026-12-18, record pass 4: owner rulings (log naming; ddg-search disabled)
+
+Records only. No product code, configuration or live service was changed
+or read by this pass, and no built binary of this module was run.
+
+* **Log naming, verbatim: "Amend 0040 (Recommended)".** Row S11 is added,
+  decided, and the PLAN gains Phase 7 to build it. The trigger is the
+  coordinator's count on 2026-12-18: 6,888 of the 20,666 `canonical request
+  rejected` lines in the gateway's debug log carry no server name, and
+  mcp-server-duckduckgo's 0019 Phase 2 restart-loop check depends on that
+  name. The count is the coordinator's; this pass did not re-read the log.
+  The `ping failed` line names the server at HEAD
+  (`internal/client/health_monitor.go:153-159`), so the unnamed lines come
+  from other call sites, which Phase 7 step 1 finds.
+* **Live restart loop, verbatim: "Disable ddg-search until v0.2.0".** An
+  owner action taken on 2026-12-18: the owner turns `ddg-search` off in the
+  gateway's configuration until mcp-server-duckduckgo is rebuilt on
+  go-mcp-lib `v0.2.0`, which carries the ping fix `53010eb` (S6; an
+  ancestor of go-mcp-lib's `main` `ee7a367`, which no tag contains). No
+  agent changes the configuration, and this pass did not check it. This is the PLAN's Rollback advice
+  ("disabling the affected server") applied while the sub-server's defect
+  stands; no row changes.
+* **Placement of S11.** Phase 6 is drafted and not approved, and its live
+  step waits on a redeploy and on `ddg-search` running, which it will not
+  be until it is re-enabled. The PLAN's structure is one phase per row
+  group, so S11 has its own Phase 7, which the owner can approve alone.

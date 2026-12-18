@@ -90,19 +90,19 @@ This tree holds three kinds of document:
 | 0037 | PLAN | [0037-PLAN-retire-the-proxy-call-history-writer-and-gate-data-races-in-ci.md](decisions/0037-PLAN-retire-the-proxy-call-history-writer-and-gate-data-races-in-ci.md) | implemented |
 | 0038 | REPORT | [0038-REPORT-redesign-cssa-as-the-fleet-telemetry-engine.md](reports/0038-REPORT-redesign-cssa-as-the-fleet-telemetry-engine.md) | complete |
 | 0039 | REPORT | [0039-REPORT-redesign-hfsc-as-the-fleet-large-data-backplane.md](reports/0039-REPORT-redesign-hfsc-as-the-fleet-large-data-backplane.md) | complete |
-| 0040 | MADR | [0040-MADR-stop-the-health-monitor-crash-looping-sub-servers-it-cannot-ping.md](decisions/0040-MADR-stop-the-health-monitor-crash-looping-sub-servers-it-cannot-ping.md) | proposed |
-| 0040 | PLAN | [0040-PLAN-stop-the-health-monitor-crash-looping-sub-servers-it-cannot-ping.md](decisions/0040-PLAN-stop-the-health-monitor-crash-looping-sub-servers-it-cannot-ping.md) | in-progress |
+| 0040 | MADR | [0040-MADR-stop-the-health-monitor-crash-looping-sub-servers-it-cannot-ping.md](decisions/0040-MADR-stop-the-health-monitor-crash-looping-sub-servers-it-cannot-ping.md) | proposed; record pass 4 (2026-12-18) adds S11 (server named on rejected-request log lines), S10 open |
+| 0040 | PLAN | [0040-PLAN-stop-the-health-monitor-crash-looping-sub-servers-it-cannot-ping.md](decisions/0040-PLAN-stop-the-health-monitor-crash-looping-sub-servers-it-cannot-ping.md) | in-progress; Phases 6 and 7 drafted, not approved; ddg-search disabled by the owner 2026-12-18 |
 | 0041 | MADR | [0041-MADR-use-reusable-python-tooling-for-owner-run-configuration-smoke-tests.md](decisions/0041-MADR-use-reusable-python-tooling-for-owner-run-configuration-smoke-tests.md) | accepted |
 | 0041 | PLAN | [0041-PLAN-use-reusable-python-tooling-for-owner-run-configuration-smoke-tests.md](decisions/0041-PLAN-use-reusable-python-tooling-for-owner-run-configuration-smoke-tests.md) | implemented |
 | 0042 | MADR | [0042-MADR-move-the-go-pin-to-1-27-5-and-check-the-go-version-of-release-assets.md](decisions/0042-MADR-move-the-go-pin-to-1-27-5-and-check-the-go-version-of-release-assets.md) | accepted |
 | 0042 | PLAN | [0042-PLAN-move-the-go-pin-to-1-27-5-and-check-the-go-version-of-release-assets.md](decisions/0042-PLAN-move-the-go-pin-to-1-27-5-and-check-the-go-version-of-release-assets.md) | in-progress |
 | 0043 | REPORT | [0043-REPORT-relocate-the-fleet-module-from-go-mcp-lib-into-magictools.md](reports/0043-REPORT-relocate-the-fleet-module-from-go-mcp-lib-into-magictools.md) | complete |
-| 0044 | MADR | [0044-MADR-build-hfsc-into-fleet-as-the-large-content-engine.md](decisions/0044-MADR-build-hfsc-into-fleet-as-the-large-content-engine.md) | accepted; record pass 5 (2026-12-15) accepted, no row open |
-| 0044 | PLAN | [0044-PLAN-build-hfsc-into-fleet-as-the-large-content-engine.md](decisions/0044-PLAN-build-hfsc-into-fleet-as-the-large-content-engine.md) | accepted; record pass 5 amendment re-approved (2026-12-15) |
+| 0044 | MADR | [0044-MADR-build-hfsc-into-fleet-as-the-large-content-engine.md](decisions/0044-MADR-build-hfsc-into-fleet-as-the-large-content-engine.md) | accepted; record pass 7 (2026-12-18) adds G10 (PS builds the admission queue), no row open |
+| 0044 | PLAN | [0044-PLAN-build-hfsc-into-fleet-as-the-large-content-engine.md](decisions/0044-PLAN-build-hfsc-into-fleet-as-the-large-content-engine.md) | accepted; record pass 7 (2026-12-18) owner rulings on PS; P0 done, PS passes 1 and 2 run, not exited |
 | 0045 | MADR | [0045-MADR-automate-the-configure-smokes-and-scan-release-assets-in-ci.md](decisions/0045-MADR-automate-the-configure-smokes-and-scan-release-assets-in-ci.md) | accepted |
 | 0045 | PLAN | [0045-PLAN-automate-the-configure-smokes-and-scan-release-assets-in-ci.md](decisions/0045-PLAN-automate-the-configure-smokes-and-scan-release-assets-in-ci.md) | in-progress |
-| 0046 | MADR | [0046-MADR-build-cssa-into-fleet-as-the-telemetry-and-logging-engine.md](decisions/0046-MADR-build-cssa-into-fleet-as-the-telemetry-and-logging-engine.md) | accepted; record pass 5 (2026-12-15) accepted, no row open |
-| 0046 | PLAN | [0046-PLAN-build-cssa-into-fleet-as-the-telemetry-and-logging-engine.md](decisions/0046-PLAN-build-cssa-into-fleet-as-the-telemetry-and-logging-engine.md) | accepted (2026-12-15) |
+| 0046 | MADR | [0046-MADR-build-cssa-into-fleet-as-the-telemetry-and-logging-engine.md](decisions/0046-MADR-build-cssa-into-fleet-as-the-telemetry-and-logging-engine.md) | accepted; record pass 7 (2026-12-18) CS2's queue met by 0044 PS, no row open |
+| 0046 | PLAN | [0046-PLAN-build-cssa-into-fleet-as-the-telemetry-and-logging-engine.md](decisions/0046-PLAN-build-cssa-into-fleet-as-the-telemetry-and-logging-engine.md) | accepted; record pass 7 (2026-12-18), CS0 not started |
 | 0046 | REPORT | [0046-REPORT-research-the-ledger-signals-and-the-sub-server-log-channel.md](reports/0046-REPORT-research-the-ledger-signals-and-the-sub-server-log-channel.md) | complete |
 | 0047 | MADR | [0047-MADR-control-fleet-log-levels-from-the-dashboard-and-the-agent.md](decisions/0047-MADR-control-fleet-log-levels-from-the-dashboard-and-the-agent.md) | accepted |
 | 0047 | PLAN | [0047-PLAN-control-fleet-log-levels-from-the-dashboard-and-the-agent.md](decisions/0047-PLAN-control-fleet-log-levels-from-the-dashboard-and-the-agent.md) | proposed (2026-12-16) |
@@ -114,6 +114,12 @@ This tree holds three kinds of document:
 | 0051 | REPORT | [0051-REPORT-windows-runtime-crash-in-db-and-handler-tests.md](reports/0051-REPORT-windows-runtime-crash-in-db-and-handler-tests.md) | complete |
 | 0052 | MADR | [0052-MADR-retry-windows-ci-once-on-the-go-runtime-stack-fatal.md](decisions/0052-MADR-retry-windows-ci-once-on-the-go-runtime-stack-fatal.md) | accepted |
 | 0052 | PLAN | [0052-PLAN-retry-windows-ci-once-on-the-go-runtime-stack-fatal.md](decisions/0052-PLAN-retry-windows-ci-once-on-the-go-runtime-stack-fatal.md) | accepted |
+| 0053 | MADR | [0053-MADR-move-the-magictools-runtime-onto-go-mcp-lib.md](decisions/0053-MADR-move-the-magictools-runtime-onto-go-mcp-lib.md) | proposed; W1 decided 2026-12-17 (keep the publish pin out of the runtime change); record pass 2 (2026-12-18) R6 on `transport.IO`; no row open |
+| 0053 | PLAN | [0053-PLAN-move-the-magictools-runtime-onto-go-mcp-lib.md](decisions/0053-PLAN-move-the-magictools-runtime-onto-go-mcp-lib.md) | proposed; record pass 2 (2026-12-18) |
+| 0054 | MADR | [0054-MADR-retarget-the-release-publisher-to-go-selfupdate-lib.md](decisions/0054-MADR-retarget-the-release-publisher-to-go-selfupdate-lib.md) | superseded by 0055 |
+| 0054 | PLAN | [0054-PLAN-retarget-the-release-publisher-to-go-selfupdate-lib.md](decisions/0054-PLAN-retarget-the-release-publisher-to-go-selfupdate-lib.md) | superseded by 0055 |
+| 0055 | MADR | [0055-MADR-adopt-go-selfupdate-lib-release-pipeline.md](decisions/0055-MADR-adopt-go-selfupdate-lib-release-pipeline.md) | accepted 2026-12-17; supersedes 0054 |
+| 0055 | PLAN | [0055-PLAN-adopt-go-selfupdate-lib-release-pipeline.md](decisions/0055-PLAN-adopt-go-selfupdate-lib-release-pipeline.md) | proposed |
 
 ## I want to…
 
@@ -140,6 +146,8 @@ This tree holds three kinds of document:
 | know the fleet contract between the gateway and its sub-servers | [0033-MADR-standardize-the-sub-server-contract-on-declared-schemas-from-go-types.md](decisions/0033-MADR-standardize-the-sub-server-contract-on-declared-schemas-from-go-types.md) |
 | know when a sub-server's tool schema is refreshed | [When tool schemas refresh](architecture.md#when-tool-schemas-refresh) |
 | know how HFSC moves large images, video and other content into the fleet module, why a model gets a resource link and not a file path, and how the cache directory stays bounded | [0044-MADR-build-hfsc-into-fleet-as-the-large-content-engine.md](decisions/0044-MADR-build-hfsc-into-fleet-as-the-large-content-engine.md) |
+| know how MagicTools leaves go-sdk and mcplib for go-mcp-lib, and why that move lands with the fleet requirement and HFSC's broker | [0053-MADR-move-the-magictools-runtime-onto-go-mcp-lib.md](decisions/0053-MADR-move-the-magictools-runtime-onto-go-mcp-lib.md) |
+| know which workflow publishes a release, and why that pin is not part of the runtime move | [0055-MADR-adopt-go-selfupdate-lib-release-pipeline.md](decisions/0055-MADR-adopt-go-selfupdate-lib-release-pipeline.md) |
 | assess moving go-mcp-lib's fleet helpers into MagicTools | [0036-REPORT-move-fleet-integration-into-magictools.md](reports/0036-REPORT-move-fleet-integration-into-magictools.md) |
 | know exactly what relocating go-mcp-lib's `/fleet` module into this repository touches, with the build and test evidence and the effort | [0043-REPORT-relocate-the-fleet-module-from-go-mcp-lib-into-magictools.md](reports/0043-REPORT-relocate-the-fleet-module-from-go-mcp-lib-into-magictools.md) |
 | know what the nested fleet module in `fleet/` holds, how it is versioned (`fleet/vX.Y.Z`), its boundary and the gates that cover it | [architecture.md, "The fleet module"](architecture.md#the-fleet-module); why it moved here and what stays in go-mcp-lib: [0048-MADR-relocate-the-fleet-module-from-go-mcp-lib-into-magictools.md](decisions/0048-MADR-relocate-the-fleet-module-from-go-mcp-lib-into-magictools.md) |
