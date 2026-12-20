@@ -101,7 +101,9 @@ def snapshot(root: Path) -> dict[str, bytes]:
     return {p.relative_to(root).as_posix(): p.read_bytes() for p in sorted(root.rglob("*")) if p.is_file()}
 
 
-def run_plant(plant: Path, cases: list[dict], work: Path) -> Run:
+def run_plant(plant: Path, cases: list[dict], work: Path, extra: tuple[str, ...] = (),
+              logs: dict[str, str] | None = None) -> Run:
+    """Run plant.py on the cases; `extra` are further arguments, `logs` become files named after --union."""
     src = work / "src"
     for rel, text in SOURCE_FILES.items():
         path = src / rel
@@ -111,8 +113,14 @@ def run_plant(plant: Path, cases: list[dict], work: Path) -> Run:
     case_file = work / "cases.json"
     case_file.write_text(json.dumps({"cases": cases}), encoding="utf-8")
     scratch = work / "scratch"
-    done = subprocess.run([sys.executable, str(plant), str(case_file), "--repo", str(src), "--scratch", str(scratch)],
-                          capture_output=True, text=True, check=False, timeout=TIMEOUT)
+    argv = [sys.executable, str(plant), str(case_file), "--repo", str(src), "--scratch", str(scratch), *extra]
+    if logs is not None:
+        argv.append("--union")
+        for name, text in logs.items():
+            log = work / name
+            log.write_text(text, encoding="utf-8")
+            argv.append(str(log))
+    done = subprocess.run(argv, capture_output=True, text=True, check=False, timeout=TIMEOUT)
     after = snapshot(src)
     changed = sorted(k for k in before.keys() | after.keys() if before.get(k) != after.get(k))
     out = done.stdout + done.stderr
@@ -122,11 +130,13 @@ def run_plant(plant: Path, cases: list[dict], work: Path) -> Run:
 Test = Callable[[Path, Path], str | None]
 
 
-def expect_run(cases: list[dict], code: int, wants: list[str]) -> Test:
-    """plant.py exits `code`, prints a line starting with each of `wants` (in order), and leaves the source as it was."""
+def expect_run(cases: list[dict], code: int, wants: list[str], extra: tuple[str, ...] = (),
+               logs: dict[str, str] | None = None, unwanted: tuple[str, ...] = ()) -> Test:
+    """plant.py exits `code`, prints a line starting with each of `wants` (in order) and none starting with
+    `unwanted`, and leaves the source as it was."""
 
     def test(plant: Path, work: Path) -> str | None:
-        got = run_plant(plant, cases, work)
+        got = run_plant(plant, cases, work, extra, logs)
         problems = []
         if got.code != code:
             problems.append(f"exit {got.code}, want {code}")
@@ -138,6 +148,9 @@ def expect_run(cases: list[dict], code: int, wants: list[str]) -> Test:
                 problems.append(f"no line starting {want!r} (in order)")
                 break
             index += 1
+        for line in got.lines:
+            if line.startswith(unwanted):
+                problems.append(f"unwanted line {line!r}")
         if got.source_changed:
             problems.append(f"the source tree changed: {got.source_changed}")
         return f"{'; '.join(problems)}: {got.out.strip()[-500:]!r}" if problems else None
@@ -258,6 +271,73 @@ TESTS: dict[str, Test] = {
     "cwd-without-command": expect_run(
         [{"name": "c1", "test": "TestX", "file": "a.txt", "anchor": "x", "replacement": "y", "cwd": "sub"}],
         2, ["FAIL case file: case 1 names cwd without a command"]),
+    # 0044 P1 pass 2: the per-case goos key. c1's probe would be CAUGHT if it ran, so a SKIP proves it did not.
+    "goos-header": expect_run([anchor_case("c1", "t1", probe("fail", "t1"))], 0, ["GOOS linux", "CAUGHT c1:"],
+                              extra=("--goos", "linux")),
+    "goos-excluded-skipped": expect_run(
+        [anchor_case("c1", "t1", probe("fail", "t1"), goos="windows"), anchor_case("c2", "t2", probe("fail", "t2"))],
+        0, ["SKIP c1 (goos)", "CAUGHT c2:", "1/1 plants caught, 1 skipped (goos)"], extra=("--goos", "linux"),
+        unwanted=("CAUGHT c1", "FAIL c1")),
+    "goos-included-runs": expect_run(
+        [anchor_case("c1", "t1", probe("fail", "t1"), goos="windows"),
+         anchor_case("c2", "t2", probe("fail", "t2"), goos=["linux", "darwin"])],
+        0, ["CAUGHT c1:", "SKIP c2 (goos)", "1/1 plants caught, 1 skipped (goos)"], extra=("--goos", "windows"),
+        unwanted=("SKIP c1", "CAUGHT c2")),
+    "goos-list-includes": expect_run(
+        [anchor_case("c1", "t1", probe("fail", "t1"), goos=["linux", "darwin"])],
+        0, ["CAUGHT c1:", "1/1 plants caught"], extra=("--goos", "darwin"), unwanted=("SKIP",)),
+    "goos-skip-is-not-caught": expect_run(
+        [anchor_case("c1", "t1", probe("fail", "t1"), goos="windows"), anchor_case("c2", "t2", probe("pass", "t2"))],
+        1, ["SKIP c1 (goos)", "FAIL c2: t2 passed with the plant in place", "0/1 plants caught, 1 skipped (goos)"],
+        extra=("--goos", "linux")),
+    "goos-all-skipped-none-caught": expect_run(
+        [anchor_case("c1", "t1", probe("fail", "t1"), goos="windows")],
+        0, ["SKIP c1 (goos)", "0/0 plants caught, 1 skipped (goos)"], extra=("--goos", "darwin"),
+        unwanted=("CAUGHT",)),
+    "goos-unknown-refused": expect_run(
+        [anchor_case("c1", "t1", probe("fail", "t1"), goos="plan9")],
+        2, ["FAIL case file: case 1 has a goos that is not one of"]),
+    "goos-not-a-string-refused": expect_run(
+        [anchor_case("c1", "t1", probe("fail", "t1"), goos=[])],
+        2, ["FAIL case file: case 1 has a goos that is not a string or a non-empty list"]),
+    "goos-on-go-test-case": expect_run(
+        [{"name": "c1", "test": "TestX", "file": "sub/keep.txt", "anchor": "kept", "replacement": "lost",
+          "goos": "windows"}],
+        0, ["SKIP c1 (goos)"], extra=("--goos", "linux")),
+    "union-every-case-caught": expect_run(
+        [anchor_case("c1", "t1", probe("fail", "t1"), goos="windows"),
+         anchor_case("c2", "t2", probe("fail", "t2"), goos=["linux", "darwin"]),
+         anchor_case("c3", "t3", probe("fail", "t3"))],
+        0, ["CAUGHT c1: on windows", "CAUGHT c2: on darwin", "CAUGHT c3: on windows, darwin",
+            "3/3 plants caught across 2 logs"],
+        logs={"win.log": "GOOS windows\nCAUGHT c1: x\nSKIP c2 (goos)\nCAUGHT c3: x\n",
+              "mac.log": "GOOS darwin\nSKIP c1 (goos)\nCAUGHT c2: x\nCAUGHT c3: x\n"}),
+    "union-uncaught-goes-on": expect_run(
+        [anchor_case("c1", "t1", probe("fail", "t1"), goos="windows"),
+         anchor_case("c2", "t2", probe("fail", "t2"))],
+        1, ["FAIL union c1: not CAUGHT in any log of windows", "CAUGHT c2: on darwin", "1/2 plants caught across 1 logs"],
+        logs={"mac.log": "GOOS darwin\nSKIP c1 (goos)\nCAUGHT c2: x\n"}),
+    "union-excluded-host-does-not-count": expect_run(
+        [anchor_case("c1", "t1", probe("fail", "t1"), goos="windows")],
+        1, ["FAIL union c1: not CAUGHT in any log of windows"],
+        logs={"mac.log": "GOOS darwin\nCAUGHT c1: ran where it should not\n"}),
+    "union-fail-line-is-not-caught": expect_run(
+        [anchor_case("c1", "t1", probe("fail", "t1"))],
+        1, ["FAIL union c1:"], logs={"mac.log": "GOOS darwin\nFAIL c1: t1 passed with the plant in place\n"}),
+    "union-name-prefix-not-enough": expect_run(
+        [anchor_case("c1", "t1", probe("fail", "t1"))],
+        1, ["FAIL union c1:"], logs={"mac.log": "GOOS darwin\nCAUGHT c10: x\n"}),
+    "union-log-without-header": expect_run(
+        [anchor_case("c1", "t1", probe("fail", "t1"))],
+        2, ["FAIL case file: log "], logs={"mac.log": "CAUGHT c1: x\n"}),
+    # 0044 P1 pass 3: a repeated case name is refused before anything runs, in both modes.
+    "duplicate-name-refused": expect_run(
+        [anchor_case("c1", "t1", probe("fail", "t1")), anchor_case("c1", "t2", probe("pass", "t2"))],
+        2, ["FAIL case file: case 2 repeats the name of case 1: c1"], unwanted=("CAUGHT", "GOOS")),
+    "duplicate-name-refused-in-union": expect_run(
+        [anchor_case("c1", "t1", probe("fail", "t1")), anchor_case("c1", "t2", probe("pass", "t2"))],
+        2, ["FAIL case file: case 2 repeats the name of case 1: c1"], unwanted=("CAUGHT",),
+        logs={"mac.log": "GOOS darwin\nCAUGHT c1: x\n"}),
 }
 
 

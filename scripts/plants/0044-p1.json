@@ -1,0 +1,1652 @@
+{
+  "record": "docs/decisions/0044-PLAN-build-hfsc-into-fleet-as-the-large-content-engine.md phase P1. Go tests run in fleet/ with GOWORK=off. Each case is one row's plant from the PLAN's rows-to-tests map. TestWindowsNative (L5) compiles only on Windows; TestDeadInstanceTempSocketReclaimed (S14) only on Linux and macOS; TestNewExplicitRoot's mode and owner cases (S1) run only on Linux and macOS.",
+  "cases": [
+    {
+      "name": "S1 ownership and permission check skipped",
+      "test": "TestNewExplicitRoot",
+      "goos": ["linux", "darwin"],
+      "command": [
+        "go",
+        "test",
+        "./hfsc",
+        "-run",
+        "^TestNewExplicitRoot$",
+        "-count=1",
+        "-v"
+      ],
+      "cwd": "fleet",
+      "env": {
+        "GOWORK": "off"
+      },
+      "expect": {
+        "exit": "nonzero",
+        "line": "--- FAIL: TestNewExplicitRoot"
+      },
+      "edits": [
+        {
+          "file": "fleet/hfsc/store.go",
+          "anchor": "\tif err := checkRootDir(s.root, s.h.ownUID()); err != nil {\n\t\treturn err\n\t}\n",
+          "replacement": ""
+        }
+      ]
+    },
+    {
+      "name": "S2 os.TempDir used before os.UserCacheDir",
+      "test": "TestDefaultRootPerOS",
+      "command": [
+        "go",
+        "test",
+        "./hfsc",
+        "-run",
+        "^TestDefaultRootPerOS$",
+        "-count=1",
+        "-v"
+      ],
+      "cwd": "fleet",
+      "env": {
+        "GOWORK": "off"
+      },
+      "expect": {
+        "exit": "nonzero",
+        "line": "--- FAIL: TestDefaultRootPerOS"
+      },
+      "edits": [
+        {
+          "file": "fleet/hfsc/root.go",
+          "anchor": "\tvar tried []candidate\n",
+          "replacement": "\tvar tried []candidate\n\ttried = append(tried, candidate{filepath.Join(env.tempDir(), namespace, \"hfsc\"), DurabilityProcess})\n"
+        }
+      ]
+    },
+    {
+      "name": "S3 durability left process on the temp fallback",
+      "test": "TestRootFallbackChain",
+      "command": [
+        "go",
+        "test",
+        "./hfsc",
+        "-run",
+        "^TestRootFallbackChain$",
+        "-count=1",
+        "-v"
+      ],
+      "cwd": "fleet",
+      "env": {
+        "GOWORK": "off"
+      },
+      "expect": {
+        "exit": "nonzero",
+        "line": "--- FAIL: TestRootFallbackChain"
+      },
+      "edits": [
+        {
+          "file": "fleet/hfsc/root.go",
+          "anchor": "namespace+\"-\"+tag, \"hfsc\"), DurabilityEphemeral})",
+          "replacement": "namespace+\"-\"+tag, \"hfsc\"), DurabilityProcess})"
+        }
+      ]
+    },
+    {
+      "name": "S3 userTag computed from the user name",
+      "test": "TestRootFallbackChain",
+      "command": [
+        "go",
+        "test",
+        "./hfsc",
+        "-run",
+        "^TestRootFallbackChain$",
+        "-count=1",
+        "-v"
+      ],
+      "cwd": "fleet",
+      "env": {
+        "GOWORK": "off"
+      },
+      "expect": {
+        "exit": "nonzero",
+        "line": "--- FAIL: TestRootFallbackChain"
+      },
+      "edits": [
+        {
+          "file": "fleet/hfsc/root.go",
+          "anchor": "sum := sha256.Sum256([]byte(u.Uid))",
+          "replacement": "sum := sha256.Sum256([]byte(u.Username))"
+        }
+      ]
+    },
+    {
+      "name": "S4 a fixed instance ID",
+      "test": "TestTwoInstancesOneNamespace",
+      "command": [
+        "go",
+        "test",
+        "./hfsc",
+        "-run",
+        "^TestTwoInstancesOneNamespace$",
+        "-count=1",
+        "-v"
+      ],
+      "cwd": "fleet",
+      "env": {
+        "GOWORK": "off"
+      },
+      "expect": {
+        "exit": "nonzero",
+        "line": "--- FAIL: TestTwoInstancesOneNamespace"
+      },
+      "edits": [
+        {
+          "file": "fleet/hfsc/store.go",
+          "anchor": "\t\t\tid = newID()\n",
+          "replacement": "\t\t\tid = \"0123456789abcdef0123456789abcdef\"\n"
+        }
+      ]
+    },
+    {
+      "name": "S5 the leaf Lstat check removed (Stat follows the link)",
+      "test": "TestInRootSymlinkRefused",
+      "command": [
+        "go",
+        "test",
+        "./hfsc",
+        "-run",
+        "^TestInRootSymlinkRefused$",
+        "-count=1",
+        "-v"
+      ],
+      "cwd": "fleet",
+      "env": {
+        "GOWORK": "off"
+      },
+      "expect": {
+        "exit": "nonzero",
+        "line": "--- FAIL: TestInRootSymlinkRefused"
+      },
+      "edits": [
+        {
+          "file": "fleet/hfsc/persist.go",
+          "anchor": "\tfi, err := r.Lstat(name)\n",
+          "replacement": "\tfi, err := r.Stat(name)\n"
+        }
+      ]
+    },
+    {
+      "name": "S6 Root.Rename in place of Root.Link",
+      "test": "TestDedupTwoPublications",
+      "command": [
+        "go",
+        "test",
+        "./hfsc",
+        "-run",
+        "^TestDedupTwoPublications$",
+        "-count=1",
+        "-v"
+      ],
+      "cwd": "fleet",
+      "env": {
+        "GOWORK": "off"
+      },
+      "expect": {
+        "exit": "nonzero",
+        "line": "--- FAIL: TestDedupTwoPublications"
+      },
+      "edits": [
+        {
+          "file": "fleet/hfsc/upload.go",
+          "anchor": "err := s.r.Link(staged, obj)",
+          "replacement": "err := s.r.Rename(staged, obj)"
+        }
+      ]
+    },
+    {
+      "name": "S7 recovery rolls back a verified committing entry",
+      "test": "TestRecoveryAtEachCommitStep",
+      "command": [
+        "go",
+        "test",
+        "./hfsc",
+        "-run",
+        "^TestRecoveryAtEachCommitStep$",
+        "-count=1",
+        "-v"
+      ],
+      "cwd": "fleet",
+      "env": {
+        "GOWORK": "off"
+      },
+      "expect": {
+        "exit": "nonzero",
+        "line": "--- FAIL: TestRecoveryAtEachCommitStep"
+      },
+      "edits": [
+        {
+          "file": "fleet/hfsc/persist.go",
+          "anchor": "if err != nil || got != d || size != j.Pub.Size {",
+          "replacement": "if err != nil || got != d || size != j.Pub.Size || true {"
+        }
+      ]
+    },
+    {
+      "name": "S8 the free-space floor not checked at admission",
+      "test": "TestFreeSpaceFloor",
+      "command": [
+        "go",
+        "test",
+        "./hfsc",
+        "-run",
+        "^TestFreeSpaceFloor$",
+        "-count=1",
+        "-v"
+      ],
+      "cwd": "fleet",
+      "env": {
+        "GOWORK": "off"
+      },
+      "expect": {
+        "exit": "nonzero",
+        "line": "--- FAIL: TestFreeSpaceFloor"
+      },
+      "edits": [
+        {
+          "file": "fleet/hfsc/upload.go",
+          "anchor": "if free < uint64(reserve) || free-uint64(reserve) < floor {",
+          "replacement": "if false && (free < uint64(reserve) || free-uint64(reserve) < floor) {"
+        }
+      ]
+    },
+    {
+      "name": "S9 the write probe removed",
+      "test": "TestUnwritableRootFallsBack",
+      "command": [
+        "go",
+        "test",
+        "./hfsc",
+        "-run",
+        "^TestUnwritableRootFallsBack$",
+        "-count=1",
+        "-v"
+      ],
+      "cwd": "fleet",
+      "env": {
+        "GOWORK": "off"
+      },
+      "expect": {
+        "exit": "nonzero",
+        "line": "--- FAIL: TestUnwritableRootFallsBack"
+      },
+      "edits": [
+        {
+          "file": "fleet/hfsc/root.go",
+          "anchor": "\t\terr := env.probe(c.dir)\n",
+          "replacement": "\t\tvar err error\n"
+        }
+      ]
+    },
+    {
+      "name": "S10 the staging reservation not released on abort",
+      "test": "TestENOSPCMidTransfer",
+      "command": [
+        "go",
+        "test",
+        "./hfsc",
+        "-run",
+        "^TestENOSPCMidTransfer$",
+        "-count=1",
+        "-v"
+      ],
+      "cwd": "fleet",
+      "env": {
+        "GOWORK": "off"
+      },
+      "expect": {
+        "exit": "nonzero",
+        "line": "--- FAIL: TestENOSPCMidTransfer"
+      },
+      "edits": [
+        {
+          "file": "fleet/hfsc/upload.go",
+          "anchor": "\t\tdelete(s.byOp, u.op)\n\t\ts.staging -= u.reserve\n",
+          "replacement": "\t\tdelete(s.byOp, u.op)\n"
+        }
+      ]
+    },
+    {
+      "name": "S11 a newer VERSION accepted",
+      "test": "TestLayoutVersionGate",
+      "command": [
+        "go",
+        "test",
+        "./hfsc",
+        "-run",
+        "^TestLayoutVersionGate$",
+        "-count=1",
+        "-v"
+      ],
+      "cwd": "fleet",
+      "env": {
+        "GOWORK": "off"
+      },
+      "expect": {
+        "exit": "nonzero",
+        "line": "--- FAIL: TestLayoutVersionGate"
+      },
+      "edits": [
+        {
+          "file": "fleet/hfsc/store.go",
+          "anchor": "if strings.TrimSpace(string(b)) != layoutVer {",
+          "replacement": "if strings.TrimSpace(string(b)) == \"never\" {"
+        }
+      ]
+    },
+    {
+      "name": "S12 the janitor ignores LOCK",
+      "test": "TestDeadInstanceReclaimed",
+      "command": [
+        "go",
+        "test",
+        "./hfsc",
+        "-run",
+        "^TestDeadInstanceReclaimed$",
+        "-count=1",
+        "-v"
+      ],
+      "cwd": "fleet",
+      "env": {
+        "GOWORK": "off"
+      },
+      "expect": {
+        "exit": "nonzero",
+        "line": "--- FAIL: TestDeadInstanceReclaimed"
+      },
+      "edits": [
+        {
+          "file": "fleet/hfsc/janitor.go",
+          "anchor": "\tif lockFile(f) != nil {\n\t\treturn 0, false\n\t}\n\tdiscard(unlockFile(f))\n",
+          "replacement": ""
+        }
+      ]
+    },
+    {
+      "name": "S13 the part digest check skipped on ReadAt",
+      "test": "TestReadVerifiesParts",
+      "command": [
+        "go",
+        "test",
+        "./hfsc",
+        "-run",
+        "^TestReadVerifiesParts$",
+        "-count=1",
+        "-v"
+      ],
+      "cwd": "fleet",
+      "env": {
+        "GOWORK": "off"
+      },
+      "expect": {
+        "exit": "nonzero",
+        "line": "--- FAIL: TestReadVerifiesParts"
+      },
+      "edits": [
+        {
+          "file": "fleet/hfsc/object.go",
+          "anchor": "if idx >= int64(len(h.parts)) || hex.EncodeToString(sum[:]) != h.parts[idx] {",
+          "replacement": "if idx >= int64(len(h.parts)) || hex.EncodeToString(sum[:]) == \"\" {"
+        }
+      ]
+    },
+    {
+      "name": "S14 the Lstat symbolic-link check removed",
+      "test": "TestDeadInstanceTempSocketReclaimed",
+      "goos": ["linux", "darwin"],
+      "command": [
+        "go",
+        "test",
+        "./hfsc",
+        "-run",
+        "^TestDeadInstanceTempSocketReclaimed$",
+        "-count=1",
+        "-v"
+      ],
+      "cwd": "fleet",
+      "env": {
+        "GOWORK": "off"
+      },
+      "expect": {
+        "exit": "nonzero",
+        "line": "--- FAIL: TestDeadInstanceTempSocketReclaimed"
+      },
+      "edits": [
+        {
+          "file": "fleet/hfsc/janitor.go",
+          "anchor": "if err != nil || li.Mode()&fs.ModeSymlink != 0 {",
+          "replacement": "if err != nil || li == nil {"
+        }
+      ]
+    },
+    {
+      "name": "S14 the owner check removed",
+      "test": "TestDeadInstanceTempSocketReclaimed",
+      "goos": ["linux", "darwin"],
+      "command": [
+        "go",
+        "test",
+        "./hfsc",
+        "-run",
+        "^TestDeadInstanceTempSocketReclaimed$",
+        "-count=1",
+        "-v"
+      ],
+      "cwd": "fleet",
+      "env": {
+        "GOWORK": "off"
+      },
+      "expect": {
+        "exit": "nonzero",
+        "line": "--- FAIL: TestDeadInstanceTempSocketReclaimed"
+      },
+      "edits": [
+        {
+          "file": "fleet/hfsc/janitor.go",
+          "anchor": "return fileUID(fi) == s.h.ownUID()",
+          "replacement": "return true"
+        }
+      ]
+    },
+    {
+      "name": "S14 the hfsc- pattern check removed",
+      "test": "TestDeadInstanceTempSocketReclaimed",
+      "goos": ["linux", "darwin"],
+      "command": [
+        "go",
+        "test",
+        "./hfsc",
+        "-run",
+        "^TestDeadInstanceTempSocketReclaimed$",
+        "-count=1",
+        "-v"
+      ],
+      "cwd": "fleet",
+      "env": {
+        "GOWORK": "off"
+      },
+      "expect": {
+        "exit": "nonzero",
+        "line": "--- FAIL: TestDeadInstanceTempSocketReclaimed"
+      },
+      "edits": [
+        {
+          "file": "fleet/hfsc/janitor.go",
+          "anchor": "\tbase := filepath.Base(dir)\n\tdigits, ok := strings.CutPrefix(base, \"hfsc-\")\n\tif !ok || digits == \"\" || strings.Trim(digits, \"0123456789\") != \"\" {\n\t\treturn false\n\t}\n",
+          "replacement": ""
+        }
+      ]
+    },
+    {
+      "name": "R1 Stat ignores ExpiresAt",
+      "test": "TestExpiredUnavailable",
+      "command": [
+        "go",
+        "test",
+        "./hfsc",
+        "-run",
+        "^TestExpiredUnavailable$",
+        "-count=1",
+        "-v"
+      ],
+      "cwd": "fleet",
+      "env": {
+        "GOWORK": "off"
+      },
+      "expect": {
+        "exit": "nonzero",
+        "line": "--- FAIL: TestExpiredUnavailable"
+      },
+      "edits": [
+        {
+          "file": "fleet/hfsc/store.go",
+          "anchor": "\tp, _, err := s.availableLocked(id, \"stat\")\n",
+          "replacement": "\tp := s.pubs[id]\n\tvar err error\n\tif p == nil {\n\t\terr = unavailable(\"stat\")\n\t}\n"
+        }
+      ]
+    },
+    {
+      "name": "R2 Revoke closes live leases",
+      "test": "TestLeaseOutlivesExpiryAndRevoke",
+      "command": [
+        "go",
+        "test",
+        "./hfsc",
+        "-run",
+        "^TestLeaseOutlivesExpiryAndRevoke$",
+        "-count=1",
+        "-v"
+      ],
+      "cwd": "fleet",
+      "env": {
+        "GOWORK": "off"
+      },
+      "expect": {
+        "exit": "nonzero",
+        "line": "--- FAIL: TestLeaseOutlivesExpiryAndRevoke"
+      },
+      "edits": [
+        {
+          "file": "fleet/hfsc/store.go",
+          "anchor": "\terr := writeJSON(s.r, pubRel(id), &cp)\n\ts.mu.Unlock()\n",
+          "replacement": "\terr := writeJSON(s.r, pubRel(id), &cp)\n\tvar held []*object\n\tfor o := range s.leases {\n\t\theld = append(held, o)\n\t}\n\ts.mu.Unlock()\n\tfor _, o := range held {\n\t\to.forceClose()\n\t}\n"
+        }
+      ]
+    },
+    {
+      "name": "R3 the lazy batch removed from Open and Create",
+      "test": "TestLazySweepWithoutRun",
+      "command": [
+        "go",
+        "test",
+        "./hfsc",
+        "-run",
+        "^TestLazySweepWithoutRun$",
+        "-count=1",
+        "-v"
+      ],
+      "cwd": "fleet",
+      "env": {
+        "GOWORK": "off"
+      },
+      "expect": {
+        "exit": "nonzero",
+        "line": "--- FAIL: TestLazySweepWithoutRun"
+      },
+      "edits": [
+        {
+          "file": "fleet/hfsc/object.go",
+          "anchor": "\ts.sweep(lazyBatch)\n",
+          "replacement": ""
+        },
+        {
+          "file": "fleet/hfsc/upload.go",
+          "anchor": "\ts.sweep(lazyBatch)\n\tif err := ctx.Err(); err != nil {\n\t\treturn nil, err\n\t}\n",
+          "replacement": "\tif err := ctx.Err(); err != nil {\n\t\treturn nil, err\n\t}\n"
+        }
+      ]
+    },
+    {
+      "name": "R4 video and image charged to one pool counter",
+      "test": "TestPoolIsolation",
+      "command": [
+        "go",
+        "test",
+        "./hfsc",
+        "-run",
+        "^TestPoolIsolation$",
+        "-count=1",
+        "-v"
+      ],
+      "cwd": "fleet",
+      "env": {
+        "GOWORK": "off"
+      },
+      "expect": {
+        "exit": "nonzero",
+        "line": "--- FAIL: TestPoolIsolation"
+      },
+      "edits": [
+        {
+          "file": "fleet/hfsc/policy.go",
+          "anchor": "func poolOf(c MediaClass) string {\n",
+          "replacement": "func poolOf(c MediaClass) string {\n\tif c != \"\" {\n\t\treturn poolOther\n\t}\n"
+        }
+      ]
+    },
+    {
+      "name": "R5 Extend past commit+MaxTTL not clamped",
+      "test": "TestTTLClampAndExtend",
+      "command": [
+        "go",
+        "test",
+        "./hfsc",
+        "-run",
+        "^TestTTLClampAndExtend$",
+        "-count=1",
+        "-v"
+      ],
+      "cwd": "fleet",
+      "env": {
+        "GOWORK": "off"
+      },
+      "expect": {
+        "exit": "nonzero",
+        "line": "--- FAIL: TestTTLClampAndExtend"
+      },
+      "edits": [
+        {
+          "file": "fleet/hfsc/store.go",
+          "anchor": "\tuntil = minTime(until, p.MaxExpiry)\n",
+          "replacement": ""
+        }
+      ]
+    },
+    {
+      "name": "R6 the expiry recomputed at restart from a relative remaining time",
+      "test": "TestClockRollbackNoExtension",
+      "command": [
+        "go",
+        "test",
+        "./hfsc",
+        "-run",
+        "^TestClockRollbackNoExtension$",
+        "-count=1",
+        "-v"
+      ],
+      "cwd": "fleet",
+      "env": {
+        "GOWORK": "off"
+      },
+      "expect": {
+        "exit": "nonzero",
+        "line": "--- FAIL: TestClockRollbackNoExtension"
+      },
+      "edits": [
+        {
+          "file": "fleet/hfsc/persist.go",
+          "anchor": "\t\tcp := p\n\t\ts.pubs[p.ID] = &cp\n",
+          "replacement": "\t\tcp := p\n\t\tcp.ExpiresAt = s.clock().Add(time.Duration(p.TTLSeconds) * time.Second)\n\t\ts.pubs[p.ID] = &cp\n"
+        }
+      ]
+    },
+    {
+      "name": "R7 the 50 % per-audience cap removed",
+      "test": "TestPerAudienceShare",
+      "command": [
+        "go",
+        "test",
+        "./hfsc",
+        "-run",
+        "^TestPerAudienceShare$",
+        "-count=1",
+        "-v"
+      ],
+      "cwd": "fleet",
+      "env": {
+        "GOWORK": "off"
+      },
+      "expect": {
+        "exit": "nonzero",
+        "line": "--- FAIL: TestPerAudienceShare"
+      },
+      "edits": [
+        {
+          "file": "fleet/hfsc/upload.go",
+          "anchor": "\t\ts.poolAud[pool][u.spec.Audience]+need > limit*int64(s.quota.PerAudiencePercent)/100 {",
+          "replacement": "\t\ts.poolAud[pool][u.spec.Audience]+need > limit {"
+        },
+        {
+          "file": "fleet/hfsc/upload.go",
+          "anchor": "\t\ts.poolAud[pool][p.Audience]+p.Size > limit*int64(s.quota.PerAudiencePercent)/100 {",
+          "replacement": "\t\ts.poolAud[pool][p.Audience]+p.Size > limit {"
+        }
+      ]
+    },
+    {
+      "name": "T8 the n>0 bytes of a read with a non-EOF error committed",
+      "test": "TestSourceErrorNeverCommits",
+      "command": [
+        "go",
+        "test",
+        "./hfsc",
+        "-run",
+        "^TestSourceErrorNeverCommits$",
+        "-count=1",
+        "-v"
+      ],
+      "cwd": "fleet",
+      "env": {
+        "GOWORK": "off"
+      },
+      "expect": {
+        "exit": "nonzero",
+        "line": "--- FAIL: TestSourceErrorNeverCommits"
+      },
+      "edits": [
+        {
+          "file": "fleet/hfsc/upload.go",
+          "anchor": "\t\tif rerr != nil && !eof {",
+          "replacement": "\t\tif false && rerr != nil && !eof {"
+        },
+        {
+          "file": "fleet/hfsc/upload.go",
+          "anchor": "\t\tif eof {\n\t\t\treturn total, nil\n\t\t}",
+          "replacement": "\t\tif rerr != nil {\n\t\t\treturn total, nil\n\t\t}"
+        }
+      ]
+    },
+    {
+      "name": "T11 the fourth upload waits for a slot",
+      "test": "TestFourthUploadBusy",
+      "command": [
+        "go",
+        "test",
+        "./hfsc",
+        "-run",
+        "^TestFourthUploadBusy$",
+        "-count=1",
+        "-v"
+      ],
+      "cwd": "fleet",
+      "env": {
+        "GOWORK": "off"
+      },
+      "expect": {
+        "exit": "nonzero",
+        "line": "--- FAIL: TestFourthUploadBusy"
+      },
+      "edits": [
+        {
+          "file": "fleet/hfsc/upload.go",
+          "anchor": "\ts.mu.Lock()\n\tif err := s.admitLocked(u); err != nil {",
+          "replacement": "\tfor {\n\t\ts.mu.Lock()\n\t\tn := len(s.uploads)\n\t\ts.mu.Unlock()\n\t\tif n < s.quota.ActiveUploads {\n\t\t\tbreak\n\t\t}\n\t\ttime.Sleep(time.Millisecond)\n\t}\n\ts.mu.Lock()\n\tif err := s.admitLocked(u); err != nil {"
+        }
+      ]
+    },
+    {
+      "name": "T12 Commit refuses a zero counted length",
+      "test": "TestZeroByteObject",
+      "command": [
+        "go",
+        "test",
+        "./hfsc",
+        "-run",
+        "^TestZeroByteObject$",
+        "-count=1",
+        "-v"
+      ],
+      "cwd": "fleet",
+      "env": {
+        "GOWORK": "off"
+      },
+      "expect": {
+        "exit": "nonzero",
+        "line": "--- FAIL: TestZeroByteObject"
+      },
+      "edits": [
+        {
+          "file": "fleet/hfsc/upload.go",
+          "anchor": "\tif u.spec.Size > 0 && u.n != u.spec.Size {",
+          "replacement": "\tif u.n == 0 || (u.spec.Size > 0 && u.n != u.spec.Size) {"
+        }
+      ]
+    },
+    {
+      "name": "T12 a zero-byte upload issues a zero-length staging write",
+      "test": "TestZeroByteObject",
+      "command": [
+        "go",
+        "test",
+        "./hfsc",
+        "-run",
+        "^TestZeroByteObject$",
+        "-count=1",
+        "-v"
+      ],
+      "cwd": "fleet",
+      "env": {
+        "GOWORK": "off"
+      },
+      "expect": {
+        "exit": "nonzero",
+        "line": "--- FAIL: TestZeroByteObject"
+      },
+      "edits": [
+        {
+          "file": "fleet/hfsc/upload.go",
+          "anchor": "\tif len(p) == 0 {\n\t\treturn 0, nil\n\t}\n\tnext := u.n",
+          "replacement": "\tnext := u.n"
+        }
+      ]
+    },
+    {
+      "name": "T15 ContextReader does not close rc when ctx ends",
+      "test": "TestBlockedSourceCancels",
+      "command": [
+        "go",
+        "test",
+        "./hfsc",
+        "-run",
+        "^TestBlockedSourceCancels$",
+        "-count=1",
+        "-v"
+      ],
+      "cwd": "fleet",
+      "env": {
+        "GOWORK": "off"
+      },
+      "expect": {
+        "exit": "nonzero",
+        "line": "--- FAIL: TestBlockedSourceCancels"
+      },
+      "edits": [
+        {
+          "file": "fleet/hfsc/store.go",
+          "anchor": "stop := context.AfterFunc(ctx, func() { discard(rc.Close()) })",
+          "replacement": "stop := context.AfterFunc(ctx, func() {})"
+        }
+      ]
+    },
+    {
+      "name": "T17 commit returns on ctx.Done() between steps 4 and 5",
+      "test": "TestCancelDuringCommit",
+      "command": [
+        "go",
+        "test",
+        "./hfsc",
+        "-run",
+        "^TestCancelDuringCommit$",
+        "-count=1",
+        "-v"
+      ],
+      "cwd": "fleet",
+      "env": {
+        "GOWORK": "off"
+      },
+      "expect": {
+        "exit": "nonzero",
+        "line": "--- FAIL: TestCancelDuringCommit"
+      },
+      "edits": [
+        {
+          "file": "fleet/hfsc/upload.go",
+          "anchor": "\tif err := s.hook(\"linked\"); err != nil {\n\t\treturn nil, s.rollback(u, d, true, err)\n\t}\n",
+          "replacement": "\tif err := s.hook(\"linked\"); err != nil {\n\t\treturn nil, s.rollback(u, d, true, err)\n\t}\n\tif ctx.Err() != nil {\n\t\treturn nil, ctx.Err()\n\t}\n"
+        }
+      ]
+    },
+    {
+      "name": "X3 the abort at byte MaxSize+2",
+      "test": "TestClassCap",
+      "command": [
+        "go",
+        "test",
+        "./hfsc",
+        "-run",
+        "^TestClassCap$",
+        "-count=1",
+        "-v"
+      ],
+      "cwd": "fleet",
+      "env": {
+        "GOWORK": "off"
+      },
+      "expect": {
+        "exit": "nonzero",
+        "line": "--- FAIL: TestClassCap"
+      },
+      "edits": [
+        {
+          "file": "fleet/hfsc/upload.go",
+          "anchor": "if next > u.pol.MaxSize ||",
+          "replacement": "if next > u.pol.MaxSize+1 ||"
+        }
+      ]
+    },
+    {
+      "name": "X10 a Windows reserved device name accepted",
+      "test": "TestNameSanitized",
+      "command": [
+        "go",
+        "test",
+        "./hfsc",
+        "-run",
+        "^TestNameSanitized$",
+        "-count=1",
+        "-v"
+      ],
+      "cwd": "fleet",
+      "env": {
+        "GOWORK": "off"
+      },
+      "expect": {
+        "exit": "nonzero",
+        "line": "--- FAIL: TestNameSanitized"
+      },
+      "edits": [
+        {
+          "file": "fleet/hfsc/name.go",
+          "anchor": "\tcase reservedDevice(name):\n",
+          "replacement": "\tcase false:\n"
+        }
+      ]
+    },
+    {
+      "name": "X10 the final-segment reduction removed",
+      "test": "TestNameSanitized",
+      "command": [
+        "go",
+        "test",
+        "./hfsc",
+        "-run",
+        "^TestNameSanitized$",
+        "-count=1",
+        "-v"
+      ],
+      "cwd": "fleet",
+      "env": {
+        "GOWORK": "off"
+      },
+      "expect": {
+        "exit": "nonzero",
+        "line": "--- FAIL: TestNameSanitized"
+      },
+      "edits": [
+        {
+          "file": "fleet/hfsc/name.go",
+          "anchor": "\tif i := strings.LastIndexAny(raw, `/\\`); i >= 0 {\n\t\traw = raw[i+1:]\n\t}\n",
+          "replacement": ""
+        }
+      ]
+    },
+    {
+      "name": "G1 the NFC normalization removed (origin-derived NFD passes through)",
+      "test": "TestNameSanitized",
+      "command": [
+        "go",
+        "test",
+        "./hfsc",
+        "-run",
+        "^TestNameSanitized$",
+        "-count=1",
+        "-v"
+      ],
+      "cwd": "fleet",
+      "env": {
+        "GOWORK": "off"
+      },
+      "expect": {
+        "exit": "nonzero",
+        "line": "--- FAIL: TestNameSanitized"
+      },
+      "edits": [
+        {
+          "file": "fleet/hfsc/name.go",
+          "anchor": "\traw = norm.NFC.String(raw)\n",
+          "replacement": ""
+        }
+      ]
+    },
+    {
+      "name": "G1 the IsNormalString check removed (host-supplied NFD accepted)",
+      "test": "TestNameSanitized",
+      "command": [
+        "go",
+        "test",
+        "./hfsc",
+        "-run",
+        "^TestNameSanitized$",
+        "-count=1",
+        "-v"
+      ],
+      "cwd": "fleet",
+      "env": {
+        "GOWORK": "off"
+      },
+      "expect": {
+        "exit": "nonzero",
+        "line": "--- FAIL: TestNameSanitized"
+      },
+      "edits": [
+        {
+          "file": "fleet/hfsc/name.go",
+          "anchor": "\tcase !norm.NFC.IsNormalString(name):\n",
+          "replacement": "\tcase false:\n"
+        }
+      ]
+    },
+    {
+      "name": "G1/F2 fleet x/text one minor above the root's",
+      "test": "TestRequirementsNotAboveRoot",
+      "command": [
+        "go",
+        "test",
+        ".",
+        "-run",
+        "^TestRequirementsNotAboveRoot$",
+        "-count=1",
+        "-v"
+      ],
+      "cwd": "fleet",
+      "env": {
+        "GOWORK": "off"
+      },
+      "expect": {
+        "exit": "nonzero",
+        "line": "--- FAIL: TestRequirementsNotAboveRoot"
+      },
+      "edits": [
+        {
+          "file": "fleet/go.mod",
+          "anchor": "\tgolang.org/x/text v0.44.0\n",
+          "replacement": "\tgolang.org/x/text v0.45.0\n"
+        }
+      ]
+    },
+    {
+      "name": "G1/L3 a fleet/internal/frame file imports x/text/unicode/norm (outside hfsc)",
+      "test": "TestImportBoundaries",
+      "command": [
+        "go",
+        "test",
+        ".",
+        "-run",
+        "^TestImportBoundaries$",
+        "-count=1",
+        "-v"
+      ],
+      "cwd": "fleet",
+      "env": {
+        "GOWORK": "off"
+      },
+      "expect": {
+        "exit": "nonzero",
+        "line": "--- FAIL: TestImportBoundaries"
+      },
+      "edits": [
+        {
+          "file": "fleet/internal/frame/frame.go",
+          "anchor": "import (\n\t\"encoding/binary\"\n\t\"errors\"\n\t\"io\"\n\t\"math\"\n)\n",
+          "replacement": "import (\n\t\"encoding/binary\"\n\t\"errors\"\n\t\"io\"\n\t\"math\"\n\n\t_ \"golang.org/x/text/unicode/norm\"\n)\n"
+        }
+      ]
+    },
+    {
+      "name": "N5 the shared transfer bound to the leader's context",
+      "test": "TestSingleflightIngest",
+      "command": [
+        "go",
+        "test",
+        "./hfsc",
+        "-run",
+        "^TestSingleflightIngest$",
+        "-count=1",
+        "-v"
+      ],
+      "cwd": "fleet",
+      "env": {
+        "GOWORK": "off"
+      },
+      "expect": {
+        "exit": "nonzero",
+        "line": "--- FAIL: TestSingleflightIngest"
+      },
+      "edits": [
+        {
+          "file": "fleet/hfsc/upload.go",
+          "anchor": "return s.transfer(fl.ctx, open, shared, pol, true)",
+          "replacement": "return s.transfer(ctx, open, shared, pol, true)"
+        }
+      ]
+    },
+    {
+      "name": "S15 reserveCommit replaces a record that is being removed (scenario A)",
+      "test": "TestSweepVersusDedupCommit",
+      "command": [
+        "go",
+        "test",
+        "./hfsc",
+        "-run",
+        "^TestSweepVersusDedupCommit$",
+        "-count=1",
+        "-v"
+      ],
+      "cwd": "fleet",
+      "env": {
+        "GOWORK": "off"
+      },
+      "expect": {
+        "exit": "nonzero",
+        "line": "--- FAIL: TestSweepVersusDedupCommit"
+      },
+      "edits": [
+        {
+          "file": "fleet/hfsc/upload.go",
+          "anchor": "if o := s.objects[p.Digest]; o != nil && o.removing {",
+          "replacement": "if o := s.objects[p.Digest]; o != nil && o.removing && false {"
+        },
+        {
+          "file": "fleet/hfsc/upload.go",
+          "anchor": "if o := s.objects[p.Digest]; o != nil && !o.corrupt {",
+          "replacement": "if o := s.objects[p.Digest]; o != nil && !o.corrupt && !o.removing {"
+        }
+      ]
+    },
+    {
+      "name": "S15 reserveCommit replaces a record that is being removed (scenario B)",
+      "test": "TestHeldReservationVersusRemove",
+      "command": [
+        "go",
+        "test",
+        "./hfsc",
+        "-run",
+        "^TestHeldReservationVersusRemove$",
+        "-count=1",
+        "-v"
+      ],
+      "cwd": "fleet",
+      "env": {
+        "GOWORK": "off"
+      },
+      "expect": {
+        "exit": "nonzero",
+        "line": "^panic: |--- FAIL: TestHeldReservationVersusRemove"
+      },
+      "edits": [
+        {
+          "file": "fleet/hfsc/upload.go",
+          "anchor": "if o := s.objects[p.Digest]; o != nil && o.removing {",
+          "replacement": "if o := s.objects[p.Digest]; o != nil && o.removing && false {"
+        },
+        {
+          "file": "fleet/hfsc/upload.go",
+          "anchor": "if o := s.objects[p.Digest]; o != nil && !o.corrupt {",
+          "replacement": "if o := s.objects[p.Digest]; o != nil && !o.corrupt && !o.removing {"
+        }
+      ]
+    },
+    {
+      "name": "S15 removeObject drops whatever record holds the digest",
+      "test": "TestRemoveKeepsAReplacedRecord",
+      "command": [
+        "go",
+        "test",
+        "./hfsc",
+        "-run",
+        "^TestRemoveKeepsAReplacedRecord$",
+        "-count=1",
+        "-v"
+      ],
+      "cwd": "fleet",
+      "env": {
+        "GOWORK": "off"
+      },
+      "expect": {
+        "exit": "nonzero",
+        "line": "--- FAIL: TestRemoveKeepsAReplacedRecord"
+      },
+      "edits": [
+        {
+          "file": "fleet/hfsc/persist.go",
+          "anchor": "current := s.objects[d] == o",
+          "replacement": "current := s.objects[d] != nil"
+        }
+      ]
+    },
+    {
+      "name": "N7 one singleflight key per source key across flights",
+      "test": "TestJoinAfterCancelledFlight",
+      "command": [
+        "go",
+        "test",
+        "./hfsc",
+        "-run",
+        "^TestJoinAfterCancelledFlight$",
+        "-count=1",
+        "-v"
+      ],
+      "cwd": "fleet",
+      "env": {
+        "GOWORK": "off"
+      },
+      "expect": {
+        "exit": "nonzero",
+        "line": "--- FAIL: TestJoinAfterCancelledFlight"
+      },
+      "edits": [
+        {
+          "file": "fleet/hfsc/upload.go",
+          "anchor": "ch := s.sf.DoChan(fl.key, func() (any, error) {",
+          "replacement": "ch := s.sf.DoChan(key, func() (any, error) {"
+        }
+      ]
+    },
+    {
+      "name": "N8 each waiter opens its own Source and closes it on return",
+      "test": "TestSharedSourceOwnedByFlight",
+      "command": [
+        "go",
+        "test",
+        "./hfsc",
+        "-run",
+        "^TestSharedSourceOwnedByFlight$",
+        "-count=1",
+        "-v"
+      ],
+      "cwd": "fleet",
+      "env": {
+        "GOWORK": "off"
+      },
+      "expect": {
+        "exit": "nonzero",
+        "line": "--- FAIL: TestSharedSourceOwnedByFlight"
+      },
+      "edits": [
+        {
+          "file": "fleet/hfsc/upload.go",
+          "anchor": "\tch := s.sf.DoChan(fl.key, func() (any, error) {",
+          "replacement": "\trc, oerr := open(ctx)\n\tif oerr != nil {\n\t\tleave()\n\t\treturn nil, oerr\n\t}\n\tdefer func() { discard(rc.Close()) }()\n\tch := s.sf.DoChan(fl.key, func() (any, error) {"
+        },
+        {
+          "file": "fleet/hfsc/upload.go",
+          "anchor": "return s.transfer(fl.ctx, open, shared, pol, true)",
+          "replacement": "return s.transfer(fl.ctx, func(context.Context) (io.ReadCloser, error) { return io.NopCloser(rc), nil }, shared, pol, true)"
+        }
+      ]
+    },
+    {
+      "name": "S16 a new instance's LOCK created unlocked under its final name",
+      "test": "TestJanitorSparesAStartingInstance",
+      "command": [
+        "go",
+        "test",
+        "./hfsc",
+        "-run",
+        "^TestJanitorSparesAStartingInstance$",
+        "-count=1",
+        "-v"
+      ],
+      "cwd": "fleet",
+      "env": {
+        "GOWORK": "off"
+      },
+      "expect": {
+        "exit": "nonzero",
+        "line": "--- FAIL: TestJanitorSparesAStartingInstance"
+      },
+      "edits": [
+        {
+          "file": "fleet/hfsc/store.go",
+          "anchor": "\tf, err := takeLock(r, instance == \"\")\n",
+          "replacement": "\tf, err := r.OpenFile(\"LOCK\", os.O_CREATE|os.O_RDWR, 0o600)\n\tif err == nil && instance == \"\" && s.h.lockPlaced != nil {\n\t\ts.h.lockPlaced()\n\t}\n\tif err == nil {\n\t\tif lerr := lockFile(f); lerr != nil {\n\t\t\tdiscard(f.Close())\n\t\t\terr = lerr\n\t\t}\n\t}\n"
+        }
+      ]
+    },
+    {
+      "name": "R8 Extend writes its record after unlocking",
+      "test": "TestExtendCannotUndoRevoke",
+      "command": [
+        "go",
+        "test",
+        "./hfsc",
+        "-run",
+        "^TestExtendCannotUndoRevoke$",
+        "-count=1",
+        "-v"
+      ],
+      "cwd": "fleet",
+      "env": {
+        "GOWORK": "off"
+      },
+      "expect": {
+        "exit": "nonzero",
+        "line": "--- FAIL: TestExtendCannotUndoRevoke"
+      },
+      "edits": [
+        {
+          "file": "fleet/hfsc/store.go",
+          "anchor": "\t// Written under the lock: see Revoke.\n\tif s.h.pubWrite != nil {\n\t\ts.h.pubWrite()\n\t}\n\terr = writeJSON(s.r, pubRel(id), &cp)\n\ts.mu.Unlock()\n",
+          "replacement": "\ts.mu.Unlock()\n\tif s.h.pubWrite != nil {\n\t\ts.h.pubWrite()\n\t}\n\terr = writeJSON(s.r, pubRel(id), &cp)\n"
+        }
+      ]
+    },
+    {
+      "name": "R9 a non-retryable delete error drops the index entry and the charge",
+      "test": "TestRemoveErrorKeepsCharge",
+      "goos": ["linux", "darwin"],
+      "command": [
+        "go",
+        "test",
+        "./hfsc",
+        "-run",
+        "^TestRemoveErrorKeepsCharge$",
+        "-count=1",
+        "-v"
+      ],
+      "cwd": "fleet",
+      "env": {
+        "GOWORK": "off"
+      },
+      "expect": {
+        "exit": "nonzero",
+        "line": "--- FAIL: TestRemoveErrorKeepsCharge"
+      },
+      "edits": [
+        {
+          "file": "fleet/hfsc/persist.go",
+          "anchor": "\tif err != nil && !errors.Is(err, fs.ErrNotExist) {\n\t\tretry := retryableRemove(err)",
+          "replacement": "\tif err != nil && !errors.Is(err, fs.ErrNotExist) && retryableRemove(err) {\n\t\tretry := retryableRemove(err)"
+        }
+      ]
+    },
+    {
+      "name": "P1 plant.py accepts a repeated case name",
+      "test": "duplicate-name-refused",
+      "command": [
+        "{python}",
+        "scripts/plant_test.py",
+        "--case",
+        "duplicate-name-refused"
+      ],
+      "file": "scripts/plant.py",
+      "anchor": "            raise CaseFileError(f\"case {i} repeats the name of case {seen[case.name]}: {case.name}\")",
+      "replacement": "            pass"
+    },
+    {
+      "name": "L1 a package-level os.Getenv in hfsc",
+      "test": "TestNoImportSideEffects",
+      "command": [
+        "go",
+        "test",
+        "./hfsc",
+        "-run",
+        "^TestNoImportSideEffects$",
+        "-count=1",
+        "-v"
+      ],
+      "cwd": "fleet",
+      "env": {
+        "GOWORK": "off"
+      },
+      "expect": {
+        "exit": "nonzero",
+        "line": "--- FAIL: TestNoImportSideEffects"
+      },
+      "edits": [
+        {
+          "file": "fleet/hfsc/plant_env.go",
+          "create": true,
+          "content": "package hfsc\n\nimport \"os\"\n\nvar plantedEnv = os.Getenv(\"HFSC_PLANT\")\n"
+        }
+      ]
+    },
+    {
+      "name": "L1 an init that starts a goroutine",
+      "test": "TestNoImportSideEffects",
+      "command": [
+        "go",
+        "test",
+        "./hfsc",
+        "-run",
+        "^TestNoImportSideEffects$",
+        "-count=1",
+        "-v"
+      ],
+      "cwd": "fleet",
+      "env": {
+        "GOWORK": "off"
+      },
+      "expect": {
+        "exit": "nonzero",
+        "line": "--- FAIL: TestNoImportSideEffects"
+      },
+      "edits": [
+        {
+          "file": "fleet/hfsc/plant_init.go",
+          "create": true,
+          "content": "package hfsc\n\nfunc init() { go func() {}() }\n"
+        }
+      ]
+    },
+    {
+      "name": "L2 a second Close returns an error",
+      "test": "TestShutdownDrains",
+      "command": [
+        "go",
+        "test",
+        "./hfsc",
+        "-run",
+        "^TestShutdownDrains$",
+        "-count=1",
+        "-v"
+      ],
+      "cwd": "fleet",
+      "env": {
+        "GOWORK": "off"
+      },
+      "expect": {
+        "exit": "nonzero",
+        "line": "--- FAIL: TestShutdownDrains"
+      },
+      "edits": [
+        {
+          "file": "fleet/hfsc/store.go",
+          "anchor": "\tif s.closed {\n\t\ts.mu.Unlock()\n\t\treturn nil\n\t}\n\ts.closed = true\n",
+          "replacement": "\tif s.closed {\n\t\ts.mu.Unlock()\n\t\treturn ErrClosed\n\t}\n\ts.closed = true\n"
+        }
+      ]
+    },
+    {
+      "name": "L2 a second Run does not return ErrRunning",
+      "test": "TestShutdownDrains",
+      "command": [
+        "go",
+        "test",
+        "./hfsc",
+        "-run",
+        "^TestShutdownDrains$",
+        "-count=1",
+        "-v"
+      ],
+      "cwd": "fleet",
+      "env": {
+        "GOWORK": "off"
+      },
+      "expect": {
+        "exit": "nonzero",
+        "line": "--- FAIL: TestShutdownDrains"
+      },
+      "edits": [
+        {
+          "file": "fleet/hfsc/store.go",
+          "anchor": "\tif s.running {\n\t\ts.mu.Unlock()\n\t\treturn ErrRunning\n\t}\n",
+          "replacement": ""
+        }
+      ]
+    },
+    {
+      "name": "L4 the observer called through a blocking channel send",
+      "test": "TestObserverNonBlocking",
+      "command": [
+        "go",
+        "test",
+        "./hfsc",
+        "-run",
+        "^TestObserverNonBlocking$",
+        "-count=1",
+        "-v"
+      ],
+      "cwd": "fleet",
+      "env": {
+        "GOWORK": "off"
+      },
+      "expect": {
+        "exit": "nonzero",
+        "line": "--- FAIL: TestObserverNonBlocking"
+      },
+      "edits": [
+        {
+          "file": "fleet/hfsc/store.go",
+          "anchor": "\tselect {\n\tcase s.events <- ev:\n\tdefault:\n\t\ts.dropped.Add(1)\n\t}\n",
+          "replacement": "\ts.events <- ev\n"
+        }
+      ]
+    },
+    {
+      "name": "O1 the digest added to an Event field",
+      "test": "TestObserverRedaction",
+      "command": [
+        "go",
+        "test",
+        "./hfsc",
+        "-run",
+        "^TestObserverRedaction$",
+        "-count=1",
+        "-v"
+      ],
+      "cwd": "fleet",
+      "env": {
+        "GOWORK": "off"
+      },
+      "expect": {
+        "exit": "nonzero",
+        "line": "--- FAIL: TestObserverRedaction"
+      },
+      "edits": [
+        {
+          "file": "fleet/hfsc/types.go",
+          "anchor": "\tCode     Code\n}\n",
+          "replacement": "\tCode     Code\n\tDigest   Digest\n}\n"
+        }
+      ]
+    },
+    {
+      "name": "O1 the digest added to a slog record",
+      "test": "TestObserverRedaction",
+      "command": [
+        "go",
+        "test",
+        "./hfsc",
+        "-run",
+        "^TestObserverRedaction$",
+        "-count=1",
+        "-v"
+      ],
+      "cwd": "fleet",
+      "env": {
+        "GOWORK": "off"
+      },
+      "expect": {
+        "exit": "nonzero",
+        "line": "--- FAIL: TestObserverRedaction"
+      },
+      "edits": [
+        {
+          "file": "fleet/hfsc/upload.go",
+          "anchor": "s.log.Debug(\"hfsc: upload committed\", \"class\", u.pol.Class,",
+          "replacement": "s.log.Debug(\"hfsc: upload committed\", \"digest\", d, \"class\", u.pol.Class,"
+        }
+      ]
+    },
+    {
+      "name": "P4 video MaxSize 1,000,000,000 (0039's number)",
+      "test": "TestDefaultPoliciesAndQuotas",
+      "command": [
+        "go",
+        "test",
+        "./hfsc",
+        "-run",
+        "^TestDefaultPoliciesAndQuotas$",
+        "-count=1",
+        "-v"
+      ],
+      "cwd": "fleet",
+      "env": {
+        "GOWORK": "off"
+      },
+      "expect": {
+        "exit": "nonzero",
+        "line": "--- FAIL: TestDefaultPoliciesAndQuotas"
+      },
+      "edits": [
+        {
+          "file": "fleet/hfsc/policy.go",
+          "anchor": "2_000_000_000",
+          "replacement": "1_000_000_000"
+        }
+      ]
+    },
+    {
+      "name": "L5 the read-only attribute not cleared before removal (native Windows)",
+      "test": "TestWindowsNative",
+      "goos": "windows",
+      "command": [
+        "go",
+        "test",
+        "./hfsc",
+        "-run",
+        "^TestWindowsNative$",
+        "-count=1",
+        "-v"
+      ],
+      "cwd": "fleet",
+      "env": {
+        "GOWORK": "off"
+      },
+      "expect": {
+        "exit": "nonzero",
+        "line": "--- FAIL: TestWindowsNative"
+      },
+      "edits": [
+        {
+          "file": "fleet/hfsc/persist.go",
+          "anchor": "\tdiscard(s.r.Chmod(rel, 0o600))\n\tif s.h.beforeRemove != nil {",
+          "replacement": "\tif s.h.beforeRemove != nil {"
+        }
+      ]
+    },
+    {
+      "name": "L5 removal ignores a live lease (native Windows)",
+      "test": "TestWindowsNative",
+      "goos": "windows",
+      "command": [
+        "go",
+        "test",
+        "./hfsc",
+        "-run",
+        "^TestWindowsNative$",
+        "-count=1",
+        "-v"
+      ],
+      "cwd": "fleet",
+      "env": {
+        "GOWORK": "off"
+      },
+      "expect": {
+        "exit": "nonzero",
+        "line": "--- FAIL: TestWindowsNative"
+      },
+      "edits": [
+        {
+          "file": "fleet/hfsc/persist.go",
+          "anchor": "o.committing == 0 && !live[o] && !o.removing",
+          "replacement": "o.committing == 0 && !o.removing"
+        }
+      ]
+    },
+    {
+      "name": "L5 a sharing violation is not retried (native Windows)",
+      "test": "TestWindowsNative",
+      "goos": "windows",
+      "command": [
+        "go",
+        "test",
+        "./hfsc",
+        "-run",
+        "^TestWindowsNative$",
+        "-count=1",
+        "-v"
+      ],
+      "cwd": "fleet",
+      "env": {
+        "GOWORK": "off"
+      },
+      "expect": {
+        "exit": "nonzero",
+        "line": "--- FAIL: TestWindowsNative"
+      },
+      "edits": [
+        {
+          "file": "fleet/hfsc/sys_windows.go",
+          "anchor": "return errors.Is(err, windows.ERROR_SHARING_VIOLATION) || errors.Is(err, windows.ERROR_ACCESS_DENIED)",
+          "replacement": "_ = err\n\treturn false"
+        }
+      ]
+    }
+  ]
+}

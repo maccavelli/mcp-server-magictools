@@ -55,11 +55,29 @@ section 14, row G22). A case that uses none of them is loaded, planted and judge
       Run the command in this directory of the scratch copy (relative, inside it).
   "env": {"NAME": "value", ...}
       Extra environment variables for the command, over the harness's own environment.
+
+Optional key for any case (docs/decisions/0044-PLAN-build-hfsc-into-fleet-as-the-large-content-engine.md,
+Phase P1 pass 2, owner ruling 2026-12-20): "goos": "windows" or ["linux", "darwin"]. A case whose goos does not
+include the running GOOS (linux, darwin or windows; --goos overrides it) prints `SKIP <name> (goos)`, is not run and
+is not counted as caught. A case without goos runs everywhere. No single host need run every case: each run prints
+a `GOOS <name>` header, and the union of several hosts' runs is checked afterwards.
+
+Case names are unique within a case file; a repeated name makes the file unusable (exit 2). The P1 code review of
+0044 (Phase P1 pass 3, 2026-12-20) found that --union matches results by name, so a repeated name would let one
+case's CAUGHT stand for another's.
+
+    python3 scripts/plant.py CASES --union LOG [LOG ...]
+
+--union takes the captured output of one run per host and exits 0 only when every case was CAUGHT, in at least one log
+whose GOOS header is among the case's goos (any log, for a case without goos). A case no such log caught prints
+`FAIL union <name>: ...` and the run goes on; exit 1 on any, 2 for an unusable case file or log. A CAUGHT line in a
+log of a host the case excludes does not count.
 """
 
 from __future__ import annotations
 
 import argparse
+import dataclasses
 import json
 import os
 import re
@@ -78,6 +96,8 @@ TAIL_CHARS = 600
 
 EXPECT_EXITS = ("nonzero", "any")
 COMMAND_ONLY_KEYS = ("expect", "cwd", "env")
+KNOWN_GOOS = ("linux", "darwin", "windows")
+GOOS_BY_PLATFORM = {"linux": "linux", "darwin": "darwin", "win32": "windows"}
 
 
 @dataclass(frozen=True)
@@ -107,6 +127,7 @@ class Case:
     expect: Expect | None = None
     cwd: str = ""
     env: tuple[tuple[str, str], ...] = ()
+    goos: tuple[str, ...] = ()
 
 
 class CaseFileError(Exception):
@@ -161,7 +182,25 @@ def load_env(i: int, raw: object) -> tuple[tuple[str, str], ...]:
     return tuple(sorted(raw.items()))
 
 
+def load_goos(i: int, raw: object) -> tuple[str, ...]:
+    names = [raw] if isinstance(raw, str) else raw
+    if not isinstance(names, list) or not names or not all(isinstance(n, str) for n in names):
+        raise CaseFileError(f"case {i} has a goos that is not a string or a non-empty list of strings")
+    unknown = [n for n in names if n not in KNOWN_GOOS]
+    if unknown:
+        raise CaseFileError(f"case {i} has a goos that is not one of {', '.join(KNOWN_GOOS)}: {', '.join(unknown)}")
+    return tuple(dict.fromkeys(names))
+
+
 def load_case(i: int, entry: object) -> Case:
+    case = load_case_body(i, entry)
+    assert isinstance(entry, dict)
+    if "goos" in entry:
+        case = dataclasses.replace(case, goos=load_goos(i, entry["goos"]))
+    return case
+
+
+def load_case_body(i: int, entry: object) -> Case:
     if not isinstance(entry, dict):
         raise CaseFileError(f"case {i} is not an object")
     for key in ("name", "test"):
@@ -199,7 +238,14 @@ def load_cases(path: Path) -> list[Case]:
     raw = data.get("cases") if isinstance(data, dict) else None
     if not isinstance(raw, list) or not raw:
         raise CaseFileError(f"{path} has no list of cases")
-    return [load_case(i, entry) for i, entry in enumerate(raw, start=1)]
+    cases = [load_case(i, entry) for i, entry in enumerate(raw, start=1)]
+    seen: dict[str, int] = {}
+    for i, case in enumerate(cases, start=1):
+        if case.name in seen:
+            # A result line names its case, so --union could not tell two cases of one name apart.
+            raise CaseFileError(f"case {i} repeats the name of case {seen[case.name]}: {case.name}")
+        seen[case.name] = i
+    return cases
 
 
 def copy_tree(repo: Path, scratch: Path) -> Path:
@@ -346,15 +392,58 @@ def outside(scratch: Path, repo: Path) -> bool:
     return not scratch.resolve().is_relative_to(repo.resolve())
 
 
+def running_goos() -> str:
+    return GOOS_BY_PLATFORM.get(sys.platform, sys.platform)
+
+
+def runs_on(case: Case, goos: str) -> bool:
+    return not case.goos or goos in case.goos
+
+
+def read_log(path: Path) -> tuple[str, set[str]]:
+    """A run's GOOS header and the lines naming each CAUGHT case, from its captured output."""
+    try:
+        lines = path.read_text(encoding="utf-8", errors="replace").splitlines()
+    except OSError as exc:
+        raise CaseFileError(f"cannot read log {path}: {exc}") from exc
+    goos = next((line.split(maxsplit=1)[1].strip() for line in lines if line.startswith("GOOS ")), "")
+    if goos not in KNOWN_GOOS:
+        raise CaseFileError(f"log {path} has no `GOOS <name>` header naming one of {', '.join(KNOWN_GOOS)}")
+    return goos, {line.removeprefix("CAUGHT ") for line in lines if line.startswith("CAUGHT ")}
+
+
+def union(cases: list[Case], logs: list[Path]) -> int:
+    """Every case CAUGHT in at least one log of a host its goos includes."""
+    runs = [read_log(path) for path in logs]
+    results = []
+    for case in cases:
+        prefix = f"{case.name}: "
+        hosts = [goos for goos, caught in runs if runs_on(case, goos) and any(c.startswith(prefix) for c in caught)]
+        if hosts:
+            print(f"CAUGHT {case.name}: on {', '.join(hosts)}")
+        else:
+            want = "/".join(case.goos) if case.goos else "any host"
+            print(f"FAIL union {case.name}: not CAUGHT in any log of {want} (logs: {', '.join(g for g, _ in runs)})")
+        results.append(bool(hosts))
+    print(f"{sum(results)}/{len(results)} plants caught across {len(runs)} logs")
+    return 0 if all(results) else 1
+
+
 def main(argv: list[str]) -> int:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("cases", type=Path, help="JSON case file")
     parser.add_argument("--repo", type=Path, default=Path("."), help="tree to copy (default: .)")
     parser.add_argument("--scratch", type=Path, help="scratch directory outside the tree (default: the system temp dir)")
+    parser.add_argument("--goos", choices=KNOWN_GOOS, default=running_goos(),
+                        help="the GOOS that selects cases by their goos key (default: this host's)")
+    parser.add_argument("--union", nargs="+", type=Path, metavar="LOG",
+                        help="check the captured output of runs on several hosts instead of running anything")
     args = parser.parse_args(argv)
 
     try:
         cases = load_cases(args.cases)
+        if args.union:
+            return union(cases, args.union)
     except CaseFileError as exc:
         print(f"FAIL case file: {exc}")
         return 2
@@ -364,11 +453,19 @@ def main(argv: list[str]) -> int:
         return 2
     scratch.mkdir(parents=True, exist_ok=True)
     tree = copy_tree(args.repo, scratch)
+    print(f"GOOS {args.goos}")
+    results = []
+    skipped = 0
     try:
-        results = [run_case(tree, case, args.repo) for case in cases]
+        for case in cases:
+            if runs_on(case, args.goos):
+                results.append(run_case(tree, case, args.repo))
+            else:
+                print(f"SKIP {case.name} (goos)")
+                skipped += 1
     finally:
         shutil.rmtree(tree.parent, ignore_errors=True)
-    print(f"{sum(results)}/{len(results)} plants caught")
+    print(f"{sum(results)}/{len(results)} plants caught" + (f", {skipped} skipped (goos)" if skipped else ""))
     return 0 if all(results) else 1
 
 

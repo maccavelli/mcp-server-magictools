@@ -241,7 +241,8 @@ func scoped(path string) bool { return inScope(scopeOf(path)) }
 // package is itself in scope, so nothing outside the scope (fleet/stdio, which
 // imports go-mcp-lib, for one) is reached through it. golang.org/x/sys is for
 // hfsc and internal/ipc; github.com/Microsoft/go-winio for internal/ipc, in
-// files built only for Windows.
+// files built only for Windows; golang.org/x/sync and, of golang.org/x/text,
+// only golang.org/x/text/unicode/norm for hfsc (row G1).
 func importRefused(rel, imp string, windowsOnly bool) string {
 	imp, _, _ = strings.Cut(imp, " ") // go list's " [pkg.test]" variant suffix
 	switch {
@@ -262,6 +263,16 @@ func importRefused(rel, imp string, windowsOnly bool) string {
 			return ""
 		}
 		return "go-winio is named for internal/ipc files built only for Windows"
+	case imp == "golang.org/x/sync" || strings.HasPrefix(imp, "golang.org/x/sync/"):
+		if rel == "hfsc" {
+			return ""
+		}
+		return "golang.org/x/sync is named for hfsc only"
+	case imp == "golang.org/x/text/unicode/norm":
+		if rel == "hfsc" {
+			return ""
+		}
+		return "golang.org/x/text/unicode/norm is named for hfsc only (row G1)"
 	}
 	return "not a direct dependency MADR section 2 names for this package"
 }

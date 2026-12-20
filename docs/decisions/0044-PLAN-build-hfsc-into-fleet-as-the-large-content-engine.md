@@ -1,6 +1,6 @@
 ---
 status: accepted
-date: 2026-12-19
+date: 2026-12-20
 associated-madr: "0044-MADR-build-hfsc-into-fleet-as-the-large-content-engine.md"
 ---
 
@@ -348,6 +348,12 @@ no phase of this PLAN among its writers.
 
 ### Hosts and heavy runs
 
+*Owner ruling 2026-12-20 (coordinator `fleet/rulings.md`, "Full host runs before pushes, not before every phase
+commit"): "not every single commit requires that, use that sparingly before pushes". From P2 on, the three-host rule
+below applies once, before a push, over everything outgoing; a phase or pass gates on this macOS machine only (pre-add
+checks, the changed packages' tests and `-race`, the plants, the Mac half of the repeat-race rule). K4's native Windows
+run and the Linux race runs join the pre-push run.*
+
 Every phase that runs tests runs them on three hosts, never WSL:
 
 | Host | How | Used for |
@@ -507,7 +513,7 @@ fail against the tree as it is (red), then made to pass, and then seen to fail o
 | A19 | PS | `TestSecretFormat` | the secret decoded with `base64.RawURLEncoding` without `Strict()`, so non-zero trailing bits pass |
 | L6 | PS (native Windows) | `TestNamedPipeRejectsRemote`: a dial of the pipe through the SMB loopback path is refused | a scratch listener constructor that creates the pipe with `windows.CreateNamedPipe` without `FILE_PIPE_REJECT_REMOTE_CLIENTS`; the dial connects. *Record pass 7, 2026-12-18 (owner ruling "Write the plant as mapped (Recommended)"):* PS's next pass builds this plant exactly as written here, and it is CAUGHT only when the SMB dial connects and `TestNamedPipeRejectsRemote` FAILs on that; PS pass 2's plant, which fails startup before any dial, does not count for L6 |
 | A18 | PS; P8 (second account) | `TestPeerUIDMismatchRefused` (PS: through an unexported own-UID seam, same-user peer seen as foreign; P8: a real second account on Linux and macOS), `TestNamedPipeSecondAccountRefused` (P8, native Windows) | PS: the UID check moved after the first read, so the test sees a byte read; P8: the DACL replaced in a scratch copy by `D:(A;;GA;;;WD)`, the second account connects |
-| L5 | PS (squat); P1 (`TestWindowsNative`); P8 (second account) | `TestNamedPipeSquatFailsStartup` (PS), `TestWindowsNative` (P1: read-only attribute on objects, sharing violation on delete), `TestNamedPipeSecondAccountRefused` (P8); all native Windows | PS: the listener retries under a new name when the name is taken; P1: the read-only attribute not cleared before removal; P8: as A18 |
+| L5 | PS (squat); P1 (`TestWindowsNative`); P8 (second account) | `TestNamedPipeSquatFailsStartup` (PS), `TestWindowsNative` (P1: read-only attribute on objects, ~~sharing violation on delete~~ *P1 pass 3, 2026-12-20, to match MADR row L5 as amended by record pass 9:* no removal while a live lease holds the object; removal after the lease ends with its handle still open; a delete that meets a real sharing violation, from a foreign handle opened without `FILE_SHARE_DELETE` in the `beforeRemove` hook, kept pending and removed by a later sweep after the handle closes; the attribute cleared before removal), `TestNamedPipeSecondAccountRefused` (P8); all native Windows | PS: the listener retries under a new name when the name is taken; P1: the read-only attribute not cleared before removal; *P1 pass 3:* removal ignoring a live lease; a sharing violation not treated as retryable (the three plants MADR row L5 names, `goos` `windows`); P8: as A18 |
 | G10 | PS (*record pass 7, 2026-12-18*) | `TestPreAuthQueue`, on a listener with a non-zero queue and short settings, no wall-clock deadline deciding the outcome: (1) slots and queue full, a new connection closes the oldest queued one and is queued; (2) a queued connection is closed at the queue wait; (3) a freed slot goes to the oldest queued connection; (4) a connection's first-frame timer starts at its slot, so one queued longer than the first-frame time is not closed for that while queued; (5) no byte is read from a queued connection; (6) a negative queue, and a non-zero queue with a wait of zero or less, each fail `Listen` and bind nothing. `TestListenerSettingsIndependent` (P9) carries the queued listener beside HFSC's | in scratch copies, each FAILs: the newest connection refused instead of the oldest queued closed (1); the queue wait removed (2); the slot given to the newest queued connection (3); the first-frame and handshake timers started at accept (4); a queued connection's first frame read before its slot (5); a negative queue accepted (6) |
 | G11 | PS, native Windows (*record pass 8, 2026-12-19*) | `TestCloseWithAcceptInFlight` (`fleet/internal/ipc`, Windows only): ~~500 cycles of `Listen`, one connection dialled, accepted and closed, a second `Accept` pending, then `Close`~~ *pass 8, 2026-12-19:* 2,000 cycles of `Listen`, an `Accept` started, a swept delay of `(cycle mod 100) × 40` cheap steps, then `Close`; each `Close` and the pending `Accept`'s return bounded at 10 s as a hang detector, never a timing measure; a hang FAILs naming the cycle | in a scratch copy on the Windows laptop, fleet's go-winio pinned back to `v0.6.2` (`fleet/go.mod` and the two `fleet/go.sum` lines): the test FAILs with a hang |
 | G12 | PS, native Windows (*record pass 8, 2026-12-19*) | `TestCloseWithAcceptInFlight` (root `internal/ipc`, Windows only): ~~500~~ *pass 8, 2026-12-19:* 4,000 cycles of `listenPrimaryOn` on a unique test pipe name, its address checked equal to that name first, then G11's cycle on go-winio's listener; it never calls `ListenPrimary` or `PipePath` (K3) | in scratch copies: the root's go-winio pinned back to `v0.6.2` FAILs with a hang (Windows laptop); `listenPrimaryOn` binding `PipePath()` in place of its argument FAILs on the address check (Windows laptop); the root at `v0.6.2` under fleet's `v0.6.4` FAILs `TestRequirementsNotAboveRoot` (this macOS machine) |
@@ -527,6 +533,8 @@ fail against the tree as it is (red), then made to pass, and then seen to fail o
 | S12 | P1 | `TestDeadInstanceReclaimed` | the janitor ignores `LOCK`, so a locked instance is removed |
 | S13 | P1 | `TestReadVerifiesParts` | the part digest check skipped on `ReadAt` |
 | S14 | P1 (dead instance); P3 (live shutdown) | `TestDeadInstanceTempSocketReclaimed` (P1 writes its dead-instance cases; P3 adds the live `broker.Server` shutdown case, red first) | P1: the `Lstat` symbolic-link check removed; the owner check removed; the `hfsc-` pattern check removed. P3: shutdown skips removing its own fallback directory |
+| S15 | P1 (pass 3, 2026-12-20; race) | `TestSweepVersusDedupCommit`, `TestHeldReservationVersusRemove`, `TestRemoveKeepsAReplacedRecord` | `reserveCommit` replacing a record that is being removed (the pre-fix condition), for each of the first two tests (the second is caught by its panic); `removeObject` dropping whatever record holds the digest |
+| S16 | P1 (pass 3) | `TestJanitorSparesAStartingInstance` | a new instance's `LOCK` created unlocked under its final name, with the janitor run between creation and lock (the pre-fix order) |
 | R1 | P1 | `TestExpiredUnavailable` (synctest) | `Stat` ignores `ExpiresAt` |
 | R2 | P1 | `TestLeaseOutlivesExpiryAndRevoke` | `Revoke` closes live leases |
 | R3 | P1 | `TestLazySweepWithoutRun` | the lazy batch removed from `Open` and `Create` |
@@ -534,6 +542,8 @@ fail against the tree as it is (red), then made to pass, and then seen to fail o
 | R5 | P1 | `TestTTLClampAndExtend` | `Extend` past `commit + MaxTTL` not clamped |
 | R6 | P1 | `TestClockRollbackNoExtension` (injected clock) | the expiry recomputed at restart from a relative remaining time |
 | R7 | P1 | `TestPerAudienceShare` | the 50 % per-audience cap removed |
+| R8 | P1 (pass 3; race) | `TestExtendCannotUndoRevoke` | `Extend` writing its record after unlocking |
+| R9 | P1 (pass 3; Linux and macOS) | `TestRemoveErrorKeepsCharge` | a non-retryable delete error dropping the index entry and the charge (`goos` `linux`, `darwin`) |
 | T8 | P1 | `TestSourceErrorNeverCommits` | the `n>0` bytes of a read that also returned a non-EOF error committed |
 | T11 | P1 | `TestFourthUploadBusy` | the fourth upload waits on a semaphore |
 | T12 | P1 | `TestZeroByteObject` (no writes; the receipt's digest is SHA-256 of the empty input; a valid publication) | ~~a zero declared size treated as "declared zero" and the digest taken over nothing written, giving a wrong digest~~ *(corrected 2026-12-15: that plant is not real, because size 0 means unknown, the counted length decides, and the digest over nothing written is the correct empty digest, MADR:566, 1827 at `36010d3`)* two plants: `Commit` refuses a zero counted length with an error, so no receipt and no publication; the zero-byte upload issues a staging write (a zero-length `Write` through the test's write-counting FS seam), which the "no writes" assertion sees |
@@ -541,7 +551,9 @@ fail against the tree as it is (red), then made to pass, and then seen to fail o
 | T17 | P1 | `TestCancelDuringCommit` | commit returns on `ctx.Done()` between steps 4 and 5 with no journal state, so `Status` cannot resolve |
 | X3 | P1 | `TestClassCap` | the abort at byte `MaxSize+2` |
 | X10 | P1 ~~(after Q4)~~ (Q4 met: G1) | `TestNameSanitized`, with G1's NFC cases | a Windows reserved device name (`CON`) accepted; the final-segment reduction removed; *(G1)* the NFC normalization removed, so an origin-derived `e` + U+0301 name passes through as NFD |
-| N5 | P1 | `TestSingleflightIngest` | the shared transfer bound to the leader's context, so one waiter's cancellation cancels the rest |
+| N5 | P1 | `TestSingleflightIngest` (*pass 3:* through `IngestFrom`) | the shared transfer bound to the leader's context, so one waiter's cancellation cancels the rest |
+| N7 | P1 (pass 3; race) | `TestJoinAfterCancelledFlight` | one singleflight key per source key across flights |
+| N8 | P1 (pass 3; race) | `TestSharedSourceOwnedByFlight` | each waiter opening its own `Source` and closing it on return (the pre-ruling lifetime) |
 | L1 | P1 (extended in P2 to P5) | `TestNoImportSideEffects` | a package-level `os.Getenv` in `hfsc`; an `init` that starts a goroutine |
 | L2 | P1 (race) | `TestShutdownDrains` | a second `Close` returns an error; a second `Run` does not return `ErrRunning` |
 | L4 | P1 | `TestObserverNonBlocking` | the observer called through a blocking channel send |
@@ -816,6 +828,13 @@ Exit and stop rule: as above. ~~X10 stops at Q4 if the owner has not ruled.~~ (Q
 ### Phase P2: `wire`
 
 Rows: W1, W2, W4; F2 (`jsonschema-go`); L1, L3, P12, F5, K4 at exit.
+
+*Step 0, added 2026-12-20 (owner ruling "Commit now, fix in P2"; see the execution record's "Phase P1, pass-3 delta
+review and the owner's rulings"):* fix S15's window in `fleet/hfsc/persist.go` first: remove the swept record's
+`.parts` inside the locked `if current` block, right after `delete(s.objects, d)`; add a hook seam between the unlock
+and the old removal point with a test that a retried identical `Ingest` in that window still succeeds, seen red against
+the committed code first; add a plant to `scripts/plants/0044-p1.json` that moves the removal back after the unlock.
+Files added to P2 for this step: `fleet/hfsc/persist.go`, its test file, `scripts/plants/0044-p1.json`.
 
 Steps: DTOs per Appendix A.3 (lowerCamelCase, I-JSON integers, `encoding/json/v2` with `RejectUnknownMembers`, the
 depth-32 pre-scan, strict base64 with the exact-length check); the error catalog of section 8; the schema generator
@@ -2158,3 +2177,260 @@ Done, resolving deviations 1 and 2:
 
 PS's exit criterion (plant file 30/30 on the Windows laptop, deviations 1 and 2 resolved, gates green) is met except
 the `code-reviewer` pass over the staged diff. No push; nothing staged or committed.
+
+### Phase P1, pass 1 (2026-12-20)
+
+Owner, 2026-12-20, verbatim: "i pushed magictools, work on HFSC P1, and CSSA CS1". Tree at start: `main` =
+`origin/main` = `83b75e4`, clean. A CSSA stream (0046 CS0, then CS1) worked in the same tree; it edited
+`fleet/go.mod` during this pass (`github.com/google/jsonschema-go` made direct for `fleet/cssa/internal/schema`), so
+the working tree's `fleet/go.mod` and `fleet/go.sum` carry both streams' lines.
+
+#### Step 1: re-ground
+
+| Citation | At `83b75e4` |
+| :--- | :--- |
+| This PLAN: Phases intro (`:666-671`), Stop rules (`:476-485`), map rows S1 to G1 (`:516-550`), Phase P1 (`:788-814`) | held |
+| MADR sections 3 (`:563`), 4 (`:681`), 5 (`:802`), 6 (`:854`), 12's single-flight (`:1649-1656`), A.2 (`:2421`), rows L3 (`:2164`), K3 (`:2206`), G1 (`:2208`) | held |
+| Root `go.mod:32` `golang.org/x/text v0.44.0` (step 6; MADR section 2 and G1) | held |
+| MADR section 2 and G1: "`fleet/go.mod:17` lists it today as `v0.14.0 // indirect`" | moved to `fleet/go.mod:20` (PS's moves); meaning held |
+| Root `go.mod:6,29,30` (go-winio `v0.6.4`, x/sync `v0.25.0`, x/sys `v0.50.0`) | held |
+
+#### Step 2: tests first, then the engine
+
+The tests were written first, against a skeleton in which every function was a stub: 35 of 36 top-level tests
+FAILed; `TestNoImportSideEffects` (L1), a source scan, passed on the skeleton, and its red is its two plants. Then
+`fleet/hfsc`: `Store`, `New`, `DefaultRoot`, `Run`, `Shutdown`, `Close`, the interfaces, `Publish`, `Revoke`,
+`Extend`, `All`, `FS`, `Usage`, `ContextReader`, the sentinels and `*Error` (section 3, A.2); the layout, `VERSION`,
+`janitor.lock`, instance `LOCK` (flock / `LockFileEx`), `os.Root` confinement with leaf `Lstat`, the journaled commit,
+recovery and `FS()` under `fstest.TestFS` (section 4); retention, quotas and the injected clock with
+`DefaultPolicies` and `DefaultQuota` (sections 5, 6); single-flight with `x/sync/singleflight` (section 12); NFC with
+`x/text/unicode/norm` (G1). Every `DefaultRoot` test sets K3's fourteen variables (`isolateEnv`). Section 3's
+allowance was used for three documented optional fields (`Options.Durability`, `Options.PartSize`,
+`Error.RetryAfter`) and unexported helpers only.
+
+Module change (steps 4 and 6): `fleet/go.mod` makes `golang.org/x/sync v0.25.0` direct and adds
+`golang.org/x/text v0.44.0` direct (the root's versions), with `go mod tidy`; nothing else in `go.mod` moved.
+`go list -m all` also moves `golang.org/x/mod` `v0.41.0` → `v0.42.0` (the root's own) and `golang.org/x/tools`
+`v0.50.0` → `v0.52.0`, from x/text `v0.44.0`'s own `go.mod`; `go list -deps -test ./...` under GOOS linux, darwin
+and windows builds no package of either into fleet. `go mod verify`: all modules verified. `fleet/boundary_test.go`:
+L3's allowlist names `golang.org/x/sync` and `golang.org/x/text/unicode/norm` for `hfsc` only. `fleet/doc.go` names
+`hfsc`.
+
+#### Plants (`scripts/plants/0044-p1.json`, 47 cases, one or more per row)
+
+| Host | Command | Result |
+| :--- | :--- | :--- |
+| this macOS machine | `run-heavy -- python3 scripts/plant.py scripts/plants/0044-p1.json` | exit 1: 46/47 CAUGHT; the miss is L5 (`TestWindowsNative` compiles only on Windows: "no tests to run") |
+| the Windows laptop | `run-on-host --need windows -- python scripts/plant.py scripts/plants/0044-p1.json` | exit 1: 43/47 CAUGHT; the misses are S1 (its mode and owner cases skip on Windows) and S14's three (the test builds only on Linux and macOS). L5's CAUGHT does not count: `TestWindowsNative` also fails unplanted (deviation 1) |
+
+The G1/L3 plant imports `golang.org/x/text/unicode/norm` from `fleet/internal/frame`, not from a scratch
+`fleet/hfsc/wire` file as the map names: `wire` is P2's package and `plant.py` creates files only in existing
+directories. Both are outside `hfsc`; the refusal is the same.
+
+#### Runs by host
+
+| Gate | Host | Result |
+| :--- | :--- | :--- |
+| `go -C fleet test -count=1 . ./hfsc/...` (GOWORK=off, GOFLAGS=-mod=readonly) | this macOS machine | exit 0 |
+| `run-on-host --need linux --no-wsl -- env GOWORK=off GOFLAGS=-mod=readonly CGO_ENABLED=0 go -C fleet test -count=1 -v . ./hfsc/...` | the Linux machine | exit 0 |
+| `run-on-host --need linux --no-wsl --race -- env GOWORK=off CGO_ENABLED=1 go -C fleet test -race -count=1 ./hfsc` | the Linux machine | exit 0 |
+| the seven goroutine and timer tests, `-race -count=50`, `GOMAXPROCS=2` (`run-on-host --need linux --no-wsl --race`) | the Linux machine | exit 0 |
+| the same through `run-heavy` | this macOS machine | exit 0 |
+| `run-on-host --need windows -- env GOWORK=off GOFLAGS=-mod=readonly CGO_ENABLED=0 go -C fleet test -count=1 -v . ./hfsc/...` | the Windows laptop | exit 1: `TestWindowsNative` only (deviation 1); S2 (`TestDefaultRootPerOS`) and S5 (`TestRootEscapeRefused`, `TestInRootSymlinkRefused`) PASS natively |
+| `run-heavy -- env GOOS=<os> CGO_ENABLED=0 make lint`, for linux, darwin and windows, before the last edits (commit's context threaded to the validator; two test fixes) | this macOS machine | exit 0 each, `0 issues.` for both modules |
+| the same for darwin after the last edits | this macOS machine | exit 2: root `0 issues.`; fleet fails to type-check `fleet/cssa` (`cssa/types.go:212:37` and `:260:14`, `tok.Float()` in single-value context), the CSSA stream's half-written package |
+| `run-heavy -- env GOOS=<os> CGO_ENABLED=0 GOWORK=off golangci-lint run -c ../.golangci.yml . ./hfsc/...` in `fleet/`, for darwin, windows and linux, after the last edits | this macOS machine | exit 0 each, `0 issues.` |
+| `gofmt -l` over `fleet/hfsc`, `fleet/boundary_test.go`, `fleet/doc.go` | this macOS machine | empty |
+| `python3 scripts/fleet_boundary_check.py` | this macOS machine | exit 0, 12 cases ok |
+
+#### Deviations (2026-12-20)
+
+1. **L5, `TestWindowsNative` (stopped).** Go 1.27.5's `os.Root` opens files on Windows with `FILE_SHARE_DELETE`
+   (`internal/syscall/windows/at_windows.go:156,213`) and deletes with POSIX semantics (`:366-378`), so a delete
+   of an object whose lease handle is still open succeeds. The test fails on the Windows laptop at
+   `native_windows_test.go:66`: "the object vanished while a handle was open". Its read-only-attribute assertion,
+   before that line, passed. MADR row L5's "sharing violation on delete" does not occur for a handle opened through
+   `os.Root`, which section 4 requires. New test, not pre-existing. Waiting on the owner.
+2. **Plants by host.** No host runs every P1 test: `TestWindowsNative` builds only on Windows; S14's test and S1's
+   mode and owner cases run only on Linux and macOS. One plant file therefore cannot exit 0 on one host.
+3. **Findings for the owner, no code waiting on them.** (a) Section 4 gives each `New` a fresh instance ID, so
+   recovery at `New` only ever meets its own new directory in production; S7 is tested by reopening an instance
+   through an unexported seam, and a previous process's publication is never served again through the public API.
+   (b) The origin-name sanitizer of X10 and G1 is unexported; P4's `httpsrc` will need an exported entry point,
+   which section 3 does not name. (c) The janitor reads `os.TempDir` for S14, beside `DefaultRoot`; L1's test
+   allows it through one named seam.
+
+Nothing staged or committed; no push.
+
+### Phase P1, pass 2 (2026-12-20)
+
+Owner rulings, 2026-12-20, verbatim: deviation 1 (L5): "Amend L5 to Windows' real behaviour (Recommended)"; deviation 2
+(plants by host): "Per-case goos key in plant.py (Recommended)"; finding on the module graph: "Accept with a dated
+note (Recommended)". The MADR's record pass 9 (2026-12-20) records them: row L5 amended, notes on rows G1 and F2.
+
+**File list widened.** Phase P1's `Files` gain `scripts/plant.py` and `scripts/plant_test.py` (the per-case `goos` key
+and `--union`), a script change outside P1's original list, ruled above.
+
+Done:
+
+1. **L5.** `TestWindowsNative` (`fleet/hfsc/native_windows_test.go`) asserts the amended row: read-only attribute on a
+   committed object; no removal while a live lease holds the object; removal succeeds after the lease ends with its
+   handle still open; a foreign handle opened without `FILE_SHARE_DELETE` (opened in the `beforeRemove` hook) makes
+   a delete fail with a sharing violation, the sweep keeps the object pending, and a later sweep removes it after the
+   handle closes; the attribute is cleared before removal. Two plants were added to the plant file beside the existing
+   attribute plant (removal ignoring a live lease, a sharing violation not retried); all three fail the test on the
+   Windows laptop. No production code changed.
+2. **`scripts/plant.py`.** A case's optional `goos` (a string or a list) excludes it on other hosts: `SKIP <case> (goos)`,
+   not run and not counted; the run prints a `GOOS <name>` header and `N/M plants caught, K skipped (goos)`.
+   `--union LOG [LOG ...]` (the mode, not a procedure; simpler than a hand-kept host table) reads the captured output of
+   each host's run and exits 0 only when every case is CAUGHT in at least one log of a host its `goos` includes.
+   `scripts/plant_test.py` gained 15 cases (45 in all), run red-first against three scratch copies of `plant.py`:
+   the goos filter inverted fails 8 of them; a skipped case counted as caught fails 4; `--union` ignoring the log's
+   GOOS fails 1.
+3. **Plant file** `scripts/plants/0044-p1.json`: `goos` `["linux", "darwin"]` on S1 and S14's three; `"windows"` on
+   L5's three. 49 cases.
+4. **Module graph** (G1, F2): accepted with the dated notes in the MADR. P1's lines in `fleet/go.mod` are the
+   `golang.org/x/sync v0.25.0` and `golang.org/x/text v0.44.0` entries in the first `require` block and the removal of
+   their two `// indirect` lines; the `github.com/google/jsonschema-go v0.4.3` lines are the CSSA stream's. Every change
+   in `fleet/go.sum` is P1's (`x/text` v0.14.0 → v0.44.0, `x/tools` v0.50.0 → v0.52.0).
+
+| Gate | Host | Result |
+| :--- | :--- | :--- |
+| `run-heavy -- python3 scripts/plant.py scripts/plants/0044-p1.json` | this macOS machine | exit 0: 46/46 CAUGHT, 3 skipped (goos, L5's) |
+| `run-on-host --need windows -- python scripts/plant.py scripts/plants/0044-p1.json` | the Windows laptop | exit 0: 45/45 CAUGHT, 4 skipped (goos: S1, S14's three) |
+| `python3 scripts/plant.py scripts/plants/0044-p1.json --union <both logs>` | this macOS machine | exit 0: 49/49 CAUGHT across 2 logs |
+| `run-on-host --need windows -- env GOWORK=off GOFLAGS=-mod=readonly CGO_ENABLED=0 go -C fleet test -count=1 -v -run '^TestWindowsNative$' ./hfsc` | the Windows laptop | exit 0, PASS |
+| `go -C fleet test -count=1 . ./hfsc/...` (GOWORK=off, GOFLAGS=-mod=readonly) | this macOS machine (`run-heavy`) | exit 0 |
+| the same, `CGO_ENABLED=0`, `run-on-host --need linux --no-wsl` | the Linux machine | exit 0 |
+| the same, `CGO_ENABLED=0`, `run-on-host --need windows` | the Windows laptop | exit 0 |
+| `run-heavy -- golangci-lint run -c ../.golangci.yml . ./hfsc/...` in `fleet/`, GOOS darwin, linux and windows | this macOS machine | exit 0 each, `0 issues.` |
+| `python3 scripts/fleet_boundary_check.py`; `python3 scripts/plant_test.py` | this macOS machine | exit 0; 45 ok |
+
+Nothing staged or committed; no push.
+
+### Phase P1, pass 3 (2026-12-20)
+
+**Deviation.** This is Phase P1's third build pass, which the standing rules count as a deviation; the owner ruled it.
+The P1 code review said FIX REQUIRED, with both blockers proven by scratch tests.
+
+Owner rulings, 2026-12-20, verbatim:
+
+* "Fix pass 3 (Recommended)". The option read: "One fresh builder fixes both blockers (removeObject only deletes the
+  record it marked, reserveCommit returns busy while removing; DoChan keyed per flight), the janitor race, and the
+  minors (PLAN L5 map row, the deadline wording, record writes under the lock, the EACCES quota leak, plant.py
+  duplicate names), each with a test and a plant, then a delta review and the P1 commit."
+* "Source factory with a SourceKey (Recommended)". The option read: "Ingest with a SourceKey takes a function that
+  opens the source, so the flight owns the reader it reads. No hidden lifetime rule for callers; a section 3 amendment
+  and an API change before P2."
+
+The MADR's record pass 10 (2026-12-20) records them: section 3 (`IngestFrom`, `Source`), section 12 (deadline wording
+amended to the code; a key per flight; the flight owns its source), rows S15, S16, R8, R9, N7 and N8 added, a note on
+N5, Appendix A.2. This PLAN's map gains those rows, and its L5 row now matches MADR row L5 and its three plants. The
+review's ID labels map to the MADR's rows: blocker 1 → S15; blocker 2 → N7; I3 → N8; I4 (the janitor) → S16; the
+record writes → R8; the EACCES leak → R9 (the review's I4 and the MADR's existing row I4 are different things).
+
+#### Fixes, each test seen red first
+
+Red runs: a scratch copy of `fleet` with P1's pre-pass-3 `hfsc` (saved before the first edit), pass 3's tests, and
+test seams only at the pre-fix race points (the `lockPlaced` hook between `LOCK` creation and its lock; the `pubWrite`
+hook after `Revoke`'s and `Extend`'s unlock; an `IngestFrom` shim with the old caller-owned reader that the caller
+closes on return). Each test run alone on this macOS machine:
+
+| Fix | Change | Test | Red (pre-fix engine) |
+| :--- | :--- | :--- | :--- |
+| S15 (blocker 1) | `reserveCommit` returns `ErrBusy` with a retry hint while the digest's record is `removing`; `removeObject` takes the record it marked, drops the index entry and the `.parts` file only if that record is still indexed, and returns that record's own charge | `TestSweepVersusDedupCommit` (scenario A), `TestHeldReservationVersusRemove` (scenario B), `TestRemoveKeepsAReplacedRecord` | A: "an Ingest during the removal committed (Open of its publication: … unavailable); want ErrBusy"; B: `panic: … nil pointer dereference` at `upload.go:768` (`finishCommit`); replaced record: "the removal dropped the record that replaced the one it marked (index holds 0x0 …)" |
+| N7 (blocker 2) | each flight has its own singleflight key (source key, policy, flight sequence number) | `TestJoinAfterCancelledFlight` (scenario C) | "W2, never cancelled, got hfsc: source: context canceled" |
+| N8 (I3) | `Ingester.IngestFrom(ctx, open Source, spec)`; the flight calls the starting waiter's `Source` under the flight's context, reads through `ContextReader`, closes the reader before the transfer ends; `Ingest` refuses a `SourceKey`. `TestSingleflightIngest` (`store_test.go`, formerly `:534-540` passing the leader's own reader) now uses `IngestFrom` and asserts only the leader's `Source` is opened | `TestSharedSourceOwnedByFlight` | "the leader's return closed the shared reader 1 times"; `TestSingleflightIngest`: "Source calls: leader 1, others 2; want 1 and 0" |
+| S16 (janitor) | **picked: create `LOCK` already locked.** A new instance creates `LOCK.new` (`O_EXCL`), locks it, then renames it to `LOCK`; a reopened instance locks its existing `LOCK`. Not picked: holding the probe lock through `RemoveAll` and skipping young instances, which still lets a probe make a starting instance's own lock attempt fail | `TestJanitorSparesAStartingInstance` | "New while the janitor ran: mkdirat staging: no such file or directory" |
+| R8 (record writes) | `Revoke` and `Extend` write the publication record under the store lock | `TestExtendCannotUndoRevoke` | "the publication record on disk lost its revoked flag to an Extend's older copy" |
+| R9 (EACCES leak) | any delete error but absence keeps the index entry and the charge, restores `0400`, and a later sweep retries; a sharing violation is also counted pending (L5) | `TestRemoveErrorKeepsCharge` (`persist_unix_test.go`, Linux and macOS) | "usage after a failed delete = {Committed:0 … Objects:0 …}, want the object indexed and its 19 bytes charged" |
+| Deadline wording | **picked: amend the record.** Section 12 now says the class `Policy.Deadline` from the flight's start, as `store.go`/`upload.go` already did; no code change | none (wording) | none |
+| L5 map row | this PLAN's map row amended to MADR row L5 and its three plants, strike-through kept | none (record) | none |
+| `plant.py` duplicate names | a repeated case name makes the case file unusable (exit 2) in both modes, before anything runs | `plant_test.py` cases `duplicate-name-refused`, `duplicate-name-refused-in-union` (47 in all) | against a scratch `plant.py` without the refusal: the first exits 1 and plants both cases; the second exits 0, counting one `CAUGHT c1` for both |
+
+The red logs are `red-<Test>.log` and `plant_test-red.log` in the pass's scratch directory.
+
+**I3's API change.** New exported names in `hfsc`: `type Source func(ctx context.Context) (io.ReadCloser, error)` and
+`(*Store).IngestFrom`, on the `Ingester` interface (P3's `remote.Client` implements it: open, stream, close). `Ingest`
+keeps its signature and T15's rule (it never closes its reader) and now refuses a `SourceKey` with the invalid-argument
+error. New unexported test seams: `hooks.lockPlaced`, `hooks.pubWrite`.
+
+#### Plants (`scripts/plants/0044-p1.json`, 58 cases)
+
+New: S15 ×3 (the pre-fix `reserveCommit` condition for each scenario; scenario B's expect line also matches a
+`panic:` line), N7, N8, S16, R8, R9 (`goos` `["linux", "darwin"]`), and `plant.py` accepting a repeated case name (a
+command case running `plant_test.py --case duplicate-name-refused`). Moved anchors: N5's (now `s.transfer(fl.ctx, open,
+…)` → `s.transfer(ctx, open, …)`) and R2's (`Revoke`'s write now precedes its unlock).
+
+#### Runs by host
+
+| Gate | Host | Result |
+| :--- | :--- | :--- |
+| `run-heavy -- env GOWORK=off GOFLAGS=-mod=readonly go -C fleet test -count=1 . ./hfsc/...` | this macOS machine | exit 0 (before and after the `busyErr` change below) |
+| the nine new or amended concurrency tests, `-race -count=50`, `GOMAXPROCS=2`, through `run-heavy` | this macOS machine | exit 0, 73 s |
+| `run-on-host --need linux --no-wsl -- env GOWORK=off GOFLAGS=-mod=readonly CGO_ENABLED=0 go -C fleet test -count=1 -v . ./hfsc/...` | the Linux machine | exit 0, the nine all PASS (before and after the `busyErr` change) |
+| `run-on-host --need linux --no-wsl --race -- env GOWORK=off CGO_ENABLED=1 go -C fleet test -race -count=1 ./hfsc` | the Linux machine | exit 0 |
+| the nine, `-race -count=50`, `GOMAXPROCS=2`, `run-on-host --need linux --no-wsl --race` | the Linux machine | exit 0, 42 s |
+| `run-on-host --need windows -- env GOWORK=off GOFLAGS=-mod=readonly CGO_ENABLED=0 go -C fleet test -count=1 -v . ./hfsc/...` | the Windows laptop | exit 0; `TestWindowsNative` and the eight others PASS natively (the `LOCK.new` rename under a held `LockFileEx` lock works); exit 0 again after the `busyErr` change |
+| `run-heavy -- python3 scripts/plant.py scripts/plants/0044-p1.json` | this macOS machine | exit 0: 55/55 CAUGHT, 3 skipped (goos, L5's) |
+| `run-on-host --need windows -- python scripts/plant.py scripts/plants/0044-p1.json` | the Windows laptop | exit 0: 53/53 CAUGHT, 5 skipped (goos: S1, S14's three, R9) |
+| `python3 scripts/plant.py scripts/plants/0044-p1.json --union <both logs>` | this macOS machine | exit 0: 58/58 CAUGHT across 2 logs |
+| `python3 scripts/plant_test.py` | this macOS machine | exit 0, 47 ok |
+| `run-heavy -- env GOOS=<os> CGO_ENABLED=0 GOWORK=off golangci-lint run -c ../.golangci.yml . ./hfsc/...` in `fleet/` | this macOS machine | darwin, first run: exit 1, `api.go:133:25: busyErr - after always receives retryAfter (unparam)` (the new `commit` call made every call pass `retryAfter`); fixed by dropping the parameter (`busyErr(op)` sets `retryAfter` itself; four call sites; no behaviour change, no plant anchor touched). Then darwin, linux and windows: exit 0 each, `0 issues.` |
+| `gofmt -l` over `fleet/hfsc`, `fleet/boundary_test.go`, `fleet/doc.go`; `go vet ./hfsc` (darwin, windows) | this macOS machine | empty; exit 0 |
+| `python3 scripts/fleet_boundary_check.py` | this macOS machine | exit 0, 12 ok |
+| `python3 scripts/check_records.py --check-all`; `npx --yes markdownlint-cli2@0.23.2` on both 0044 records | this macOS machine | exit 0; exit 0 |
+
+The race runs and both plant runs ran before the `busyErr` parameter removal, a `types.go` comment and the row-ID
+renames in comments and plant names (the plant runs after the renames); none changes behaviour or a plant anchor, and
+the non-race suites and the lint ran again after them on all three hosts.
+
+#### Follow-ups (from the review, and found in this pass)
+
+1. **(a) Needs the owner before P5 or P6:** section 4's statements on `process` durability contradict each other (the
+   review's follow-up (a)).
+2. (b) to (e), copied by the coordinator from the P1 code review (2026-12-20):
+   - (b) `nameFromOrigin` is unexported; P4's `httpsrc` will need a section 3 amendment to export it.
+   - (c) The janitor reads `os.TempDir` in `defaultHooks`. Section 4/S14 requires that, which contradicts section 3's
+     rule that only `DefaultRoot` reads the environment; section 3 needs a note.
+   - (d) `objectRel` slices `h[:2]` on digests read from disk without `validDigest` (`persist.go:231`, `:270`), so a
+     corrupt record panics in `New`; today reachable only through the reopen seam.
+   - (e) Invalid-argument refusals wrap the unexported `errInvalid` with no code; P2 must map them to -32602.
+3. Found in this pass, pre-existing: `reserveCommit` with a `corrupt` record still creates a new record over it, so the
+   corrupt record's charge is never returned, and `place` deduplicates against the corrupt file's stale `.parts`.
+4. Found in this pass, pre-existing: an instance directory with no `LOCK` (a crash between `Mkdir` and the lock; after
+   S16, also before the rename) is never reclaimed by the janitor.
+5. Found in this pass: the reopen seam (`newStore` with an instance name, tests only) still opens an existing `LOCK`
+   before locking it.
+6. `TestExtendCannotUndoRevoke` waits up to 500 ms in its hook for a `Revoke` that can run; under the fix it cannot,
+   so each run costs 0.5 s. The outcome is decided by the record on disk, not by the wait.
+
+Nothing staged or committed; no push.
+
+### Phase P1, pass-3 delta review and the owner's rulings (2026-12-20)
+
+**Delta review** (`code-reviewer`, read-only; evidence in the coordinator's scratch `p1d-delta.diff`, `p1d-parts/`):
+FIX REQUIRED on one blocker in S15's own row, which predates pass 3. Every pass-2 finding was confirmed fixed (N7, N8,
+S16, R8, R9, the deadline wording, the L5 map row, the plant names), except S15, which is partial: in `persist.go:451-455`,
+the sweep releases `s.mu` and only then removes the swept record's `.parts` file. A retried `Ingest` of the same content
+in that window creates a new record and writes its `.parts`, and the sweep then deletes it. From then on, every identical
+`Ingest` fails with code 2005 (integrity failure), because `sameObject` (`upload.go:748`) cannot read the file. A
+scratch test with a hook in that window reproduced it; moving the removal inside the locked `if current` block, right
+after `delete(s.objects, d)` (as rollback does at `upload.go:777-780`), made it and the S15 and R9 tests pass.
+
+**Deviation, owner ruling 2026-12-20: "Commit now, fix in P2".** Fixing it would have been P1's fourth build pass. P1 is
+committed with this S15 window as a known defect. P2 starts with the fix, as its step 0 (see Phase P2's dated note):
+the removal moves inside the lock, a hook seam in that window carries a test seen red first, and a plant moves the
+removal back after the unlock. P1's exit criterion ("no blocker") is met only when P2's step 0 lands. S15's decision
+does not change, so the MADR is not amended for it.
+
+**Owner ruling 2026-12-20 on follow-up (a), `process` durability: "Redefine `process` honestly (Recommended)".**
+`process` durability means stored under the cache root, out of reach of OS temp cleaners, and lasting as long as the
+issuing process (up to the TTL). It promises nothing across a restart; recovery at start-up only cleans up after a
+crash. The MADR's section 4 is amended to say so before P5 or P6 starts.
+
+**Owner ruling 2026-12-20 on host runs** (coordinator `fleet/rulings.md`, "Full host runs before pushes, not before
+every phase commit"): "not every single commit requires that, use that sparingly before pushes". From P2 on, a phase
+or pass gates on this macOS machine only (pre-add checks, the changed packages' tests and `-race`, the plants, the Mac
+half of the repeat-race rule). The three-host run, the native Windows runs and the Linux race runs happen once, over
+everything outgoing, before a push. See the dated note under "Hosts and heavy runs".

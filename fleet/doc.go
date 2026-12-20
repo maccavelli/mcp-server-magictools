@@ -9,7 +9,9 @@
 //   - diagnostics: a bounded log buffer and the get_internal_logs tool;
 //   - orchestrator: owned-mode detection and the orchestrator signal, carried
 //     in result _meta (FA17);
-//   - stdio: expected-shutdown classification for stdio servers.
+//   - stdio: expected-shutdown classification for stdio servers;
+//   - hfsc: the large-content engine, a content-addressed, TTL-bounded object
+//     store with publications (0044-MADR).
 //
 // This package itself declares nothing.
 package fleet
