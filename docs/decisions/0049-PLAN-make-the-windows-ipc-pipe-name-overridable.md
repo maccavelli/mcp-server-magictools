@@ -96,6 +96,14 @@ For every phase:
 | `docs/decisions/0049-*`, `docs/README.md` | statuses and the execution record | none |
 | `docs/decisions/0045-MADR-*`, `docs/decisions/0045-PLAN-*` | Phase 3 step 3 only: X1's dated amendment | X1 |
 
+*Pointer, 2026-12-19 (scope unchanged in intent; see the MADR's More Information note of the same date).* Under
+[0044-MADR-build-hfsc-into-fleet-as-the-large-content-engine.md](0044-MADR-build-hfsc-into-fleet-as-the-large-content-engine.md)
+row G12, `internal/ipc/ipc_windows.go` already has the unexported seam `listenPrimaryOn(name string)`, which builds the
+DACL and binds the name it is given; `ListenPrimary` calls it with `PipePath()`. Phase 2 routes the resolved name
+through that seam and adds no second bind path. `internal/ipc/ipc_windows_test.go` already exists (0044's root
+`TestCloseWithAcceptInFlight`), so the Windows tests above are added to it, not created with it. Phase 0 re-grounds
+both against HEAD.
+
 ### Row-to-test map
 
 One test per decided row; a row whose outcome another row's test already pins says so.

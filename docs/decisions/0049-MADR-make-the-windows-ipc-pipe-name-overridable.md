@@ -404,6 +404,16 @@ Follow-ups, outside this record:
    path whose base name matches, which includes a UNC or device path; refusing them is new behaviour and the owner's to
    rule on (record pass 3, 2026-12-13). No row changes.
 
+*Pointer, 2026-12-19 (no row of this record changes).* Under
+[0044-MADR-build-hfsc-into-fleet-as-the-large-content-engine.md](0044-MADR-build-hfsc-into-fleet-as-the-large-content-engine.md)
+row G12 (owner ruling of 2026-12-19, "Root test on a test pipe name"), `internal/ipc/ipc_windows.go` already has an
+unexported seam, `listenPrimaryOn(name string) (net.Listener, error)`. It builds the DACL `D:(A;;GA;;;<user SID>)` and
+binds the pipe it is given, and `ListenPrimary` calls it with `PipePath()`. The live name and the descriptor (F2) are
+unchanged by it. 0049's override builds on that seam: `ListenPrimary` resolves the name, through the resolver, and
+passes it to `listenPrimaryOn`; 0049 does not add a second bind path. The same change creates
+`internal/ipc/ipc_windows_test.go` with 0044's root `TestCloseWithAcceptInFlight`, so 0049's Windows tests join that
+file rather than creating it.
+
 The implementation is
 [0049-PLAN-make-the-windows-ipc-pipe-name-overridable.md](0049-PLAN-make-the-windows-ipc-pipe-name-overridable.md).
 The consumer is

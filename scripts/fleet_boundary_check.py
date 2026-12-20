@@ -165,7 +165,10 @@ def go_list_paths(cwd: Path, args: list[str]) -> tuple[list[str] | None, str]:
 
 
 def in_fleet(path: str) -> bool:
-    return path == FLEET_MODULE or path.startswith(f"{FLEET_MODULE}/")
+    # The fleet root package's own test binaries are named <module>.test and
+    # <module>_test. They are not imports of the root module (0044 PS).
+    return (path == FLEET_MODULE or path.startswith(f"{FLEET_MODULE}/")
+            or path == f"{FLEET_MODULE}.test" or path == f"{FLEET_MODULE}_test")
 
 
 def check_no_host_import(root: Path) -> list[str]:

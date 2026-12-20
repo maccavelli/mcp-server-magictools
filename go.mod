@@ -3,7 +3,7 @@ module github.com/maccavelli/mcp-server-magictools
 go 1.27.5
 
 require (
-	github.com/Microsoft/go-winio v0.6.2
+	github.com/Microsoft/go-winio v0.6.4
 	github.com/blevesearch/bleve/v2 v2.6.0
 	github.com/blevesearch/mmap-go v1.2.0
 	github.com/charmbracelet/bubbletea v1.3.10

@@ -20,6 +20,13 @@ func PipePath() string {
 }
 
 func ListenPrimary() (net.Listener, error) {
+	return listenPrimaryOn(PipePath())
+}
+
+// listenPrimaryOn binds the primary listener on name, with the same security
+// descriptor and pipe settings ListenPrimary uses. It is the seam that lets a
+// test bind a test-only pipe name instead of the live one (0044 row G12).
+func listenPrimaryOn(name string) (net.Listener, error) {
 	u, err := user.Current()
 	if err != nil {
 		return nil, fmt.Errorf("failed to get current user: %w", err)
@@ -35,7 +42,7 @@ func ListenPrimary() (net.Listener, error) {
 		MessageMode:        false,
 	}
 
-	return winio.ListenPipe(PipePath(), config)
+	return winio.ListenPipe(name, config)
 }
 
 func DialPrimary() (net.Conn, error) {

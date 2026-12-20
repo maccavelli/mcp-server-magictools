@@ -1,6 +1,6 @@
 ---
 status: accepted
-date: 2026-12-18
+date: 2026-12-19
 associated-madr: "0044-MADR-build-hfsc-into-fleet-as-the-large-content-engine.md"
 ---
 
@@ -128,11 +128,12 @@ pass 7 (row G10 added; rows W7, P9 and L6 annotated).
 - MagicTools brokers HFSC (P6) inside the one S4 change of row K1. The legacy logging-tunnel carrier, its registry, its
   sweep, its counters, its dashboard cards and the legacy `artifacts` directory are gone.
 - The MADR's state table has ~~155 rows: **151 decided**~~ ~~156 rows: **152 decided**~~ ~~157 rows: **153 decided**~~
-  ~~158 rows: **154 decided**~~ 159 rows: **155 decided** (*record pass 4, 2026-12-15:* G7 added; *record pass 5,
-  2026-12-15:* G8 added; *second set:* G9 added; *record pass 7, 2026-12-18:* G10 added), 4 out of scope (M10, F8,
-  U1, G6), none open. Every one of the ~~151~~ ~~152~~ ~~153~~ ~~154~~ 155 appears in
-  [Rows-to-tests map](#rows-to-tests-map). (Record pass 4 added G1 to G5 and G7, decided, and G6, out of scope; before
-  it the table had 149 rows, 146 decided. Record pass 5 added G8 and G9, decided. Record pass 7 added G10, decided.)
+  ~~158 rows: **154 decided**~~ ~~159 rows: **155 decided**~~ 162 rows: **158 decided** (*record pass 4, 2026-12-15:*
+  G7 added; *record pass 5, 2026-12-15:* G8 added; *second set:* G9 added; *record pass 7, 2026-12-18:* G10 added;
+  *record pass 8, 2026-12-19:* G11, G12 and G13 added), 4 out of scope (M10, F8, U1, G6), none open. Every one of the
+  ~~151~~ ~~152~~ ~~153~~ ~~154~~ ~~155~~ 158 appears in [Rows-to-tests map](#rows-to-tests-map). (Record pass 4 added
+  G1 to G5 and G7, decided, and G6, out of scope; before it the table had 149 rows, 146 decided. Record pass 5 added G8
+  and G9, decided. Record pass 7 added G10, decided. Record pass 8 added G11 to G13, decided.)
 
 ## Scope
 
@@ -141,7 +142,7 @@ In scope, by phase (each phase's file list is in its section):
 | Phase | Content | Decided rows whose test it first writes |
 | :--- | :--- | :--- |
 | P0 | Re-ground every cited line; go-mcp-lib checks A1, A20, M12; emitter census; jsonschema-go check; trace level (A5); state of 0025, 0049 and 0050-REPORT | 0 (read-only; gates A1, A20, M12, whose tests P5 writes) |
-| PS | `fleet/internal/{ipc,frame,handshake}`; the module's boundary tests | ~~16~~ 17 (with G10, *record pass 7, 2026-12-18*) |
+| PS | `fleet/internal/{ipc,frame,handshake}`; the module's boundary tests; *record pass 8, 2026-12-19:* go-winio `v0.6.4` in both modules, fleet's `x/sync` at `v0.25.0`, and the root `internal/ipc` seam and its Windows test | ~~16~~ ~~17 (with G10, *record pass 7, 2026-12-18*)~~ 20 (with G11, G12 and G13, *record pass 8, 2026-12-19*) |
 | P1 | `fleet/hfsc` engine | 35 (with G1) |
 | P2 | `fleet/hfsc/wire` | 3 |
 | P3 | `fleet/hfsc/broker`, `fleet/hfsc/remote` | 22 (with G2) |
@@ -153,8 +154,8 @@ In scope, by phase (each phase's file list is in its section):
 | ~~P7~~ | ~~Read grants and `hfsc.route`~~ dropped (MADR rows G2, G6, owner ruling 2026-12-15); `route` returning `-32601` is tested in P3 (G2) | 0 |
 | P8 | Second-account native runs and benchmarks | 0 (finishes A18 and L5) |
 
-The counts add to ~~151~~ ~~152~~ ~~153~~ ~~154~~ 155 (*record pass 4, 2026-12-15*; *record pass 5, 2026-12-15:* G8;
-*second set:* G9; *record pass 7, 2026-12-18:* G10). A row split across phases (S14, A13, A18, L5, W1, F2, L1,
+The counts add to ~~151~~ ~~152~~ ~~153~~ ~~154~~ ~~155~~ 158 (*record pass 4, 2026-12-15*; *record pass 5, 2026-12-15:*
+G8; *second set:* G9; *record pass 7, 2026-12-18:* G10; *record pass 8, 2026-12-19:* G11, G12, G13). A row split across phases (S14, A13, A18, L5, W1, F2, L1,
 L3, G1; *record pass 4, 2026-12-15:* G7, P5 then P6) is counted where its test is first written; the map names every
 phase it touches.
 
@@ -443,7 +444,8 @@ Every phase that runs tests runs them on three hosts, never WSL:
   go-mcp-lib `v0.2.0` in P5. `x/sys`, `x/sync`, `x/text` and `go-winio` at the root's version at that phase, never
   above it; `x/image` at its latest release
   at P4, recorded; `jsonschema-go` at what `go mod tidy` selects. Tidy runs in `fleet/` with `fleet/go.sum` in the same
-  change.
+  change. *Record pass 8, 2026-12-19 (MADR rows G11 to G13):* go-winio is at `v0.6.4` in both modules, and PS raises
+  fleet's `x/sync` to the root's `v0.25.0`, still `// indirect`; P1 makes that requirement direct rather than adding it.
 - **No new build tag** under `fleet/` (F3). Platform by file suffix or a GOOS `//go:build` line.
 - **No identifiers** in committed text: no hostname, account name or real-machine path.
 - **Plants** run only in a scratch copy, through `python3 scripts/plant.py scripts/plants/0044-<phase>.json`, one case
@@ -507,6 +509,10 @@ fail against the tree as it is (red), then made to pass, and then seen to fail o
 | A18 | PS; P8 (second account) | `TestPeerUIDMismatchRefused` (PS: through an unexported own-UID seam, same-user peer seen as foreign; P8: a real second account on Linux and macOS), `TestNamedPipeSecondAccountRefused` (P8, native Windows) | PS: the UID check moved after the first read, so the test sees a byte read; P8: the DACL replaced in a scratch copy by `D:(A;;GA;;;WD)`, the second account connects |
 | L5 | PS (squat); P1 (`TestWindowsNative`); P8 (second account) | `TestNamedPipeSquatFailsStartup` (PS), `TestWindowsNative` (P1: read-only attribute on objects, sharing violation on delete), `TestNamedPipeSecondAccountRefused` (P8); all native Windows | PS: the listener retries under a new name when the name is taken; P1: the read-only attribute not cleared before removal; P8: as A18 |
 | G10 | PS (*record pass 7, 2026-12-18*) | `TestPreAuthQueue`, on a listener with a non-zero queue and short settings, no wall-clock deadline deciding the outcome: (1) slots and queue full, a new connection closes the oldest queued one and is queued; (2) a queued connection is closed at the queue wait; (3) a freed slot goes to the oldest queued connection; (4) a connection's first-frame timer starts at its slot, so one queued longer than the first-frame time is not closed for that while queued; (5) no byte is read from a queued connection; (6) a negative queue, and a non-zero queue with a wait of zero or less, each fail `Listen` and bind nothing. `TestListenerSettingsIndependent` (P9) carries the queued listener beside HFSC's | in scratch copies, each FAILs: the newest connection refused instead of the oldest queued closed (1); the queue wait removed (2); the slot given to the newest queued connection (3); the first-frame and handshake timers started at accept (4); a queued connection's first frame read before its slot (5); a negative queue accepted (6) |
+| G11 | PS, native Windows (*record pass 8, 2026-12-19*) | `TestCloseWithAcceptInFlight` (`fleet/internal/ipc`, Windows only): ~~500 cycles of `Listen`, one connection dialled, accepted and closed, a second `Accept` pending, then `Close`~~ *pass 8, 2026-12-19:* 2,000 cycles of `Listen`, an `Accept` started, a swept delay of `(cycle mod 100) × 40` cheap steps, then `Close`; each `Close` and the pending `Accept`'s return bounded at 10 s as a hang detector, never a timing measure; a hang FAILs naming the cycle | in a scratch copy on the Windows laptop, fleet's go-winio pinned back to `v0.6.2` (`fleet/go.mod` and the two `fleet/go.sum` lines): the test FAILs with a hang |
+| G12 | PS, native Windows (*record pass 8, 2026-12-19*) | `TestCloseWithAcceptInFlight` (root `internal/ipc`, Windows only): ~~500~~ *pass 8, 2026-12-19:* 4,000 cycles of `listenPrimaryOn` on a unique test pipe name, its address checked equal to that name first, then G11's cycle on go-winio's listener; it never calls `ListenPrimary` or `PipePath` (K3) | in scratch copies: the root's go-winio pinned back to `v0.6.2` FAILs with a hang (Windows laptop); `listenPrimaryOn` binding `PipePath()` in place of its argument FAILs on the address check (Windows laptop); the root at `v0.6.2` under fleet's `v0.6.4` FAILs `TestRequirementsNotAboveRoot` (this macOS machine) |
+| G13 | PS (*record pass 8, 2026-12-19*) | `go mod tidy` in `fleet/` leaves `fleet/go.mod` and `fleet/go.sum` unchanged, and `go mod verify` passes; ~~`TestRequirementsNotAboveRoot` from P1, when `x/sync` is direct (it drops `// indirect` lines today)~~ *pass 10, 2026-12-20:* `TestRequirementsNotAboveRoot` in PS, which now compares `// indirect` requirements too, except G14's exemption | in a scratch copy, fleet's `x/sync` put back at `v0.20.0`: `go mod tidy` changes `fleet/go.mod` (to `v0.23.0`, not the root's `v0.25.0`, so the check catches the old pin but not a lower match); *pass 10:* fleet's `x/sync` at `v0.26.0 // indirect` FAILs `TestRequirementsNotAboveRoot`, naming `golang.org/x/sync` |
+| G14 | PS (*record pass 9, 2026-12-20*) | `TestRequirementsNotAboveRoot` skips only go-sdk, by exact path; `TestIndirectExemptionIsGoSDKOnly` holds the width | in scratch copies: a second module in `indirectExempt`, a `HasPrefix` match, a `Contains` match and a `golang.org/x/` entry each FAIL `TestIndirectExemptionIsGoSDKOnly`; control passes |
 | S1 | P1 | `TestNewExplicitRoot` | the ownership and permission check skipped (a `0755` root, or one owned by nobody else's fake UID through a seam, accepted) |
 | S2 | P1 (native ×3) | `TestDefaultRootPerOS` | `os.TempDir` used before `os.UserCacheDir` |
 | S3 | P1 | `TestRootFallbackChain` | durability left `process` on the temp fallback; `userTag` computed from the user name instead of the UID |
@@ -650,9 +656,9 @@ fail against the tree as it is (red), then made to pass, and then seen to fail o
 | U1 | — | out of scope (0046 owns `HFSC_LLM_TRACE` and `hfsc_trace`) | — |
 | G6 | — | out of scope (read grants, `hfsc.route` routing and `attach` beyond `hfsc/1`, deferred by the owner to a later greenfield MADR and PLAN; P7 dropped) | — |
 
-Coverage: ~~146 of 146~~ ~~151 of 151~~ ~~152 of 152~~ ~~153 of 153~~ ~~154 of 154~~ 155 of 155 decided rows mapped
-(record pass 4 added G1 to G5, and G7 on 2026-12-15; record pass 5 added G8 and, in its second set, G9 on 2026-12-15;
-record pass 7 added G10 on 2026-12-18). One row (L8) is verified wholly by another record; five (F5, P12, I4, K1, U8)
+Coverage: ~~146 of 146~~ ~~151 of 151~~ ~~152 of 152~~ ~~153 of 153~~ ~~154 of 154~~ ~~155 of 155~~ 158 of 158 decided
+rows mapped (record pass 4 added G1 to G5, and G7 on 2026-12-15; record pass 5 added G8 and, in its second set, G9 on
+2026-12-15; record pass 7 added G10 on 2026-12-18; record pass 8 added G11, G12 and G13 on 2026-12-19). One row (L8) is verified wholly by another record; five (F5, P12, I4, K1, U8)
 are verified in part by another record and in part here. Confirmation's fuzz targets are placed as above
 (`FuzzFrameDecode` PS, `FuzzHello` and `FuzzAuth` PS, `FuzzWireParams` P2, `FuzzSniffTable` P4, `FuzzManifestParse`
 P5); `fstest.TestFS` over `Store.FS()` runs in P1.
@@ -724,7 +730,9 @@ go-mcp-lib fix goes into go-mcp-lib's v0.2.0 record before its tag. A `changed` 
 
 Rows: P11, F1, F2, F3, L3, P9, W3, W7, A2, A9, A15, A17, A19, L6; the PS halves of A18 and L5; `FuzzFrameDecode` (W1);
 the fleet halves of P12 and F5 checked at exit; K4. *Record pass 7, 2026-12-18:* and G10 (the non-zero admission
-queue; owner ruling "Implement the queue in PS now (Recommended)").
+queue; owner ruling "Implement the queue in PS now (Recommended)"). *Record pass 8, 2026-12-19:* and G11, G12 and G13
+(go-winio `v0.6.4` in both modules, fleet's `x/sync` at `v0.25.0`, the root seam and its test; the rulings are in the
+execution record after pass 7).
 
 *Departure from MADR section 15, recorded 2026-12-15:* section 15's PS row (MADR:1711 at `36010d3`) lists "the socket
 side of S14" in PS. This PLAN builds PS's part of it, the temp fallback and `run/endpoint` by atomic write in
@@ -763,7 +771,9 @@ Steps:
 Files: `fleet/boundary_test.go`; `fleet/internal/frame/*.go`; `fleet/internal/handshake/*.go`;
 `fleet/internal/ipc/*.go` including `*_unix.go`, `*_linux.go`, `*_darwin.go`, `*_windows.go` and their tests;
 `fleet/go.mod`, `fleet/go.sum`; `scripts/plants/0044-ps.json`. No HFSC source is copied unchanged
-(`internal/util/hfsc/dispatch.go` imports go-sdk).
+(`internal/util/hfsc/dispatch.go` imports go-sdk). *Record pass 8, 2026-12-19 (deviation entry after pass 7):* also
+the root `go.mod` and `go.sum` (go-winio only), `internal/ipc/ipc_windows.go` (the seam), `internal/ipc/ipc_windows_test.go`
+(new), and a dated pointer in 0049's MADR and PLAN.
 
 Hosts: the three hosts, fleet test lines; `_windows.go` added, so the Windows laptop runs `./internal/...` natively
 before any push (K4), including `TestNamedPipeSquatFailsStartup` and `TestNamedPipeRejectsRemote`; race on Linux for
@@ -1397,3 +1407,754 @@ Two questions these rulings leave for the owner:
 - Deviation 2 also recorded that `FuzzFrameDecode` ran 8 minutes, not the PLAN's 10 (pass 1). The ruling names
   `FuzzHello` and `FuzzAuth` only. Whether the 8-minute run stands, or `FuzzFrameDecode` reruns for 10 minutes on the
   Linux machine, is not ruled.
+
+*Ruled 2026-12-18:* the owner answered both, verbatim: "Start; rerun FuzzFrameDecode 10 min (Recommended)". The third
+build pass is authorized, and `FuzzFrameDecode` reruns for its full 10 minutes on the Linux machine beside `FuzzHello`
+and `FuzzAuth`.
+
+### Phase PS, pass 3 (2026-12-18)
+
+Run on the owner's rulings of 2026-12-18 above ("Start; rerun FuzzFrameDecode 10 min (Recommended)", "On the Linux
+machine", "Implement the queue in PS now (Recommended)", "Write the plant as mapped (Recommended)", "Records first, PS
+code when PS passes (Recommended)"). **Not at the exit.** L6's mapped plant is not reliably caught, and the step
+stopped after failing twice (deviation 1). No code review has run. Nothing is staged or committed.
+
+#### Step 1: re-ground
+
+HEAD `a5da3f2`. `git status --porcelain` listed exactly pass 1's and pass 2's PS files. The cited lines held at the
+start of the pass: `ErrQueue` at `fleet/internal/ipc/ipc.go:23-26`, its refusal at `:98-100`, the slot-count refusal at
+`:101-103`, and `TestQueueRefused` at `ipc_test.go:190`. `make check-records` exited 0.
+
+#### Step 2: G10, the admission queue
+
+Red first. `TestPreAuthQueue` (new file `fleet/internal/ipc/queue_test.go`) ran against the unchanged `Listen`.
+Subtests (1) to (4) failed with `ipc: admission queue is not implemented`. Subtest (6) passed, because pass 1's
+`ErrQueue` refused every non-zero queue, so plant (6) is its red. The rebuilt `TestListenerSettingsIndependent` failed on
+the same error. Before the red run, only declarations were added so the test would compile: the `QueueWait` field, the
+test seams, and an empty `Release`. `Listen` was unchanged.
+
+Implementation in `fleet/internal/ipc/ipc.go`:
+
+- `Admission` gains `QueueWait`. `Listen` refuses a negative `Queue`, and a non-zero `Queue` with `QueueWait` of zero or
+  less, before anything is bound. `ErrQueue` and `TestQueueRefused` are removed.
+- The first `Accept` starts one accept loop. The loop checks the peer, then gives the connection a slot, queues it, or,
+  with queue 0, evicts the oldest slot holder for it. `Accept` returns connections as they take a slot. A queued
+  connection is never read. Its queue-wait timer closes it. When the queue is full, the oldest queued connection is
+  closed. A freed slot goes to the oldest queued connection. The first-frame read deadline and `Peer.AcceptedAt`, from
+  which the handshake timer runs, are set when the connection takes its slot.
+- `(*Listener).Release(conn)` frees an authenticated connection's slot. Closing an accepted connection also frees its
+  slot. *Implementation fact:* pass 1's pending list never shrank. A connection that authenticated or closed kept its
+  slot until it was evicted, so with 8 slots the ninth connection would close an authenticated session. W7 counts only
+  connections pending authentication. No decided row changes.
+- HFSC's settings are unchanged: 8 slots, queue 0.
+
+Tests:
+
+- `TestPreAuthQueue` has five subtests, one per G10 case. Case (5) is checked inside subtest (1). A fake clock drives
+  the queue-wait timers and the deadlines. An admission-event seam tells the test when the loop has finished with each
+  connection. The only wall-clock bounds are 5 s waits, and they turn a hang into a failure, never into a pass.
+- `TestListenerSettingsIndependent` configures a queued listener (1 slot, queue 1) before HFSC's. It checks both
+  listeners' pre-auth frame ceilings and HFSC's settings. It also checks that the queued listener queues at its cap,
+  and that HFSC's listener evicts its oldest connection at the ninth and queues none.
+
+Green on this macOS machine (`go -C fleet test -count=1 -v ./internal/ipc`, exit 0), then on all three hosts (table
+below). Repeat-race (step 5), `-race -count=50` with `GOMAXPROCS=2` over `TestPreAuthQueue`, `TestPreAuthEvictOldest`
+and `TestListenerSettingsIndependent`: exit 0 on the Linux machine and on this macOS machine.
+
+#### Step 3: L6 as mapped (stopped)
+
+The plant is built exactly as the map's L6 row describes. `listenPipe` in a scratch copy calls a scratch constructor,
+`plant_l6_windows.go`, that creates every instance with `windows.CreateNamedPipe` and without
+`PIPE_REJECT_REMOTE_CLIENTS`. The plant file's L6 case is judged CAUGHT only on the test's own line,
+`ipc_windows_test.go:<n>: SMB loopback dial connected`, as the ruling requires. A control, pass 2's startup-failure
+plant under that judge, printed `FAIL` (its test failed at `:36` with `All pipe instances are busy.`). So the judge
+rejects a failure for any other reason.
+
+Results on the Windows laptop, native:
+
+| Run | Outcome |
+| :--- | :--- |
+| Full plant file, earlier judge (`--- FAIL` line only) | counted caught. The judge did not record why the test failed, so this does not count |
+| `plant.py`, L6 alone, tightened judge | `FAIL`: the test failed at `:47` with `The pipe is being closed.` |
+| Full output, same case, separate run | failed for the mapped reason: `ipc_windows_test.go:56: SMB loopback dial connected` |
+| `plant.py`, L6 alone, plant conn rebuilt on raw handles | `FAIL`: again `:47`, `The pipe is being closed.` |
+| Full output, rebuilt plant, separate run | failed for the mapped reason: `:56: SMB loopback dial connected` |
+
+Cause (read from the output; no further run): `:47` is `t.Fatal(got.err)`. `Accept` returned `ERROR_NO_DATA`. The
+scratch listener creates its first instance at listen time. The test's local client can connect to that instance and
+close it before the accept loop calls `ConnectNamedPipe`, and `ConnectNamedPipe` then returns `ERROR_NO_DATA`. go-winio
+retries on that error (`pipe.go:470-477` in v0.6.2); the scratch listener does not. The defect is in the scratch plant,
+not in the test or the product code. Unplanted, `TestNamedPipeRejectsRemote` passed natively and logged `SMB loopback
+dial refused: Access is denied.`. That is the reject-remote refusal, not a busy pipe.
+
+#### Plants
+
+`python3 scripts/plant.py scripts/plants/0044-ps.json`, 30 cases (pass 2's 23, less its L6 case, plus G10's six,
+P9/G10's queue variable and L6 as mapped):
+
+| Host | Result |
+| :--- | :--- |
+| This macOS machine | 28/30. L5 and L6 `no tests to run`: Windows-only tests |
+| The Windows laptop, native | 30/30 under the earlier L6 judge. With L6 not counted (step 3): 29/30 |
+
+Caught on both hosts: P11, F1, F3, F2 (two), L3 (two), P9 (frame), W3, W7 (three), A2, A9 (four), A15, A17, A19, A18,
+G10 (1) to (6) and P9/G10. L5 was caught on the laptop. W7's "newest connection refused" plant now fails at
+`ipc_test.go:103` (`Accept did not return`, after the 5 s bound), because the newest connection never reaches `Accept`.
+Every Go plant was first compiled under GOOS windows and linux in a scratch copy, so none is caught by a build error.
+
+#### Fuzzing (the Linux machine, `run-on-host --need linux --no-wsl`)
+
+| Target | Fuzz time | Execs | Result |
+| :--- | :--- | :--- | :--- |
+| `FuzzHello` (`./internal/handshake`) | 10m0s | 23,790,032 | PASS, no crash |
+| `FuzzAuth` (`./internal/handshake`) | 10m0s | 24,326,324 | PASS, no crash |
+| `FuzzFrameDecode` (`./internal/frame`) | 10m0s | 60,354,573 | PASS, no crash |
+
+Each ran in the background, one at a time in the host's queue, by the PS fuzz line with `-fuzztime 10m`.
+
+#### Runs by host
+
+| Command | Host | Exit |
+| :--- | :--- | :--- |
+| `run-heavy -- env GOWORK=off GOFLAGS=-mod=readonly CGO_ENABLED=0 go -C fleet test -count=1 ./...` | this macOS machine | 0 |
+| `run-heavy -- env GOWORK=off CGO_ENABLED=1 GOMAXPROCS=2 go -C fleet test -race -count=50 -run '^(TestPreAuthQueue\|TestPreAuthEvictOldest\|TestListenerSettingsIndependent)$' ./internal/ipc` | this macOS machine | 0 |
+| `run-on-host --need linux --no-wsl -- env GOWORK=off GOFLAGS=-mod=readonly CGO_ENABLED=0 go -C fleet test -count=1 ./...` | the Linux machine | 0 |
+| `run-on-host --need linux --no-wsl --race -- env GOWORK=off CGO_ENABLED=1 go -C fleet test -race -count=1 ./internal/...` | the Linux machine | 0 |
+| `run-on-host --need linux --no-wsl --race -- env GOWORK=off CGO_ENABLED=1 GOMAXPROCS=2 go -C fleet test -race -count=50 -run '^(TestPreAuthQueue\|TestPreAuthEvictOldest\|TestListenerSettingsIndependent)$' ./internal/ipc` | the Linux machine | 0 |
+| `run-on-host --need windows -- sh -c '<the Windows fleet line>; <native pipe and queue tests, -v>; python scripts/plant.py scripts/plants/0044-ps.json'` | the Windows laptop | 0; fleet `TEST_EXIT:0`, native `NATIVE_EXIT:0` (`TestNamedPipeSquatFailsStartup` and `TestNamedPipeRejectsRemote` ran and passed) |
+| `run-on-host --need windows --extra <L6 case file> -- sh -c 'python scripts/plant.py <L6 case file>'` | the Windows laptop | 1 (step 3) |
+
+#### Pre-add
+
+- No pre-add wrapper exists. `gofmt -l` on `fleet/internal` and `fleet/boundary_test.go` printed nothing.
+- `go vet ./internal/ipc` exited 0.
+- `run-heavy -- env GOOS=<os> CGO_ENABLED=0 make lint`: the first runs under darwin and linux found 2 issues in the new
+  code. They were `confusing-naming` (`release` beside `Release`, revive) at `ipc.go:383` and `QF1008` (a redundant
+  embedded `Conn` selector, staticcheck) at `ipc.go:359`. Both are fixed: the method is now `freeSlot`, and the
+  selector is `a.SetReadDeadline`. G10 (4)'s plant anchor follows the second fix. After the fixes, darwin, linux and
+  windows each print `0 issues.` for both modules, exit 0.
+- `python3 scripts/fleet_boundary_check.py`: 12 cases ok, exit 0. `python3 scripts/ci_contract_check.py`: exit 0.
+- No `go-sdk` import under `fleet/`.
+- `make check-records` exit 0. `make markdownlint`: 135 files, 0 issues. Both ran after this entry was written.
+
+#### Deviations (2026-12-18)
+
+1. **L6's mapped plant is not reliably caught (stop).** Evidence is in step 3. The step failed twice, so it stopped
+   under [Stop rules](#stop-rules). A third plant variant was not tried. Resolutions for the owner, recommended first:
+   (a) the scratch listener treats `ERROR_NO_DATA` from `ConnectNamedPipe` as go-winio does (a client that already
+   closed), then the L6 case runs alone several times on the laptop under the tightened judge. Cost: one plant edit
+   and one short Windows run. (b) The scratch listener creates each instance only when the loop is ready to connect it.
+   That reintroduces a race with the SMB dial instead. (c) Hold L6 open, and PS with it. Doing nothing leaves PS
+   unable to exit.
+2. **L6's judge tightened.** The plant file's L6 case expects the test's line `SMB loopback dial connected`, not only
+   `--- FAIL`. That makes the ruling ("CAUGHT only when the SMB dial connects") mechanical. Seen to reject a wrong
+   failure: the control in step 3.
+3. **`TestPreAuthEvictOldest` strengthened.** Its first check counted a read timeout on the oldest client as eviction,
+   so a listener that never evicted could pass that check. The check now fails on a timeout too. Seen to fail in a
+   scratch copy whose listener never evicts: `ipc_test.go:112: oldest pending connection was kept: ... i/o timeout`.
+4. **W7's newest-refused plant re-anchored** to the new admission code. It is caught as described under Plants.
+5. **`TestNamedPipeRejectsRemote` logs its refusal error.** No assertion changed. The native run logged `Access is
+   denied.`.
+6. **Pass 2's L6 plant is removed from the plant file,** as the ruling says it does not count.
+7. **The lint fixes came after the three-host runs.** The rename and the selector change behave identically. On this
+   macOS machine afterwards, the `./internal/ipc` tests passed, the plant file gave 28/30 again (only L5 and L6
+   missed, with `no tests to run`), and G10 (4)'s re-anchored plant compiled under GOOS windows and linux. The Linux,
+   Windows and repeat-race runs above are on the tree before the fixes. PS's next pass reruns the three hosts on its
+   final tree.
+
+What PS's exit still needs: L6's mapped plant CAUGHT under the tightened judge (deviation 1). Then the three hosts on
+the final tree (deviation 7). Then a `code-reviewer` pass over the staged diff with no blocker. Every other item on
+the rulings' list is met above. No push. The owner commits the PS code only after the exit holds.
+
+*Ruled 2026-12-18:* the owner answered deviation 1, verbatim: "Fix the plant listener (Recommended)" ("The scratch
+listener retries ERROR_NO_DATA as go-winio does; run the L6 case alone several times on the laptop; then PS's final
+three-machine rerun and a code review. Cost: one plant edit and a short Windows run, in a fourth PS pass."). This
+authorizes PS's fourth build pass, numbered "Phase PS, pass 4". Under [Stop rules](#stop-rules) a build pass after
+the second is a deviation and a record failure; the owner ruled this one. The plant is otherwise kept exactly as
+mapped. Files added to PS's scope: none (`scripts/plants/0044-ps.json` is already on its list).
+
+### Phase PS, pass 4 (2026-12-18)
+
+Run on the owner's ruling of 2026-12-18 above ("Fix the plant listener (Recommended)"). **Not at the exit.** L6's
+plant, with the ruled fix, was CAUGHT in three of five runs; the other two failed at a different line, so the row is
+not met as written and the pass stopped before the three-host rerun (deviation 1). No code review has run. Nothing is
+staged or committed.
+
+#### Step 1: tree and ruling
+
+HEAD `a5da3f2`. `git status --porcelain` listed exactly pass 3's files. The ruling is recorded above.
+
+#### Step 2: L6 plant fix
+
+The L6 case in `scripts/plants/0044-ps.json` changes in its scratch listener's `Accept` only. When `ConnectNamedPipe`
+returns `ERROR_NO_DATA`, the instance is dropped and a fresh instance is connected, as go-winio's `listenerRoutine`
+does (`pipe.go:470-477` in v0.6.2). The fresh instance is created before the old handle is closed, so the pipe name
+stays held. Everything else in the plant is as pass 3 built it: every instance from `windows.CreateNamedPipe` without
+`PIPE_REJECT_REMOTE_CLIENTS`, the next instance created as soon as one connects. The case compiled under GOOS windows
+in a scratch copy; `gofmt -l` on its source printed nothing. The judge is unchanged: CAUGHT only on
+`ipc_windows_test.go:<n>: SMB loopback dial connected`.
+
+The L6 case alone on the Windows laptop, native, five runs in one
+`run-on-host --need windows --extra <L6 case file> -- sh -c 'python scripts/plant.py <L6 case file>; ...'`:
+
+| Run | Outcome |
+| :--- | :--- |
+| 1 | `FAIL`: `ipc_windows_test.go:45: Accept did not return` (5.01 s) |
+| 2 | CAUGHT: `ipc_windows_test.go:56: SMB loopback dial connected` |
+| 3 | CAUGHT: `ipc_windows_test.go:56: SMB loopback dial connected` |
+| 4 | `FAIL`: `ipc_windows_test.go:45: Accept did not return` (5.01 s) |
+| 5 | CAUGHT: `ipc_windows_test.go:56: SMB loopback dial connected` |
+
+Unplanted, in the same job: `TestNamedPipeRejectsRemote` passed natively (0.02 s) and logged `SMB loopback dial
+refused: Access is denied.`.
+
+Cause, read from the output: the test's first local client dials and closes before it waits for `Accept`
+(`ipc_windows_test.go:38-45`). The scratch listener's instance exists before `Accept` calls `ConnectNamedPipe`, so the
+client can connect and close first. `ConnectNamedPipe` then returns `ERROR_NO_DATA`. Pass 3's plant returned that error
+(`:47`). With the go-winio retry, the closed client is dropped and the fresh instance waits for a client that never
+comes before `:45`'s 5 s bound. When `ConnectNamedPipe` is issued before the client connects, the run reaches the SMB
+dial and is CAUGHT. *Finding, latent and not observed:* the same order is possible against go-winio itself. A client
+that connects to the instance go-winio has just created, and closes before go-winio's connect is issued, is dropped by
+the same retry, so `TestNamedPipeRejectsRemote` can stall at `:45` (and at `:66` for the second local client) on the
+product listener. No unplanted run has shown it.
+
+#### Step 3: not run
+
+The final three-host rerun, lint on the three GOOS, the full plant file, the boundary check and the code review did
+not run: they follow a met L6 row, and any resolution below changes the tree they would run on. `make check-records`
+exit 0 and `make markdownlint` (135 files, 0 issues) ran after this entry was written.
+
+#### Runs by host
+
+| Command | Host | Exit |
+| :--- | :--- | :--- |
+| `run-on-host --need windows --extra <L6 case file> -- sh -c '<plant.py on the L6 case, five times>; env GOWORK=off CGO_ENABLED=0 go -C fleet test -count=1 -v -run "^TestNamedPipeRejectsRemote$" ./internal/ipc'` | the Windows laptop | 0 (remote status); runs 1 and 4 `L6_RUN_EXIT:1`, runs 2, 3 and 5 `0`; `UNPLANTED_EXIT:0` |
+
+#### Deviations (2026-12-18)
+
+1. **L6, with the ruled fix, is CAUGHT in three of five runs (stop).** Evidence is in step 2. The row needs every run
+   CAUGHT on the test's own line. Resolutions for the owner, recommended first:
+   (a) In `TestNamedPipeRejectsRemote`, close each local client only after its `Accept` has returned (the pairs at
+   `:38-45` and `:59-66`). No assertion changes. This also removes the latent go-winio stall in step 2. The plant
+   stays as built in this pass. Cost: one test edit inside PS's files (`fleet/internal/ipc/ipc_windows_test.go`), the
+   L6 case five times and the unplanted test on the laptop, then the three-host rerun and the code review.
+   (b) The scratch listener returns a connection the client has already closed (its reads give end-of-file) on
+   `ERROR_NO_DATA`, instead of retrying. This departs from the ruling's "as go-winio does". Cost: one plant edit and
+   the same runs; the latent stall stays in the product test.
+   (c) Hold L6 open, and PS with it.
+   Doing nothing leaves PS unable to exit.
+
+*Ruled 2026-12-18:* the owner answered deviation 1, verbatim: "Close clients after Accept returns (Recommended)" ("In
+TestNamedPipeRejectsRemote, close each local client only after its Accept has returned (lines 38-45 and 59-66). No
+assertion changes; removes the latent stall; the plant stays as built. Cost: one test edit, L6 five times plus the
+unplanted test on the laptop, the three-machine rerun and a code review."). This authorizes PS's fifth build pass,
+numbered "Phase PS, pass 5". Under [Stop rules](#stop-rules) a build pass after the second is a deviation and a record
+failure; the owner ruled this one. The L6 plant stays as pass 4 built it. Files added to PS's scope: none
+(`fleet/internal/ipc/ipc_windows_test.go` is already on its list).
+
+### Phase PS, pass 5 (2026-12-18)
+
+Run on the owner's ruling of 2026-12-18 above ("Close clients after Accept returns (Recommended)"). L6 was CAUGHT in
+five of five runs, and the final three-host rerun, lint, the plant file, the boundary check and the record checks all
+passed on the final tree. **PS's build gates are met; the exit holds once the `code-reviewer` pass over the staged diff
+returns no blocker** ([Delegation](#delegation)). That review is the coordinator's and has not run. Nothing is staged
+or committed.
+
+#### Step 1: tree and ruling
+
+HEAD `a5da3f2`. `git status --porcelain` listed exactly pass 4's files. The ruling is recorded above.
+
+#### Step 2: the test edit
+
+`TestNamedPipeRejectsRemote` (`fleet/internal/ipc/ipc_windows_test.go`) now closes each local client only after its
+`Accept` has returned: the first client is dialled at `:38`, `waitAccept` and its error check follow at `:42-45`, and
+the client is closed at `:46`; the second client is dialled at `:59`, `waitAccept` and its check follow at `:63-66`, and
+it is closed at `:67`. No assertion changed, and none was added or removed. The test's failure line for L6 stays
+`:56: SMB loopback dial connected`. The L6 plant is pass 4's, unchanged: its case in `scripts/plants/0044-ps.json` is
+identical to the one-case file pass 4 ran. `gofmt -l` printed nothing; `GOOS=windows go vet ./internal/ipc` exit 0.
+
+#### Step 3: L6 on the Windows laptop, native
+
+One `run-on-host --need windows --race --extra <L6 case file>` job: the L6 case alone five times under the unchanged
+judge (CAUGHT only on `ipc_windows_test.go:<n>: SMB loopback dial connected`), then the unplanted test, then the edited
+test repeated.
+
+| Run | Outcome |
+| :--- | :--- |
+| 1 | CAUGHT: `ipc_windows_test.go:56: SMB loopback dial connected` |
+| 2 | CAUGHT: `ipc_windows_test.go:56: SMB loopback dial connected` |
+| 3 | CAUGHT: `ipc_windows_test.go:56: SMB loopback dial connected` |
+| 4 | CAUGHT: `ipc_windows_test.go:56: SMB loopback dial connected` |
+| 5 | CAUGHT: `ipc_windows_test.go:56: SMB loopback dial connected` |
+| Unplanted, `-v` | PASS (0.02 s), logged `SMB loopback dial refused: Access is denied.` |
+| Unplanted, `-race -count=50`, `GOMAXPROCS=2` | ok, exit 0 |
+| Unplanted, `-count=50`, `GOMAXPROCS=2` | ok, exit 0 |
+
+`TestNamedPipeRejectsRemote` is Windows-only, so its repeat-race ran on the laptop only; it does not build on Linux or
+macOS. The Linux and macOS repeat-race lines below are PS step 5's G10 tests, rerun on the final tree.
+
+#### Plants
+
+`python3 scripts/plant.py scripts/plants/0044-ps.json`, 30 cases:
+
+| Host | Result |
+| :--- | :--- |
+| This macOS machine | 28/30. L5 and L6 `no tests to run`: Windows-only tests |
+| The Windows laptop, native | 30/30. L5 `--- FAIL: TestNamedPipeSquatFailsStartup`; L6 `ipc_windows_test.go:56: SMB loopback dial connected` |
+
+#### Runs by host
+
+| Command | Host | Exit |
+| :--- | :--- | :--- |
+| `run-heavy -- env GOWORK=off GOFLAGS=-mod=readonly CGO_ENABLED=0 go -C fleet test -count=1 ./...` | this macOS machine | 0 |
+| `run-heavy -- env GOWORK=off CGO_ENABLED=1 GOMAXPROCS=2 go -C fleet test -race -count=50 -run '^(TestPreAuthQueue\|TestPreAuthEvictOldest\|TestListenerSettingsIndependent)$' ./internal/ipc` | this macOS machine | 0 |
+| `run-heavy -- env GOOS=<os> CGO_ENABLED=0 make lint`, GOOS darwin, linux and windows | this macOS machine | 0 each; `0 issues.` for both modules |
+| `run-heavy -- python3 scripts/plant.py scripts/plants/0044-ps.json` | this macOS machine | 1, 28/30 (L5, L6 Windows-only) |
+| `run-on-host --need linux --no-wsl -- env GOWORK=off GOFLAGS=-mod=readonly CGO_ENABLED=0 go -C fleet test -count=1 ./...` | the Linux machine | 0 |
+| `run-on-host --need linux --no-wsl --race -- env GOWORK=off CGO_ENABLED=1 go -C fleet test -race -count=1 ./internal/...` | the Linux machine | 0 |
+| `run-on-host --need linux --no-wsl --race -- env GOWORK=off CGO_ENABLED=1 GOMAXPROCS=2 go -C fleet test -race -count=50 -run '^(TestPreAuthQueue\|TestPreAuthEvictOldest\|TestListenerSettingsIndependent)$' ./internal/ipc` | the Linux machine | 0 |
+| `run-on-host --need windows --race --extra <L6 case file> -- sh -c '<plant.py on the L6 case, five times>; <the unplanted test, -v>; <the same, -race -count=50>; <the same, -count=50>'` | the Windows laptop | 0; five `L6_RUN_EXIT:0`, `UNPLANTED_EXIT:0`, `RACE50_EXIT:0`, `PLAIN50_EXIT:0` |
+| `run-on-host --need windows -- sh -c '<the Windows fleet line>; <native pipe and queue tests, -v>; python scripts/plant.py scripts/plants/0044-ps.json'` | the Windows laptop | 0; `TEST_EXIT:0`, `NATIVE_EXIT:0`, `PLANT_EXIT:0` (30/30) |
+
+#### Pre-add
+
+- No pre-add wrapper exists. `gofmt -l fleet/internal fleet/boundary_test.go` printed nothing.
+- Lint: the three GOOS rows above.
+- `python3 scripts/fleet_boundary_check.py`: 12 cases ok, exit 0. `python3 scripts/ci_contract_check.py`: exit 0.
+- `make check-records` exit 0 and `make markdownlint` exit 0 (0 issues), both run after this entry was written.
+
+#### What PS's exit needs
+
+Every PS row, plant and gate is met on the final tree above. One item remains: the `code-reviewer` pass over the staged
+diff with no blocker ([Delegation](#delegation)). The owner then commits the PS code (ruling "Records first, PS code
+when PS passes (Recommended)"). No push.
+
+*Ruled 2026-12-19:* the coordinator's `code-reviewer` pass over PS's uncommitted tree at `a5da3f2` returned FIX
+REQUIRED: one critical finding (C1, the handshake dummy key is the public constant `0xff` x 32, against MADR section 9's
+"a per-broker dummy key of 32 random bytes that is drawn at start and never disclosed"), seven important findings (I1
+to I7: four W7 legs and the 10 s handshake timer, A17's source scan, W3's allocation, G10 subtests (1) and (2), L6's
+refusal, the shared listener codec, L3's allowlist) and four minor ones (m1 to m4). The owner answered, verbatim:
+"Pass 6: fix C1 and I1–I7 (Recommended)" ("Draw the dummy key from crypto/rand once per broker; fix the Codec race;
+tighten the five tests and the boundary allowlist so each fails its mutant; L6 requires ERROR_ACCESS_DENIED. Then the
+three-machine rerun and a delta review. Cost: a sixth PS pass (a record failure) with every run."). This authorizes
+PS's sixth build pass, numbered "Phase PS, pass 6". Under [Stop rules](#stop-rules) a build pass after the second is a
+deviation and a record failure; the owner ruled this one. m4 (MADR G10's stale `ipc.go` line citation) is fixed in the
+MADR in that pass. m1 to m3 are follow-ups and are not built: m1, `TestPreAuthEvictOldest`'s "newest kept" check passes
+on a 50 ms read timeout; m2, `TestTempFallbackRecordsEndpoint` leaves one `hfsc-*` directory in the temp directory per
+run; m3, `listen_unix.go`'s error paths after `os.MkdirTemp` leave the temp directory behind (S14 janitor territory).
+Files added to PS's scope: none.
+
+### Phase PS, pass 6 (2026-12-19)
+
+Run on the owner's ruling of 2026-12-19 above ("Pass 6: fix C1 and I1–I7 (Recommended)"). **Not at the exit; stopped.**
+C1 and I1 to I7 are fixed, and every review mutant that survived on the reviewed tree fails its test on the fixed one.
+The three-machine rerun then found that the tightened L6 test fails 6 of 50 runs under `-race -count=50` on the Windows
+laptop (deviation 1). The pass stopped there, under [Stop rules](#stop-rules). Nothing is staged or committed.
+
+#### Step 1: tree and ruling
+
+HEAD `a5da3f2`. `git status --porcelain` listed exactly the brief's files: PS code, the 0044 PLAN, and the 0046 and 0047
+records and `docs/README.md` from another stream's record pass (not touched here apart from the 0044 row). The
+reviewer's scratch copy of `fleet/` was identical to the live tree (`diff -r`, exit 0). It served as the "before" tree
+for every mutant. The ruling is recorded above.
+
+#### Step 2: the fixes
+
+- **C1, the dummy key** (`fleet/internal/handshake`). `DummyKey()` (the constant `0xff` x 32) is removed. A `Protocol`
+  carries an unexported `dummyMAC`, an HMAC closure over 32 bytes from `crypto/rand`. It is drawn by
+  `Protocol.WithDummyKey()` (`types.go:80`), which `HFSCProtocol()` calls, so a broker draws it once at start and
+  shares the value across connections. There is no package global. The key exists only inside the closure, so no
+  accessor exists and `fmt` cannot print it. A pointer field was tried first, and the new test caught `%s` printing
+  the bytes through fmt's bad-verb path. A `Protocol` without a key closes every hello. The `Machine` now holds a keyed
+  MAC function in place of raw key bytes. New test `TestDummyKeyOracle`:
+  - the unknown grant's serverProof does not verify under `0xff` x 32 or under zero bytes, and does verify under this
+    broker's key on two connections;
+  - two brokers' keys differ;
+  - `%v`, `%+v`, `%#v`, `%s`, `%x` and `%q` of the `Protocol` print no 32-byte run;
+  - a keyless `Protocol` answers no hello.
+- **I1, W7's legs.** Each W7 deviation now closes with `ErrClosed` wrapped in its own cause (`machine.go:20-26`). A
+  failed auth stays plain `ErrClosed` for every grant state (A3). The callers' close behaviour is unchanged.
+  `TestPreAuthStateMachine` sends a notification, another method, a batch of one valid hello and a valid hello padded
+  to 4,097 bytes. Each carries a valid hello params object and must be closed by its own cause. The batch leg needed
+  the cause: with the batch check removed, `parseEnvelope`'s object check still closes the batch, so closing alone
+  could not tell the two checks apart. W7's 10 s timer: a valid auth at hello + 9 s authenticates, and the same auth
+  at hello + 11 s closes with the timer cause. The times are the test's own; no wall clock decides either outcome.
+- **I2, A17.** `TestProofCompareConstantTime` parses the package's non-test files with `go/ast`, so comments neither
+  satisfy nor trip it. It requires `Verify` to return the result of an `hmac.Equal` call and to compare nothing with
+  `==` or `!=` except against nil. It refuses calls to `bytes.Equal`, `bytes.Compare`, `strings.EqualFold`,
+  `strings.Compare`, `slices.Equal`, `slices.Compare` and `reflect.DeepEqual`. It also refuses any `==` or `!=`
+  anywhere whose operand names a proof, its hex or a MAC (length and nil checks excepted).
+- **I3, W3.** `TestFrameCeilingBeforeAlloc` keeps its read-count check and adds an allocation check. 64 reads of a
+  1 MiB prefix against HFSC's 4 KiB ceiling must allocate less than 1 MiB in all (`runtime.MemStats.TotalAlloc`).
+- **I4, G10.** Subtest (1) dials a fifth connection: q3 must close, with a queue-full event, and q4 and q5 stay open.
+  Subtest (2) dials q3 after q2's queue wait and frees the slot: Accept must return q3, never q2. Lint's `gocognit`
+  then flagged `TestPreAuthQueue` (54 > 50). Its five subtest bodies moved verbatim into named functions, with the same
+  subtest names.
+- **I5, L6.** `TestNamedPipeRejectsRemote` requires `ERROR_ACCESS_DENIED`. A dial that does not finish (`errSMBTimeout`,
+  the 2 s hang guard) fails, naming the precondition. So does `ERROR_BAD_NETPATH` or `ERROR_BAD_NET_NAME`, and any other
+  error fails, naming the want. L6's failure line is `ipc_windows_test.go:61: SMB loopback dial connected`.
+- **I6, the codec.** `Listener.Codec()` is replaced by `Listener.NewCodec()` (`ipc.go:182`), which returns a fresh codec
+  with the listener's ceilings for each connection. The listener's own codec is a template that is never handed out.
+  `fleet/internal/frame` is unchanged. New test `TestCodecPerConnection`: eight goroutines, each with its own codec,
+  half of them authenticated. Then one authenticated codec does not raise another's ceiling, and a new codec starts
+  pre-auth.
+- **I7, L3.** `TestImportBoundaries` applies MADR section 2 per package. A fleet import is allowed only when the
+  imported package is itself in L3's scope. `golang.org/x/sys` is allowed for `hfsc` and `internal/ipc`, and go-winio
+  for `internal/ipc` only. A second pass parses every `.go` file in the scoped directories, for every GOOS and test
+  files included, and allows go-winio only in a file that `go/build` matches for windows alone. P1 extends the
+  allowlist with its own direct dependencies (`x/text`, `x/sync` for `hfsc`), as the map's L3 row says.
+- **m4.** MADR G10's citation now reads `fleet/internal/ipc/ipc.go:154-156`.
+
+#### Step 3: mutants, before and after
+
+`scripts/plant.py` ran over scratch copies only: the reviewer's copy before, the live tree after. A mutant "survives"
+when its test passes.
+
+| Finding | Mutant | Before | After |
+| :--- | :--- | :--- | :--- |
+| C1 | the reviewer's `TestDummyKeyOracle` on the constant key | FAIL (ORACLE) | n/a |
+| C1 | constant `0xff` key planted back; an all-zero key | n/a | caught, both |
+| I1 | notification check off; other-method check off; length check off; batch check off; 10 s timer `return false` | survive, all five | caught, all five |
+| I2 | `Verify` compares hex strings; `onAuth` compares proof hex with `!=` | survive, both | caught, both |
+| I3 | body allocated before the ceiling check | survives | caught |
+| I4 | queue full closes but keeps the oldest; queue wait closes but keeps the connection | survive, both | caught, both (the second fails at the 5 s hang guard, because the dead connection's slot error ends the rig's consumer) |
+| I5 (Windows laptop) | SMB dial never finishes; `ERROR_BAD_NETPATH`; `ERROR_FILE_NOT_FOUND` | survive, all three | caught, all three |
+| I6 | base tree's shared codec, plain; and `-race` | FAIL (aliasing); `WARNING: DATA RACE` | n/a |
+| I6 | `NewCodec` returns the shared template | n/a | caught |
+| I7 | frame imports `fleet/stdio`; go-winio in `handshake/types.go`; go-winio in `ipc.go`; `x/sys/unix` in handshake | survive, all four | caught, all four |
+
+Before: 14 of the review's mutants survived (`2/16` caught, the two being the C1 and I6 demonstrations). The three
+Windows mutants survived (`0/3`). After: `17/17` on this macOS machine and `3/3` on the Windows laptop. The after-tree
+`-race` run of the I6 mutant was queued and had not run when the pass stopped.
+
+#### Step 4: plants
+
+The plant file is unchanged: every anchor still occurs exactly once on the fixed tree. On the Windows laptop, natively,
+it caught 30/30, with L6 on `ipc_windows_test.go:61: SMB loopback dial connected`. The macOS plant run was queued and
+had not run when the pass stopped. The fuzz targets changed in `FuzzHello` and `FuzzAuth`, because `machine.go`
+changed and both fuzzers now build one `Protocol` per fuzz run. Both are in the Linux job list below. `fleet/internal/frame/frame.go`
+is unchanged, so `FuzzFrameDecode` needs no rerun.
+
+#### Runs by host
+
+| Command | Host | Exit |
+| :--- | :--- | :--- |
+| `go -C fleet test -count=1 . ./internal/...`, `go vet` under darwin, linux (`CGO_ENABLED=0`) and windows | this macOS machine | 0 |
+| `golangci-lint run -c ../.golangci.yml ./internal/... .` in `fleet/`, GOOS darwin, linux and windows | this macOS machine | 0 each, `0 issues.` |
+| `run-heavy -- env GOOS=darwin CGO_ENABLED=0 make lint` (before the two fixes below) | this macOS machine | 2: `errorlint` at `ipc_test.go:200`, `gocognit` on `TestPreAuthQueue`; both fixed, then the row above |
+| `python3 scripts/fleet_boundary_check.py` | this macOS machine | 0, 12 cases ok |
+| `gofmt -l fleet/internal fleet/boundary_test.go` | this macOS machine | 0, empty |
+| `run-heavy -- python3 scripts/plant.py <before and after mutant files>` | this macOS machine | as step 3 |
+| `run-on-host --need windows --extra <I5 mutants> -- sh -c '<plant.py>; <unplanted -v>'`, on the reviewer's copy and on the live tree | the Windows laptop | before `0/3`, after `3/3`; unplanted PASS both, `Access is denied.` |
+| `run-on-host --need windows --race -- sh -c '<fleet line>; <native pipe, queue and codec tests, -v>; <plant file>; <L6 test -race -count=50 GOMAXPROCS=2>; <same, -count=50>'` | the Windows laptop | 0; `TEST_EXIT:0`, `NATIVE_EXIT:0`, `PLANT_EXIT:0` (30/30), **`RACE50_EXIT:1`**, `PLAIN50_EXIT:0` |
+
+Not run in this pass, because it stopped (the job files are ready): the macOS fleet line, repeat-race, `make lint` x3
+and plant file, and the Linux fleet line, race line, repeat-race, `FuzzHello` and `FuzzAuth`. The Linux job list was
+running when the pass stopped.
+
+#### Deviations (2026-12-19)
+
+1. **The tightened L6 test fails under the repeat race (stop).** In `-race -count=50`, `GOMAXPROCS=2`, on the Windows
+   laptop, 6 of 50 runs failed at `ipc_windows_test.go:67`: `SMB loopback dial failed with All pipe instances are
+   busy., want ERROR_ACCESS_DENIED`. The plain `-count=50` passed, and so did the single native run (`Access is denied.`).
+   This was there before, and passes 2 to 5 hid it. After the first local connection, go-winio creates the next pipe
+   instance only when the listener's accept loop calls `Accept` again. An SMB dial that arrives first finds no
+   listening instance and gets `ERROR_PIPE_BUSY`. The old test counted any error as the refusal, so these runs passed
+   without proving L6. The new test correctly refuses them. Resolutions, recommended first:
+   (a) Before the SMB dial, the test waits until a pipe instance is listening: `WaitNamedPipeW` (kernel32, through a
+   `windows.NewLazySystemDLL` proc in the test file; `golang.org/x/sys/windows` v0.50.0 has no wrapper) on the local
+   pipe name, under the existing hang-guard pattern. Then it makes one SMB dial that must return
+   `ERROR_ACCESS_DENIED`. This waits on an observable state; it adds no retry and loosens no assertion. Cost: one
+   Windows-only test edit, then L6 five times, the unplanted test x50 (race and plain) and the plant file on the
+   laptop. The macOS and Linux runs are not affected, because the file builds only for Windows.
+   (b) On `ERROR_PIPE_BUSY`, the test waits on the SMB path and dials once more, as a Win32 client does. This is a
+   retry inside the test.
+   (c) Hold L6 open, and PS with it.
+   Doing nothing leaves PS unable to exit: L6's test is not repeatable under the race detector.
+
+PS's exit still needs: deviation 1 resolved and its Windows runs; the macOS and Linux rows not run above;
+`FuzzHello` and `FuzzAuth` for 10 minutes each on the Linux machine (targets changed); and the coordinator's delta
+review. No push. The owner commits the PS code only after the exit holds.
+
+*Ruled 2026-12-19:* the owner answered deviation 1, verbatim: "WaitNamedPipeW, then one dial (Recommended)" ("The test
+waits for a free instance and then makes a single SMB dial. Test file only; no production change. Cost: a seventh PS
+pass, Windows ×50 plus the Mac plants. The Linux results stand."). This authorizes PS's seventh build pass, numbered
+"Phase PS, pass 7". Under [Stop rules](#stop-rules) a build pass after the second is a deviation and a record failure;
+the owner ruled this one. The change is `TestNamedPipeRejectsRemote` alone: before its SMB dial it waits, under a
+bounded timeout, for a listening instance of the local pipe name through `WaitNamedPipeW`, then makes one SMB dial that
+must return `ERROR_ACCESS_DENIED`. No retry is added and no assertion is loosened. Production code is unchanged. The
+pass 6 Linux runs, which finished after that pass stopped, stand and are not rerun. MADR row L6's test cell names only
+the test, not its mechanics, so the MADR is unchanged. Files added to PS's scope: none
+(`fleet/internal/ipc/ipc_windows_test.go` is already on its list).
+
+### Phase PS, pass 7 (2026-12-19)
+
+Run on the owner's ruling of 2026-12-19 above ("WaitNamedPipeW, then one dial (Recommended)"). **Not at the exit;
+stopped.** L6 now passes `-race -count=50` on the Windows laptop, and every plant is caught. One run of the `ipc`
+package under `-race` on the laptop then hung for 10 minutes in `TestNamedPipeRejectsRemote`'s cleanup, inside
+go-winio's listener `Close` (deviation 1). Nothing is staged or committed.
+
+#### Step 1: tree and ruling
+
+HEAD `a5da3f2`. `git status --porcelain` listed pass 6's files and nothing else. The ruling is recorded above.
+
+#### Step 2: the test edit
+
+`TestNamedPipeRejectsRemote` calls `waitPipeInstance(ln.Addr(), pipeInstanceWait)` after it starts the second
+`Accept` and before its SMB dial (`ipc_windows_test.go:55-62`). `waitPipeInstance` calls kernel32's `WaitNamedPipeW`
+through `windows.NewLazySystemDLL("kernel32.dll").NewProc("WaitNamedPipeW")`, the pattern
+`cmd/mcp-server-magictools/service_console_windows.go:14-16` already uses. `golang.org/x/sys/windows` v0.50.0 exports
+no `WaitNamedPipe` (a search of its `windows/` sources found none). The wait is bounded at 5 s
+(`pipeInstanceWait`). A failed wait fails the test as a precondition, never as a pass. go-winio's first pipe handle
+stays open in a disconnected state (`pipe.go:380-386`), so the pipe name exists throughout and the wait returns only
+when the next `Accept` has created a listening instance. The SMB dial that follows is made once and must return
+`ERROR_ACCESS_DENIED`. No retry was added, and no assertion changed. Production code is unchanged. L6's failure line
+is now `ipc_windows_test.go:70: SMB loopback dial connected`.
+
+#### Step 3: plants
+
+| Plant (scratch copies, the Windows laptop) | Outcome |
+| :--- | :--- |
+| The plant file's L6 case: listener without `FILE_PIPE_REJECT_REMOTE_CLIENTS` | CAUGHT: `ipc_windows_test.go:70: SMB loopback dial connected` (the wait returned; the dial connected) |
+| The dial made on the local path after the wait | CAUGHT: `ipc_windows_test.go:70: SMB loopback dial connected`, so the wait alone does not pass the test |
+| The wait made on a pipe name with no instance | CAUGHT: `ipc_windows_test.go:61: precondition: no listening pipe instance within 5s, so an SMB dial would prove nothing: The system cannot find the file specified.` |
+| `scripts/plants/0044-ps.json`, all cases | 30/30 |
+
+This macOS machine: the plant file gave 28/30. L5 and L6 printed `no tests to run`: they are Windows-only tests.
+
+#### Runs by host
+
+| Command | Host | Exit |
+| :--- | :--- | :--- |
+| `run-on-host --need windows --race --extra <pass 7 plants> -- sh -c '<pass 7 plants>; <L6 -v>; <L6 -race -count=50 GOMAXPROCS=2>; <L6 -count=50 GOMAXPROCS=2>; <go test -race -count=1 -v ./internal/ipc>; <plant file>'` | the Windows laptop | 0; `P7PLANTS_EXIT:0` (2/2), `UNPLANTED_EXIT:0` (`Access is denied.`), `RACE50_EXIT:0`, `PLAIN50_EXIT:0`, **`IPCRACE_EXIT:1`** (10 min timeout, deviation 1), `PLANT_EXIT:0` (30/30) |
+| `run-on-host --need windows --race --extra <pass 6 test file> -- sh -c '<go test -race -count=1 -timeout 120s -v ./internal/ipc>, three times; <pass 6 test file copied into the laptop's scratch copy>; <the same, three times>'` | the Windows laptop | 0; pass 7 file 3/3 `ok`, pass 6 file 3/3 `ok` |
+| `run-heavy -- python3 scripts/plant.py scripts/plants/0044-ps.json` | this macOS machine | 1, 28/30 (L5, L6 Windows-only) |
+| `run-heavy -- env GOWORK=off CGO_ENABLED=1 go -C fleet test -race -count=1 ./internal/...` | this macOS machine | 0 |
+| `run-heavy -- env GOWORK=off GOFLAGS=-mod=readonly CGO_ENABLED=0 go -C fleet test -count=1 ./...` | this macOS machine | 0 |
+| `run-heavy -- env GOWORK=off CGO_ENABLED=1 GOMAXPROCS=2 go -C fleet test -race -count=50 -run <ipc G10, P9, codec tests> ./internal/ipc`, and the same for `<W7, C1 tests> ./internal/handshake` | this macOS machine | 0, 0 |
+| `run-heavy -- env GOOS=<os> CGO_ENABLED=0 make lint`, GOOS darwin, linux and windows | this macOS machine | 0 each; `0 issues.` for both modules |
+| `python3 scripts/fleet_boundary_check.py`; `gofmt -l fleet/internal fleet/boundary_test.go`; `GOOS=windows go vet ./internal/ipc` | this macOS machine | 0 (12 cases ok); 0, empty; 0 |
+
+The Linux machine was not rerun, by the ruling. Pass 6's Linux job list finished after that pass stopped, all exit 0:
+the fleet line, the race line over `./internal/...`, the `ipc` and `handshake` repeat-race x50 with `GOMAXPROCS=2`,
+`FuzzHello` (10 min, 29,274,758 executions) and `FuzzAuth` (10 min, 27,166,261 executions). The test file changed here
+builds only for Windows.
+
+#### Deviations (2026-12-19)
+
+1. **`go test -race ./internal/ipc` hung once on the Windows laptop (stop).** The test body of
+   `TestNamedPipeRejectsRemote` finished (`SMB loopback dial refused: Access is denied.`). Its cleanup then waited 10
+   minutes in `ipc.(*Listener).Close` (`ipc.go:222`) on go-winio's `(*win32PipeListener).Close` (`pipe.go:578`,
+   waiting for `doneCh`), while go-winio's `listenerRoutine` sat idle in its select (`pipe.go:462`) and the `ipc`
+   accept loop had returned. That dump is consistent with go-winio v0.6.2 losing the close signal: `Close`'s send
+   on `closeCh` was taken by `makeConnectedServerPipe` (`pipe.go:447`), whose error was neither `nil` nor
+   `ErrFileClosed`, so `listenerRoutine` did not mark itself closed (`pipe.go:452-453,479`). This is inferred from the
+   goroutine dump and the source; which error came back was not observed. Six later package runs under `-race` on
+   the laptop passed (three with this pass's test file, three with pass 6's), so the run gives no evidence on whether
+   the wait is involved. `-race` on the `ipc` package had not run on Windows before this pass. If the inference holds,
+   a production `Listener.Close` on Windows can hang. Options go to the owner.
+
+*Diagnosed 2026-12-19 (read-only; the tree was not touched):* the inference holds. With a logging copy of go-winio
+v0.6.2 on the Windows laptop (`-race -count=50`, `GOMAXPROCS=2`, `./internal/ipc`), the hang came in run 10, in
+`TestPeerUIDMismatchRefused`'s cleanup. Of 91 closes that met the close branch, 90 got `ErrFileClosed` and one got a
+raw `syscall.Errno` 995 (`ERROR_OPERATION_ABORTED`), returned synchronously by `ConnectNamedPipe` and not mapped to
+closed (`pipe.go:447-453`). Upstream fixed it in 7e8af9b ("Resolves race in makeConnectedServerPipe / Close (#388)"),
+first tagged v0.6.3 and kept in v0.6.4. The root module pins go-winio v0.6.2 too, and its `internal/ipc/ipc_windows.go`
+calls `winio.ListenPipe`.
+
+*Ruled 2026-12-19:* the owner answered deviation 1, verbatim: "fleet to v0.6.4 now; root separately (Recommended)".
+The owner then superseded it in their own message, verbatim: "actually do both, tag v0.6.4 in both the root and
+/fleet". Both modules move to go-winio v0.6.4 under this PLAN. This authorizes PS's eighth build pass, numbered
+"Phase PS, pass 8". Under [Stop rules](#stop-rules) a build pass after the second is a deviation and a record failure;
+the owner ruled this one.
+
+### Phase PS, pass 8, first attempt (2026-12-19): stopped at step 2
+
+The first attempt worked in a scratch copy and stopped, by its brief's rule that no other module may move. In
+`fleet/`, `go get github.com/Microsoft/go-winio@v0.6.4` also raised `golang.org/x/sync` from `v0.20.0` to `v0.23.0`
+(`// indirect`), because go-winio v0.6.4's own `go.mod` requires `x/sync v0.23.0` (v0.6.3's does too), and
+`x/sync/errgroup` is compiled into fleet. The root moved go-winio alone. The attempt also found that the root serves
+go-winio's listener directly (`internal/ipc/ipc_windows.go:22-39`, served at `cmd/mcp-server-magictools/main.go:746`),
+so the root is exposed too, and that a root test through `ListenPrimary` would bind the live pipe name, which K3
+forbids. The tree was not touched: no record, `go.mod`, `go.sum` or test changed.
+
+*Ruled 2026-12-19:* fleet's `x/sync`, verbatim: "Match root at v0.25.0". The root's coverage, verbatim: "Root test on a
+test pipe name". That option read: "Add a root test that builds the listener on a test-only pipe name through a small
+seam in ListenPrimary. Cost: a production seam added under 0044, ahead of 0049."
+
+#### Deviation entry: PS pass 8's scope (2026-12-19)
+
+- **Found.** go-winio v0.6.2's listener `Close` can hang with an `Accept` in flight, in fleet and in the root. go-winio
+  v0.6.4 raises fleet's `x/sync`. A root test needs a pipe name other than the live one.
+- **Decided.** MADR rows G11 (fleet), G12 (root, through the seam) and G13 (`x/sync`), in the MADR's record pass 8
+  amendment of 2026-12-19, with the three rulings quoted there and above. Both version moves raise requirements the
+  modules already have; neither adds a module.
+- **Scope widened to:** the root `go.mod` and `go.sum` (go-winio `v0.6.2` to `v0.6.4` only);
+  `internal/ipc/ipc_windows.go` (the unexported seam `listenPrimaryOn(name)`, which `ListenPrimary` calls with
+  `PipePath()`; the name and the security descriptor unchanged); `internal/ipc/ipc_windows_test.go` (new, the root
+  `TestCloseWithAcceptInFlight`); and a dated pointer in
+  [0049-MADR-make-the-windows-ipc-pipe-name-overridable.md](0049-MADR-make-the-windows-ipc-pipe-name-overridable.md)
+  and [0049-PLAN-make-the-windows-ipc-pipe-name-overridable.md](0049-PLAN-make-the-windows-ipc-pipe-name-overridable.md).
+  Already in PS's scope: `fleet/go.mod` and `fleet/go.sum` (go-winio `v0.6.4`; `x/sync` `v0.25.0`, still indirect)
+  and `fleet/internal/ipc/ipc_windows_test.go` (the fleet `TestCloseWithAcceptInFlight`).
+- **Pass 8's runs.** The Windows laptop, through `run-on-host --need windows --race`, one job at a time: the new fleet
+  test `-race -count=3`; `GOMAXPROCS=2 go test -race -count=100 -timeout 60m ./internal/ipc` in fleet; L6
+  `-race -count=50`; the plant file; the root `internal/ipc` `-race -count=50`; the root suite `go test ./...` (the
+  repository has no `make ci-windows`). This macOS machine, through `run-heavy`: the fleet line and `-race` over
+  `./internal/...`; the root build and test line; `make lint` under darwin, linux and windows; `gofmt`, the boundary
+  check, `check-records` and markdownlint. The Linux machine (`run-on-host --need linux --no-wsl --race`): the fleet
+  line and `-race` over `./internal/...`, because `x/sync` is compiled there. Pass 6's fuzz results stand.
+- **Plants.** On the Windows laptop, in scratch copies: fleet pinned back to go-winio v0.6.2 must FAIL the fleet test
+  with a hang; the root pinned back must FAIL the root test with a hang; the seam binding `PipePath()` must FAIL the
+  root test's address check. On this macOS machine: the root back at v0.6.2 under fleet's v0.6.4 must FAIL
+  `TestRequirementsNotAboveRoot`, and fleet's `x/sync` back at `v0.20.0` must make `go mod tidy` change `fleet/go.mod`.
+
+### Phase PS, pass 8 (2026-12-19)
+
+Run on the rulings above. **Not at the exit; stopped** on one plant-file anchor outside this pass's file list
+(deviation 1) and on G13's test gap (deviation 2). Everything else passed. Nothing is staged or committed.
+
+#### Step 1: records
+
+The MADR's record pass 8 amendment (rows G11 to G13, section 2's dated note, the frontmatter) and this PLAN's Goal,
+Scope, F2 rule, map rows G11 to G13, coverage, Phase PS rows and files, and the entries above were written before any
+code. The 0049 MADR (More Information) and PLAN (after its Scope table) carry the dated pointer to the seam.
+
+#### Step 2: module moves
+
+| Command (`GOWORK=off`) | Where | Exit | Result |
+| :--- | :--- | :--- | :--- |
+| `go get github.com/Microsoft/go-winio@v0.6.4 golang.org/x/sync@v0.25.0`, `go mod tidy`, `go mod verify` | `fleet/` | 0, 0, 0 | `fleet/go.mod`: go-winio `v0.6.2` to `v0.6.4`; `x/sync` `v0.20.0 // indirect` to `v0.25.0 // indirect`; nothing else. `fleet/go.sum`: go-winio, `x/sync`, and `x/tools` `v0.42.0` to `v0.50.0` (go.sum lines only; `x/tools` is not in `fleet/go.mod`) |
+| `go get github.com/Microsoft/go-winio@v0.6.4`, `go mod tidy`, `go mod verify` | root | 0, 0, 0 | `go.mod`: go-winio only. `go.sum`: the two go-winio lines only |
+| `go mod tidy -diff` | `fleet/`, root | 0, 0 | empty: both modules tidy |
+| `go test -run '^(TestRequirementsNotAboveRoot\|TestImportBoundaries)$' .` | `fleet/` | 0 | both pass |
+
+#### Step 3: the seam and the tests
+
+- `internal/ipc/ipc_windows.go`: `ListenPrimary` is now `return listenPrimaryOn(PipePath())`; the unexported
+  `listenPrimaryOn(name)` holds the old body with `winio.ListenPipe(name, config)` in place of
+  `winio.ListenPipe(PipePath(), config)`. The diff touches nothing else: the `user.Current` call, the SDDL
+  `fmt.Sprintf("D:(A;;GA;;;%s)", u.Uid)` and the `PipeConfig` are unchanged context lines, and the name passed is
+  `PipePath()`, as before. One ordering change: `PipePath()` is now evaluated before `listenPrimaryOn`'s own
+  `user.Current`; when that fails, `ListenPrimary` still returns the same error and binds nothing.
+- `fleet/internal/ipc/ipc_windows_test.go` and the new `internal/ipc/ipc_windows_test.go`: `TestCloseWithAcceptInFlight`,
+  each `Close` and the pending `Accept`'s return bounded at 10 s as a hang detector. The root test binds
+  `\\.\pipe\magictools-closetest-<pid>-<random>-<cycle>` and checks the listener's address equals it first.
+- **First design, plants not caught.** The first test (500 cycles of: a connection dialled, accepted and closed, a
+  second `Accept`, then `Close`) passed on v0.6.2 in both modules: `P8-fleet` and `P8-root` were not caught (1/3, the
+  seam plant caught). A scratch experiment on the Windows laptop at v0.6.2, under `-race` and `GOMAXPROCS=2`, counted
+  hangs per design over 2,000 cycles (3 s bound, experiment only): that design 0; Close right after the first `Accept`
+  with a swept delay 4; **no connection, an `Accept` started, a swept delay of `(cycle mod 100) × 40` cheap steps,
+  then `Close`: 9 in fleet, 4 in the root**; the root with a connection first 3. The tests now use the last design:
+  2,000 cycles in fleet and 4,000 in the root. The MADR's G11 and G12 test cells and this map carry the change, the
+  old text struck.
+
+#### Step 4: plants
+
+| Plant (scratch copies) | Host | Outcome |
+| :--- | :--- | :--- |
+| `P8-seam`: `listenPrimaryOn` binds `PipePath()` | the Windows laptop | CAUGHT: `ipc_windows_test.go:45: cycle 0: the listener is bound to "\\.\pipe\magictools_<host>\<user>", want the test pipe "\\.\pipe\magictools-closetest-…-0"` (no MagicTools process was running on the laptop: `tasklist` listed none) |
+| `P8-fleet`: fleet's go-winio `v0.6.2` (`-race`, `GOMAXPROCS=2`) | the Windows laptop | CAUGHT: `ipc_windows_test.go:203: cycle 1116: listener Close did not return within 10s with an Accept in flight (hang)` |
+| `P8-root`: the root's go-winio `v0.6.2` (`-race`, `GOMAXPROCS=2`) | the Windows laptop | CAUGHT: `ipc_windows_test.go:45: cycle 339: listener Close did not return within 10s with an Accept in flight (hang)` |
+| `P8-req`: the root's go-winio `v0.6.2` under fleet's `v0.6.4` | this macOS machine | CAUGHT: `boundary_test.go:144: github.com/Microsoft/go-winio v0.6.4 is above the root's v0.6.2` |
+| `P8-xsync`: fleet's `x/sync` `v0.20.0` | this macOS machine | CAUGHT: `go mod tidy -diff` exits 1 with a `+` line for `golang.org/x/sync v0.23.0 // indirect` |
+| `scripts/plants/0044-ps.json` | the Windows laptop | **29/30**: `FAIL F1 a frame file imports the host module: anchor occurs 0 times in fleet/go.mod, want 1` (deviation 1) |
+
+The line numbers in the hang lines are the `closeCycle` call sites, because `closeCycle` is a test helper. The live
+pipe name in the seam plant's line contains a backslash, because `PipePath` uses `user.Current().Username`, which is
+`<host>\<user>` on Windows; that is existing behaviour, outside PS, and 0049 re-grounds `PipePath`.
+
+#### Step 5: runs by host
+
+| Command | Host | Exit |
+| :--- | :--- | :--- |
+| `run-on-host --need windows --race -- sh -c '<fleet new test -race -count=3 -v>; <root new test -race -count=3 -v>; <pass 8 plants>'` | the Windows laptop | 0; `FLEETNEW_EXIT:0` (3 x PASS, 0.8 s each), `ROOTNEW_EXIT:0` (3 x PASS, 1.7 s each), `P8PLANTS_EXIT:0` (3/3) |
+| `run-on-host --need windows --race -- sh -c '<GOMAXPROCS=2 go -C fleet test -race -count=100 -timeout 60m ./internal/ipc>; <L6 -race -count=50 GOMAXPROCS=2>; <plant file>; <GOMAXPROCS=2 go test -race -count=50 -timeout 60m ./internal/ipc>; <go test -count=1 ./...>'` | the Windows laptop | 0; `IPC100_EXIT:0` (112 s, no hang), `L6RACE50_EXIT:0`, `PLANT_EXIT:1` (29/30, deviation 1), `ROOTIPC50_EXIT:0` (85 s), `ROOTSUITE_EXIT:0` (the repository has no `make ci-windows`; `go test ./...` as CI's `go-native` job runs it) |
+| `run-heavy -- env GOWORK=off GOFLAGS=-mod=readonly CGO_ENABLED=0 go -C fleet test -count=1 ./...` | this macOS machine | 0 |
+| `run-heavy -- env GOWORK=off CGO_ENABLED=1 go -C fleet test -race -count=1 ./internal/...` | this macOS machine | 0 |
+| `run-heavy -- env GOWORK=off GOFLAGS=-mod=readonly go build ./...` | this macOS machine | 0 |
+| `run-heavy -- env GOWORK=off GOFLAGS=-mod=readonly TMPDIR=<scratch> go test -count=1 ./...` (`TMPDIR` set so `TestIPCListenPrimary_RejectsLiveSocket` cannot reach the live socket) | this macOS machine | first 1: `TestIPCListenDial` and `TestIPCConcurrentClients` `bind: invalid argument`, the scratch `TMPDIR` making the socket path longer than `sun_path` allows; rerun with a shorter scratch `TMPDIR`: 0 |
+| `run-heavy -- env GOOS=<os> CGO_ENABLED=0 make lint`, darwin, linux, windows (windows again after the test change) | this macOS machine | 0 each; `0 issues.` for both modules |
+| `run-on-host --need linux --no-wsl -- <fleet line>`; `run-on-host --need linux --no-wsl --race -- env GOWORK=off CGO_ENABLED=1 go -C fleet test -race -count=1 ./internal/...` | the Linux machine | 0, 0 |
+| `gofmt -l internal/ipc fleet/internal fleet/boundary_test.go`; `GOOS=windows go vet ./internal/ipc` (both modules); `python3 scripts/fleet_boundary_check.py`; `make check-records`; `make markdownlint` | this macOS machine | 0 (empty); 0; 0 (12 cases ok); 0; 0 (0 issues) |
+
+Pass 6's fuzz results stand. The new tests build only for Windows, so the macOS and Linux repeat-race rule has nothing
+to run for them.
+
+#### Deviations (2026-12-19)
+
+1. **Plant F1's anchor names go-winio `v0.6.2` (stop).** `scripts/plants/0044-ps.json` case `F1 a frame file imports
+   the host module` anchors on `fleet/go.mod`'s `require` block, including `github.com/Microsoft/go-winio v0.6.2`, in
+   its anchor and its replacement. Pass 8's ruled move makes the anchor absent, so the plant cannot be planted. The
+   plant file is not on pass 8's file list. In a scratch copy with both strings at `v0.6.4`, F1 is CAUGHT exactly as in
+   pass 7 (`FAIL no-host-import: go list -deps -test ./... in fleet exited 1: go mod tidy`). Resolutions, recommended
+   first: (a) add `scripts/plants/0044-ps.json` to pass 8's scope and change `v0.6.2` to `v0.6.4` in F1's anchor and
+   replacement, then rerun the plant file on the Windows laptop (30/30 expected); cost: one two-string edit and one
+   laptop run of about 2 minutes. (b) Rewrite F1 to anchor on a line no version move touches (the `module` line, with
+   the host `require` and `replace` added after it); cost: a plant redesign and the same run, but no future version
+   move breaks it. (c) Hold PS. Doing nothing leaves the plant file at 29/30, so PS cannot exit.
+2. **G13 has no test that holds the matched `x/sync` (stop).** `TestRequirementsNotAboveRoot` drops `// indirect`
+   lines (`fleet/boundary_test.go:228-231`), so while fleet's `x/sync` is indirect no test keeps it at the root's
+   `v0.25.0`. `go mod tidy -diff` catches the old `v0.20.0` pin (`P8-xsync` CAUGHT) but accepts a pin back at
+   `v0.23.0`. Resolutions, recommended first: (a) make `TestRequirementsNotAboveRoot` read indirect requirements too,
+   so every module both files require is at or below the root's, with a plant of fleet's `x/sync` at `v0.26.0`
+   `// indirect`; cost: an edit to `fleet/boundary_test.go` (not on pass 8's list), and checking that no other indirect
+   requirement is above the root's today. (b) Record G13's PS test as `go mod tidy -diff` plus the review of the
+   `go.mod` diff, and let P1's direct requirement bring it under `TestRequirementsNotAboveRoot`; cost: no code, a
+   window until P1 in which a lower pin passes. (c) Hold G13 open. Doing nothing leaves a decided row whose test
+   does not hold its outcome.
+
+PS's exit still needs: deviations 1 and 2 resolved, the plant file at 30/30 on the Windows laptop, and a
+`code-reviewer` pass over the staged diff with no blocker. No push. The owner commits the PS code only after the exit
+holds.
+
+### Phase PS, pass 9 (2026-12-20): stopped, no edits
+
+Pass 9 took the owner's ruling "Raise root go-sdk to v1.8.0" (2026-12-19), which made deviation 2's check pass the
+go-sdk comparison. Extending the check to indirect lines would have failed on go-sdk first: fleet carries `v1.8.0 //
+indirect` (`fleet/go.mod:13`) because go-mcp-lib `v0.1.0` requires it, and the root requires `v1.6.1` directly
+(`go.mod:20`); every other shared indirect requirement is at or below the root's (the pass 9 scratch comparison). The
+raise stopped on a behaviour change: go-sdk v1.8.0's default protocol is `2026-07-28`, and the root's client connects
+to every sub-server with default options (`internal/client/lifecycle.go:330`). No edits were made. Evidence: the
+pass 9 scratch directories `mt-ps9/` (`cmp.py`) and `mt-ps9b/report.md` (the go-sdk v1.8.0 behaviour findings).
+
+### Phase PS, pass 10 (2026-12-20)
+
+Owner rulings, verbatim:
+
+- 2026-12-19: "Fix both small items (Recommended)". Fix F1's version strings; extend `TestRequirementsNotAboveRoot`
+  to indirect requirements, with a plant at x/sync v0.26.0.
+- 2026-12-19: "Raise root go-sdk to v1.8.0". Superseded by the next ruling; never applied.
+- 2026-12-20: "Keep root v1.6.1, exempt go-sdk (Recommended)". The option read: "The indirect check covers every
+  module except go-sdk, through a named exemption (a new 0044 row) that ends when root moves onto go-mcp-lib. x/sync
+  is still held, and a plant proves the exemption names go-sdk only. Reverses your raise ruling; the live server is
+  untouched."
+
+Done, resolving deviations 1 and 2:
+
+- Records: MADR row G14 (the exemption: condition, outcome, end at magictools 0053), G13's test cell, and this PLAN's
+  map rows G13 and G14.
+- `scripts/plants/0044-ps.json`: F1's two `go-winio v0.6.2` strings are `v0.6.4`; nothing else.
+- `fleet/boundary_test.go`: `requires` returns direct and indirect maps; `TestRequirementsNotAboveRoot` compares
+  both against the root's, except `indirectExempt` (exactly `github.com/modelcontextprotocol/go-sdk`, matched by
+  `exemptIndirect` on the exact path, commented G14); new `TestIndirectExemptionIsGoSDKOnly`.
+
+| Plant (scratch copy of the root `go.mod` and `fleet/`) | Outcome |
+| :--- | :--- |
+| control, unplanted | exit 0, both tests PASS |
+| (a) fleet `x/sync` `v0.26.0 // indirect` | exit 1: `golang.org/x/sync v0.26.0 (indirect) is above the root's v0.25.0` |
+| (b) `golang.org/x/sync` added to the list | exit 1: `TestIndirectExemptionIsGoSDKOnly`: `indirectExempt = [...], want exactly [go-sdk]` |
+| (b) match widened to `strings.HasPrefix` | exit 1: `exemptIndirect("…/go-sdk/v2") = true, want false` |
+| (b) match also accepts a path containing `go-sdk` | exit 1: the same line |
+| (b) list replaced by the prefix `golang.org/x/` | exit 1: both tests FAIL (go-sdk `v1.8.0` above `v1.6.1`; list not exactly go-sdk) |
+
+| Gate | Host | Result |
+| :--- | :--- | :--- |
+| `python scripts/plant.py scripts/plants/0044-ps.json` via `run-on-host --need windows` | the Windows laptop | exit 0, 30/30 caught |
+| `go -C fleet test -count=1 .` (GOWORK=off) | this macOS machine | exit 0 |
+| `gofmt -l` (test file, `internal/ipc`, `fleet/internal`) | this macOS machine | exit 0, empty |
+| `make lint` (both modules, via `run-heavy`) | this macOS machine | exit 0, `0 issues.` twice |
+| `python3 scripts/fleet_boundary_check.py` | this macOS machine | exit 0 |
+
+PS's exit criterion (plant file 30/30 on the Windows laptop, deviations 1 and 2 resolved, gates green) is met except
+the `code-reviewer` pass over the staged diff. No push; nothing staged or committed.
