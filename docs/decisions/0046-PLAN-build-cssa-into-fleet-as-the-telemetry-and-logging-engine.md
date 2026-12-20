@@ -1,6 +1,6 @@
 ---
-status: accepted
-date: 2026-12-18
+status: proposed
+date: 2026-12-19
 associated-madr: "0046-MADR-build-cssa-into-fleet-as-the-telemetry-and-logging-engine.md"
 ---
 
@@ -54,6 +54,37 @@ struck through, not deleted. The status stays `accepted`.
 - The S4 record is written: [0053-MADR-move-the-magictools-runtime-onto-go-mcp-lib.md](0053-MADR-move-the-magictools-runtime-onto-go-mcp-lib.md)
   and its PLAN, both `proposed` (PR9 already says so).
 
+**Amendment, 2026-12-18 (record pass 8; pending the owner's re-approval).** Follows the MADR's record pass 8. The
+status stays `accepted` for everything this pass does not touch; the changes below bind once the owner re-approves
+the pass. Replaced text is struck through, not deleted.
+
+- The owner ruled on 0047's missing-case review item R6, verbatim, "Add `pattern` to 0046's profile". Row S13 is
+  amended and row S22 added, **open** (how a `pattern` meets redaction). S13's map row gains the `pattern` cases and
+  plants. CS1, which builds S13, does not build `pattern` until the owner re-approves the pass and rules S22; if CS1
+  exits first, 0047's LV1 adds the `pattern` cases inside CS3, before the tag (0047-PLAN, LV1 step 3).
+- Row Y6 is amended (0047's review, defect 8): CS3 step 9's CHANGELOG entry names 0047's public `collect` API and the
+  profile's `pattern`, and Y6's read checks the `collect` API, with a plant.
+- 0047's MADR is `proposed` again (its record pass 5) with four open rows, one of which (V52) stops 0047's LV1 and so
+  CS3's tag step; PR8 is unchanged and still not met.
+- Row count: 188 rows, 185 decided, 1 open (S22), 2 out of scope, as before plus S22.
+
+**Amendment, 2026-12-19 (record pass 9; pending the owner's re-approval).** Follows the MADR's record pass 9. The
+status is `proposed`, by the owner's ruling "Set proposed until you re-approve (Recommended)", until the owner
+re-approves the MADR's record passes 8 and 9 and this PLAN; CS1 does not start before then. Replaced text is struck
+through, not deleted.
+
+- Catalog event and state schemas are JSON Schema 2020-12 documents in the MADR's catalog dialect (Q30), validated by
+  `github.com/google/jsonschema-go` (Q31) from one new package, `fleet/cssa/internal/schema`, built in CS1.
+- S22 is decided ("Check the pattern before redaction (Recommended)"); S23 (the union rules) and S24 (additive only)
+  are new; S13, S8, X3, Y2 and Y6 are amended. Their map rows follow.
+- `fleet/go.mod`: CS1 makes jsonschema-go direct unless 0044's P2 has; it is in 0044 F2's set, so Y2 holds.
+- PR7 stands: S8's generator of the wire DTOs' schemas stays standard-library, and X3 keeps jsonschema-go out of
+  every `fleet/cssa` package but `internal/schema`.
+- Row count: 193 rows, **191 decided** (S22 ruled; S23, S24, Q30, Q31, Q32 added), 0 open, 2 out of scope.
+- *Delta check, 2026-12-19 (with 0047's record pass 6 delta check):* the S13 row's stale record pass 8 plant is
+  struck, its `^[0-9a-f]{32}` plant names a member wider than 32 bytes, and it gains the case that an `enum` member
+  needs no `maxLength` (the MADR's section 3, as corrected). Row count unchanged.
+
 ## Goal
 
 - `fleet/cssa/...` exists in the nested module `github.com/maccavelli/mcp-server-magictools/fleet`, as specified in
@@ -66,7 +97,7 @@ struck through, not deleted. The status stays `accepted`.
 - MagicTools adopts CSSA (section 14 steps 2 and 3, phases CS4 and CS5) after the one S4 change of row K1, and the
   legacy internal to MagicTools (the UDP server, the ring slog handler and the mmap ring) is gone (row Y10).
 - The MADR's state table has ~~186 rows: **184 decided**~~ 187 rows: **185 decided** (*record pass 5, 2026-12-15:* L21
-  added), 2 out of scope (R9, Y8), none open. Every one of the ~~184~~ 185 appears in
+  added), 2 out of scope (R9, Y8), none open (*record pass 9:* 193 rows, **191 decided**). Every one of the ~~184~~ 185 appears in
   [Rows-to-tests map](#rows-to-tests-map), each test first seen to fail on a planted defect in a scratch copy.
 
 ## Scope
@@ -76,16 +107,16 @@ In scope, by phase (each phase's file list is in its section):
 | Phase | Content | Decided rows whose test it first writes |
 | :--- | :--- | :--- |
 | CS0 | Re-ground every cited line; T2's observation-slot check at the core version `fleet/go.mod` requires (Y7); the read-only `HFSC_LLM_TRACE` search of sibling sources (Y9, O7); the unverified list; the state of 0025, 0044, 0049 and 0050-REPORT | 0 (read-only; gates T2, whose tests CS3 writes, and O7's search) |
-| CS1 | `cssa`, `redact`, `logs`, `metric`, `query`, `dashboard`, `runtimemetrics`, `wire`, `internal/{ring,window,state}`; the CSSA boundary tests | 61 |
+| CS1 | `cssa`, `redact`, `logs`, `metric`, `query`, `dashboard`, `runtimemetrics`, `wire`, `internal/{ring,window,state}`; the CSSA boundary tests; *record pass 9:* `internal/schema`, the catalog documents | 61 (*record pass 9:* 64, with S22, S23 and S24) |
 | CS2 | `internal/export` and `collect` on 0044's PS packages; A.9 with vectors C1 to C3 | 58 |
 | CS3 | `cssamcp`, `hfsccssa`, `cssatest`, the `fleet/orchestrator` version 2 change, the `RegisterTool` deprecation, 0047's LV1; the consumer smoke, the CHANGELOG and the tag | ~~11~~ 12 (with L21; *record pass 5, 2026-12-15*) |
 | CS4 | MagicTools self-adoption (section 14 step 2), with or after P6, after the S4 change | 12 (O2, J2 and Y5 verified by another record; J1 and K3 partly) |
 | CS5 | MagicTools collector (section 14 step 3), the internal legacy deletion (Y10), 0047's LV2 and LV3 | 18 (K1 partly verified by 0044's PLAN) |
 | CS6 | Benchmarks and native runs that need a host precondition | 0 (finishes Y3's native record) |
 | Every phase | K4, read over the execution record at each phase's exit | 1 |
-| Owner rulings | Q1 to Q29 (23 rows), each carried by the rows it names; mapped where the last of those is first tested | 23 |
+| Owner rulings | Q1 to Q29 (23 rows), each carried by the rows it names; mapped where the last of those is first tested | 23 (*record pass 9:* 26, with Q30 to Q32) |
 
-The counts add to ~~184~~ 185 (*record pass 5, 2026-12-15*). A row split across phases (S7, S18 to S21, L2, L5, P1, P2, P4, X1 to X3, A7, A9, T1, T4, T7, T9,
+The counts add to ~~184~~ 185 (*record pass 5, 2026-12-15*; *record pass 9:* 191). A row split across phases (S7, S18 to S21, L2, L5, P1, P2, P4, X1 to X3, A7, A9, T1, T4, T7, T9,
 O7, J1, K3, Y3) is counted where its test is first written; the map names every phase it touches.
 
 *Departures from the MADR's phase outline, recorded 2026-12-15* (each changes when a row is tested, not what it
@@ -152,7 +183,7 @@ Facts this PLAN rests on, read at `8418c2a`:
 | PR4 | 0044's PS landed: `fleet/internal/{ipc,frame,handshake}` with HFSC's vectors V1 and V2 | CS2 | not yet. *Record pass 7, 2026-12-18:* PS has run two passes and has not exited; its code is uncommitted. By the owner's ruling of 2026-12-18 (0044 row G10) PS also builds the non-zero admission queue CS2 needs |
 | PR5 | 0044's P1 landed: `fleet/hfsc` (`hfsccssa` imports it, section 2) | CS3 | not yet |
 | PR6 | CS0's T2 observation-slot check passed at the core version `fleet/go.mod` requires (row Y7) | CS3 | not yet run |
-| PR7 | The owner's ruling on the schema generator's dependency (see [Schema generator dependency, ruled](#schema-generator-dependency-ruled)) | CS1's S8 step | ~~**open**~~ met: ruled 2026-12-15, "Stdlib generator" (*record pass 5*) |
+| PR7 | The owner's ruling on the schema generator's dependency (see [Schema generator dependency, ruled](#schema-generator-dependency-ruled)) | CS1's S8 step | ~~**open**~~ met: ruled 2026-12-15, "Stdlib generator" (*record pass 5*). *Record pass 9:* unchanged by Q31; jsonschema-go validates catalog documents in `cssa/internal/schema` and generates nothing |
 | PR8 | 0047's PLAN approved, and its LV1 landed inside CS3 (the tag carries 0047's fleet side, row Y6) | CS3's tag step | ~~0047 PLAN not yet written~~ *record pass 6, 2026-12-17:* written, `proposed`, not approved; LV1 not landed. The prerequisite is unchanged |
 | PR9 | The S4 record (MADR and PLAN) accepted and approved, and its one change landed: the runtime move, the root `require` and `replace => ./fleet` with the release tag gate (0044 F5), 0044's P6, and the go-sdk log handler's deletion (row K1) | CS4 | ~~not yet written~~ *2026-12-17:* [0053-MADR-move-the-magictools-runtime-onto-go-mcp-lib.md](0053-MADR-move-the-magictools-runtime-onto-go-mcp-lib.md) and its PLAN, both `proposed`. The gate is unchanged |
 | PR10 | 0025's PLAN Phase 6 executed (rows J2, O2) | CS4's first CSSA commit | not executed at drafting (0046 J1); CS0 records it |
@@ -166,7 +197,9 @@ Facts this PLAN rests on, read at `8418c2a`:
 found that this needs no MADR amendment; the MADR's section 2 is annotated for later readers (record pass 5), and no
 row changes. S8's generator has no ordering against 0044's P2. X3's `TestCSSAImportBoundaries` keeps
 `jsonschema-go` out of every `fleet/cssa` package's test imports (S8's map row). The item as drafted follows, with its
-cost text corrected.
+cost text corrected. *Record pass 9 (owner ruling Q31):* "every `fleet/cssa` package" reads "every `fleet/cssa`
+package but `internal/schema`", which imports jsonschema-go to validate catalog documents; S8's generator is
+unchanged.
 
 Section 2 says "Schema generation is test-only, as in 0044", and row Y2 allows no direct requirement beyond 0044 row
 F2's set, which includes `github.com/google/jsonschema-go` (0044's P2, for its generator and golden test only). The
@@ -239,7 +272,7 @@ scripts); it never reverts or rewrites the earlier phase's lines without a devia
 
 | File | Writers, in landing order | Note |
 | :--- | :--- | :--- |
-| `fleet/go.mod`, `fleet/go.sum` | 0044's PS, P1, P2, P4, P5; this PLAN's CS1 and CS2 between or beside them | CSSA adds no direct requirement (Y2). CS1 and CS2 write the files only through a re-tidy after a rebase~~, or if PR7's option 1 is ruled (after 0044's P2)~~ (*record pass 5, 2026-12-15:* clause dropped; 0044's P2 makes `jsonschema-go` direct, and PR7 is ruled for the standard library). `runtimemetrics` and `collect` import `x/sys` only once PS has made it direct; before that, `runtimemetrics` uses `syscall`'s `GetProcessTimes` on Windows (section 2 allows either) |
+| `fleet/go.mod`, `fleet/go.sum` | 0044's PS, P1, P2, P4, P5; this PLAN's CS1 and CS2 between or beside them | CSSA adds no direct requirement (Y2). CS1 and CS2 write the files only through a re-tidy after a rebase~~, or if PR7's option 1 is ruled (after 0044's P2)~~ (*record pass 5, 2026-12-15:* clause dropped; 0044's P2 makes `jsonschema-go` direct, and PR7 is ruled for the standard library). `runtimemetrics` and `collect` import `x/sys` only once PS has made it direct; before that, `runtimemetrics` uses `syscall`'s `GetProcessTimes` on Windows (section 2 allows either). *Record pass 9 (Q31):* CS1 moves `github.com/google/jsonschema-go` from `// indirect` to direct, at the version the graph selects (`v0.4.3` today), unless 0044's P2 has already; the later of the two re-tidies |
 | `fleet/cssa/collect/**` | 0046's CS2, then 0047's LV1 inside CS3 | *(2026-12-16 amendment, 0047's LR4, owner ruling "In LV1, inside CS3 (Recommended)":)* CS2 builds `collect`; LV1's step 5 adds the collector-side plumbing for the level dial (the `cssa.control.setLevel` dispatch to a host function, the per-session `cssa.logs.setLevel` request, the hook at log-session open, per-server cut-over state, the public control-session client) on CS2's tree before CSSA's tag; no other LV phase writes it. 0047's PLAN carries the same row |
 | `fleet/CHANGELOG.md` | 0044's P5 and this PLAN's CS3, in whichever order the tags are cut (K2) | Each entry names the other engine's packages present as "unstable, unreleased"; `changelog-source` stays at one occurrence |
 | `scripts/fleet_consumer_smoke.py`, `scripts/fleet_consumer_smoke_test.py` | 0044's P5 (its eight packages) and CS3 (the twelve public CSSA packages, Y4) | `PACKAGES` gains each engine's list; neither removes the other's |
@@ -355,7 +388,8 @@ Every phase that runs tests runs them on three hosts, never WSL:
 - **Requirements (Y2).** CSSA adds no direct requirement to `fleet/go.mod`; `x/sys` and `go-winio` become direct in
   0044's PS, at the root's versions, never above them; go-mcp-lib stays required once, at a released tag, with no
   `replace`. Any other module stops the phase (see PR7 for the schema generator; *record pass 5:* ruled, standard library
-only).
+only). *Record pass 9 (Q31):* `github.com/google/jsonschema-go` is the one named addition, direct from CS1, imported by
+`fleet/cssa/internal/schema` only.
 - **No new build tag** under `fleet/` (Y3). Platform by file suffix or a GOOS `//go:build` line.
 - **No identifiers** in committed text: no hostname, account name or real-machine path.
 - **Plants** run only in a scratch copy, through `python3 scripts/plant.py scripts/plants/0046-<phase>.json`, one case
@@ -417,11 +451,11 @@ rulings follow the phase rows; out-of-scope rows close the table.
 | S5 | CS1 | `TestHistogramInvariants` | unsorted bounds accepted; `bucketCounts` not summing to `count` accepted |
 | S6 | CS1 | `TestBucketTemplates` | the duration template ending at 60 s; unit `{token}` given no count template; two histograms with different bounds merged |
 | S7 | CS1 (propagation case extended in CS3) | `TestTraceIdentity` | an all-zero `traceId` accepted; a `spanId` without `traceId` accepted; (CS3) an invalid propagated `traceparent` fails the call instead of starting a new trace |
-| S8 | CS1 ~~(generator step after PR7)~~ (*record pass 5:* PR7 ruled, "Stdlib generator") | `TestSchemasMatchAppendixA`: the golden DTOs against Appendix A, the schema bundle keyed by `$id`, the schema hash, and RFC 8785's committed vector; *record pass 5:* the schemas generated by a standard-library generator in `cssa/wire`'s tests (reflection over the DTOs), whose imports X3's `TestCSSAImportBoundaries` checks | `sentAt` renamed `sentAT` in a DTO; one A.4 bound dropped from the generated schema; the canonical form built by sorting keys instead of `jsontext.Value.Canonicalize`, so the committed vector differs; *record pass 5:* a scratch `fleet/cssa/wire` test file importing `github.com/google/jsonschema-go/jsonschema` FAILs `TestCSSAImportBoundaries`, naming the package |
+| S8 | CS1 ~~(generator step after PR7)~~ (*record pass 5:* PR7 ruled, "Stdlib generator") | `TestSchemasMatchAppendixA`: the golden DTOs against Appendix A, the schema bundle keyed by `$id`, the schema hash, and RFC 8785's committed vector; *record pass 5:* the schemas generated by a standard-library generator in `cssa/wire`'s tests (reflection over the DTOs), whose imports X3's `TestCSSAImportBoundaries` checks | `sentAt` renamed `sentAT` in a DTO; one A.4 bound dropped from the generated schema; the canonical form built by sorting keys instead of `jsontext.Value.Canonicalize`, so the committed vector differs; *record pass 5:* a scratch `fleet/cssa/wire` test file importing `github.com/google/jsonschema-go/jsonschema` FAILs `TestCSSAImportBoundaries`, naming the package; *record pass 9:* a member's `maxLength` changed in a scratch catalog document fails `scripts/check_catalog_schemas.py`; a payload type field renamed fails the document-members case |
 | S10 | CS1 | `TestMonotonicDecreaseRejected` | a decreasing monotonic sum with an unchanged `startTime` stored |
 | S11 | CS1 | `TestCrossSourceMergeNeedsSameHash` | the merge keyed by descriptor ID alone |
 | S12 | CS1 | `TestFleetTemplatesNotRedefinable` | a source catalog's `rpc.server.duration` accepted over the template |
-| S13 | CS1 | `TestRestrictedSchemaProfile` | a schema with `$ref` accepted; a nested object field accepted; a 33-field schema accepted |
+| S13 | CS1 | `TestRestrictedSchemaProfile` (*record pass 8, pending re-approval:* with its `pattern` cases, and `TestSchemaPatternMatch` for the payload cases; *record pass 9:* one case per rule of the MADR's catalog schema dialect, through `ParseSchema`, and the payload cases through jsonschema-go) | a schema with `$ref` accepted; a nested object field accepted; a 33-field schema accepted; *record pass 8:* a `pattern` rejected; ~~a `pattern` matched as a substring, so `[0-9a-f]{32}` accepts a 33-character value;~~ *(record pass 9, delta check, 2026-12-19: struck, as in the MADR's S13; substring matching is pass 9's standard meaning, and an unanchored pattern is refused by the pass 9 plant below)* a non-compiling `pattern` accepted; a non-matching payload stored; *record pass 9:* a draft-07 `$schema` accepted; `^[0-9a-f]{32}` (no `$`) accepted (*delta check:* on a member with `maxLength` above 32, so a 33-hex payload also passes jsonschema-go); *delta check:* an `enum` member without `maxLength` refused; `.` accepted in a pattern; a `format: date-time` member with no pattern accepted |
 | S14 | CS1 | `TestBucketUpperBoundInclusive` | a value equal to a bound counted in the next bucket |
 | S15 | CS1 | `TestResetAtBoundAndUnknownStart` | the reset at the bound not counted; an unknown-start reset differenced against the previous total |
 | S16 | CS1 | `TestSpanTimeInvariants` | the 1 ms agreement check removed; `statusMessage` accepted with status `ok` |
@@ -430,6 +464,9 @@ rulings follow the phase rows; out-of-scope rows close the table.
 | S19 | CS1 (ingress case in CS2) | `TestSchemaStringRedactionNeverLengthens` | a 6-byte match replaced by `[REDACTED]`, lengthening the string; redaction run before validation |
 | S20 | CS1 (collector case in CS2) | `TestEnvelopeCaps` | a 65-byte `scope.version` accepted; an event `name` of `Tool.Completed` accepted |
 | S21 | CS1 (collector cases in CS2) | `TestStateUpdateRules` | two producer updates within 1 s both sent; a payload of 4 KiB + 1 encoded accepted by `Emit`; (CS2) a revision equal to the stored one accepted |
+| S22 | CS1 (ingress case in CS2) (*record pass 9*) | `TestSchemaPatternBeforeRedaction`: `Emit` validates `pattern` before redaction; (CS2) ingress validates against the document without its `pattern` keywords, then re-redacts | a payload whose patterned member redaction rewrites, rejected at ingress; a non-matching payload accepted at `Emit` |
+| S23 | CS1 (*record pass 9*) | `TestCatalogUnionRules`, one case per union rule; `TestCatalogUnionVectors`, the generic vector generator over a test document with facets, every failure printed `FAIL <case>` and the run going on | two overlapping variants accepted; an enum value no variant admits accepted; a member owned by two facets accepted; a dead variant accepted; *2026-12-19 (the MADR's section 3 and S23, tag cap raised from 4 to 5 for 0047's record pass 7, U47):* its tag-cap case, a facet of 5 tags accepted and one of 6 refused; plant: a facet of 6 tags accepted; *2026-12-19 (0047's record pass 8): the cap of 5 is now an owner ruling, "Keep the cap at 5 (Recommended)", the MADR's S23; the case and plant are unchanged* |
+| S24 | CS1 (*record pass 9*) | `TestCatalogSchemasAdditiveSinceLastTag`, vacuous until a second CSSA tag holds a document, run on a scratch pair of documents for its plants | an `enum` value removed; a member made `false` in a variant; a `maxLength` lowered |
 | L1 | CS1 | `TestHandlerSlogtest`, `TestReservedFields` | groups flattened, so `testing/slogtest` fails; an attribute `msg` overwrites the envelope; a zero `Record.Time` encoded as `0001-01-01T00:00:00Z` |
 | L2 | CS1 (ingress case in CS2) | `TestRedactionEverySink`, `TestIngressReRedaction` (a planted secret per pattern) | the JWT pattern removed from the policy; the file sink handed a record before redaction; (CS2) ingress re-redaction skipped |
 | L3 | CS1 | `TestStructuredTruncation` | the body cut through a UTF-8 sequence; the last step removed, so 32 attributes of 256 control characters exceed 16 KiB |
@@ -465,7 +502,7 @@ rulings follow the phase rows; out-of-scope rows close the table.
 | P6 | CS1 | `TestWindowBudget` | the window byte budget not checked |
 | X1 | CS1 (extended to every later package) | `TestCSSANoImportSideEffects` | a package-level `os.Getenv` in `cssa`; an `init` that starts a goroutine |
 | X2 | CS1 (exporter cases in CS2) | `TestShutdownOrdering` | admission closed before the flushers run; (CS2) an exporter's drain diagnostic refused at the closed gate |
-| X3 | CS1 (extended in CS3) | `TestCSSAImportBoundaries` over `fleet/cssa/...`; from CS3, go-mcp-lib allowed in `cssamcp` only and `fleet/hfsc` in `hfsccssa` only | a scratch `fleet/cssa/query` file importing go-mcp-lib; a scratch `fleet/cssa/logs` file importing `fleet/hfsc`; a scratch `fleet/cssa` package importing an unnamed module (`github.com/dgraph-io/badger/v4`); each FAILs naming the package |
+| X3 | CS1 (extended in CS3) | `TestCSSAImportBoundaries` over `fleet/cssa/...`; from CS3, go-mcp-lib allowed in `cssamcp` only and `fleet/hfsc` in `hfsccssa` only | a scratch `fleet/cssa/query` file importing go-mcp-lib; a scratch `fleet/cssa/logs` file importing `fleet/hfsc`; a scratch `fleet/cssa` package importing an unnamed module (`github.com/dgraph-io/badger/v4`); each FAILs naming the package; *record pass 9:* a scratch `fleet/cssa/wire` test file importing jsonschema-go FAILs, while a scratch `fleet/cssa/internal/schema` file importing it passes |
 | X4 | CS1 (race) | `TestEngineLifecycle` | a second concurrent `Run` allowed; `Emit` before `Run` dropped; a second `Close` returns an error |
 | X5 | CS1 | `TestCSSANoImportCycle` | a scratch file in `cssa/internal/ring` importing `cssa` |
 | Y1 | CS1 | `fleet_boundary_check.py` cases `module-path` and `no-host-import`; X3's `TestCSSAImportBoundaries` | a scratch `fleet/cssa` file importing `github.com/maccavelli/mcp-server-magictools/internal/config`, `FAIL no-host-import`; 0048's `module-path` plant (go-mcp-lib's module path in a scratch `fleet/go.mod`), `FAIL module-path` |
@@ -538,7 +575,7 @@ rulings follow the phase rows; out-of-scope rows close the table.
 | L21 | CS3 (*record pass 5, 2026-12-15*; owner ruling "Keep args, cap at 256 KiB (Recommended)") | `TestInternalLogsOutputBounded`: `max_lines` absent, 0 and −1 return 25 small records with no truncation line, 5000 returns 1000; `session_id` keeps only matching records, and one matching nothing returns `[NO LOGS AVAILABLE FOR SESSION]`; 1000 records of 16 KiB return text of at most 262,144 bytes holding only whole records, the newest kept, with exactly one truncation line naming the count ~~left out~~ left out by the byte cap; the same on a child's copy (L19); `InternalLogsOptions` of −1, `MaxLines` 1001 and `MaxOutputBytes` 262,145 fail registration; *record pass 5, second set (floor):* `MaxOutputBytes` one byte below one 16 KiB record plus the longest truncation line (naming 999) fails registration, and at that floor it registers and 1000 records of 16 KiB return the newest record whole with one truncation line naming 999 | the cap removed in a scratch copy, so 1000 × 16 KiB exceeds 4 MiB; *second set:* the floor check removed in a scratch copy, so `MaxOutputBytes` 1 registers and the newest record does not fit |
 | O5 | CS3 | `TestDiagnosticsRegisterToolDeprecated` | the `Deprecated:` comment removed; `RegisterTool` deleted, so a caller on `*Buffer` no longer builds |
 | Y4 | CS3 | `ci_contract_check.py` exit 0 with its fleet cases unchanged; `fleet_consumer_smoke.py` case `consumer-build` with the twelve public CSSA packages in `PACKAGES` | one CSSA package dropped from the consumer's imports, `FAIL consumer-build` (0048 G7's plant, extended); `working-directory: fleet` removed from a fleet step fails its contract case (0048 G11) |
-| Y6 | CS3 (tag step) | with `<tag>` the tag as a parameter: 0048 section 7's P2 evidence (two `ls-remote` lines; the proxy's `go list -m`; `fleet_consumer_smoke.py --version <tag>`, `consumer-tagged` ok); a Python read that `fleet/CHANGELOG.md` has the `<tag>` heading naming the orchestrator change; K2's case; `changelog-source` ok | `--version fleet/v0.9.9` fails in resolution (0048's); a scratch CHANGELOG with no heading for `<tag>` fails the read; a scratch entry repeating the phrase, `FAIL changelog-source` |
+| Y6 | CS3 (tag step) | with `<tag>` the tag as a parameter: 0048 section 7's P2 evidence (two `ls-remote` lines; the proxy's `go list -m`; `fleet_consumer_smoke.py --version <tag>`, `consumer-tagged` ok); a Python read that `fleet/CHANGELOG.md` has the `<tag>` heading naming the orchestrator change (*record pass 8:* and 0047's `collect` API); K2's case; `changelog-source` ok | `--version fleet/v0.9.9` fails in resolution (0048's); a scratch CHANGELOG with no heading for `<tag>` fails the read; *record pass 8:* a scratch entry without 0047's `collect` API fails the read; a scratch entry repeating the phrase, `FAIL changelog-source` |
 | Y7 | CS3 | `TestToolCallSignals` and `TestObservationSlotNotReplaced` (T2) at the core version `fleet/go.mod` requires; the pinned build: `cssamcp` built in a scratch copy whose `fleet/go.mod` is set to go-mcp-lib `v0.1.0` (`GOWORK=off`), exit 0 | a `cssamcp.Install` that replaces an installed observer fails `TestObservationSlotNotReplaced`; a scratch `cssamcp` file calling `mcp.ResourceLinkResult` fails the pinned `v0.1.0` build, whatever `fleet/go.mod` requires |
 | K2 | CS3 (tag step) | `fleet_boundary_check.py --case changelog-unreleased --version <tag> --engine cssa`, the one engine-agnostic case pinned in 0044's PLAN (row K2 there): every `fleet/hfsc` package directory in the tag's tree is named in the `<tag>` entry's "unstable, unreleased" list; whichever of 0044's P5 and CS3 lands first adds it with `fleet_boundary_check_test.py` cases for both engines, red first; the other only calls it | `--engine cssa`: a scratch entry omitting one present `fleet/hfsc` package, `FAIL changelog-unreleased`; a missing or unknown `--engine`, `FAIL changelog-unreleased` naming the option; control: a scratch tree with no HFSC package and an empty list passes |
 | O2 | CS4; verified by 0025-PLAN-make-observability-truthful-and-wire-or-retire-dead-metrics.md (Phase 6) | 0025's `TestCSSAWorkerAndCssaSyncDeleted`, green before CS4's first CSSA commit; CS4 adds no writer to `CSSASyncOperations` | 0025's: `cssaWorker` restored in a scratch copy fails it |
@@ -595,10 +632,14 @@ rulings follow the phase rows; out-of-scope rows close the table.
 | Q27 | CS5 | via T7 and T9 | T7's and T9's |
 | Q28 | CS5 | via L15, L20 (first three cases; the deletion is out of this PLAN, Y10) and A17 | each named row's |
 | Q29 | CS0 (read at each phase's exit) | a read of this PLAN's `### Phase` headings: CS0 to CS6 only, none naming Recall, Socratic Thinker, MagicDev or DuckDuckGo; `make check-records` | a scratch copy of this PLAN with a `### Phase CS7: Recall adoption` heading fails the read |
+| Q30 | CS1 (*record pass 9*) | via S13 and S23 | S13's and S23's |
+| Q31 | CS1 (*record pass 9*) | via X3, S13, S22 and S23 | each named row's |
+| Q32 | CS1 (*record pass 9*) | via S24 | S24's |
 | R9 | — | out of scope (owner ruling Q2: a later history-adapter record) | — |
 | Y8 | — | out of scope (the DuckDuckGo pilot, held by the owner on 2026-12-15) | — |
 
-Coverage: ~~184 of 184~~ 185 of 185 decided rows mapped (*record pass 5, 2026-12-15:* L21 added). Three rows (O2, J2, Y5) are verified wholly by another record; five (Y2,
+Coverage: ~~184 of 184~~ 185 of 185 decided rows mapped (*record pass 5, 2026-12-15:* L21 added; *record pass 9:*
+191 of 191, with S22, S23, S24, Q30, Q31 and Q32). Three rows (O2, J2, Y5) are verified wholly by another record; five (Y2,
 J1, K1, K2, K3) are verified in part by another record and in part here. Confirmation's fuzz targets are placed as
 above (`FuzzRecord`, `FuzzManifest` and `FuzzCatalog` in CS1, `FuzzCSSAFrame` in CS2); `testing/slogtest` runs over
 `logs.Handler` in CS1; the race detector runs on `cssa`, `query` and `ring` from CS1 and on `collect` and `export`
@@ -649,7 +690,10 @@ Steps:
    `fleet/v0.3.0` tag exists (K2).
 8. `python3 scripts/fleet_boundary_check.py` exits 0 at this head; `go list` shows no direct go-sdk import in `fleet/`.
 9. The root's versions of `x/sys` and `go-winio` (Y2), and the version of `jsonschema-go` in the fleet module's graph
-   (PR7's context; *record pass 5:* PR7 is ruled, so this is recorded only).
+   (PR7's context; *record pass 5:* PR7 is ruled, so this is recorded only). *Record pass 9:* also whether 0044's P2
+   has made jsonschema-go direct, and that the selected version still validates what the MADR's pass 9 grounding
+   lists (a scratch module outside the tree, `GOWORK=off`: `oneOf` over `const` tags, `false` members,
+   `additionalProperties: false`, unanchored `pattern`, no `format` assertion); a difference stops the phase.
 10. Whether `internal/testsafety`'s `TestModuleSafety` accepts a fleet test that runs `go list` through `exec.Command`
     with a literal name, as `TestCSSAImportBoundaries` will (0010; 0048 G13); 0044 P0's answer is reused if recorded.
 11. Q29's read of this PLAN's `### Phase` headings (Q2, Q4, Q29), with its plant in a scratch copy.
@@ -667,9 +711,11 @@ Stop rule: a failed T2 check stops CS3 until the owner rules (T2 reopens, Y7). A
 ### Phase CS1: the engine, logging, metrics, reads and wire DTOs
 
 Rows: S1 to S8, S10 to S21, L1 to L6, L9 to L12, R1 to R8, R10 to R13, C1 to C4, B1 to B4, P1, P4, P6, X1 to X5, Y1
-to Y3 (61); the CS1 halves of S7, S18 to S21, L2, L5, P1, P4, X1 and X2; K4 at exit.
+to Y3 (61); the CS1 halves of S7, S18 to S21, L2, L5, P1, P4, X1 and X2; K4 at exit. *Record pass 9:* also S22 (its
+`Emit` half), S23 and S24 (64); Q30 to Q32.
 
-Needs the move only (PR2); runs beside 0044's PS and P1 to P4.
+Needs the move only (PR2); runs beside 0044's PS and P1 to P4. *Record pass 9:* and the owner's re-approval of the
+MADR's record passes 8 and 9 and of this PLAN.
 
 Steps:
 
@@ -692,14 +738,24 @@ Steps:
      committed vector. ~~S8's generator step waits for PR7; its golden DTO test does not.~~ *Record pass 5:* S8's
      generator is a standard-library generator in `cssa/wire`'s tests (PR7 ruled, "Stdlib generator"), with no
      ordering against 0044's P2.
+   - *Record pass 9:* `cssa/internal/schema`: `ParseSchema`'s dialect checks (S13), the union rules (S23), S17's
+     bound over the document, the full and the `pattern`-free resolved forms on jsonschema-go (S22), the error naming
+     facet, variant and member, and the generic vector generator (`TestCatalogUnionVectors`); S24's additive check;
+     `Schema{ID, Document}` in `cssa` (A.7); A.8's events and states as committed documents under
+     `fleet/cssa/wire/schema/1/`; `scripts/check_catalog_schemas.py` and its test (S8), Python 3.9-compatible, every
+     failure a `FAIL <case>` line.
 3. Every test that resolves CSSA's default root sets the fourteen variables; every other test passes an explicit
    `Options.Root` under `t.TempDir()` ([The live service (K3)](#the-live-service-k3)).
 4. `go mod tidy` in `fleet/` shows no change to the requirements (Y2)~~, unless PR7's option 1 is ruled and 0044's P2
-   has landed~~ (*record pass 5:* PR7 ruled for the standard library).
+   has landed~~ (*record pass 5:* PR7 ruled for the standard library). *Record pass 9 (Q31):* except that
+   jsonschema-go moves from `// indirect` to direct, at the version already selected, when 0044's P2 has not done so;
+   any other change stops the phase.
 
 Files: `fleet/cssa/*.go` and tests; `fleet/cssa/{wire,logs,redact,metric,query,dashboard,runtimemetrics}/**`,
 including `runtimemetrics`' `*_linux.go`, `*_darwin.go` and `*_windows.go`; `fleet/cssa/internal/{ring,window,state}/**`;
-`fleet/cssa/boundary_test.go`; `fleet/doc.go` (*record pass 6, 2026-12-17:* extend the package list so it names
+`fleet/cssa/boundary_test.go`; *record pass 9:* `fleet/cssa/internal/schema/**`, `fleet/cssa/wire/schema/1/**`,
+`scripts/check_catalog_schemas.py` and its test, `fleet/go.mod` and `fleet/go.sum` (step 4 only);
+`fleet/doc.go` (*record pass 6, 2026-12-17:* extend the package list so it names
 `cssa` once the package exists; do not list `cssa/internal` or `fleet/internal`); `scripts/plants/0046-cs1.json`.
 ~~No file outside `fleet/cssa/` and the plants file.~~ *Record pass 6:* `fleet/doc.go` is the one file outside that
 set, a comment-only extension of the module's package list.
@@ -779,7 +835,10 @@ Steps:
    cases for both engines, red first; otherwise CS3 only calls it.
 9. `fleet/CHANGELOG.md` gains the `<tag>` entry in this phase's last commit (Y6): the CSSA packages; the
    `fleet/orchestrator` version 2 change, stated as a behaviour change for any reader of version 1; the `RegisterTool`
-   deprecation; 0047's fleet-side DTOs and producer handling; any requirement made direct; AF7's mention of AF5 and AF6
+   deprecation; 0047's fleet-side DTOs and producer handling (*record pass 8, pending re-approval:* and its public
+   `collect` API: the `cssa.control.setLevel` dispatch to a host function, the per-session `cssa.logs.setLevel` request,
+   the hook at log-session open, the per-server cut-over state and the control-session client, 0047 rows LP1 to LP5;
+   and the restricted profile's `pattern`, row S13); any requirement made direct; AF7's mention of AF5 and AF6
    when it is the first tag after `fleet/v0.2.0`; and every `fleet/hfsc/...` package present listed as "unstable,
    unreleased" (K2); without repeating the `changelog-source` phrase.
 10. Tag step, after the owner's commit and push and a green `main` CI run: the owner cuts and pushes `<tag>`,
@@ -971,3 +1030,5 @@ Not decided by this PLAN; for the owner or the PLAN's review.
 
 Passes are numbered as they run: `Phase <name>, pass <n> (<date>)`, each with the commands, exit codes and output that
 verify it, the plants' `CAUGHT` lines, and a dated deviation entry for every departure from this PLAN.
+
+*Re-approved 2026-12-19 with its MADR (owner: "Accept 0047; re-accept 0046 (Recommended)"). Status stays `proposed` until CS0 starts.*
