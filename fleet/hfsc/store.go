@@ -35,6 +35,7 @@ type hooks struct {
 	beforeRemove func(path string)       // just before an object file is removed
 	lockPlaced   func()                  // a new instance's LOCK exists under its final name
 	pubWrite     func()                  // Revoke or Extend is about to write a publication record
+	afterUnindex func()                  // removeObject released the store lock after unindexing (row S15)
 }
 
 // defaultHooks also holds the janitor's os.TempDir, which row S14 compares

@@ -1,0 +1,453 @@
+{
+  "record": "docs/decisions/0044-PLAN-build-hfsc-into-fleet-as-the-large-content-engine.md phase P2. Go tests run in fleet/ with GOWORK=off. Each case is one row's plant from the PLAN's rows-to-tests map (W1, W2, W4), or a plant of P2's other new tests (the fixtures, FuzzWireParams's seed corpus, the error catalog) and of the extended gates L1 and L3. Step 0's plant (S15) is in 0044-p1.json.",
+  "cases": [
+    {
+      "name": "W1 RejectUnknownMembers dropped",
+      "test": "TestWireRejectsMalformed",
+      "command": [
+        "go",
+        "test",
+        "./hfsc/wire",
+        "-run",
+        "^TestWireRejectsMalformed$",
+        "-count=1",
+        "-v"
+      ],
+      "cwd": "fleet",
+      "env": {
+        "GOWORK": "off"
+      },
+      "expect": {
+        "exit": "nonzero",
+        "line": "--- FAIL: TestWireRejectsMalformed"
+      },
+      "edits": [
+        {
+          "file": "fleet/hfsc/wire/decode.go",
+          "anchor": "jsonv2.Unmarshal(data, m, jsonv2.RejectUnknownMembers(true))",
+          "replacement": "jsonv2.Unmarshal(data, m)"
+        }
+      ]
+    },
+    {
+      "name": "W1 the depth-32 pre-scan removed",
+      "test": "TestWireRejectsMalformed",
+      "command": [
+        "go",
+        "test",
+        "./hfsc/wire",
+        "-run",
+        "^TestWireRejectsMalformed$",
+        "-count=1",
+        "-v"
+      ],
+      "cwd": "fleet",
+      "env": {
+        "GOWORK": "off"
+      },
+      "expect": {
+        "exit": "nonzero",
+        "line": "--- FAIL: TestWireRejectsMalformed"
+      },
+      "edits": [
+        {
+          "file": "fleet/hfsc/wire/decode.go",
+          "anchor": "\t\tif dec.StackDepth() > maxDepth {\n",
+          "replacement": "\t\tif false && dec.StackDepth() > maxDepth {\n"
+        }
+      ]
+    },
+    {
+      "name": "W1 null accepted by the pre-scan",
+      "test": "TestWireRejectsMalformed",
+      "command": [
+        "go",
+        "test",
+        "./hfsc/wire",
+        "-run",
+        "^TestWireRejectsMalformed$",
+        "-count=1",
+        "-v"
+      ],
+      "cwd": "fleet",
+      "env": {
+        "GOWORK": "off"
+      },
+      "expect": {
+        "exit": "nonzero",
+        "line": "--- FAIL: TestWireRejectsMalformed"
+      },
+      "edits": [
+        {
+          "file": "fleet/hfsc/wire/decode.go",
+          "anchor": "\t\tif tok.Kind() == 'n' {\n",
+          "replacement": "\t\tif false && tok.Kind() == 'n' {\n"
+        }
+      ]
+    },
+    {
+      "name": "W1 a missing required member accepted",
+      "test": "TestWireRejectsMalformed",
+      "command": [
+        "go",
+        "test",
+        "./hfsc/wire",
+        "-run",
+        "^TestWireRejectsMalformed$",
+        "-count=1",
+        "-v"
+      ],
+      "cwd": "fleet",
+      "env": {
+        "GOWORK": "off"
+      },
+      "expect": {
+        "exit": "nonzero",
+        "line": "--- FAIL: TestWireRejectsMalformed"
+      },
+      "edits": [
+        {
+          "file": "fleet/hfsc/wire/decode.go",
+          "anchor": "\t\t\tcase !present && !optional:\n\t\t\t\treturn invalidParams(ReasonMissingMember, memberPath(path, name)+\"missing\")\n",
+          "replacement": ""
+        }
+      ]
+    },
+    {
+      "name": "W2 the EncodedLen exact-length check removed",
+      "test": "TestStrictBase64CRLF",
+      "command": [
+        "go",
+        "test",
+        "./hfsc/wire",
+        "-run",
+        "^TestStrictBase64CRLF$",
+        "-count=1",
+        "-v"
+      ],
+      "cwd": "fleet",
+      "env": {
+        "GOWORK": "off"
+      },
+      "expect": {
+        "exit": "nonzero",
+        "line": "--- FAIL: TestStrictBase64CRLF"
+      },
+      "edits": [
+        {
+          "file": "fleet/hfsc/wire/validate.go",
+          "anchor": "\tif len(data) != base64.StdEncoding.EncodedLen(int(length)) { //nolint:gosec // G115: length <= len(data), an int\n\t\tc.fail(ReasonBase64, \"data\", \"encoded length is not EncodedLen(length)\")\n\t\treturn nil\n\t}\n",
+          "replacement": ""
+        }
+      ]
+    },
+    {
+      "name": "W4 uploadId renamed uploadID in a DTO (WriteParams)",
+      "test": "TestSchemasMatchAppendixA",
+      "command": [
+        "go",
+        "test",
+        "./hfsc/wire",
+        "-run",
+        "^TestSchemasMatchAppendixA$",
+        "-count=1",
+        "-v"
+      ],
+      "cwd": "fleet",
+      "env": {
+        "GOWORK": "off"
+      },
+      "expect": {
+        "exit": "nonzero",
+        "line": "--- FAIL: TestSchemasMatchAppendixA"
+      },
+      "edits": [
+        {
+          "file": "fleet/hfsc/wire/dto.go",
+          "anchor": "\tUploadID   string `json:\"uploadId\"`\n\tEpoch      string `json:\"epoch\"`\n\tOffset",
+          "replacement": "\tUploadID   string `json:\"uploadID\"`\n\tEpoch      string `json:\"epoch\"`\n\tOffset"
+        }
+      ]
+    },
+    {
+      "name": "W4 one A.1 pattern dropped from the post-processing step (partSha256)",
+      "test": "TestSchemasMatchAppendixA",
+      "command": [
+        "go",
+        "test",
+        "./hfsc/wire",
+        "-run",
+        "^TestSchemasMatchAppendixA$",
+        "-count=1",
+        "-v"
+      ],
+      "cwd": "fleet",
+      "env": {
+        "GOWORK": "off"
+      },
+      "expect": {
+        "exit": "nonzero",
+        "line": "--- FAIL: TestSchemasMatchAppendixA"
+      },
+      "edits": [
+        {
+          "file": "fleet/hfsc/wire/schema_test.go",
+          "anchor": "\t\t\"partSha256\":    hex64,\n",
+          "replacement": ""
+        }
+      ]
+    },
+    {
+      "name": "P2 fixtures: a present but empty optional member accepted",
+      "test": "TestWireFixtures",
+      "command": [
+        "go",
+        "test",
+        "./hfsc/wire",
+        "-run",
+        "^TestWireFixtures$",
+        "-count=1",
+        "-v"
+      ],
+      "cwd": "fleet",
+      "env": {
+        "GOWORK": "off"
+      },
+      "expect": {
+        "exit": "nonzero",
+        "line": "--- FAIL: TestWireFixtures"
+      },
+      "edits": [
+        {
+          "file": "fleet/hfsc/wire/decode.go",
+          "anchor": "\t\t\tcase optional && f.Type.Kind() != reflect.Pointer && isEmpty(v.Field(i)):\n\t\t\t\treturn invalidParams(ReasonInvalidValue, memberPath(path, name)+\"present but empty\")\n",
+          "replacement": ""
+        }
+      ]
+    },
+    {
+      "name": "P2 FuzzWireParams: a refusal that is not a -32602 *Error",
+      "test": "FuzzWireParams",
+      "command": [
+        "go",
+        "test",
+        "./hfsc/wire",
+        "-run",
+        "^FuzzWireParams$",
+        "-count=1",
+        "-v"
+      ],
+      "cwd": "fleet",
+      "env": {
+        "GOWORK": "off"
+      },
+      "expect": {
+        "exit": "nonzero",
+        "line": "--- FAIL: FuzzWireParams"
+      },
+      "edits": [
+        {
+          "file": "fleet/hfsc/wire/decode.go",
+          "anchor": "\t\t\treturn invalidParams(ReasonUnknownMember, \"unknown member\")\n",
+          "replacement": "\t\t\treturn err\n"
+        }
+      ]
+    },
+    {
+      "name": "P2 FuzzWireParams: Encode writes numbers as strings",
+      "test": "FuzzWireParams",
+      "command": [
+        "go",
+        "test",
+        "./hfsc/wire",
+        "-run",
+        "^FuzzWireParams$",
+        "-count=1",
+        "-v"
+      ],
+      "cwd": "fleet",
+      "env": {
+        "GOWORK": "off"
+      },
+      "expect": {
+        "exit": "nonzero",
+        "line": "--- FAIL: FuzzWireParams"
+      },
+      "edits": [
+        {
+          "file": "fleet/hfsc/wire/decode.go",
+          "anchor": "return jsonv2.Marshal(m, jsonv2.Deterministic(true))",
+          "replacement": "return jsonv2.Marshal(m, jsonv2.Deterministic(true), jsonv2.StringifyNumbers(true))"
+        }
+      ]
+    },
+    {
+      "name": "P2 section 8 catalog: a name changed",
+      "test": "TestErrorCatalog",
+      "command": [
+        "go",
+        "test",
+        "./hfsc/wire",
+        "-run",
+        "^TestErrorCatalog$",
+        "-count=1",
+        "-v"
+      ],
+      "cwd": "fleet",
+      "env": {
+        "GOWORK": "off"
+      },
+      "expect": {
+        "exit": "nonzero",
+        "line": "--- FAIL: TestErrorCatalog"
+      },
+      "edits": [
+        {
+          "file": "fleet/hfsc/wire/errors.go",
+          "anchor": "\"stale_epoch\"",
+          "replacement": "\"stale\""
+        }
+      ]
+    },
+    {
+      "name": "L1 an init function in wire",
+      "test": "TestNoImportSideEffects",
+      "command": [
+        "go",
+        "test",
+        "./hfsc",
+        "-run",
+        "^TestNoImportSideEffects$",
+        "-count=1",
+        "-v"
+      ],
+      "cwd": "fleet",
+      "env": {
+        "GOWORK": "off"
+      },
+      "expect": {
+        "exit": "nonzero",
+        "line": "--- FAIL: TestNoImportSideEffects"
+      },
+      "edits": [
+        {
+          "file": "fleet/hfsc/wire/zz_plant_init.go",
+          "create": true,
+          "content": "package wire\n\nfunc init() {}\n"
+        }
+      ]
+    },
+    {
+      "name": "L3 jsonschema-go imported by a non-test wire file",
+      "test": "TestImportBoundaries",
+      "command": [
+        "go",
+        "test",
+        ".",
+        "-run",
+        "^TestImportBoundaries$",
+        "-count=1",
+        "-v"
+      ],
+      "cwd": "fleet",
+      "env": {
+        "GOWORK": "off"
+      },
+      "expect": {
+        "exit": "nonzero",
+        "line": "--- FAIL: TestImportBoundaries"
+      },
+      "edits": [
+        {
+          "file": "fleet/hfsc/wire/zz_plant_schema.go",
+          "create": true,
+          "content": "package wire\n\nimport _ \"github.com/google/jsonschema-go/jsonschema\"\n"
+        }
+      ]
+    },
+    {
+      "name": "L3 jsonschema-go imported by a test file outside wire",
+      "test": "TestImportBoundaries",
+      "command": [
+        "go",
+        "test",
+        ".",
+        "-run",
+        "^TestImportBoundaries$",
+        "-count=1",
+        "-v"
+      ],
+      "cwd": "fleet",
+      "env": {
+        "GOWORK": "off"
+      },
+      "expect": {
+        "exit": "nonzero",
+        "line": "--- FAIL: TestImportBoundaries"
+      },
+      "edits": [
+        {
+          "file": "fleet/hfsc/zz_plant_schema_test.go",
+          "create": true,
+          "content": "package hfsc\n\nimport _ \"github.com/google/jsonschema-go/jsonschema\"\n"
+        }
+      ]
+    },
+    {
+      "name": "W-encode empty Exports written as a present empty member",
+      "test": "TestEncodeEmptyOptionalIsAbsent",
+      "command": [
+        "go",
+        "test",
+        "./hfsc/wire",
+        "-run",
+        "^TestEncodeEmptyOptionalIsAbsent$",
+        "-count=1",
+        "-v"
+      ],
+      "cwd": "fleet",
+      "env": {
+        "GOWORK": "off"
+      },
+      "expect": {
+        "exit": "nonzero",
+        "line": "--- FAIL: TestEncodeEmptyOptionalIsAbsent"
+      },
+      "edits": [
+        {
+          "file": "fleet/hfsc/wire/dto.go",
+          "anchor": "`json:\"exports,omitzero,omitempty\"`",
+          "replacement": "`json:\"exports,omitzero\"`"
+        }
+      ]
+    },
+    {
+      "name": "W-encode empty Annotations written as a present empty member",
+      "test": "TestEncodeEmptyOptionalIsAbsent",
+      "command": [
+        "go",
+        "test",
+        "./hfsc/wire",
+        "-run",
+        "^TestEncodeEmptyOptionalIsAbsent$",
+        "-count=1",
+        "-v"
+      ],
+      "cwd": "fleet",
+      "env": {
+        "GOWORK": "off"
+      },
+      "expect": {
+        "exit": "nonzero",
+        "line": "--- FAIL: TestEncodeEmptyOptionalIsAbsent"
+      },
+      "edits": [
+        {
+          "file": "fleet/hfsc/wire/dto.go",
+          "anchor": "`json:\"annotations,omitzero,omitempty\"`",
+          "replacement": "`json:\"annotations,omitzero\"`"
+        }
+      ]
+    }
+  ]
+}

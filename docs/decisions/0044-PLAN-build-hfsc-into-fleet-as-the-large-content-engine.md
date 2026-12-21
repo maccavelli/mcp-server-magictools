@@ -533,8 +533,9 @@ fail against the tree as it is (red), then made to pass, and then seen to fail o
 | S12 | P1 | `TestDeadInstanceReclaimed` | the janitor ignores `LOCK`, so a locked instance is removed |
 | S13 | P1 | `TestReadVerifiesParts` | the part digest check skipped on `ReadAt` |
 | S14 | P1 (dead instance); P3 (live shutdown) | `TestDeadInstanceTempSocketReclaimed` (P1 writes its dead-instance cases; P3 adds the live `broker.Server` shutdown case, red first) | P1: the `Lstat` symbolic-link check removed; the owner check removed; the `hfsc-` pattern check removed. P3: shutdown skips removing its own fallback directory |
-| S15 | P1 (pass 3, 2026-12-20; race) | `TestSweepVersusDedupCommit`, `TestHeldReservationVersusRemove`, `TestRemoveKeepsAReplacedRecord` | `reserveCommit` replacing a record that is being removed (the pre-fix condition), for each of the first two tests (the second is caught by its panic); `removeObject` dropping whatever record holds the digest |
+| S15 | P1 (pass 3, 2026-12-20; race) | `TestSweepVersusDedupCommit`, `TestHeldReservationVersusRemove`, `TestRemoveKeepsAReplacedRecord` | `reserveCommit` replacing a record that is being removed (the pre-fix condition), for each of the first two tests (the second is caught by its panic); `removeObject` dropping whatever record holds the digest; *added 2026-12-20 (P2 step 0):* `TestRetriedIngestAfterSweepUnlock`, plant "S15 the swept record's parts removed after the unlock (P2 step 0)" in `scripts/plants/0044-p1.json` |
 | S16 | P1 (pass 3) | `TestJanitorSparesAStartingInstance` | a new instance's `LOCK` created unlocked under its final name, with the janitor run between creation and lock (the pre-fix order) |
+| S17 | P5 (*added 2026-12-20, MADR record pass 11*); P6 for the four tool descriptions and the dashboard text | `TestDurabilityDocumentedMeaning` | a doc comment or tool description that promises a `process` object survives a restart |
 | R1 | P1 | `TestExpiredUnavailable` (synctest) | `Stat` ignores `ExpiresAt` |
 | R2 | P1 | `TestLeaseOutlivesExpiryAndRevoke` | `Revoke` closes live leases |
 | R3 | P1 | `TestLazySweepWithoutRun` | the lazy batch removed from `Open` and `Create` |
@@ -836,6 +837,9 @@ and the old removal point with a test that a retried identical `Ingest` in that 
 the committed code first; add a plant to `scripts/plants/0044-p1.json` that moves the removal back after the unlock.
 Files added to P2 for this step: `fleet/hfsc/persist.go`, its test file, `scripts/plants/0044-p1.json`.
 
+*Note, 2026-12-20 (P2 pass 2):* the file list for step 0 also includes `fleet/hfsc/store.go`, which declares the
+`afterUnindex` hook field the seam needs (L1 forbids a package-level variable); P2 pass 1 recorded this.
+
 Steps: DTOs per Appendix A.3 (lowerCamelCase, I-JSON integers, `encoding/json/v2` with `RejectUnknownMembers`, the
 depth-32 pre-scan, strict base64 with the exact-length check); the error catalog of section 8; the schema generator
 and its post-processing from Appendix A; schemas committed under `fleet/hfsc/wire/schema/` and embedded; the golden
@@ -858,6 +862,14 @@ of section 8 (`attach` and `route` return `-32601`; `TestSessionGrantScope`'s `r
 state machine and the five idempotency scopes; the frame plan;
 the `spool` profile from the broker's own descriptor; reconnection and the newest session wins; `remote.Dial` and
 `*remote.Client`. Tests run in process over `net.Pipe`, sockets and pipes under `t.TempDir()`.
+
+*Follow-ups P3 must decide, added 2026-12-20 (P2 pass 2, from the P2 code review):* (e) an invalid-argument refusal
+from the engine maps to `-32602`, which needs the unexported `errInvalid` (`fleet/hfsc/name.go:14`) exported: a
+section 3 amendment for the owner before P3 builds the mapping. `wire.Decode` into a reused struct merges rather than
+replaces (`fleet/hfsc/wire/decode.go:39`): zero the target first, or have `Decode` do it. `ReadResult.length` is
+validated as at least 1 (~~`fleet/hfsc/wire/validate.go:369`~~ the `length < 1` bound at `validate.go:230`, reached
+through the `partData` call at `:369`; *corrected 2026-12-21, P2 delta review*) while a read at the end of an object
+returns 0 bytes (the engine's read path; P3 cites it): P3 decides which side moves.
 
 Files: `fleet/hfsc/broker/**`, `fleet/hfsc/remote/**`, any `*_windows.go` for spool deletion order;
 `fleet/boundary_test.go` (L3's scope extended to the new packages); `scripts/plants/0044-p3.json`.
@@ -913,6 +925,10 @@ tagged and pushed with `RedactMeta` and `RedactedMeta`, because G8 needs it.
 
 Rows: F7 (entry), A1, A20, M12, A6, A8, A11, M1 to M9, M11, M13 to M16, P2, P3, P5, P6, F4, F6, K2, G4, G5, G7 (its
 `hfscmcp` cases; *record pass 4, 2026-12-15*), G8 (*record pass 5, 2026-12-15*); L1, L3, P12, F5, K4 at exit.
+
+*Rows-to-tests intent, added 2026-12-20 (P2 pass 2):* the `io.github.maccavelli/hfscGrant` `_meta` shape (`grantId`,
+`secret`, `expiresAt`, all required; Appendix A.3 lists it under "package wire") is pinned in P5 with `hfscmcp`, not in
+`wire`.
 
 Steps:
 
@@ -2434,3 +2450,149 @@ every phase commit"): "not every single commit requires that, use that sparingly
 or pass gates on this macOS machine only (pre-add checks, the changed packages' tests and `-race`, the plants, the Mac
 half of the repeat-race rule). The three-host run, the native Windows runs and the Linux race runs happen once, over
 everything outgoing, before a push. See the dated note under "Hosts and heavy runs".
+
+### Phase P2, pass 1 (2026-12-20)
+
+Owner rulings this pass executes: "Commit now, fix in P2" (step 0) and the PLAN's accepted phases. Tree at start:
+`main` at `5572349` (P1 committed), with a CSSA CS1 stream's uncommitted work beside it (`fleet/cssa/**`, the 0046 and
+0047 records, `fleet/doc.go`, `fleet/go.mod`); none of it was edited here. All gates ran on this macOS machine only (the
+2026-12-20 host ruling).
+
+#### Step 0: S15's `.parts` window
+
+`fleet/hfsc/persist.go` `removeObject` now removes the swept record's `.parts` inside the locked `if current` block,
+right after `delete(s.objects, d)`, as rollback does. A hook seam `afterUnindex` runs between the unlock and the old
+removal point; the field is declared in the `hooks` struct in `fleet/hfsc/store.go` (one line). `store.go` is not in
+step 0's file list, but the seam cannot be added anywhere else without a package-level variable, which L1 forbids. New
+test `TestRetriedIngestAfterSweepUnlock` (`fleet/hfsc/persist_test.go`): an identical `Ingest` made from the hook
+commits, two more identical `Ingest`s succeed, and the object reads back.
+
+- Red: a scratch copy of `fleet` with the committed `persist.go` plus the seam at the old point: exit 1, `identical
+  Ingest 1 after the sweep: hfsc: commit: code 2005: hfsc: integrity failure`. The defect the review found.
+- Green: that test and S15's three tests plus R9's, exit 0.
+- Repeat-race (Mac half): `run-heavy -- env GOWORK=off GOMAXPROCS=2 CGO_ENABLED=1 go test -race -count=50 -run
+  '^(TestRetriedIngestAfterSweepUnlock|TestSweepVersusDedupCommit|TestHeldReservationVersusRemove|TestRemoveKeepsAReplacedRecord)$'
+  ./hfsc`: exit 0, 35 s.
+- Plant: new case "S15 the swept record's parts removed after the unlock (P2 step 0)" in `scripts/plants/0044-p1.json`
+  (59 cases), which moves the removal back after the unlock. `run-heavy -- python3 scripts/plant.py
+  scripts/plants/0044-p1.json`: exit 0, 56/56 CAUGHT, 3 skipped (goos, L5's). The new case printed `CAUGHT … --- FAIL:
+  TestRetriedIngestAfterSweepUnlock`.
+
+P1's exit criterion ("no blocker") is met with this step.
+
+#### The phase
+
+`fleet/hfsc/wire`: the A.3 DTOs (lowerCamelCase tags, `int64` I-JSON integers, timestamps as strings), `Decode` and
+`Encode`, the section 8 catalog (`Catalog`, `FromError`, `Error` with `Unwrap` to the hfsc sentinel), and the embedded
+schemas (`Schema`, `SchemaNames`). `Decode` runs a `jsontext` token pre-scan (duplicates and invalid UTF-8 through its
+defaults; depth > 32; any `null`; exactly one object), then `encoding/json/v2` with `RejectUnknownMembers`. A
+presence walk follows (required members present; a present optional member not empty), then the A.1 checks (hex IDs,
+`sha256:` digests, timestamps, the 0…2^53−1 bounds, display names, media types, hello lists, enums, annotations, and
+`Strict` base64 with the `EncodedLen(length)` check). A refusal is `-32602` with `data.reason`. Its message names a
+DTO member and never quotes input. The generator and its post-processing live in `schema_test.go`: `jsonschema.For`,
+then the A.1 rules by member name. `go generate ./hfsc/wire` (`-update`) writes the 23 files in
+`fleet/hfsc/wire/schema/`. The golden test compares each generated schema with its committed and embedded file, and
+with a separate transcription of A.3. Fixtures in `fleet/hfsc/hfsctest/testdata/wire/`: 31 valid, 47 invalid.
+`fleet/boundary_test.go`: L3 allows `github.com/google/jsonschema-go` only in `hfsc/wire`'s `_test.go` files.
+`TestNoImportSideEffects` (L1) already walks `wire`. The fixture and plant-file writers were one-off scratch scripts,
+not repository tools.
+
+| Row | Test | Red (skeleton: plain `Unmarshal`, empty checks, no schemas) |
+| :--- | :--- | :--- |
+| W1 | `TestWireRejectsMalformed` (duplicate, invalid UTF-8, unknown member top-level and nested, depth 33 with depth 32 as control, null, missing, trailing value, non-object, empty, truncated) | FAIL, every case |
+| W2 | `TestStrictBase64CRLF` (CR LF, LF, trailing CR, padding bits, missing padding, URL alphabet, length mismatches; `hfsc.write` and `hfsc.read` result) | FAIL |
+| W4 | `TestSchemasMatchAppendixA` | FAIL: no schemas, no embed |
+| (step) | `TestWireFixtures`, `TestErrorCatalog`, `FuzzWireParams` | fixtures FAIL (none); the catalog and fuzz targets red through their plants |
+| L1, L3 | `TestNoImportSideEffects`; `TestImportBoundaries` | L3 FAIL before the allowlist change: `hfsc/wire/schema_test.go imports github.com/google/jsonschema-go/jsonschema: not a direct dependency MADR section 2 names for this package` |
+
+Module files: `GOWORK=off go mod tidy` in `fleet/` changes neither `go.mod` nor `go.sum`. P2's requirement,
+`github.com/google/jsonschema-go v0.4.3` direct, is the line the CSSA stream already moved into the first `require`
+block. Its version is unchanged; `go.sum` is unchanged against `5572349`.
+
+Plants (`scripts/plants/0044-p2.json`, 14 cases): W1 ×4 (`RejectUnknownMembers` dropped; the depth pre-scan removed;
+null accepted; a missing member accepted); W2 (the `EncodedLen` check removed); W4 ×2 (`uploadId` → `uploadID` in
+`WriteParams`; `partSha256`'s pattern dropped from the post-processing); a present-but-empty optional member accepted
+(`TestWireFixtures`); `FuzzWireParams` ×2 (a refusal that is not a `-32602` `*Error`; `Encode` writing numbers as
+strings); a catalog name changed; L1 (an `init` in `wire`); L3 ×2 (`jsonschema-go` in a non-test `wire` file; in a test
+file outside `wire`).
+
+| Gate (this macOS machine, `fleet/`, `GOWORK=off`) | Result |
+| :--- | :--- |
+| `gofmt -l hfsc boundary_test.go` | empty |
+| `go vet ./hfsc/... .` | exit 0 |
+| `run-heavy -- env GOOS=<os> CGO_ENABLED=0 golangci-lint run -c ../.golangci.yml ./hfsc/... .`, darwin, linux, windows | first darwin run (direct, before routing through `run-heavy`): exit 1, 3 issues (an `errorlint` type assertion in a test; two `staticcheck` QF1001), fixed. Then exit 0 each, `0 issues.` |
+| `run-heavy -- env GOWORK=off CGO_ENABLED=1 go test -race -count=1 ./hfsc/... .` | exit 0: `hfsc`, `hfsc/wire` and the fleet root package ok |
+| `run-heavy -- env GOWORK=off go test -run '^$' -fuzz '^FuzzWireParams$' -fuzztime 10m ./hfsc/wire` | exit 0, PASS: 100,014,520 execs in 10 m, 458 corpus entries, no failure |
+| `run-heavy -- python3 scripts/plant.py scripts/plants/0044-p2.json` | exit 0, 14/14 CAUGHT |
+| `run-heavy -- python3 scripts/plant.py scripts/plants/0044-p1.json` (step 0) | exit 0, 56/56 CAUGHT, 3 skipped (goos) |
+| `python3 scripts/fleet_boundary_check.py` | exit 0, 12 ok |
+| `python3 scripts/check_records.py --check-all`; `make markdownlint` | exit 0; exit 0, 0 issues in 135 files |
+
+#### Open choices (for the owner; no code waits on them)
+
+1. **Follow-up (e), invalid arguments → `-32602`.** Section 8's catalog requires `-32602` only for malformed traffic,
+   and `wire` gives it to every refusal of its own. The engine's invalid-argument refusals wrap the unexported
+   `errInvalid` (for example a name that is not NFC, which `wire` cannot check: x/text is `hfsc`-only, G1).
+   `wire.FromError` therefore returns false for them, and the broker picks the code in P3. Mapping them in `wire` needs
+   an exported sentinel: a section 3 amendment.
+2. **`_meta` `io.github.maccavelli/hfscGrant` is not a `wire` DTO.** Section 2 gives grant extraction to `hfscmcp`, and
+   section 13 wants the secret in an unexported, self-redacting type. The broker grant record never crosses the wire.
+   The reserved attach and route DTOs have no members. The golden test covers the other 23 A.3 types.
+3. **A present optional member is never empty.** A.1 says an absent optional field means "not provided". `Encode`
+   omits zero values, and `Decode` refuses a present `""`, `0`, `[]` or `{}`. The schemas say the same with a lower
+   bound of 1. `BeginParams.size` is the one exception: a pointer, because declaring 0 bytes is valid.
+4. **Smaller readings.** `protocols` and `encodings` are open lists (offers that can carry a future `hfsc/2`); only
+   `profiles` is an enum. `window` is 1–4 everywhere, like `maxWindow`. `jsonschema-go` is allowed in all of `wire`'s
+   test files (the generator, the golden test and the fixture check), not in one file. `Decode`'s syntactic refusals
+   are `-32602`, not `-32700`, because `Decode` handles params; the envelope is P3's.
+
+Nothing staged or committed; no push.
+
+### Coordinator notes after P2 pass 1 (2026-12-20)
+
+- Follow-up (a) of "Phase P1, pass 3" (`process` durability) is closed by MADR record pass 11 (row S17). The
+  rows-to-tests map gains S17: `TestDurabilityDocumentedMeaning` in P5; P6 checks the four tool descriptions and the
+  dashboard text against the same wording. The `fleet/hfsc/types.go:36` comment ("what survives") is reworded when
+  that file is next touched.
+- P2 pass 1's open choices are taken as recorded (the coordinator, 2026-12-20; none changes a decided row): (1)
+  follow-up (e), invalid-argument refusals to `-32602`, is mapped by the P3 broker, whose params are already
+  validated; (2) the grant `_meta` object stays out of `wire` and belongs to `hfscmcp` in P5 (sections 2 and 13); (3)
+  a present optional member is never empty, `BeginParams.size` excepted, as built; (4) the smaller readings above
+  stand. The P2 code review may still raise any of them.
+- Step 0 landed the S15 fix (`TestRetriedIngestAfterSweepUnlock`, red on the committed code; plant caught), so P1's
+  exit criterion is met once P2 is reviewed and committed.
+
+### Phase P2, pass 2 (2026-12-20)
+
+Executes the coordinator's resolution of the P2 code review's one blocker. ~~All gates ran on this macOS machine
+only.~~ The build gates ran on this macOS machine; the plant run and the 10-minute fuzz ran on the Windows laptop
+(below; *corrected 2026-12-21*). *Delta review, 2026-12-21: READY, no blocker; Encode emits no present-but-empty
+optional member for any DTO, and its output is always accepted by Decode.*
+
+- Blocker: `wire.Encode` wrote a non-nil empty `Exports []string{}` or `Annotations map[string]string{}` as
+  `"exports":[]` / `"annotations":{}` (`omitzero` drops only nil), which `Decode` refuses as "present but empty". That
+  contradicts open choice 3 (a present optional member is never empty) and `Encode`'s doc. `FuzzWireParams` could not
+  see it: it only re-encodes values `Decode` accepted.
+- Fix: the two members' tags in `fleet/hfsc/wire/dto.go` are now `omitzero,omitempty` (json/v2 `omitempty` drops an
+  empty list or object). Those are the only optional collections in the DTOs; optional strings and numbers are already
+  dropped by `omitzero`. `BeginParams.size` keeps its documented exception. `Encode`'s validation is unchanged.
+- Tests first: `TestEncodeEmptyOptionalIsAbsent` (a `WireDescriptor`, a `StatResult` and a `CommitResult` holding empty
+  non-nil members: `Encode`, then `Decode` succeeds and equals the absent form) and `FuzzWireEncode` (builds DTO values
+  from counts and strings, and requires `Decode` to accept whatever `Encode` accepts), in
+  `fleet/hfsc/wire/encode_test.go`.
+- Red (committed tags): the test failed for all three types with `exports: present but empty for {... "exports":[],
+  "annotations":{}}`, and `FuzzWireEncode`'s seeds #0 and #3 failed the same way. Green after the fix: `go test
+  ./hfsc/wire` exit 0.
+- Gates: gofmt clean; `go vet` exit 0; golangci-lint darwin, windows and linux (CGO off for the cross run) exit 0;
+  `run-heavy -- go test -race -count=1 ./hfsc/... .` exit 0; `fleet_boundary_check.py`, `check_records.py --check-all`
+  and `make markdownlint` exit 0.
+- Plants: two cases in `scripts/plants/0044-p2.json` restore the empty-member output (exports, annotations); each
+  expects `--- FAIL: TestEncodeEmptyOptionalIsAbsent`. Both the plant run and the 10-minute fuzz ran on the Windows
+  laptop (native; the owner moved the waiting runs off this Mac, 2026-12-20): `run-on-host --need windows -- python
+  scripts/plant.py scripts/plants/0044-p2.json`: exit 0, 16/16 plants caught, both new cases printed `CAUGHT … ---
+  FAIL: TestEncodeEmptyOptionalIsAbsent`; `go -C fleet test ./hfsc/wire -run '^$' -fuzz '^FuzzWireEncode$' -fuzztime
+  10m`: exit 0, PASS, no failing input.
+- Not fixed here (P3 decides, noted in Phase P3): the reused-struct merge in `Decode`, and `ReadResult.length` against
+  a read at end of object.
+
+Nothing staged or committed; no push.

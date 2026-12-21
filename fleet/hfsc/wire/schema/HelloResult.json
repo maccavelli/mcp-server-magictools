@@ -1,0 +1,50 @@
+{
+  "type": "object",
+  "properties": {
+    "protocol": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 32
+    },
+    "profiles": {
+      "type": "array",
+      "items": {
+        "type": "string",
+        "enum": [
+          "jsonrpc",
+          "spool"
+        ]
+      },
+      "minItems": 1,
+      "maxItems": 8
+    },
+    "encodings": {
+      "type": "array",
+      "items": {
+        "type": "string",
+        "minLength": 1,
+        "maxLength": 32
+      },
+      "minItems": 1,
+      "maxItems": 8
+    },
+    "serverNonce": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{64}$"
+    },
+    "serverProof": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{64}$"
+    }
+  },
+  "$id": "https://github.com/maccavelli/mcp-server-magictools/fleet/hfsc/schema/1/HelloResult.json",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "required": [
+    "protocol",
+    "profiles",
+    "encodings",
+    "serverNonce",
+    "serverProof"
+  ],
+  "additionalProperties": false
+}

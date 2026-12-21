@@ -4,6 +4,7 @@ go 1.27.5
 
 require (
 	github.com/Microsoft/go-winio v0.6.4
+	github.com/google/jsonschema-go v0.4.3
 	github.com/maccavelli/go-mcp-lib v0.1.0
 	golang.org/x/sync v0.25.0
 	golang.org/x/sys v0.50.0
@@ -11,7 +12,6 @@ require (
 )
 
 require (
-	github.com/google/jsonschema-go v0.4.3 // indirect
 	github.com/modelcontextprotocol/go-sdk v1.8.0 // indirect
 	github.com/santhosh-tekuri/jsonschema/v6 v6.0.3 // indirect
 	github.com/segmentio/asm v1.1.3 // indirect

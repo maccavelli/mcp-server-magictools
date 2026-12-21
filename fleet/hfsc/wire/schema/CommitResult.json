@@ -1,0 +1,180 @@
+{
+  "type": "object",
+  "properties": {
+    "receipt": {
+      "type": "object",
+      "properties": {
+        "publication": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{32}$"
+        },
+        "descriptor": {
+          "type": "object",
+          "properties": {
+            "mediaType": {
+              "type": "string",
+              "maxLength": 127,
+              "pattern": "^[a-z0-9][a-z0-9!#$\u0026^_.+-]*/[a-z0-9][a-z0-9!#$\u0026^_.+-]*$"
+            },
+            "digest": {
+              "type": "string",
+              "pattern": "^sha256:[0-9a-f]{64}$"
+            },
+            "size": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 9007199254740991
+            },
+            "name": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 255,
+              "pattern": "^[^\\x00-\\x1F\\x7F-\\x9F/\\\\:]+$",
+              "not": {
+                "enum": [
+                  ".",
+                  ".."
+                ]
+              }
+            },
+            "class": {
+              "type": "string",
+              "enum": [
+                "image",
+                "video",
+                "audio",
+                "document",
+                "text",
+                "json",
+                "binary"
+              ]
+            },
+            "createdAt": {
+              "type": "string",
+              "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}Z$"
+            },
+            "expiresAt": {
+              "type": "string",
+              "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}Z$"
+            },
+            "width": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 9007199254740991
+            },
+            "height": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 9007199254740991
+            },
+            "durationMs": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 9007199254740991
+            },
+            "pages": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 9007199254740991
+            },
+            "codec": {
+              "type": "string",
+              "minLength": 1
+            },
+            "charset": {
+              "type": "string",
+              "minLength": 1
+            },
+            "derivedFrom": {
+              "type": "string",
+              "minLength": 1,
+              "pattern": "^sha256:[0-9a-f]{64}$"
+            },
+            "exports": {
+              "type": "array",
+              "items": {
+                "type": "string",
+                "enum": [
+                  "image",
+                  "audio"
+                ]
+              },
+              "minItems": 1
+            },
+            "annotations": {
+              "type": "object",
+              "minProperties": 1,
+              "maxProperties": 16,
+              "additionalProperties": {
+                "type": "string"
+              },
+              "propertyNames": {
+                "maxLength": 128,
+                "pattern": "^[a-z0-9]+(\\.[a-z0-9-]+)+(/[a-zA-Z0-9._-]+)?$"
+              }
+            }
+          },
+          "required": [
+            "mediaType",
+            "digest",
+            "size",
+            "name",
+            "class",
+            "createdAt",
+            "expiresAt"
+          ],
+          "additionalProperties": false
+        },
+        "uploadId": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{32}$"
+        },
+        "committed": {
+          "type": "string",
+          "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}Z$"
+        },
+        "durability": {
+          "type": "string",
+          "enum": [
+            "process",
+            "ephemeral"
+          ]
+        },
+        "deduplicated": {
+          "type": "boolean"
+        },
+        "uri": {
+          "type": "string"
+        },
+        "readMax": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 9007199254740991
+        },
+        "partSize": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 9007199254740991
+        }
+      },
+      "required": [
+        "publication",
+        "descriptor",
+        "uploadId",
+        "committed",
+        "durability",
+        "deduplicated",
+        "uri",
+        "readMax",
+        "partSize"
+      ],
+      "additionalProperties": false
+    }
+  },
+  "$id": "https://github.com/maccavelli/mcp-server-magictools/fleet/hfsc/schema/1/CommitResult.json",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "required": [
+    "receipt"
+  ],
+  "additionalProperties": false
+}

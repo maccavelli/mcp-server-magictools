@@ -422,7 +422,9 @@ func (s *Store) removableLocked(now time.Time) []marked {
 // one refused because a handle is still open (a Windows sharing violation)
 // is also counted pending (rows R9, L5). After the lock is retaken, only the
 // record this sweep marked is removed from the index, and its own charge is
-// the one returned (row S15).
+// the one returned (row S15). That record's part digests are removed under
+// the same lock, as rollback does, so an identical Ingest that commits once
+// the lock is released keeps the part digests it writes.
 func (s *Store) removeObject(d Digest, o *objRec) {
 	rel := filepath.FromSlash(objectRel(d))
 	discard(s.r.Chmod(rel, 0o600))
@@ -446,12 +448,13 @@ func (s *Store) removeObject(d Digest, o *objRec) {
 	current := s.objects[d] == o
 	if current {
 		delete(s.objects, d)
+		discard(s.r.Remove(filepath.FromSlash(partsRel(d))))
 	}
 	s.uncharge(o)
 	class, size := o.class, o.size
 	s.mu.Unlock()
-	if current {
-		discard(s.r.Remove(filepath.FromSlash(partsRel(d))))
+	if s.h.afterUnindex != nil {
+		s.h.afterUnindex()
 	}
 	s.emit(Event{Kind: EventSwept, Class: class, Bytes: size})
 }

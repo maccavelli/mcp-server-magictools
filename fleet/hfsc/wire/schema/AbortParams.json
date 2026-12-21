@@ -1,0 +1,32 @@
+{
+  "type": "object",
+  "properties": {
+    "uploadId": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{32}$"
+    },
+    "epoch": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{32}$"
+    },
+    "reason": {
+      "type": "string",
+      "enum": [
+        "cancelled",
+        "source_error",
+        "too_large",
+        "media_type",
+        "deadline",
+        "shutdown"
+      ]
+    }
+  },
+  "$id": "https://github.com/maccavelli/mcp-server-magictools/fleet/hfsc/schema/1/AbortParams.json",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "required": [
+    "uploadId",
+    "epoch",
+    "reason"
+  ],
+  "additionalProperties": false
+}

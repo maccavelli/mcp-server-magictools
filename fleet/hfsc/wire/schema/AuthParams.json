@@ -1,0 +1,15 @@
+{
+  "type": "object",
+  "properties": {
+    "clientProof": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{64}$"
+    }
+  },
+  "$id": "https://github.com/maccavelli/mcp-server-magictools/fleet/hfsc/schema/1/AuthParams.json",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "required": [
+    "clientProof"
+  ],
+  "additionalProperties": false
+}

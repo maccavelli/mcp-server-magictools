@@ -1,0 +1,8 @@
+{
+  "uploadId": "0123456789abcdef0123456789abcdef",
+  "epoch": "0123456789abcdef0123456789abcdef",
+  "offset": 0,
+  "length": 5,
+  "partSha256": "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef",
+  "data": "QUJDREVG"
+}

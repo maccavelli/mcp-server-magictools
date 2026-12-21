@@ -43,8 +43,12 @@ func TestImportBoundaries(t *testing.T) {
 		if pkg.ForTest != "" {
 			name = pkg.ForTest
 		}
+		// A test variant or test main may import what only test files may;
+		// the source pass below holds each file to its own kind.
+		base, _, _ := strings.Cut(pkg.ImportPath, " ")
+		testOnly := pkg.ForTest != "" || strings.HasSuffix(base, ".test")
 		for _, imp := range pkg.Imports {
-			if why := importRefused(scopeOf(name), imp, true); why != "" {
+			if why := importRefused(scopeOf(name), imp, true, testOnly); why != "" {
 				t.Errorf("import boundary: %s imports %s: %s", name, imp, why)
 			}
 		}
@@ -90,12 +94,13 @@ func checkSourceImports(t *testing.T, root string) {
 				t.Fatalf("import boundary: %v", err)
 			}
 			windowsOnly := builtOnlyFor(t, filepath.Dir(path), e.Name(), "windows")
+			testOnly := strings.HasSuffix(e.Name(), "_test.go")
 			for _, spec := range f.Imports {
 				imp, err := strconv.Unquote(spec.Path.Value)
 				if err != nil {
 					t.Fatalf("import boundary: %s: %v", path, err)
 				}
-				if why := importRefused(dir, imp, windowsOnly); why != "" {
+				if why := importRefused(dir, imp, windowsOnly, testOnly); why != "" {
 					t.Errorf("import boundary: %s/%s imports %s: %s", dir, e.Name(), imp, why)
 				}
 			}
@@ -242,8 +247,10 @@ func scoped(path string) bool { return inScope(scopeOf(path)) }
 // imports go-mcp-lib, for one) is reached through it. golang.org/x/sys is for
 // hfsc and internal/ipc; github.com/Microsoft/go-winio for internal/ipc, in
 // files built only for Windows; golang.org/x/sync and, of golang.org/x/text,
-// only golang.org/x/text/unicode/norm for hfsc (row G1).
-func importRefused(rel, imp string, windowsOnly bool) string {
+// only golang.org/x/text/unicode/norm for hfsc (row G1);
+// github.com/google/jsonschema-go for hfsc/wire's test files only, which hold
+// the schema generator and the golden test (0044 PLAN, Phase P2).
+func importRefused(rel, imp string, windowsOnly, testOnly bool) string {
 	imp, _, _ = strings.Cut(imp, " ") // go list's " [pkg.test]" variant suffix
 	switch {
 	case isStdlib(imp):
@@ -273,6 +280,11 @@ func importRefused(rel, imp string, windowsOnly bool) string {
 			return ""
 		}
 		return "golang.org/x/text/unicode/norm is named for hfsc only (row G1)"
+	case imp == "github.com/google/jsonschema-go" || strings.HasPrefix(imp, "github.com/google/jsonschema-go/"):
+		if rel == "hfsc/wire" && testOnly {
+			return ""
+		}
+		return "github.com/google/jsonschema-go is named for hfsc/wire's schema generator and golden test only"
 	}
 	return "not a direct dependency MADR section 2 names for this package"
 }

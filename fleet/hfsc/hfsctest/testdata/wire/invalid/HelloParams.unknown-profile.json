@@ -1,0 +1,14 @@
+{
+  "protocols": [
+    "hfsc/1"
+  ],
+  "profiles": [
+    "jsonrpc",
+    "shm"
+  ],
+  "encodings": [
+    "identity"
+  ],
+  "grantId": "0123456789abcdef0123456789abcdef",
+  "clientNonce": "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef"
+}

@@ -1,0 +1,16 @@
+{
+  "type": "object",
+  "properties": {
+    "nextOffset": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 9007199254740991
+    }
+  },
+  "$id": "https://github.com/maccavelli/mcp-server-magictools/fleet/hfsc/schema/1/WriteResult.json",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "required": [
+    "nextOffset"
+  ],
+  "additionalProperties": false
+}

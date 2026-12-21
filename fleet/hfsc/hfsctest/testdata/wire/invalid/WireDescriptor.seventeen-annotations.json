@@ -1,0 +1,28 @@
+{
+  "mediaType": "text/plain",
+  "digest": "sha256:0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef",
+  "size": 3,
+  "name": "a.txt",
+  "class": "text",
+  "createdAt": "2026-12-20T10:00:00Z",
+  "expiresAt": "2026-12-20T11:00:00Z",
+  "annotations": {
+    "io.example.k0": "v",
+    "io.example.k1": "v",
+    "io.example.k2": "v",
+    "io.example.k3": "v",
+    "io.example.k4": "v",
+    "io.example.k5": "v",
+    "io.example.k6": "v",
+    "io.example.k7": "v",
+    "io.example.k8": "v",
+    "io.example.k9": "v",
+    "io.example.k10": "v",
+    "io.example.k11": "v",
+    "io.example.k12": "v",
+    "io.example.k13": "v",
+    "io.example.k14": "v",
+    "io.example.k15": "v",
+    "io.example.k16": "v"
+  }
+}

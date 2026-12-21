@@ -1,0 +1,15 @@
+{
+  "type": "object",
+  "properties": {
+    "operationKey": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{32}$"
+    }
+  },
+  "$id": "https://github.com/maccavelli/mcp-server-magictools/fleet/hfsc/schema/1/StatusParams.json",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "required": [
+    "operationKey"
+  ],
+  "additionalProperties": false
+}

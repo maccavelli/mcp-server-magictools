@@ -1,0 +1,11 @@
+{
+  "operationKey": "0123456789abcdef0123456789abcdef",
+  "name": "report.pdf",
+  "mediaType": "application/pdf",
+  "profile": "jsonrpc",
+  "size": 0,
+  "digest": "sha256:0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef",
+  "ttlSeconds": 3600,
+  "partBytes": 1048576,
+  "window": 4
+}

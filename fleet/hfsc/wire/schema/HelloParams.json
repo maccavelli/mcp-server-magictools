@@ -1,0 +1,55 @@
+{
+  "type": "object",
+  "properties": {
+    "protocols": {
+      "type": "array",
+      "items": {
+        "type": "string",
+        "minLength": 1,
+        "maxLength": 32
+      },
+      "minItems": 1,
+      "maxItems": 8
+    },
+    "profiles": {
+      "type": "array",
+      "items": {
+        "type": "string",
+        "enum": [
+          "jsonrpc",
+          "spool"
+        ]
+      },
+      "minItems": 1,
+      "maxItems": 8
+    },
+    "encodings": {
+      "type": "array",
+      "items": {
+        "type": "string",
+        "minLength": 1,
+        "maxLength": 32
+      },
+      "minItems": 1,
+      "maxItems": 8
+    },
+    "grantId": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{32}$"
+    },
+    "clientNonce": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{64}$"
+    }
+  },
+  "$id": "https://github.com/maccavelli/mcp-server-magictools/fleet/hfsc/schema/1/HelloParams.json",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "required": [
+    "protocols",
+    "profiles",
+    "encodings",
+    "grantId",
+    "clientNonce"
+  ],
+  "additionalProperties": false
+}

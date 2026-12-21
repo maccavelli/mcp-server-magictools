@@ -1,0 +1,24 @@
+{
+  "descriptor": {
+    "mediaType": "image/png",
+    "digest": "sha256:0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef",
+    "size": 4096,
+    "name": "chart.png",
+    "class": "image",
+    "createdAt": "2026-12-20T10:00:00Z",
+    "expiresAt": "2026-12-20T11:00:00Z",
+    "width": 640,
+    "height": 480,
+    "durationMs": 1500,
+    "pages": 2,
+    "codec": "png",
+    "charset": "utf-8",
+    "derivedFrom": "sha256:0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef",
+    "exports": [
+      "image"
+    ],
+    "annotations": {
+      "io.github.maccavelli/source": "fixture"
+    }
+  }
+}
