@@ -1,5 +1,5 @@
 {
-  "record": "docs/decisions/0044-PLAN-build-hfsc-into-fleet-as-the-large-content-engine.md phase P3. Go tests run in fleet/ with GOWORK=off. Pass 1 (2026-12-22): one case per plant of rows G15, G16 and G17 (MADR record pass 12). Pass 2 (2026-12-22): the broker and remote rows, G15's broker half and rows G18 to G21 (MADR record pass 13), one case per plant in the PLAN's rows-to-tests map, with the dated deviations of the PLAN's \"Phase P3, pass 2\" entry; S14 and T3 run on Linux and macOS only. Pass 4 (2026-12-22, MADR record pass 15): row S18 through broker and remote, and the plants of rows G22 to G25's pinning tests. Pass 5 (2026-12-22, MADR record pass 16): rows G26 to G31, and T3's Windows plant; G29's and T3's Windows cases run on Windows only. Pass 6 (2026-12-22, MADR record pass 17): rows G32 and G33; G31's anchor widened over G33's seam call.",
+  "record": "docs/decisions/0044-PLAN-build-hfsc-into-fleet-as-the-large-content-engine.md phase P3. Go tests run in fleet/ with GOWORK=off. Pass 1 (2026-12-22): one case per plant of rows G15, G16 and G17 (MADR record pass 12). Pass 2 (2026-12-22): the broker and remote rows, G15's broker half and rows G18 to G21 (MADR record pass 13), one case per plant in the PLAN's rows-to-tests map, with the dated deviations of the PLAN's \"Phase P3, pass 2\" entry; S14 and T3 run on Linux and macOS only. Pass 4 (2026-12-22, MADR record pass 15): row S18 through broker and remote, and the plants of rows G22 to G25's pinning tests. Pass 5 (2026-12-22, MADR record pass 16): rows G26 to G31, and T3's Windows plant; G29's and T3's Windows cases run on Windows only. Pass 6 (2026-12-22, MADR record pass 17): rows G32 and G33; G31's anchor widened over G33's seam call. Pass 7 (2026-12-22, MADR record pass 19): row G43, three plants on TestUncertainExpiryRechecksEngine. Pass 8 (2026-12-22, MADR record pass 20): row G43 with T7, one plant on TestUncertainExpiryCommittedRetryHoldsT7 and one on TestPlainExpiryNeverAsksEngine.",
   "cases": [
     {
       "name": "G15 the NFC refusal built with errors.New instead of wrapping ErrInvalid",
@@ -1801,6 +1801,146 @@
           "file": "fleet/hfsc/remote/client.go",
           "anchor": "\tif c.nc != nil {\n\t\treturn nil\n\t}\n\treturn c.connectLocked(ctx, c.commitSent[op])\n",
           "replacement": "\treturn c.connectLocked(ctx, c.commitSent[op])\n"
+        }
+      ]
+    },
+    {
+      "name": "G43 the engine not asked again at expiry",
+      "test": "TestUncertainExpiryRechecksEngine",
+      "command": [
+        "go",
+        "test",
+        "./hfsc/broker",
+        "-run",
+        "^TestUncertainExpiryRechecksEngine$",
+        "-count=1",
+        "-v"
+      ],
+      "cwd": "fleet",
+      "env": {
+        "GOWORK": "off"
+      },
+      "expect": {
+        "exit": "nonzero",
+        "line": "--- FAIL: TestUncertainExpiryRechecksEngine"
+      },
+      "edits": [
+        {
+          "file": "fleet/hfsc/broker/methods.go",
+          "anchor": "\tif a.uncertain != nil {\n",
+          "replacement": "\tif false {\n"
+        }
+      ]
+    },
+    {
+      "name": "G43 a failed status at expiry refunds the allocation",
+      "test": "TestUncertainExpiryRechecksEngine",
+      "command": [
+        "go",
+        "test",
+        "./hfsc/broker",
+        "-run",
+        "^TestUncertainExpiryRechecksEngine$",
+        "-count=1",
+        "-v"
+      ],
+      "cwd": "fleet",
+      "env": {
+        "GOWORK": "off"
+      },
+      "expect": {
+        "exit": "nonzero",
+        "line": "--- FAIL: TestUncertainExpiryRechecksEngine"
+      },
+      "edits": [
+        {
+          "file": "fleet/hfsc/broker/methods.go",
+          "anchor": "\t\tif err != nil {\n\t\t\treturn &hfsc.Error{Op: \"status\", Code: hfsc.CodeStateConflict, Err: hfsc.ErrUncertain}\n\t\t}\n",
+          "replacement": "\t\tif err != nil {\n\t\t\tg.dropLocked(a)\n\t\t\treturn catalog(hfsc.CodeExpired, hfsc.ErrExpired)\n\t\t}\n"
+        }
+      ]
+    },
+    {
+      "name": "G43 a committed answer at expiry not recorded",
+      "test": "TestUncertainExpiryRechecksEngine",
+      "command": [
+        "go",
+        "test",
+        "./hfsc/broker",
+        "-run",
+        "^TestUncertainExpiryRechecksEngine$",
+        "-count=1",
+        "-v"
+      ],
+      "cwd": "fleet",
+      "env": {
+        "GOWORK": "off"
+      },
+      "expect": {
+        "exit": "nonzero",
+        "line": "--- FAIL: TestUncertainExpiryRechecksEngine"
+      },
+      "edits": [
+        {
+          "file": "fleet/hfsc/broker/methods.go",
+          "anchor": "\t\t\ts.committedLocked(g, a, st.Receipt, a.uncertain)\n\t\t\treturn nil\n",
+          "replacement": "\t\t\t_ = st\n"
+        }
+      ]
+    },
+    {
+      "name": "G43 T7 the expiry check run after the committed comparison (pass 7's order)",
+      "test": "TestUncertainExpiryCommittedRetryHoldsT7",
+      "command": [
+        "go",
+        "test",
+        "./hfsc/broker",
+        "-run",
+        "^TestUncertainExpiryCommittedRetryHoldsT7$",
+        "-count=1",
+        "-v"
+      ],
+      "cwd": "fleet",
+      "env": {
+        "GOWORK": "off"
+      },
+      "expect": {
+        "exit": "nonzero",
+        "line": "--- FAIL: TestUncertainExpiryCommittedRetryHoldsT7"
+      },
+      "edits": [
+        {
+          "file": "fleet/hfsc/broker/methods.go",
+          "anchor": "\tif err := s.expiredLocked(g, a); err != nil {\n\t\treturn nil, err\n\t}\n\tif a.state == hfsc.StateCommitted {\n\t\tif a.commit.Size == p.Size && a.commit.Digest == p.Digest {\n\t\t\treturn &wire.CommitResult{Receipt: *a.receipt}, nil\n\t\t}\n\t\treturn nil, catalog(hfsc.CodeOperationConflict, hfsc.ErrConflict)\n\t}\n\tvar r *hfsc.Receipt\n",
+          "replacement": "\tif a.state == hfsc.StateCommitted {\n\t\tif a.commit.Size == p.Size && a.commit.Digest == p.Digest {\n\t\t\treturn &wire.CommitResult{Receipt: *a.receipt}, nil\n\t\t}\n\t\treturn nil, catalog(hfsc.CodeOperationConflict, hfsc.ErrConflict)\n\t}\n\tif err := s.expiredLocked(g, a); err != nil {\n\t\treturn nil, err\n\t}\n\tvar r *hfsc.Receipt\n"
+        }
+      ]
+    },
+    {
+      "name": "G43 a plain expiry asking the engine's status",
+      "test": "TestPlainExpiryNeverAsksEngine",
+      "command": [
+        "go",
+        "test",
+        "./hfsc/broker",
+        "-run",
+        "^TestPlainExpiryNeverAsksEngine$",
+        "-count=1",
+        "-v"
+      ],
+      "cwd": "fleet",
+      "env": {
+        "GOWORK": "off"
+      },
+      "expect": {
+        "exit": "nonzero",
+        "line": "--- FAIL: TestPlainExpiryNeverAsksEngine"
+      },
+      "edits": [
+        {
+          "file": "fleet/hfsc/broker/methods.go",
+          "anchor": "\tif a.uncertain != nil {\n",
+          "replacement": "\tif true {\n"
         }
       ]
     }

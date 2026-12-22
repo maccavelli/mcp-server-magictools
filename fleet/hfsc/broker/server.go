@@ -59,6 +59,10 @@ type Server struct {
 	// spoolCommitting is a test seam, called with the commit's context just
 	// before Spool.Commit (row G30).
 	spoolCommitting func(ctx context.Context)
+	// statusSeam, when set, answers the broker's resolution of an uncertain
+	// spool commit in place of Store.Status (rows G32, G43). A test seam, nil
+	// in production.
+	statusSeam func(ctx context.Context, op hfsc.OperationKey) (*hfsc.Status, error)
 
 	mu        sync.Mutex
 	closed    bool

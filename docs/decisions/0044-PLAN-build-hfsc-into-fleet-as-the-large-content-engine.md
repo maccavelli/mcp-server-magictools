@@ -150,6 +150,8 @@ and G30 annotated). G32 and G33 are added to the map and to P3's rows; T17's and
 files are pass 5's, named by a dated note in P3's file list. The pass that builds them is Phase P3 pass 6, a deviation
 recorded in the execution record. The status stays `accepted`.
 
+**Amendment, 2026-12-22 (record pass 19).** The owner's ruling of 2026-12-22 on the pass 6 delta review's open question, verbatim: "Re-check at expiry". The MADR carries the matching record pass 19 (row G43 added, decided; rows G32 and T17 annotated). G43 is added to the map and to P3's rows; G32's and T17's map rows are annotated; the files are pass 5's and 6's, named by a dated note in P3's file list. The pass that builds it is Phase P3 pass 7, a deviation recorded in the execution record. The status stays `accepted`.
+
 ## Goal
 
 - `fleet/hfsc/...` and `fleet/internal/{ipc,frame,handshake}` exist in the nested module
@@ -583,7 +585,7 @@ fail against the tree as it is (red), then made to pass, and then seen to fail o
 | T11 | P1 | `TestFourthUploadBusy` | the fourth upload waits on a semaphore |
 | T12 | P1 | `TestZeroByteObject` (no writes; the receipt's digest is SHA-256 of the empty input; a valid publication) | ~~a zero declared size treated as "declared zero" and the digest taken over nothing written, giving a wrong digest~~ *(corrected 2026-12-15: that plant is not real, because size 0 means unknown, the counted length decides, and the digest over nothing written is the correct empty digest, MADR:566, 1827 at `36010d3`)* two plants: `Commit` refuses a zero counted length with an error, so no receipt and no publication; the zero-byte upload issues a staging write (a zero-length `Write` through the test's write-counting FS seam), which the "no writes" assertion sees |
 | T15 | P1 | `TestBlockedSourceCancels` | `ContextReader` does not close `rc` when `ctx` ends |
-| T17 | P1 (*record pass 17, 2026-12-22:* and P3, G32) | `TestCancelDuringCommit`; *record pass 17:* `TestUncertainSpoolCommitKeepsCharge` (`broker`, G32) | commit returns on `ctx.Done()` between steps 4 and 5 with no journal state, so `Status` cannot resolve; *record pass 17:* G32's |
+| T17 | P1 (*record pass 17, 2026-12-22:* and P3, G32) | `TestCancelDuringCommit`; *record pass 17:* `TestUncertainSpoolCommitKeepsCharge` (`broker`, G32); *record pass 19:* `TestUncertainExpiryRechecksEngine` (`broker`, G43) | commit returns on `ctx.Done()` between steps 4 and 5 with no journal state, so `Status` cannot resolve; *record pass 17:* G32's |
 | X3 | P1 | `TestClassCap` | the abort at byte `MaxSize+2` |
 | X10 | P1 ~~(after Q4)~~ (Q4 met: G1) | `TestNameSanitized`, with G1's NFC cases | a Windows reserved device name (`CON`) accepted; the final-segment reduction removed; *(G1)* the NFC normalization removed, so an origin-derived `e` + U+0301 name passes through as NFD |
 | N5 | P1 | `TestSingleflightIngest` (*pass 3:* through `IngestFrom`) | the shared transfer bound to the leader's context, so one waiter's cancellation cancels the rest |
@@ -648,6 +650,7 @@ fail against the tree as it is (red), then made to pass, and then seen to fail o
 | G40 | PS amendment (0046 CS2) | `TestPreLookupRefusalBeforeLookup` | `PreLookup` after the lookup; the reply dropped |
 | G41 | PS amendment (0046 CS2) | `TestAuthorizeShapesResultAfterProof`, `TestRefusalOnlyAfterProof` | `Authorize` called before `Verify`; called when `usable` is false |
 | G42 | PS amendment (0046 CS2) | `TestProtocolSchemasConform` (`schema_test.go`) | CSSA's `clientNonce` pattern widened; HFSC's `profiles` `maxItems` 9; CSSA's `sessionId` not required; CSSA's `HelloResult` left open |
+| G43 | P3 (*record pass 19, 2026-12-22; P3 pass 7*; race) | `TestUncertainExpiryRechecksEngine` (`broker`; four cases through the unexported status seam; *record pass 20, P3 pass 8:* and `TestUncertainExpiryCommittedRetryHoldsT7` and `TestPlainExpiryNeverAsksEngine`) | the re-check removed; a failed `Status` dropping the allocation; a committed answer not recorded; *record pass 20, P3 pass 8:* the T7 block restored before the expiry check |
 | X1 | P4 | `TestAllowlist` | the allowlist checked after `begin` allocates |
 | X2 | P4 | `TestSniffCompatibilityTable`, `FuzzSniffTable` | `audio/mpeg` accepted on any 11-bit frame sync without the version, layer and bitrate checks; `audio/ogg` accepted on an `audio/ogg` sniff, which the sniffer never returns |
 | X4 | P4 | `TestPixelBomb` | the limit checked after decode |
@@ -944,7 +947,7 @@ Rows: T1 to T7, T9, T10, T13, T14, T16, T18, W5, W6, A3, A4, A12, A14, A16, G2; 
 P12, F5, K4 at exit. *Record pass 12, 2026-12-22:* and G15, G16, G17. *Record pass 13, 2026-12-22:* and G18, G19,
 G20, G21. *Record passes 14 and 15, 2026-12-22:* and G22, G23, G24, G25; S18 (P1's row, see the P1 amendment) is built
 in this phase's pass 4. *Record pass 16, 2026-12-22:* and G26 to G31, built in this phase's pass 5. *Record pass 17,
-2026-12-22:* and G32, G33 (and T17's broker half), built in this phase's pass 6.
+2026-12-22:* and G32, G33 (and T17's broker half), built in this phase's pass 6. *Record pass 19, 2026-12-22:* and G43, built in this phase's pass 7.
 
 Steps: `broker.New`, `Serve`, `ListenAndServe`, `Shutdown`, `Close`, `ErrServerClosed` on the PS packages with HFSC's
 settings; the grant table and mint, revoke and expiry API that P6 will call; one grant per session; the method table
@@ -991,6 +994,7 @@ G28 and G30: the new `fleet/hfsc/broker/review_test.go`; G27: `fleet/hfsc/remote
 *Note, 2026-12-22 (record pass 17, P3 pass 6), files the ruling needs:* G32: `fleet/hfsc/broker/methods.go` and
 `fleet/hfsc/broker/review_test.go`; G33: `fleet/hfsc/remote/client.go` and `fleet/hfsc/remote/review_test.go`; both:
 `scripts/plants/0044-p3.json`. No new file.
+*Note, 2026-12-22 (record pass 19, P3 pass 7), files the ruling needs:* G43: `fleet/hfsc/broker/methods.go` and `fleet/hfsc/broker/server.go` (the status seam); the new `fleet/hfsc/broker/uncertain_expiry_test.go`; `scripts/plants/0044-p3.json`.
 
 Hosts: the three hosts; T13 natively on each; race on Linux for `./hfsc/...`. Exit and stop rule: as above.
 
@@ -3286,3 +3290,159 @@ holds its three `goos` windows cases, stand); a full-module suite on every host 
 to the working-tree file.
 
 Nothing staged or committed; no push.
+
+### Phase P3, pass 7 (2026-12-22)
+
+#### Deviation entry: a seventh pass on P3 (2026-12-22)
+
+Found: the delta review of pass 6 passed, with one open question. G32's fallback
+(`fleet/hfsc/broker/methods.go:401-405` at `7055a84`) keeps an allocation `receiving`, charge and key held, when
+`Store.Status` says not committed or fails after an `ErrUncertain` spool commit. At the class deadline `expiredLocked`
+(`:261-264`) called `dropLocked` and refunded it without asking the engine again. The review showed the fallback is
+unreachable today: `Spool.Commit` returns `ErrUncertain` only after the engine's commit succeeded. Both lines are in
+the committed P3 (`c5d832d`), so the finding is pre-existing in committed code. A seventh build pass on one phase is a
+deviation. Owner ruling, 2026-12-22, verbatim: "Re-check at expiry".
+
+Recorded as MADR record pass 19: row G43 added, decided; rows G32 and T17 annotated. Files added to the phase's scope:
+the new `fleet/hfsc/broker/uncertain_expiry_test.go`; `fleet/hfsc/broker/methods.go`, `fleet/hfsc/broker/server.go`
+and `scripts/plants/0044-p3.json` are edited again.
+
+Order of work, stated as it happened: the code and test were written before the record text, which the brief put
+first; the records (MADR record pass 19, this amendment, the map, P3's rows and file note, and this entry) were written
+before any gate ran, and no commit or stage was made in between.
+
+#### The fix, red then green
+
+The fix: an `alloc` that came from an uncertain commit, not resolved as committed, carries the commit's declaration
+(`alloc.uncertain`). `expiredLocked` asks the engine once more (`Server.engineStatus`, `Store.Status` under the
+operation key with `context.Background()`) before refunding it. Committed with a receipt: `committedLocked` records
+it and the charge stays, and the call goes on as for a committed upload. Any other state: dropped and refunded as
+before, the call answering `expired`. `Status` fails: the allocation is kept, charge and key held, and the call
+answers `ErrUncertain` (`state_conflict`), asking again at the next call. The seam is `Server.statusSeam`
+(`broker/server.go`), unexported and nil in production; `engineStatus` is the one function both the commit's
+resolution and the expiry's go through, so the seam forces the fallback at the commit and then answers the re-check.
+
+`Status` failing is the builder's call, taken from the text and cited in G43: T17, "the caller gets `ErrUncertain`,
+and `Status` resolves it"; G32, "keeps the allocation as it was, charge and key held", "so the ceiling counts every
+byte a receipt can name". An error says nothing about whether a receipt exists, so a refund on it could uncount an
+object the engine holds.
+
+| Row | Test | Red | Green |
+| :--- | :--- | :--- | :--- |
+| G43 | `TestUncertainExpiryRechecksEngine` (four cases) | the pre-fix behaviour is plant 1 below, replayed in a scratch copy: `uncertain_expiry_test.go:145: status past the deadline: hfsc wire: code 2009: expired`; `:175: commit retry past the deadline: ... code 2009: expired`; `:207: status past the deadline, engine cannot say: error ... code 2009: expired, want code 2008` | PASS, four cases |
+
+The test moves the clock to just past the binary class deadline: the grant lives as long as its longest class, so the
+grant (and its sessions) are still valid. A first version advanced the clock a long way and the connection closed
+(the grant had expired), which is why the test mints the grant with all three classes.
+
+A builder's reorder, tried and withdrawn: calling `expiredLocked` before `commit`'s committed check was written, then a
+plant restoring the old order passed (the retried commit reaches `Spool.Commit`, which returns the engine's receipt),
+so the reorder was not pinned by any behaviour and was reverted; `commit` is unchanged but for the seam call.
+
+#### Plants
+
+Three new cases in `scripts/plants/0044-p3.json` (66 cases): G43 the engine not asked again at expiry (`if
+a.uncertain != nil` made `if false`); G43 a failed status at expiry refunds the allocation; G43 a committed answer at
+expiry not recorded. Replayed in a scratch copy (`hfsc-p3g/plants-shape-mac.log`), each on its own assertions: the
+first on `:145`, `:175`, `:207` as above (three of four cases); the second on `:207` alone (`status ... engine cannot
+say: error ... code 2009: expired, want code 2008`); the third on `:145`, `:175` and `:217` (`status after the engine
+can say: ... code 2009: expired`). Every anchor of `0044-p1.json` and `0044-p3.json` was checked to occur exactly once.
+
+#### Runs by host
+
+Every line runs in `fleet/` with `GOWORK=off` on the final tree.
+
+| Gate | Host | Result |
+| :--- | :--- | :--- |
+| `gofmt -l hfsc boundary_test.go`; `go vet ./hfsc/... .` and `golangci-lint run -c ../.golangci.yml ./hfsc/... .` for `GOOS` darwin, linux, windows (`CGO_ENABLED=0`) | this macOS machine | empty; exit 0 each (six runs) |
+| `run-on-host --need linux --no-wsl --race -- env GOWORK=off CGO_ENABLED=1 go -C fleet test -race -count=1 . ./hfsc/...` | the Linux machine | exit 0: all five packages ok; no race reported |
+| `run-on-host --need linux --no-wsl -- env GOWORK=off go -C fleet test -count=1 . ./hfsc/...` | the Linux machine | exit 0: all five packages ok |
+| `run-on-host --need windows -- env GOWORK=off GOFLAGS=-mod=readonly CGO_ENABLED=0 go -C fleet test -count=1 -v ./hfsc/broker` | the Windows laptop, native | exit 0: `broker` ok; `TestUncertainSpoolCommitKeepsCharge` and `TestUncertainExpiryRechecksEngine` `--- PASS` |
+| race repeat: `run-on-host --need linux --no-wsl --race -- env GOWORK=off CGO_ENABLED=1 GOMAXPROCS=2 go -C fleet test -race -count=50 -run '^(TestUncertainExpiryRechecksEngine\|TestUncertainSpoolCommitKeepsCharge)$' ./hfsc/broker` | the Linux machine | exit 0: `broker` ok |
+| `run-on-host --need linux --no-wsl -- python3 scripts/plant.py scripts/plants/0044-p3.json` | the Linux machine | exit 0, `64/64 plants caught, 2 skipped (goos)` |
+| the five `goos` windows cases of both plant files, as one subset (`plant.py` and the subset shipped as extras) | the Windows laptop, native | exit 0, `5/5 plants caught` |
+| `python3 scripts/plant.py scripts/plants/0044-p3.json --union <Linux log> <Windows log>` | this macOS machine | exit 0: `66/66 plants caught across 2 logs` |
+| `python3 scripts/fleet_boundary_check.py` | this macOS machine | exit 0 |
+| `python3 scripts/check_records.py --check-all`; `npx --yes markdownlint-cli2@0.23.2` on both 0044 records | this macOS machine | exit 0; no issue in either 0044 record (the run exits 1 on two issues in the untracked 0056 PLAN, another stream's file) |
+
+Not run, and why: the macOS race repeat and the macOS full suite. Both were queued behind other streams' runs on this
+machine for over ten minutes and were cancelled before they started; the Linux race repeat (50 runs, `GOMAXPROCS=2`)
+and the Linux race suite stand, and the new tests passed on this machine in the red-and-green and plant runs above.
+`0044-p1.json`'s full plant run (pass 7 changes no file its cases plant; its anchors each occur once; pass 5's Linux run
+`57/57 plants caught, 3 skipped (goos)` stands). A full-module suite on every host (the coordinator's pre-push run).
+`docs/README.md`: its two 0044 rows are given as a patch against `HEAD` in the pass 7 scratch directory, not applied to
+the working-tree file.
+
+Nothing staged or committed; no push.
+
+### Phase P3, pass 8 (2026-12-22)
+
+#### Deviation entry: an eighth pass on P3 (2026-12-22)
+
+Found: the delta review of pass 7 found a Critical bug in pass 7's own code. `commit`
+(`fleet/hfsc/broker/methods.go:384-392`) ran the T7 comparison (`a.state == hfsc.StateCommitted`) before
+`expiredLocked`. When the G43 expiry re-check commits the allocation, `expiredLocked` returns nil and the call fell
+through to `Spool.Commit`, which returns the receipt whatever was declared (`fleet/hfsc/spool.go:138-139`). Past the
+deadline with the engine answering committed: (a) the same size with another digest got a receipt instead of
+`operation_conflict`, and `a.commit` was overwritten; (b) size 1,001 hit the grant's ceiling, `dropLocked` ran on the
+committed allocation and answered `too_large`, the grant was charged 0 and the next `status` answered `unavailable`.
+The finding is in pass 7's uncommitted code, not in a commit. An eighth build pass on one phase is a deviation. Owner
+ruling, 2026-12-22, verbatim: "Pass 8: fix and commit (Recommended)".
+
+Recorded as MADR record pass 20: an amendment applying T7 to the case G43 created; row G43's two cells annotated. Files
+added to the phase's scope: none (`methods.go`, `uncertain_expiry_test.go` and `scripts/plants/0044-p3.json` are
+edited again).
+
+Order of work: the records (this entry and MADR record pass 20) were written before any code.
+
+#### The fix, red then green
+
+The decision between the two routes: the T7 block moves after the expiry check. `expiredLocked` returns nil unless the
+allocation is `receiving` and past its deadline, so a retry that finds the allocation already committed behaves as
+before, and one that finds it committed by the re-check is compared too (the MADR's section 8 `hfsc.commit` row: "A
+retry returns the retained receipt; a different declaration is a conflict", 2006 `operation_conflict`; T7 for the
+same-receipt retry; no carve-out for size; G43). The delta check found an earlier draft quoting a code comment as T7;
+corrected 2026-12-22. A second comparison after the check was rejected: the first would
+be dead code for the same states. For (b) T7 decides the answer: size 1,001 is another declaration, so
+`operation_conflict`, not `too_large`.
+
+The fix: in `commit` (`fleet/hfsc/broker/methods.go`), the `expiredLocked` call now precedes the `a.state ==
+hfsc.StateCommitted` comparison; the comparison is unchanged. No other code changed.
+
+| Row | Test | Red (pass 7's code) | Green |
+| :--- | :--- | :--- | :--- |
+| G43, T7 (a) | `TestUncertainExpiryCommittedRetryHoldsT7/same_size,_another_digest` | `uncertain_expiry_test.go:264: mismatched commit retry past the deadline: error <nil>, want code 2006` (a receipt) | PASS |
+| G43, T7 (b) | `TestUncertainExpiryCommittedRetryHoldsT7/oversized` | `:264: ... error hfsc wire: code 2010: too_large, want code 2006` | PASS: `operation_conflict`; charge 1,000 kept; `a.commit` unchanged; `status` still `committed`; a matching retry returns the receipt |
+| G43 (plain) | `TestPlainExpiryNeverAsksEngine` | passes on pass 7's code (it pins what was already true); its plant below is its red | PASS: `expired`, the status seam called 0 times |
+
+#### Plants
+
+Two new cases in `scripts/plants/0044-p3.json` (68 cases): G43 with T7 the expiry check restored after the committed
+comparison (pass 7's order), caught by both `TestUncertainExpiryCommittedRetryHoldsT7` cases; G43 a plain expiry asking
+the engine's status (`if a.uncertain != nil` made `if true`), caught by `TestPlainExpiryNeverAsksEngine`. The new cases
+are `pass 8` entries in the file's `record` note. Each anchor occurs once in `methods.go`.
+
+#### Runs by host
+
+Every line runs in `fleet/` with `GOWORK=off` on the final tree. Logs are in the pass 8 scratch directory.
+
+| Gate | Host | Result |
+| :--- | :--- | :--- |
+| `gofmt -l hfsc boundary_test.go`; `go vet ./hfsc/... .` and `golangci-lint run -c ../.golangci.yml ./hfsc/... .` for `GOOS` darwin, linux, windows (`CGO_ENABLED=0`) | this macOS machine | empty; exit 0 each (six runs) |
+| `run-on-host --need linux --no-wsl --race -- env GOWORK=off CGO_ENABLED=1 go -C fleet test -race -count=1 . ./hfsc/...` | the Linux machine | exit 0: all five packages ok; no race reported |
+| `run-on-host --need windows -- env GOWORK=off GOFLAGS=-mod=readonly CGO_ENABLED=0 go -C fleet test -count=1 -v ./hfsc/broker` | the Windows laptop, native | exit 0: `broker` ok; both new tests and `TestUncertainExpiryRechecksEngine` `--- PASS` |
+| race repeat: `run-on-host --need linux --no-wsl --race -- env GOWORK=off CGO_ENABLED=1 GOMAXPROCS=2 go -C fleet test -race -count=50 -run '^(TestUncertainExpiryRechecksEngine\|TestUncertainSpoolCommitKeepsCharge\|TestUncertainExpiryCommittedRetryHoldsT7\|TestPlainExpiryNeverAsksEngine)$' ./hfsc/broker` | the Linux machine | exit 0: `broker` ok |
+| `run-on-host --need linux --no-wsl -- python3 scripts/plant.py scripts/plants/0044-p3.json` | the Linux machine | exit 0, `66/66 plants caught, 2 skipped (goos)` |
+| `run-on-host --need windows -- python3 scripts/plant.py scripts/plants/0044-p3.json` | the Windows laptop, native | exit 0, `66/66 plants caught, 2 skipped (goos)` |
+| `python3 scripts/plant.py scripts/plants/0044-p3.json --union <Linux log> <Windows log>` | this macOS machine | exit 0: `68/68 plants caught across 2 logs` |
+| `python3 scripts/fleet_boundary_check.py` | this macOS machine | exit 0 |
+| `python3 scripts/check_records.py --check-all`; `npx --yes markdownlint-cli2@0.23.2` on both 0044 records | this macOS machine | exit 0; no issue in either 0044 record (the run exits 1 on two issues in the untracked 0056 PLAN, another stream's file) |
+
+Not run, and why: the macOS race repeat and the macOS full suite (the local queue is deep; the Linux race repeat and the
+Linux and Windows runs stand); `0044-p1.json`'s full plant run (pass 8 changes no file its cases plant; pass 5's
+Linux run `57/57 plants caught, 3 skipped (goos)` stands); a full-module suite on every host (the coordinator's
+pre-push run). Optional minor from the review, pinned: `TestPlainExpiryNeverAsksEngine`.
+`docs/README.md`: its two 0044 rows are given as a patch against `HEAD` in the pass 8 scratch directory, not applied to
+the working-tree file.
+
+Nothing staged or committed by this pass; no push.

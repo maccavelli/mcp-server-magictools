@@ -35,6 +35,10 @@ type alloc struct {
 	charged  int64
 	receipt  *wire.WireReceipt
 	commit   wire.CommitParams
+	// uncertain is the commit declaration of a spool commit the engine
+	// answered ErrUncertain and whose resolution was not committed (rows
+	// G32, G43); nil for every other allocation.
+	uncertain *wire.CommitParams
 }
 
 // part is one accepted part's receipt in the ledger (section 8, idempotency).
@@ -257,13 +261,37 @@ func (g *grant) upload(c *conn, uploadID, epoch string) (*alloc, error) {
 	return a, nil
 }
 
-// expiredLocked aborts an allocation past its class deadline (row T10).
+// expiredLocked aborts an allocation past its class deadline (row T10). An
+// allocation left by an uncertain spool commit is first asked of the engine
+// once more: committed, it is recorded as G32 says and keeps its charge, and
+// the call goes on as for a committed upload; not committed, it is dropped and
+// refunded; when the engine cannot say, it is kept, charge and key held, and
+// the call gets T17's ErrUncertain, to ask again at the next call (row G43).
 func (s *Server) expiredLocked(g *grant, a *alloc) error {
-	if a.state == hfsc.StateReceiving && !s.now().Before(a.expires) {
-		g.dropLocked(a)
-		return catalog(hfsc.CodeExpired, hfsc.ErrExpired)
+	if a.state != hfsc.StateReceiving || s.now().Before(a.expires) {
+		return nil
 	}
-	return nil
+	if a.uncertain != nil {
+		st, err := s.engineStatus(a.key)
+		if err != nil {
+			return &hfsc.Error{Op: "status", Code: hfsc.CodeStateConflict, Err: hfsc.ErrUncertain}
+		}
+		if st.State == hfsc.StateCommitted && st.Receipt != nil {
+			s.committedLocked(g, a, st.Receipt, a.uncertain)
+			return nil
+		}
+	}
+	g.dropLocked(a)
+	return catalog(hfsc.CodeExpired, hfsc.ErrExpired)
+}
+
+// engineStatus asks the engine for an operation's state with a context of its
+// own, since the session's has ended (rows G32, G43). A test seam replaces it.
+func (s *Server) engineStatus(key string) (*hfsc.Status, error) {
+	if s.statusSeam != nil {
+		return s.statusSeam(context.Background(), hfsc.OperationKey(key))
+	}
+	return s.store.Status(context.Background(), hfsc.OperationKey(key))
 }
 
 // write appends one part. A replay of an accepted part with the same bytes is
@@ -353,14 +381,17 @@ func (s *Server) commit(c *conn, p *wire.CommitParams) (wire.Message, error) {
 	if err != nil {
 		return nil, err
 	}
+	// The expiry check comes first: past an uncertain commit's deadline it can
+	// commit the allocation (row G43), and the retry is then compared with the
+	// retained declaration like any other (row T7, record pass 20).
+	if err := s.expiredLocked(g, a); err != nil {
+		return nil, err
+	}
 	if a.state == hfsc.StateCommitted {
 		if a.commit.Size == p.Size && a.commit.Digest == p.Digest {
 			return &wire.CommitResult{Receipt: *a.receipt}, nil
 		}
 		return nil, catalog(hfsc.CodeOperationConflict, hfsc.ErrConflict)
-	}
-	if err := s.expiredLocked(g, a); err != nil {
-		return nil, err
 	}
 	var r *hfsc.Receipt
 	if a.sp != nil {
@@ -398,9 +429,14 @@ func (s *Server) commit(c *conn, p *wire.CommitParams) (wire.Message, error) {
 		// the commit as one unit and cannot say how it ended. It is not an
 		// abort; the charge and the key stay, and the engine resolves it. The
 		// caller gets ErrUncertain, and status resolves it (rows T17, G32).
-		if st, serr := s.store.Status(context.Background(), hfsc.OperationKey(a.key)); serr == nil &&
+		if st, serr := s.engineStatus(a.key); serr == nil &&
 			st.State == hfsc.StateCommitted && st.Receipt != nil {
 			s.committedLocked(g, a, st.Receipt, p)
+		} else {
+			// Not resolved as committed: the allocation stays, and past its
+			// class deadline the engine is asked once more (row G43).
+			cp := *p
+			a.uncertain = &cp
 		}
 		return nil, err
 	}
