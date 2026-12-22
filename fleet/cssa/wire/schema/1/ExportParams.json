@@ -1,0 +1,88 @@
+{
+  "$id": "https://github.com/maccavelli/mcp-server-magictools/fleet/cssa/schema/1/ExportParams.json",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "additionalProperties": false,
+  "properties": {
+    "catalogHash": {
+      "pattern": "^[0-9a-f]{64}$",
+      "type": "string"
+    },
+    "gaps": {
+      "items": {
+        "additionalProperties": false,
+        "properties": {
+          "from": {
+            "maximum": 9007199254740991,
+            "minimum": 0,
+            "type": "integer"
+          },
+          "reason": {
+            "enum": [
+              "superseded",
+              "shed"
+            ],
+            "type": "string"
+          },
+          "to": {
+            "maximum": 9007199254740991,
+            "minimum": 0,
+            "type": "integer"
+          }
+        },
+        "required": [
+          "from",
+          "to",
+          "reason"
+        ],
+        "type": "object"
+      },
+      "maxItems": 64,
+      "type": "array"
+    },
+    "records": {
+      "items": {
+        "$ref": "https://github.com/maccavelli/mcp-server-magictools/fleet/cssa/schema/1/Record.json"
+      },
+      "maxItems": 256,
+      "minItems": 1,
+      "type": "array"
+    },
+    "sentAt": {
+      "format": "date-time",
+      "maxLength": 30,
+      "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}([.][0-9]{1,9})?Z$",
+      "type": "string"
+    },
+    "source": {
+      "additionalProperties": false,
+      "properties": {
+        "instanceId": {
+          "pattern": "^[0-9a-f]{32}$",
+          "type": "string"
+        },
+        "serviceName": {
+          "pattern": "^[a-z0-9][a-z0-9._-]{0,63}$",
+          "type": "string"
+        },
+        "serviceVersion": {
+          "maxLength": 64,
+          "type": "string"
+        }
+      },
+      "required": [
+        "serviceName",
+        "serviceVersion",
+        "instanceId"
+      ],
+      "type": "object"
+    }
+  },
+  "required": [
+    "catalogHash",
+    "source",
+    "sentAt",
+    "records"
+  ],
+  "title": "ExportParams",
+  "type": "object"
+}

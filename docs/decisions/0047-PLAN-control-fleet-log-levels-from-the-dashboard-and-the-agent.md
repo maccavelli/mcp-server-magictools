@@ -1,6 +1,6 @@
 ---
 status: proposed
-date: 2026-12-19
+date: 2026-12-20
 associated-madr: "0047-MADR-control-fleet-log-levels-from-the-dashboard-and-the-agent.md"
 ---
 
@@ -104,6 +104,26 @@ changed here:
   tools generated the document from the edited tables: 3,816 vectors, 111 valid, 0 FAIL; evidence for the record, not a
   target for `TestControlAuditSchemaVectors`.
 - The counts: 121 rows, 119 decided, 2 out of scope, 0 open; LV2 74, the total 119 (18 + 74 + 25 + 1 + 1).
+
+**Amendment, 2026-12-20 (record pass 10).** Follows the MADR's record pass 10: MCP 2026-07-28 removes
+`logging/setLevel` and sets the log level per request through `_meta` `io.modelcontextprotocol/logLevel` (SEP-2575;
+0046 CS0's finding 4; the owner's ruling "Record pass now, in parallel"). The dial never uses MCP logging: its relay
+is CSSA's `cssa.logs.setLevel` on the log session (0046 section 6). The MADR adds rows SL1 to SL7, each decided from
+earlier rows and rulings, and no row is open. The status stays `proposed` (approved, not started). Nothing is struck:
+no earlier step is superseded. What changed here:
+
+- The map gains SL1 to SL7, all in LV2, with SL3's vector case in LV1 through V52's `TestControlAuditSchemaVectors`.
+- LV0's step 1 re-reads the MADR's grounding added in record pass 10 (the four MCP pages, the `mcp/server.go` ranges
+  of go-sdk v1.6.1 and v1.8.0, `internal/client/lifecycle.go:330`, `internal/logging/logging.go:399-424`, go-mcp-lib's
+  `protocol/owned.go:3689`, 0046's section 6 and its PLAN's Phase CS5 steps 2 and 3); a page whose quoted text has
+  changed is a `changed` citation and stops LV0.
+- LV2 writes one new test, `TestNoMCPLogLevelControl`, in `internal/loglevel` (a file of LV2's new package, so no new
+  shared file), and V60's `TestProducerReplyClassification` gains a −32601 case (SL4). LV2 re-runs 0046's
+  `TestMagicToolsLegacyLogSinksRetired` (L13) on its tree for SL6.
+- The counts: 128 rows, 126 decided, 2 out of scope, 0 open; LV2 81, the total 126 (18 + 81 + 25 + 1 + 1).
+- Checked on a scratch clone of this repository at `83b75e4` with the two edited 0047 records copied in:
+  `python3 scripts/check_records.py --check-all`, exit 0; `npx --yes markdownlint-cli2@0.23.2` over the two records,
+  exit 0, "0 issues in 0 files".
 
 ## Goal
 
@@ -585,6 +605,13 @@ V53 and V54 are out of scope and unmapped; the open rows V43, V48, V51 and V52 a
 | V64 | LV2 (*record pass 8*) | `TestProducerRefusalAudited`, its repeat case (ten dials, every reply malformed); `TestConfiguredLevelReachesLateSessions`, its repeated-open case (three opens) | the MADR's plants: a malformed reply retried, so one dial gives two events; the session closed on it, so the producer reconnects |
 | V63 | LV2 (*record pass 9*); LV1 for the A.4 cells, through V52 | `TestProducerRefusalAudited`, its malformed cases on `dashboard` and `tool`: the caller's error 3010, the event's `refusedCode` 3010, the `levelChanges` entry `unavailable` with `code` 3010, one event each; `TestConfiguredLevelReachesLateSessions`, its malformed-at-open case; (LV1) V52's `TestControlAuditSchemaVectors`, its malformed vectors: a malformed event without `refusedCode`, or with 3001, refused | the MADR's plants: a malformed reply returned to the caller as 3005; its `levelChanges` entry `refused` with `code` 3005; the event written with no `refusedCode`; `refusedCode` dropped from `producer-refused-malformed`'s `required` |
 | K3 | LV2; the gate built by 0044-PLAN-build-hfsc-into-fleet-as-the-large-content-engine.md (P6) | 0044's `TestTestsIsolateFromLiveService`, extended in LV2 to this record's tests, checking the fourteen variables | a scratch LV2 test calling `ListenPrimary` without the pipe override fails the gate, naming the test; a scratch LV2 test that sets `TMPDIR`, `HOME`, `XDG_CACHE_HOME`, `XDG_RUNTIME_DIR` and `MCP_MAGIC_TOOLS_PIPE_NAME` but not `LOCALAPPDATA` fails, naming the test and the variable; one that sets every variable except `USERPROFILE`; one that sets every variable except `APPDATA`; each fails naming the test and the variable (the MADR's plants) |
+| SL1 | LV2 (*record pass 10*) | `TestNoMCPLogLevelControl` in `internal/loglevel`: a `go/parser` read of every non-test `.go` file in the root module and in `fleet/` (`testdata/` trees excluded, as the Go tool ignores them), failing on a call of a method named `SetLoggingLevel`, the identifier `SetLoggingLevelParams` or `IoModelcontextprotocolLogLevel`, or the string literal `"logging/setLevel"` or `"io.modelcontextprotocol/logLevel"`; each hit printed `FAIL <file>:<line> <name>`, the scan going on; red first against a scratch copy holding one hit, as no hit exists at `83b75e4` | the MADR's plants: `internal/loglevel`'s relay also calling `session.SetLoggingLevel`; a request `_meta` map holding the key `"io.modelcontextprotocol/logLevel"`; a server middleware matching `req.Method == "logging/setLevel"`; each fails naming its file and line |
+| SL2 | LV2 (*record pass 10*) | `TestNoMCPLogLevelControl` (SL1's) | SL1's plants |
+| SL3 | LV2 (*record pass 10*); LV1 for its vector case | `TestNoMCPLogLevelControl` (SL1's); (LV1) V52's `TestControlAuditSchemaVectors`, its undeclared-member vectors, with `protocolVersion` among the undeclared members tried | the MADR's plant: a scratch A.4 document with `additionalProperties` set to `true` accepts an event carrying `protocolVersion`, failing the run |
+| SL4 | LV2 (*record pass 10*) | `TestNoMCPLogLevelControl` (SL1's); V60's `TestProducerReplyClassification`, its standard-code case extended with −32601 (verdict `malformed`, 3010) | the MADR's plant: a −32601 reply classified `error` |
+| SL5 | LV2 (*record pass 10*) | `TestNoMCPLogLevelControl` (SL1's) | SL1's plants |
+| SL6 | LV2 (*record pass 10*); verified in part by 0046-PLAN-build-cssa-into-fleet-as-the-telemetry-and-logging-engine.md (CS5, row L13) | `TestNoMCPLogLevelControl` (SL1's); 0046's `TestMagicToolsLegacyLogSinksRetired` (L13), green on LV2's tree | SL1's third plant; L13's plant (the MCP log bridge sending `notifications/message`, 0046's PLAN) |
+| SL7 | LV2 (*record pass 10*); verified in part by 0046-PLAN-build-cssa-into-fleet-as-the-telemetry-and-logging-engine.md (S8) | 0046's `TestSchemasMatchAppendixA` (S8) over A.2 and A.4, and V52's vectors, unchanged | S8's plant (an A.2 member renamed in a scratch copy) |
 | V6 | LV3 | `TestAnalyzeSystemLogsSetLevelTargets`: no targets; listed targets with `magictools`; an unknown name among them; `server_id` and `setLevel` both given | `server_id` used as the dial target; one unknown target stops the others; `levelChanges` placed after the analysis; the declared description silent on `server_id` |
 | V7 | LV3 | `TestAgentDialRaiseOrRestoreOnly` | an agent `TRACE` applied; `DEBUG` applied where the configured level is `TRACE`; `INFO` applied where it is `INFO`; a refusal not audited |
 | V8 | LV3 | `TestAgentDialTTL` | the default TTL 3600; `ttlSeconds` 3601 accepted |
@@ -654,7 +681,8 @@ rows are not, and stop their phase. *Record pass 6:* 103 of 103 decided rows map
 V51) are not. *Delta check (2026-12-19):* 109 of 109 decided rows mapped; no row is open. *Record pass 7
 (2026-12-19):* 113 of 113 decided rows mapped; the open row V60 is not, and stops LV2's relay-reply step. *Record
 pass 8 (2026-12-19):* 117 of 117 decided rows mapped; ~~the open row V63 is not, and stops LV1's step 3 and LV2's
-relay-reply step~~. *Record pass 9 (2026-12-19):* 119 of 119 decided rows mapped; no row is open. *As drafted:* 58 of 58 decided rows mapped. One row (U2) is verified wholly by 0046's row A15, re-run here; two (Y3, K3)
+relay-reply step~~. *Record pass 9 (2026-12-19):* 119 of 119 decided rows mapped; no row is open. *Record pass 10
+(2026-12-20):* 126 of 126 decided rows mapped (SL1 to SL7 added); no row is open. *As drafted:* 58 of 58 decided rows mapped. One row (U2) is verified wholly by 0046's row A15, re-run here; two (Y3, K3)
 are verified in part by another record (0046's S8 and tag step; 0044's gate) and in part here. Confirmation's
 `TestControlAuditDurable` plant is V17's first plant.
 
@@ -688,8 +716,14 @@ Steps:
    which step 2 reads; 0044's K3 and G3; 0048's H1; 0049's state; 0050-REPORT); *record pass 5:* the grounding added
    in the MADR's record pass 5 (`internal/config/config.go:681-712`, `internal/handler/diagnostic_handlers.go:270-312`,
    `internal/client/snapshot_helpers.go:138`, `fleet/diagnostics/redact.go:14-35`), `watcher.go:308-311` (V5's watcher
-   case) and 0046's record pass 8 (S13, S22, A.7 `Schema`, Y6). Output: a table in the execution entry
-   with each citation as `held`, `moved to <line>` or `changed`. A `changed` citation stops the phase.
+   case) and 0046's record pass 8 (S13, S22, A.7 `Schema`, Y6); *record pass 10 (2026-12-20):* the MADR's grounding
+   added in record pass 10: the four MCP pages it quotes (each fetched again, its quoted text compared), go-sdk v1.6.1
+   `mcp/server.go:1310-1322` and v1.8.0 `mcp/server.go:1817-1830,1969-1976,2012` in the module cache,
+   `internal/client/lifecycle.go:330`, `internal/logging/logging.go:399-424`, go-mcp-lib v0.1.0
+   `protocol/owned.go:3689`, the scan for `SetLoggingLevel`, `logging/setLevel` and `io.modelcontextprotocol/logLevel`
+   (0 hits expected, with its control), 0046's section 6 and 0046's PLAN, Phase CS5, steps 2 and 3. Output: a table in
+   the execution entry with each citation as `held`, `moved to <line>` or `changed`. A `changed` citation stops the
+   phase.
 2. **Y1's read.** A scratch Python 3 read of 0046's MADR at this head: every section, appendix entry and row ID that
    row Y1 lists exists, failing with the missing name; then `python3 scripts/check_records.py --check-all`. Plant: a
    scratch copy of 0046's MADR with row A15 renamed makes the read fail naming A15. Record the read's source, its
@@ -718,7 +752,7 @@ Rows: V13, V14 (producer half), V19 (producer half), V33 (producer half), Y3, U1
 with it, under 0046's map; K4 at exit. *Record pass 5:* also LP1 to LP5, U21, U22, V15's producer half (defect 3), V47's
 enum value under S8 (13 rows counted); ~~the open row V52 stops step 3~~. *Record pass 6:* also V52, U41, U44 and U46
 (17 rows counted). *Record pass 8:* also V65 (18 rows counted), V52's malformed vectors and V60's LP2 raw-reply case;
-~~the open row V63 stops step 3~~. *Record pass 9:* V63 is ruled (U49); V52's vectors hold its `refusedCode` cell (18 rows counted still); nothing stops step 3.
+~~the open row V63 stops step 3~~. *Record pass 9:* V63 is ruled (U49); V52's vectors hold its `refusedCode` cell (18 rows counted still); nothing stops step 3. *Record pass 10:* SL3's vector case (`protocolVersion` among V52's undeclared members tried, with its plant); the row is counted in LV2 (18 rows counted still).
 
 Entry: LV0's exit met; LR3 (CS3 started, after CS2 and 0044's P1); before CS3's tag step (0046 PR8). LR4 is ruled
 (2026-12-16): step 5 runs. *Record pass 5 (defect 5):* 0046 CS3's step 5 done, so `cssatest` and its fake clock exist
@@ -802,6 +836,7 @@ U39 (65 rows counted with record pass 6's). *Record pass 7, 2026-12-19:* also U4
 `replyKind` cases of V29 and V30; ~~the open row V60 stops the relay-reply step until ruled~~. *Record pass 8,
 2026-12-19:* also V60, U48 and V64 (72), and the malformed cases of V29, V30 and V62; ~~the open row V63 stops the
 relay-reply step until ruled~~. *Record pass 9, 2026-12-19:* also V63 and U49 (74); V63 is ruled and stops nothing.
+*Record pass 10, 2026-12-20:* also SL1 to SL7 (81), all decided; SL3's vector case runs in LV1.
 
 Entry: LR4 ruled and its plumbing landed; LR5 (the S4 change, then CS4); LR6 (CS5's step 2 on CS5's tree). *Record
 pass 5:* V43 and V48 ruled (*delta check:* ruled 2026-12-19, U38 and U39).
@@ -836,6 +871,10 @@ Steps:
    spawn's `ORCHESTRATOR_LOG_LEVEL` read from the snapshot's file value at `internal/client/lifecycle.go:776`, and no
    restart at the dial's end (V43, U38); no `abandoned` after an `expired` or `shutdown` event (V35's note); `truncated`
    repeated on an `abandoned` event (O12's note); the dashboard's `requestedSeverity` on a rejected dial (V57's note).
+   *Record pass 10 (SL1 to SL7):* `TestNoMCPLogLevelControl` in `internal/loglevel`, with its three plants in a scratch
+   copy; the relay sends `cssa.logs.setLevel` only, and no LV2 code calls an MCP set-level method or names its `_meta`
+   key; V60's classification case for −32601 (SL4); 0046's `TestMagicToolsLegacyLogSinksRetired` (L13) green on LV2's
+   tree, recorded in the execution entry (SL6).
 4. Configured-change detection (section 2): every reload reads the file once, hashes those bytes and loads the same
    bytes into viper before decoding; a zero-byte read skipped on that read; the transient-empty filter replaced by the
    resolved-level comparison; `OnConfigReloaded` stops setting the `LevelVar`; `OnMCPLogLevelChanged` fires when the

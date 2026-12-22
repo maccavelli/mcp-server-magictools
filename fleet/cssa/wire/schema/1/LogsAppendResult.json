@@ -1,0 +1,81 @@
+{
+  "$id": "https://github.com/maccavelli/mcp-server-magictools/fleet/cssa/schema/1/LogsAppendResult.json",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "additionalProperties": false,
+  "properties": {
+    "accepted": {
+      "items": {
+        "items": {
+          "maximum": 9007199254740991,
+          "minimum": 0,
+          "type": "integer"
+        },
+        "maxItems": 2,
+        "minItems": 2,
+        "type": "array"
+      },
+      "type": "array"
+    },
+    "cursor": {
+      "maxLength": 128,
+      "type": "string"
+    },
+    "duplicates": {
+      "items": {
+        "items": {
+          "maximum": 9007199254740991,
+          "minimum": 0,
+          "type": "integer"
+        },
+        "maxItems": 2,
+        "minItems": 2,
+        "type": "array"
+      },
+      "type": "array"
+    },
+    "durability": {
+      "const": "volatile",
+      "type": "string"
+    },
+    "generation": {
+      "pattern": "^[0-9a-f]{32}$",
+      "type": "string"
+    },
+    "rejected": {
+      "items": {
+        "additionalProperties": false,
+        "properties": {
+          "reason": {
+            "type": "string"
+          },
+          "retryable": {
+            "type": "boolean"
+          },
+          "seq": {
+            "maximum": 9007199254740991,
+            "minimum": 0,
+            "type": "integer"
+          }
+        },
+        "required": [
+          "seq",
+          "reason",
+          "retryable"
+        ],
+        "type": "object"
+      },
+      "maxItems": 256,
+      "type": "array"
+    }
+  },
+  "required": [
+    "generation",
+    "accepted",
+    "duplicates",
+    "rejected",
+    "cursor",
+    "durability"
+  ],
+  "title": "LogsAppendResult",
+  "type": "object"
+}

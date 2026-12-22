@@ -1,0 +1,152 @@
+{
+  "$id": "https://github.com/maccavelli/mcp-server-magictools/fleet/cssa/schema/1/CatalogPutParams.json",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "additionalProperties": false,
+  "properties": {
+    "descriptors": {
+      "items": {
+        "additionalProperties": false,
+        "properties": {
+          "buckets": {
+            "items": {
+              "type": "number"
+            },
+            "type": "array"
+          },
+          "description": {
+            "maxLength": 512,
+            "type": "string"
+          },
+          "dimensions": {
+            "items": {
+              "additionalProperties": false,
+              "properties": {
+                "name": {
+                  "pattern": "^[a-z][a-z0-9_.]{0,63}$",
+                  "type": "string"
+                },
+                "values": {
+                  "items": {
+                    "type": "string"
+                  },
+                  "type": "array"
+                }
+              },
+              "required": [
+                "name"
+              ],
+              "type": "object"
+            },
+            "maxItems": 8,
+            "type": "array"
+          },
+          "id": {
+            "pattern": "^[a-z][a-z0-9_.]{0,127}$",
+            "type": "string"
+          },
+          "instrument": {
+            "enum": [
+              "gauge",
+              "sum",
+              "histogram"
+            ],
+            "type": "string"
+          },
+          "monotonic": {
+            "type": "boolean"
+          },
+          "name": {
+            "pattern": "^[a-z][a-z0-9_.]{0,127}$",
+            "type": "string"
+          },
+          "owner": {
+            "type": "string"
+          },
+          "temporality": {
+            "enum": [
+              "cumulative"
+            ],
+            "type": "string"
+          },
+          "unit": {
+            "type": "string"
+          },
+          "valueType": {
+            "enum": [
+              "int",
+              "double"
+            ],
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "description",
+          "instrument",
+          "unit",
+          "valueType",
+          "temporality",
+          "dimensions",
+          "owner"
+        ],
+        "type": "object"
+      },
+      "type": "array"
+    },
+    "eventSchemas": {
+      "items": {
+        "additionalProperties": false,
+        "properties": {
+          "id": {
+            "pattern": "^[a-z][a-z0-9_.]{0,127}$",
+            "type": "string"
+          },
+          "schema": {
+            "type": "object"
+          }
+        },
+        "required": [
+          "id",
+          "schema"
+        ],
+        "type": "object"
+      },
+      "type": "array"
+    },
+    "manifests": {
+      "items": {
+        "type": "object"
+      },
+      "type": "array"
+    },
+    "stateSchemas": {
+      "items": {
+        "additionalProperties": false,
+        "properties": {
+          "id": {
+            "pattern": "^[a-z][a-z0-9_.]{0,127}$",
+            "type": "string"
+          },
+          "schema": {
+            "type": "object"
+          }
+        },
+        "required": [
+          "id",
+          "schema"
+        ],
+        "type": "object"
+      },
+      "type": "array"
+    }
+  },
+  "required": [
+    "descriptors",
+    "eventSchemas",
+    "stateSchemas",
+    "manifests"
+  ],
+  "title": "CatalogPutParams",
+  "type": "object"
+}

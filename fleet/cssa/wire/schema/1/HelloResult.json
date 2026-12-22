@@ -1,0 +1,51 @@
+{
+  "$id": "https://github.com/maccavelli/mcp-server-magictools/fleet/cssa/schema/1/HelloResult.json",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "additionalProperties": false,
+  "properties": {
+    "encodings": {
+      "items": {
+        "enum": [
+          "identity"
+        ],
+        "type": "string"
+      },
+      "maxItems": 1,
+      "minItems": 1,
+      "type": "array"
+    },
+    "profiles": {
+      "items": {
+        "enum": [
+          "default",
+          "logs"
+        ],
+        "type": "string"
+      },
+      "maxItems": 1,
+      "minItems": 1,
+      "type": "array"
+    },
+    "protocol": {
+      "const": "cssa/1",
+      "type": "string"
+    },
+    "serverNonce": {
+      "pattern": "^[0-9a-f]{64}$",
+      "type": "string"
+    },
+    "serverProof": {
+      "pattern": "^[0-9a-f]{64}$",
+      "type": "string"
+    }
+  },
+  "required": [
+    "protocol",
+    "profiles",
+    "encodings",
+    "serverNonce",
+    "serverProof"
+  ],
+  "title": "HelloResult",
+  "type": "object"
+}

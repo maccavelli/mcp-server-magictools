@@ -1,0 +1,28 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/maccavelli/mcp-server-magictools/fleet/cssa/schema/1/events/cssa.session.superseded.json",
+  "title": "cssa.session.superseded",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "managedServer",
+    "profile",
+    "sameInstance"
+  ],
+  "properties": {
+    "managedServer": {
+      "type": "string",
+      "maxLength": 128
+    },
+    "profile": {
+      "type": "string",
+      "enum": [
+        "default",
+        "logs"
+      ]
+    },
+    "sameInstance": {
+      "type": "boolean"
+    }
+  }
+}

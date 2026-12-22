@@ -1,0 +1,67 @@
+{
+  "$id": "https://github.com/maccavelli/mcp-server-magictools/fleet/cssa/schema/1/AuthResult.json",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "additionalProperties": false,
+  "properties": {
+    "generation": {
+      "pattern": "^[0-9a-f]{32}$",
+      "type": "string"
+    },
+    "limits": {
+      "additionalProperties": false,
+      "properties": {
+        "dedupWindowRecords": {
+          "minimum": 0,
+          "type": "integer"
+        },
+        "heartbeatSeconds": {
+          "maximum": 30,
+          "minimum": 0,
+          "type": "integer"
+        },
+        "maxBatchRecords": {
+          "maximum": 256,
+          "minimum": 1,
+          "type": "integer"
+        },
+        "maxFrameBytes": {
+          "minimum": 0,
+          "type": "integer"
+        },
+        "maxOutboxBytes": {
+          "minimum": 0,
+          "type": "integer"
+        },
+        "maxOutboxRecords": {
+          "minimum": 0,
+          "type": "integer"
+        },
+        "maxRecordBytes": {
+          "minimum": 0,
+          "type": "integer"
+        }
+      },
+      "required": [
+        "maxFrameBytes",
+        "maxBatchRecords",
+        "maxRecordBytes",
+        "dedupWindowRecords",
+        "maxOutboxRecords",
+        "maxOutboxBytes",
+        "heartbeatSeconds"
+      ],
+      "type": "object"
+    },
+    "sessionId": {
+      "pattern": "^[0-9a-f]{32}$",
+      "type": "string"
+    }
+  },
+  "required": [
+    "sessionId",
+    "generation",
+    "limits"
+  ],
+  "title": "AuthResult",
+  "type": "object"
+}

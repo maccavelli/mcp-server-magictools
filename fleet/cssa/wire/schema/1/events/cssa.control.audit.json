@@ -1,0 +1,878 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/maccavelli/mcp-server-magictools/fleet/cssa/schema/1/events/cssa.control.audit.json",
+  "title": "cssa.control.audit",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "auditId",
+    "cause",
+    "surface",
+    "target"
+  ],
+  "properties": {
+    "auditId": {
+      "type": "string",
+      "maxLength": 32,
+      "pattern": "^[0-9a-f]{32}$"
+    },
+    "cause": {
+      "type": "string",
+      "enum": [
+        "dial",
+        "restore",
+        "config",
+        "expired",
+        "shutdown",
+        "relay_failed",
+        "producer_refused",
+        "abandoned"
+      ]
+    },
+    "outcome": {
+      "type": "string",
+      "enum": [
+        "applied",
+        "deferred",
+        "refused",
+        "unavailable",
+        "rejected"
+      ]
+    },
+    "surface": {
+      "type": "string",
+      "enum": [
+        "dashboard",
+        "tool",
+        "config"
+      ]
+    },
+    "tool": {
+      "type": "string",
+      "enum": [
+        "analyze_system_logs",
+        "update_config"
+      ]
+    },
+    "target": {
+      "type": "string",
+      "maxLength": 128
+    },
+    "targetState": {
+      "type": "string",
+      "enum": [
+        "unknown",
+        "not_cut_over",
+        "not_running",
+        "no_log_session"
+      ]
+    },
+    "replyKind": {
+      "type": "string",
+      "enum": [
+        "floors",
+        "error",
+        "malformed"
+      ]
+    },
+    "requestedSeverity": {
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 24
+    },
+    "fromSeverity": {
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 24
+    },
+    "toSeverity": {
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 24
+    },
+    "configuredSeverity": {
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 24
+    },
+    "ttlSeconds": {
+      "type": "integer",
+      "minimum": 60,
+      "maximum": 3600
+    },
+    "refusedCode": {
+      "type": "integer",
+      "minimum": 3001,
+      "maximum": 3014
+    },
+    "priorAuditId": {
+      "type": "string",
+      "maxLength": 32,
+      "pattern": "^[0-9a-f]{32}$"
+    },
+    "reason": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 256
+    },
+    "sessionId": {
+      "type": "string",
+      "maxLength": 32,
+      "pattern": "^[0-9a-f]{32}$"
+    },
+    "peerPid": {
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 4294967295
+    },
+    "truncated": {
+      "type": "array",
+      "items": {
+        "type": "string",
+        "enum": [
+          "target",
+          "reason"
+        ]
+      },
+      "minItems": 1,
+      "maxItems": 2,
+      "uniqueItems": true
+    }
+  },
+  "allOf": [
+    {
+      "title": "effect",
+      "oneOf": [
+        {
+          "title": "applied",
+          "required": [
+            "outcome",
+            "fromSeverity",
+            "toSeverity",
+            "configuredSeverity"
+          ],
+          "properties": {
+            "cause": {
+              "enum": [
+                "dial",
+                "restore",
+                "config"
+              ]
+            },
+            "outcome": {
+              "const": "applied"
+            },
+            "targetState": false,
+            "surface": true,
+            "replyKind": false,
+            "fromSeverity": true,
+            "toSeverity": true,
+            "configuredSeverity": true,
+            "refusedCode": false,
+            "priorAuditId": false,
+            "truncated": false
+          }
+        },
+        {
+          "title": "deferred",
+          "required": [
+            "outcome",
+            "targetState",
+            "configuredSeverity"
+          ],
+          "properties": {
+            "cause": {
+              "enum": [
+                "dial",
+                "restore",
+                "config"
+              ]
+            },
+            "outcome": {
+              "const": "deferred"
+            },
+            "targetState": {
+              "enum": [
+                "not_running",
+                "no_log_session"
+              ]
+            },
+            "surface": true,
+            "replyKind": false,
+            "fromSeverity": false,
+            "toSeverity": false,
+            "configuredSeverity": true,
+            "refusedCode": false,
+            "priorAuditId": false,
+            "truncated": false
+          }
+        },
+        {
+          "title": "refused",
+          "required": [
+            "outcome",
+            "fromSeverity",
+            "configuredSeverity",
+            "refusedCode"
+          ],
+          "properties": {
+            "cause": {
+              "enum": [
+                "dial",
+                "restore"
+              ]
+            },
+            "outcome": {
+              "const": "refused"
+            },
+            "targetState": false,
+            "surface": true,
+            "replyKind": false,
+            "fromSeverity": true,
+            "toSeverity": false,
+            "configuredSeverity": true,
+            "refusedCode": {
+              "minimum": 3004,
+              "maximum": 3005
+            },
+            "priorAuditId": false,
+            "truncated": false
+          }
+        },
+        {
+          "title": "unavailable",
+          "required": [
+            "outcome",
+            "targetState",
+            "configuredSeverity",
+            "refusedCode"
+          ],
+          "properties": {
+            "cause": {
+              "enum": [
+                "dial",
+                "restore"
+              ]
+            },
+            "outcome": {
+              "const": "unavailable"
+            },
+            "targetState": {
+              "enum": [
+                "not_cut_over",
+                "not_running",
+                "no_log_session"
+              ]
+            },
+            "surface": true,
+            "replyKind": false,
+            "fromSeverity": false,
+            "toSeverity": false,
+            "configuredSeverity": true,
+            "refusedCode": {
+              "minimum": 3010,
+              "maximum": 3010
+            },
+            "priorAuditId": false,
+            "truncated": false
+          }
+        },
+        {
+          "title": "unavailable-unknown",
+          "required": [
+            "outcome",
+            "targetState",
+            "refusedCode"
+          ],
+          "properties": {
+            "cause": {
+              "enum": [
+                "dial",
+                "restore"
+              ]
+            },
+            "outcome": {
+              "const": "unavailable"
+            },
+            "targetState": {
+              "const": "unknown"
+            },
+            "surface": true,
+            "replyKind": false,
+            "fromSeverity": false,
+            "toSeverity": false,
+            "configuredSeverity": false,
+            "refusedCode": {
+              "minimum": 3010,
+              "maximum": 3010
+            },
+            "priorAuditId": false,
+            "truncated": false
+          }
+        },
+        {
+          "title": "rejected",
+          "required": [
+            "outcome",
+            "refusedCode"
+          ],
+          "properties": {
+            "cause": {
+              "enum": [
+                "dial",
+                "restore"
+              ]
+            },
+            "outcome": {
+              "const": "rejected"
+            },
+            "targetState": false,
+            "surface": true,
+            "replyKind": false,
+            "fromSeverity": false,
+            "toSeverity": false,
+            "configuredSeverity": false,
+            "refusedCode": {
+              "minimum": 3005,
+              "maximum": 3005
+            },
+            "priorAuditId": false,
+            "truncated": true
+          }
+        },
+        {
+          "title": "ended",
+          "required": [
+            "fromSeverity",
+            "toSeverity",
+            "configuredSeverity"
+          ],
+          "properties": {
+            "cause": {
+              "enum": [
+                "expired",
+                "shutdown"
+              ]
+            },
+            "outcome": false,
+            "targetState": false,
+            "surface": true,
+            "replyKind": false,
+            "fromSeverity": true,
+            "toSeverity": true,
+            "configuredSeverity": true,
+            "refusedCode": false,
+            "priorAuditId": false,
+            "truncated": false
+          }
+        },
+        {
+          "title": "relay-failed",
+          "required": [
+            "refusedCode",
+            "priorAuditId"
+          ],
+          "properties": {
+            "cause": {
+              "const": "relay_failed"
+            },
+            "outcome": false,
+            "targetState": false,
+            "surface": true,
+            "replyKind": false,
+            "fromSeverity": false,
+            "toSeverity": false,
+            "configuredSeverity": false,
+            "refusedCode": {
+              "minimum": 3010,
+              "maximum": 3010
+            },
+            "priorAuditId": true,
+            "truncated": false
+          }
+        },
+        {
+          "title": "producer-refused-floors",
+          "required": [
+            "replyKind",
+            "toSeverity",
+            "configuredSeverity",
+            "refusedCode",
+            "priorAuditId"
+          ],
+          "properties": {
+            "cause": {
+              "const": "producer_refused"
+            },
+            "outcome": false,
+            "targetState": false,
+            "surface": {
+              "enum": [
+                "dashboard",
+                "tool"
+              ]
+            },
+            "replyKind": {
+              "const": "floors"
+            },
+            "fromSeverity": false,
+            "toSeverity": true,
+            "configuredSeverity": true,
+            "refusedCode": {
+              "minimum": 3010,
+              "maximum": 3010
+            },
+            "priorAuditId": true,
+            "truncated": false
+          }
+        },
+        {
+          "title": "producer-refused-error",
+          "required": [
+            "replyKind",
+            "refusedCode",
+            "priorAuditId"
+          ],
+          "properties": {
+            "cause": {
+              "const": "producer_refused"
+            },
+            "outcome": false,
+            "targetState": false,
+            "surface": {
+              "enum": [
+                "dashboard",
+                "tool"
+              ]
+            },
+            "replyKind": {
+              "const": "error"
+            },
+            "fromSeverity": false,
+            "toSeverity": false,
+            "configuredSeverity": false,
+            "refusedCode": {
+              "minimum": 3001,
+              "maximum": 3014
+            },
+            "priorAuditId": true,
+            "truncated": false
+          }
+        },
+        {
+          "title": "producer-refused-at-open-floors",
+          "required": [
+            "replyKind",
+            "toSeverity",
+            "configuredSeverity",
+            "refusedCode"
+          ],
+          "properties": {
+            "cause": {
+              "const": "producer_refused"
+            },
+            "outcome": false,
+            "targetState": false,
+            "surface": {
+              "const": "config"
+            },
+            "replyKind": {
+              "const": "floors"
+            },
+            "fromSeverity": false,
+            "toSeverity": true,
+            "configuredSeverity": true,
+            "refusedCode": {
+              "minimum": 3010,
+              "maximum": 3010
+            },
+            "priorAuditId": true,
+            "truncated": false
+          }
+        },
+        {
+          "title": "producer-refused-at-open-error",
+          "required": [
+            "replyKind",
+            "refusedCode"
+          ],
+          "properties": {
+            "cause": {
+              "const": "producer_refused"
+            },
+            "outcome": false,
+            "targetState": false,
+            "surface": {
+              "const": "config"
+            },
+            "replyKind": {
+              "const": "error"
+            },
+            "fromSeverity": false,
+            "toSeverity": false,
+            "configuredSeverity": false,
+            "refusedCode": {
+              "minimum": 3001,
+              "maximum": 3014
+            },
+            "priorAuditId": true,
+            "truncated": false
+          }
+        },
+        {
+          "title": "producer-refused-malformed",
+          "required": [
+            "replyKind",
+            "refusedCode",
+            "priorAuditId"
+          ],
+          "properties": {
+            "cause": {
+              "const": "producer_refused"
+            },
+            "outcome": false,
+            "targetState": false,
+            "surface": {
+              "enum": [
+                "dashboard",
+                "tool"
+              ]
+            },
+            "replyKind": {
+              "const": "malformed"
+            },
+            "fromSeverity": false,
+            "toSeverity": false,
+            "configuredSeverity": false,
+            "refusedCode": {
+              "minimum": 3010,
+              "maximum": 3010
+            },
+            "priorAuditId": true,
+            "truncated": false
+          }
+        },
+        {
+          "title": "producer-refused-at-open-malformed",
+          "required": [
+            "replyKind",
+            "refusedCode"
+          ],
+          "properties": {
+            "cause": {
+              "const": "producer_refused"
+            },
+            "outcome": false,
+            "targetState": false,
+            "surface": {
+              "const": "config"
+            },
+            "replyKind": {
+              "const": "malformed"
+            },
+            "fromSeverity": false,
+            "toSeverity": false,
+            "configuredSeverity": false,
+            "refusedCode": {
+              "minimum": 3010,
+              "maximum": 3010
+            },
+            "priorAuditId": true,
+            "truncated": false
+          }
+        },
+        {
+          "title": "abandoned",
+          "required": [
+            "priorAuditId"
+          ],
+          "properties": {
+            "cause": {
+              "const": "abandoned"
+            },
+            "outcome": false,
+            "targetState": false,
+            "surface": true,
+            "replyKind": false,
+            "fromSeverity": false,
+            "toSeverity": false,
+            "configuredSeverity": false,
+            "refusedCode": false,
+            "priorAuditId": true,
+            "truncated": true
+          }
+        }
+      ]
+    },
+    {
+      "title": "actor",
+      "oneOf": [
+        {
+          "title": "dashboard-request",
+          "required": [
+            "outcome",
+            "sessionId",
+            "reason"
+          ],
+          "properties": {
+            "cause": {
+              "enum": [
+                "dial",
+                "restore"
+              ]
+            },
+            "surface": {
+              "const": "dashboard"
+            },
+            "outcome": {
+              "enum": [
+                "applied",
+                "refused",
+                "unavailable"
+              ]
+            },
+            "tool": false,
+            "sessionId": true,
+            "peerPid": true,
+            "reason": true
+          }
+        },
+        {
+          "title": "dashboard-rejected",
+          "required": [
+            "outcome",
+            "sessionId"
+          ],
+          "properties": {
+            "cause": {
+              "enum": [
+                "dial",
+                "restore"
+              ]
+            },
+            "surface": {
+              "const": "dashboard"
+            },
+            "outcome": {
+              "const": "rejected"
+            },
+            "tool": false,
+            "sessionId": true,
+            "peerPid": true,
+            "reason": true
+          }
+        },
+        {
+          "title": "dashboard-follow-up",
+          "required": [
+            "sessionId",
+            "reason"
+          ],
+          "properties": {
+            "cause": {
+              "enum": [
+                "relay_failed",
+                "producer_refused"
+              ]
+            },
+            "surface": {
+              "const": "dashboard"
+            },
+            "outcome": false,
+            "tool": false,
+            "sessionId": true,
+            "peerPid": true,
+            "reason": true
+          }
+        },
+        {
+          "title": "dashboard-abandoned",
+          "required": [
+            "sessionId"
+          ],
+          "properties": {
+            "cause": {
+              "const": "abandoned"
+            },
+            "surface": {
+              "const": "dashboard"
+            },
+            "outcome": false,
+            "tool": false,
+            "sessionId": true,
+            "peerPid": true,
+            "reason": true
+          }
+        },
+        {
+          "title": "tool",
+          "required": [
+            "tool"
+          ],
+          "properties": {
+            "cause": {
+              "enum": [
+                "dial",
+                "restore",
+                "relay_failed",
+                "producer_refused",
+                "abandoned"
+              ]
+            },
+            "surface": {
+              "const": "tool"
+            },
+            "outcome": true,
+            "tool": true,
+            "sessionId": false,
+            "peerPid": false,
+            "reason": true
+          }
+        },
+        {
+          "title": "config",
+          "properties": {
+            "cause": {
+              "enum": [
+                "config",
+                "relay_failed",
+                "producer_refused",
+                "abandoned"
+              ]
+            },
+            "surface": {
+              "const": "config"
+            },
+            "outcome": true,
+            "tool": false,
+            "sessionId": false,
+            "peerPid": false,
+            "reason": false
+          }
+        },
+        {
+          "title": "dashboard-dial-ended",
+          "properties": {
+            "cause": {
+              "enum": [
+                "expired",
+                "shutdown"
+              ]
+            },
+            "surface": {
+              "const": "dashboard"
+            },
+            "outcome": false,
+            "tool": false,
+            "sessionId": false,
+            "peerPid": false,
+            "reason": false
+          }
+        },
+        {
+          "title": "tool-dial-ended",
+          "required": [
+            "tool"
+          ],
+          "properties": {
+            "cause": {
+              "enum": [
+                "expired",
+                "shutdown"
+              ]
+            },
+            "surface": {
+              "const": "tool"
+            },
+            "outcome": false,
+            "tool": true,
+            "sessionId": false,
+            "peerPid": false,
+            "reason": false
+          }
+        }
+      ]
+    },
+    {
+      "title": "terms",
+      "oneOf": [
+        {
+          "title": "dial-in-force",
+          "required": [
+            "outcome",
+            "requestedSeverity",
+            "ttlSeconds"
+          ],
+          "properties": {
+            "cause": {
+              "const": "dial"
+            },
+            "outcome": {
+              "enum": [
+                "applied",
+                "deferred"
+              ]
+            },
+            "requestedSeverity": true,
+            "ttlSeconds": true
+          }
+        },
+        {
+          "title": "dial-not-applied",
+          "required": [
+            "outcome",
+            "requestedSeverity"
+          ],
+          "properties": {
+            "cause": {
+              "const": "dial"
+            },
+            "outcome": {
+              "enum": [
+                "refused",
+                "unavailable"
+              ]
+            },
+            "requestedSeverity": true,
+            "ttlSeconds": false
+          }
+        },
+        {
+          "title": "dial-rejected",
+          "required": [
+            "outcome"
+          ],
+          "properties": {
+            "cause": {
+              "const": "dial"
+            },
+            "outcome": {
+              "const": "rejected"
+            },
+            "requestedSeverity": true,
+            "ttlSeconds": false
+          }
+        },
+        {
+          "title": "no-terms",
+          "properties": {
+            "cause": {
+              "enum": [
+                "restore",
+                "config",
+                "expired",
+                "shutdown",
+                "relay_failed",
+                "producer_refused",
+                "abandoned"
+              ]
+            },
+            "outcome": true,
+            "requestedSeverity": false,
+            "ttlSeconds": false
+          }
+        }
+      ]
+    }
+  ]
+}

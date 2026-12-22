@@ -1,0 +1,7469 @@
+{
+ "record": "docs/decisions/0046-PLAN-build-cssa-into-fleet-as-the-telemetry-and-logging-engine.md phase CS1, passes 1 to 7 and the S29 ruling (2026-12-22). Go tests run in fleet/ with GOWORK=off. One plant per row or review finding the passes built; the map names each row's plant.",
+ "cases": [
+  {
+   "name": "S1 a record with two bodies accepted",
+   "test": "TestRecordUnion",
+   "command": [
+    "go",
+    "test",
+    "./cssa",
+    "-run",
+    "^TestRecordUnion$",
+    "-count=1",
+    "-v",
+    "-timeout",
+    "120s"
+   ],
+   "cwd": "fleet",
+   "env": {
+    "GOWORK": "off"
+   },
+   "expect": {
+    "exit": "nonzero",
+    "line": "--- FAIL: TestRecordUnion|panic: test timed out|import cycle not allowed"
+   },
+   "file": "fleet/cssa/validate.go",
+   "anchor": "if bodies != 1 || !match[r.Kind] {",
+   "replacement": "if bodies == 0 && !match[r.Kind] {"
+  },
+  {
+   "name": "S2 a gauge with a value and a status accepted",
+   "test": "TestPresenceSemantics",
+   "command": [
+    "go",
+    "test",
+    "./cssa",
+    "-run",
+    "^TestPresenceSemantics$",
+    "-count=1",
+    "-v",
+    "-timeout",
+    "120s"
+   ],
+   "cwd": "fleet",
+   "env": {
+    "GOWORK": "off"
+   },
+   "expect": {
+    "exit": "nonzero",
+    "line": "--- FAIL: TestPresenceSemantics|panic: test timed out|import cycle not allowed"
+   },
+   "file": "fleet/cssa/validate.go",
+   "anchor": "if (g.Value == nil) == (g.Status == \"\") {",
+   "replacement": "if g.Value == nil && g.Status == \"\" {"
+  },
+  {
+   "name": "S4 a conflicting registration overwrites the first",
+   "test": "TestDescriptorConflict",
+   "command": [
+    "go",
+    "test",
+    "./cssa",
+    "-run",
+    "^TestDescriptorConflict$",
+    "-count=1",
+    "-v",
+    "-timeout",
+    "120s"
+   ],
+   "cwd": "fleet",
+   "env": {
+    "GOWORK": "off"
+   },
+   "expect": {
+    "exit": "nonzero",
+    "line": "--- FAIL: TestDescriptorConflict|panic: test timed out|import cycle not allowed"
+   },
+   "file": "fleet/cssa/catalog.go",
+   "anchor": "\t\t\tif old.hash != h {\n\t\t\t\treturn nil, conflict(\"descriptor %s conflicts with the registered one (row S4)\", nd.ID)\n\t\t\t}",
+   "replacement": "\t\t\tif old.hash != h {\n\t\t\t\ta.descs = append(a.descs, de)\n\t\t\t}"
+  },
+  {
+   "name": "S5 bucketCounts not summing to count accepted",
+   "test": "TestHistogramInvariants",
+   "command": [
+    "go",
+    "test",
+    "./cssa",
+    "-run",
+    "^TestHistogramInvariants$",
+    "-count=1",
+    "-v",
+    "-timeout",
+    "120s"
+   ],
+   "cwd": "fleet",
+   "env": {
+    "GOWORK": "off"
+   },
+   "expect": {
+    "exit": "nonzero",
+    "line": "--- FAIL: TestHistogramInvariants|panic: test timed out|import cycle not allowed"
+   },
+   "file": "fleet/cssa/validate.go",
+   "anchor": "if total != h.Count || h.Count > IJSONMax {",
+   "replacement": "if h.Count > IJSONMax {"
+  },
+  {
+   "name": "S6 the duration template ending at 60 s",
+   "test": "TestBucketTemplates",
+   "command": [
+    "go",
+    "test",
+    "./cssa",
+    "-run",
+    "^TestBucketTemplates$",
+    "-count=1",
+    "-v",
+    "-timeout",
+    "120s"
+   ],
+   "cwd": "fleet",
+   "env": {
+    "GOWORK": "off"
+   },
+   "expect": {
+    "exit": "nonzero",
+    "line": "--- FAIL: TestBucketTemplates|panic: test timed out|import cycle not allowed"
+   },
+   "file": "fleet/cssa/templates.go",
+   "anchor": "30, 60, 120, 300}",
+   "replacement": "30, 60}"
+  },
+  {
+   "name": "S7 an all-zero traceId accepted",
+   "test": "TestTraceIdentity",
+   "command": [
+    "go",
+    "test",
+    "./cssa",
+    "-run",
+    "^TestTraceIdentity$",
+    "-count=1",
+    "-v",
+    "-timeout",
+    "120s"
+   ],
+   "cwd": "fleet",
+   "env": {
+    "GOWORK": "off"
+   },
+   "expect": {
+    "exit": "nonzero",
+    "line": "--- FAIL: TestTraceIdentity|panic: test timed out|import cycle not allowed"
+   },
+   "file": "fleet/cssa/validate.go",
+   "anchor": "if r.TraceID != \"\" && (!hex32.MatchString(r.TraceID) || !notZeroHex(r.TraceID)) {",
+   "replacement": "if r.TraceID != \"\" && !hex32.MatchString(r.TraceID) {"
+  },
+  {
+   "name": "S10 a decreasing monotonic sum with an unchanged startTime stored",
+   "test": "TestMonotonicDecreaseRejected",
+   "command": [
+    "go",
+    "test",
+    "./cssa",
+    "-run",
+    "^TestMonotonicDecreaseRejected$",
+    "-count=1",
+    "-v",
+    "-timeout",
+    "120s"
+   ],
+   "cwd": "fleet",
+   "env": {
+    "GOWORK": "off"
+   },
+   "expect": {
+    "exit": "nonzero",
+    "line": "--- FAIL: TestMonotonicDecreaseRejected|panic: test timed out|import cycle not allowed"
+   },
+   "file": "fleet/cssa/internal/window/window.go",
+   "anchor": "if delta[i] < 0 && (sr.spec.Monotonic || sr.spec.Kind == Histogram) && i != 1 {",
+   "replacement": "if false {"
+  },
+  {
+   "name": "S12 a source catalog's rpc.server.duration accepted over the template",
+   "test": "TestFleetTemplatesNotRedefinable",
+   "command": [
+    "go",
+    "test",
+    "./cssa",
+    "-run",
+    "^TestFleetTemplatesNotRedefinable$",
+    "-count=1",
+    "-v",
+    "-timeout",
+    "120s"
+   ],
+   "cwd": "fleet",
+   "env": {
+    "GOWORK": "off"
+   },
+   "expect": {
+    "exit": "nonzero",
+    "line": "--- FAIL: TestFleetTemplatesNotRedefinable|panic: test timed out|import cycle not allowed"
+   },
+   "file": "fleet/cssa/catalog.go",
+   "anchor": "\t\t\tif old.template {\n\t\t\t\treturn nil, conflict(\"descriptor %s is a fleet template that no source can redefine (row S12)\", nd.ID)\n\t\t\t}",
+   "replacement": "\t\t\tif old.template {\n\t\t\t\ta.descs = append(a.descs, de)\n\t\t\t\tcontinue\n\t\t\t}"
+  },
+  {
+   "name": "S13 a draft-07 $schema accepted",
+   "test": "TestRestrictedSchemaProfile",
+   "command": [
+    "go",
+    "test",
+    "./cssa/internal/schema",
+    "-run",
+    "^TestRestrictedSchemaProfile$",
+    "-count=1",
+    "-v",
+    "-timeout",
+    "120s"
+   ],
+   "cwd": "fleet",
+   "env": {
+    "GOWORK": "off"
+   },
+   "expect": {
+    "exit": "nonzero",
+    "line": "--- FAIL: TestRestrictedSchemaProfile|panic: test timed out|import cycle not allowed"
+   },
+   "file": "fleet/cssa/internal/schema/schema.go",
+   "anchor": "if s, ok := root[\"$schema\"].(string); !ok || s != Dialect {",
+   "replacement": "if _, ok := root[\"$schema\"].(string); !ok {"
+  },
+  {
+   "name": "S13 ^[0-9a-f]{32} (no $) accepted",
+   "test": "TestRestrictedSchemaProfile",
+   "command": [
+    "go",
+    "test",
+    "./cssa/internal/schema",
+    "-run",
+    "^TestRestrictedSchemaProfile$",
+    "-count=1",
+    "-v",
+    "-timeout",
+    "120s"
+   ],
+   "cwd": "fleet",
+   "env": {
+    "GOWORK": "off"
+   },
+   "expect": {
+    "exit": "nonzero",
+    "line": "--- FAIL: TestRestrictedSchemaProfile|panic: test timed out|import cycle not allowed"
+   },
+   "file": "fleet/cssa/internal/schema/pattern.go",
+   "anchor": "if !strings.HasPrefix(p, \"^\") || !strings.HasSuffix(p, \"$\") || strings.HasSuffix(p, `\\$`) {",
+   "replacement": "if !strings.HasPrefix(p, \"^\") {"
+  },
+  {
+   "name": "S13 a non-matching payload stored (pattern skipped at Emit's validation)",
+   "test": "TestSchemaPatternMatch",
+   "command": [
+    "go",
+    "test",
+    "./cssa/internal/schema",
+    "-run",
+    "^TestSchemaPatternMatch$",
+    "-count=1",
+    "-v",
+    "-timeout",
+    "120s"
+   ],
+   "cwd": "fleet",
+   "env": {
+    "GOWORK": "off"
+   },
+   "expect": {
+    "exit": "nonzero",
+    "line": "--- FAIL: TestSchemaPatternMatch|panic: test timed out|import cycle not allowed"
+   },
+   "file": "fleet/cssa/internal/schema/schema.go",
+   "anchor": "func (d *Doc) Validate(payload []byte) error { return d.checkPayload(payload, d.full, true) }",
+   "replacement": "func (d *Doc) Validate(payload []byte) error { return d.checkPayload(payload, d.patternFree, false) }"
+  },
+  {
+   "name": "S15 an unknown-start reset differenced against the previous total",
+   "test": "TestResetAtBoundAndUnknownStart",
+   "command": [
+    "go",
+    "test",
+    "./cssa/internal/window",
+    "-run",
+    "^TestResetAtBoundAndUnknownStart$",
+    "-count=1",
+    "-v",
+    "-timeout",
+    "120s"
+   ],
+   "cwd": "fleet",
+   "env": {
+    "GOWORK": "off"
+   },
+   "expect": {
+    "exit": "nonzero",
+    "line": "--- FAIL: TestResetAtBoundAndUnknownStart|panic: test timed out|import cycle not allowed"
+   },
+   "file": "fleet/cssa/internal/window/window.go",
+   "anchor": "case smp.Start.Equal(smp.Time):",
+   "replacement": "case smp.Start.Equal(smp.Time) && false:"
+  },
+  {
+   "name": "S16 the 1 ms agreement check removed",
+   "test": "TestSpanTimeInvariants",
+   "command": [
+    "go",
+    "test",
+    "./cssa",
+    "-run",
+    "^TestSpanTimeInvariants$",
+    "-count=1",
+    "-v",
+    "-timeout",
+    "120s"
+   ],
+   "cwd": "fleet",
+   "env": {
+    "GOWORK": "off"
+   },
+   "expect": {
+    "exit": "nonzero",
+    "line": "--- FAIL: TestSpanTimeInvariants|panic: test timed out|import cycle not allowed"
+   },
+   "file": "fleet/cssa/validate.go",
+   "anchor": "if math.Abs(diff) > spanTolerance.Seconds() {",
+   "replacement": "if false {"
+  },
+  {
+   "name": "S17 the maximum computed at one byte per character",
+   "test": "TestEventSchemaBoundedByConstruction",
+   "command": [
+    "go",
+    "test",
+    "./cssa/internal/schema",
+    "-run",
+    "^TestEventSchemaBoundedByConstruction$",
+    "-count=1",
+    "-v",
+    "-timeout",
+    "120s"
+   ],
+   "cwd": "fleet",
+   "env": {
+    "GOWORK": "off"
+   },
+   "expect": {
+    "exit": "nonzero",
+    "line": "--- FAIL: TestEventSchemaBoundedByConstruction|panic: test timed out|import cycle not allowed"
+   },
+   "file": "fleet/cssa/internal/schema/schema.go",
+   "anchor": "return 2 + 6*m.maxLen",
+   "replacement": "return 2 + m.maxLen"
+  },
+  {
+   "name": "S18 Emit accepts an event with attributes",
+   "test": "TestEventCarriesNoAttributes",
+   "command": [
+    "go",
+    "test",
+    "./cssa",
+    "-run",
+    "^TestEventCarriesNoAttributes$",
+    "-count=1",
+    "-v",
+    "-timeout",
+    "120s"
+   ],
+   "cwd": "fleet",
+   "env": {
+    "GOWORK": "off"
+   },
+   "expect": {
+    "exit": "nonzero",
+    "line": "--- FAIL: TestEventCarriesNoAttributes|panic: test timed out|import cycle not allowed"
+   },
+   "file": "fleet/cssa/validate.go",
+   "anchor": "if r.Kind == KindEvent && len(r.Attributes) > 0 {",
+   "replacement": "if false {"
+  },
+  {
+   "name": "S19 a 6-byte match replaced by [REDACTED], lengthening the string",
+   "test": "TestSchemaStringRedactionNeverLengthens",
+   "command": [
+    "go",
+    "test",
+    "./cssa",
+    "-run",
+    "^TestSchemaStringRedactionNeverLengthens$",
+    "-count=1",
+    "-v",
+    "-timeout",
+    "120s"
+   ],
+   "cwd": "fleet",
+   "env": {
+    "GOWORK": "off"
+   },
+   "expect": {
+    "exit": "nonzero",
+    "line": "--- FAIL: TestSchemaStringRedactionNeverLengthens|panic: test timed out|import cycle not allowed"
+   },
+   "file": "fleet/cssa/redact/redact.go",
+   "anchor": "\tif len(m) >= len(Marker) {\n\t\treturn []byte(Marker)\n\t}",
+   "replacement": "\tif len(m) >= 0 {\n\t\treturn []byte(Marker)\n\t}"
+  },
+  {
+   "name": "S20 a 65-byte scope.version accepted",
+   "test": "TestEnvelopeCaps",
+   "command": [
+    "go",
+    "test",
+    "./cssa",
+    "-run",
+    "^TestEnvelopeCaps$",
+    "-count=1",
+    "-v",
+    "-timeout",
+    "120s"
+   ],
+   "cwd": "fleet",
+   "env": {
+    "GOWORK": "off"
+   },
+   "expect": {
+    "exit": "nonzero",
+    "line": "--- FAIL: TestEnvelopeCaps|panic: test timed out|import cycle not allowed"
+   },
+   "file": "fleet/cssa/validate.go",
+   "anchor": "if len(r.Scope.Version) > MaxVersion {",
+   "replacement": "if len(r.Scope.Version) > MaxVersion+1 {"
+  },
+  {
+   "name": "S21 a payload of 4 KiB + 1 accepted",
+   "test": "TestStateUpdateRules",
+   "command": [
+    "go",
+    "test",
+    "./cssa/internal/state",
+    "-run",
+    "^TestStateUpdateRules$",
+    "-count=1",
+    "-v",
+    "-timeout",
+    "120s"
+   ],
+   "cwd": "fleet",
+   "env": {
+    "GOWORK": "off"
+   },
+   "expect": {
+    "exit": "nonzero",
+    "line": "--- FAIL: TestStateUpdateRules|panic: test timed out|import cycle not allowed"
+   },
+   "file": "fleet/cssa/internal/state/state.go",
+   "anchor": "if len(e.Payload) > MaxPayload {",
+   "replacement": "if len(e.Payload) > MaxPayload+1 {"
+  },
+  {
+   "name": "S22 a non-matching payload accepted at Emit",
+   "test": "TestSchemaPatternBeforeRedaction",
+   "command": [
+    "go",
+    "test",
+    "./cssa",
+    "-run",
+    "^TestSchemaPatternBeforeRedaction$",
+    "-count=1",
+    "-v",
+    "-timeout",
+    "120s"
+   ],
+   "cwd": "fleet",
+   "env": {
+    "GOWORK": "off"
+   },
+   "expect": {
+    "exit": "nonzero",
+    "line": "--- FAIL: TestSchemaPatternBeforeRedaction|panic: test timed out|import cycle not allowed"
+   },
+   "file": "fleet/cssa/engine.go",
+   "anchor": "if err := d.Validate(r.Event.Payload); err != nil {",
+   "replacement": "if err := d.ValidatePatternFree(r.Event.Payload); err != nil {"
+  },
+  {
+   "name": "S23 two overlapping variants accepted",
+   "test": "TestCatalogUnionRules",
+   "command": [
+    "go",
+    "test",
+    "./cssa/internal/schema",
+    "-run",
+    "^TestCatalogUnionRules$",
+    "-count=1",
+    "-v",
+    "-timeout",
+    "120s"
+   ],
+   "cwd": "fleet",
+   "env": {
+    "GOWORK": "off"
+   },
+   "expect": {
+    "exit": "nonzero",
+    "line": "--- FAIL: TestCatalogUnionRules|panic: test timed out|import cycle not allowed"
+   },
+   "file": "fleet/cssa/internal/schema/union.go",
+   "anchor": "if !d.disjoint(f, a, b) {",
+   "replacement": "if false && !d.disjoint(f, a, b) {"
+  },
+  {
+   "name": "S23 a facet of 6 tags accepted",
+   "test": "TestCatalogUnionTagCap",
+   "command": [
+    "go",
+    "test",
+    "./cssa/internal/schema",
+    "-run",
+    "^TestCatalogUnionTagCap$",
+    "-count=1",
+    "-v",
+    "-timeout",
+    "120s"
+   ],
+   "cwd": "fleet",
+   "env": {
+    "GOWORK": "off"
+   },
+   "expect": {
+    "exit": "nonzero",
+    "line": "--- FAIL: TestCatalogUnionTagCap|panic: test timed out|import cycle not allowed"
+   },
+   "file": "fleet/cssa/internal/schema/union.go",
+   "anchor": "if len(f.tags) > MaxTags {",
+   "replacement": "if len(f.tags) > MaxTags+1 {"
+  },
+  {
+   "name": "S23 the vector check validates without pattern",
+   "test": "TestCatalogUnionVectors",
+   "command": [
+    "go",
+    "test",
+    "./cssa/internal/schema",
+    "-run",
+    "^TestCatalogUnionVectors$",
+    "-count=1",
+    "-v",
+    "-timeout",
+    "120s"
+   ],
+   "cwd": "fleet",
+   "env": {
+    "GOWORK": "off"
+   },
+   "expect": {
+    "exit": "nonzero",
+    "line": "--- FAIL: TestCatalogUnionVectors|panic: test timed out|import cycle not allowed"
+   },
+   "file": "fleet/cssa/internal/schema/vectors.go",
+   "anchor": "jsErr := d.full.Validate(inst)",
+   "replacement": "jsErr := d.patternFree.Validate(inst)"
+  },
+  {
+   "name": "S24 a maxLength lowered accepted as additive",
+   "test": "TestCatalogSchemasAdditive",
+   "command": [
+    "go",
+    "test",
+    "./cssa/internal/schema",
+    "-run",
+    "^TestCatalogSchemasAdditive$",
+    "-count=1",
+    "-v",
+    "-timeout",
+    "120s"
+   ],
+   "cwd": "fleet",
+   "env": {
+    "GOWORK": "off"
+   },
+   "expect": {
+    "exit": "nonzero",
+    "line": "--- FAIL: TestCatalogSchemasAdditive|panic: test timed out|import cycle not allowed"
+   },
+   "file": "fleet/cssa/internal/schema/vectors.go",
+   "anchor": "return \"maxLength lowered\"",
+   "replacement": "return \"\""
+  },
+  {
+   "name": "L2 the file sink handed a log body before redaction",
+   "test": "TestRedactionEverySink",
+   "command": [
+    "go",
+    "test",
+    "./cssa",
+    "-run",
+    "^TestRedactionEverySink$",
+    "-count=1",
+    "-v",
+    "-timeout",
+    "120s"
+   ],
+   "cwd": "fleet",
+   "env": {
+    "GOWORK": "off"
+   },
+   "expect": {
+    "exit": "nonzero",
+    "line": "--- FAIL: TestRedactionEverySink|panic: test timed out|import cycle not allowed"
+   },
+   "file": "fleet/cssa/record.go",
+   "anchor": "\t\tredactString(&l.Body, pol, c)\n",
+   "replacement": ""
+  },
+  {
+   "name": "L3 the last step removed, so 32 attributes of 256 control characters exceed 16 KiB",
+   "test": "TestStructuredTruncation",
+   "command": [
+    "go",
+    "test",
+    "./cssa",
+    "-run",
+    "^TestStructuredTruncation$",
+    "-count=1",
+    "-v",
+    "-timeout",
+    "120s"
+   ],
+   "cwd": "fleet",
+   "env": {
+    "GOWORK": "off"
+   },
+   "expect": {
+    "exit": "nonzero",
+    "line": "--- FAIL: TestStructuredTruncation|panic: test timed out|import cycle not allowed"
+   },
+   "file": "fleet/cssa/record.go",
+   "anchor": "for encodedLen(r) > MaxRecordBytes && len(r.Attributes) > 0 {",
+   "replacement": "for false {"
+  },
+  {
+   "name": "L4 all sinks written in sequence on the caller's goroutine",
+   "test": "TestStalledSinkIsolation",
+   "command": [
+    "go",
+    "test",
+    "./cssa",
+    "-run",
+    "^TestStalledSinkIsolation$",
+    "-count=1",
+    "-v",
+    "-timeout",
+    "60s"
+   ],
+   "cwd": "fleet",
+   "env": {
+    "GOWORK": "off"
+   },
+   "expect": {
+    "exit": "nonzero",
+    "line": "--- FAIL: TestStalledSinkIsolation|panic: test timed out|import cycle not allowed"
+   },
+   "file": "fleet/cssa/engine.go",
+   "anchor": "\t\ts.enqueue(r, errClass)\n",
+   "replacement": "\t\t_ = s.s.Write(context.Background(), []Record{r})\n"
+  },
+  {
+   "name": "L9 the _ suffix rule removed, so auth_token is kept",
+   "test": "TestDenyListMatching",
+   "command": [
+    "go",
+    "test",
+    "./cssa/redact",
+    "-run",
+    "^TestDenyListMatching$",
+    "-count=1",
+    "-v",
+    "-timeout",
+    "120s"
+   ],
+   "cwd": "fleet",
+   "env": {
+    "GOWORK": "off"
+   },
+   "expect": {
+    "exit": "nonzero",
+    "line": "--- FAIL: TestDenyListMatching|panic: test timed out|import cycle not allowed"
+   },
+   "file": "fleet/cssa/redact/redact.go",
+   "anchor": "if strings.HasSuffix(seg, \"_\"+d) {",
+   "replacement": "if strings.HasSuffix(seg, \"_\"+d) && false {"
+  },
+  {
+   "name": "L9 a descriptor dimension named token dropped",
+   "test": "TestDenyListDimensionsExempt",
+   "command": [
+    "go",
+    "test",
+    "./cssa",
+    "-run",
+    "^TestDenyListDimensionsExempt$",
+    "-count=1",
+    "-v",
+    "-timeout",
+    "120s"
+   ],
+   "cwd": "fleet",
+   "env": {
+    "GOWORK": "off"
+   },
+   "expect": {
+    "exit": "nonzero",
+    "line": "--- FAIL: TestDenyListDimensionsExempt|panic: test timed out|import cycle not allowed"
+   },
+   "file": "fleet/cssa/record.go",
+   "anchor": "\tcase r.Metric != nil:\n",
+   "replacement": "\tcase r.Metric != nil:\n\t\tr.Metric.Attributes, _ = redactAttrs(r.Metric.Attributes, pol, c, redactBounded)\n"
+  },
+  {
+   "name": "L12 fleet/diagnostics.Redact's header-only pattern copied unchanged",
+   "test": "TestRedactPEMBody",
+   "command": [
+    "go",
+    "test",
+    "./cssa/redact",
+    "-run",
+    "^TestRedactPEMBody$",
+    "-count=1",
+    "-v",
+    "-timeout",
+    "120s"
+   ],
+   "cwd": "fleet",
+   "env": {
+    "GOWORK": "off"
+   },
+   "expect": {
+    "exit": "nonzero",
+    "line": "--- FAIL: TestRedactPEMBody|panic: test timed out|import cycle not allowed"
+   },
+   "file": "fleet/cssa/redact/seed.go",
+   "anchor": "const pemPattern = `-----BEGIN ` + pemLabel + `-----(?:[\\s\\S]*?-----END ` + pemLabel + `-----|[A-Za-z0-9+/=\\s]*)`",
+   "replacement": "const pemPattern = `-----BEGIN ` + pemLabel + `-----`"
+  },
+  {
+   "name": "R1 an overwritten cursor read from the wrapped position",
+   "test": "TestRingCursorExpired",
+   "command": [
+    "go",
+    "test",
+    "./cssa/internal/ring",
+    "-run",
+    "^TestRingCursorExpired$",
+    "-count=1",
+    "-v",
+    "-timeout",
+    "120s"
+   ],
+   "cwd": "fleet",
+   "env": {
+    "GOWORK": "off"
+   },
+   "expect": {
+    "exit": "nonzero",
+    "line": "--- FAIL: TestRingCursorExpired|panic: test timed out|import cycle not allowed"
+   },
+   "file": "fleet/cssa/internal/ring/ring.go",
+   "anchor": "if haveFrom && from < r.oldestLocked() && r.hasEvicted && from <= r.maxEvicted {",
+   "replacement": "if false {"
+  },
+  {
+   "name": "R2 the checksum check skipped on read",
+   "test": "TestRingCorruption",
+   "command": [
+    "go",
+    "test",
+    "./cssa/internal/ring",
+    "-run",
+    "^TestRingCorruption$",
+    "-count=1",
+    "-v",
+    "-timeout",
+    "120s"
+   ],
+   "cwd": "fleet",
+   "env": {
+    "GOWORK": "off"
+   },
+   "expect": {
+    "exit": "nonzero",
+    "line": "--- FAIL: TestRingCorruption|panic: test timed out|import cycle not allowed"
+   },
+   "file": "fleet/cssa/internal/ring/ring.go",
+   "anchor": "\t\tcase e.crc != e.checksum():\n",
+   "replacement": "\t\tcase false:\n"
+  },
+  {
+   "name": "R3 the error partition's share set to 0",
+   "test": "TestErrorPartitionSurvives",
+   "command": [
+    "go",
+    "test",
+    "./cssa/internal/ring",
+    "-run",
+    "^TestErrorPartitionSurvives$",
+    "-count=1",
+    "-v",
+    "-timeout",
+    "120s"
+   ],
+   "cwd": "fleet",
+   "env": {
+    "GOWORK": "off"
+   },
+   "expect": {
+    "exit": "nonzero",
+    "line": "--- FAIL: TestErrorPartitionSurvives|panic: test timed out|import cycle not allowed"
+   },
+   "file": "fleet/cssa/internal/ring/ring.go",
+   "anchor": "errCap := capBytes * ErrorShare / 100",
+   "replacement": "errCap := capBytes * 0 / 100"
+  },
+  {
+   "name": "R4 one sample returns a rate",
+   "test": "TestRateNeedsTwoSamples",
+   "command": [
+    "go",
+    "test",
+    "./cssa/internal/window",
+    "-run",
+    "^TestRateNeedsTwoSamples$",
+    "-count=1",
+    "-v",
+    "-timeout",
+    "120s"
+   ],
+   "cwd": "fleet",
+   "env": {
+    "GOWORK": "off"
+   },
+   "expect": {
+    "exit": "nonzero",
+    "line": "--- FAIL: TestRateNeedsTwoSamples|panic: test timed out|import cycle not allowed"
+   },
+   "file": "fleet/cssa/internal/window/window.go",
+   "anchor": "if n < 2 || span <= 0 {",
+   "replacement": "if false {"
+  },
+  {
+   "name": "R5 the raw difference taken across a reset",
+   "test": "TestResetAwareDifference",
+   "command": [
+    "go",
+    "test",
+    "./cssa/internal/window",
+    "-run",
+    "^TestResetAwareDifference$",
+    "-count=1",
+    "-v",
+    "-timeout",
+    "120s"
+   ],
+   "cwd": "fleet",
+   "env": {
+    "GOWORK": "off"
+   },
+   "expect": {
+    "exit": "nonzero",
+    "line": "--- FAIL: TestResetAwareDifference|panic: test timed out|import cycle not allowed"
+   },
+   "file": "fleet/cssa/internal/window/window.go",
+   "anchor": "\t\t\tcopy(delta, cur) // counted from the new start\n",
+   "replacement": "\t\t\tfor i := range cur {\n\t\t\t\tdelta[i] = cur[i] - prev[i]\n\t\t\t}\n"
+  },
+  {
+   "name": "R6 window aggregation sums cumulative samples",
+   "test": "TestNoCumulativeSummation",
+   "command": [
+    "go",
+    "test",
+    "./cssa/internal/window",
+    "-run",
+    "^TestNoCumulativeSummation$",
+    "-count=1",
+    "-v",
+    "-timeout",
+    "120s"
+   ],
+   "cwd": "fleet",
+   "env": {
+    "GOWORK": "off"
+   },
+   "expect": {
+    "exit": "nonzero",
+    "line": "--- FAIL: TestNoCumulativeSummation|panic: test timed out|import cycle not allowed"
+   },
+   "file": "fleet/cssa/internal/window/window.go",
+   "anchor": "\t\tfor i := range delta {\n\t\t\tb.delta[i] += delta[i]\n\t\t}",
+   "replacement": "\t\tfor i := range delta {\n\t\t\tb.delta[i] += cur[i]\n\t\t}"
+  },
+  {
+   "name": "R7 histograms of different bounds merged",
+   "test": "TestMergeNotAverage",
+   "command": [
+    "go",
+    "test",
+    "./cssa/internal/window",
+    "-run",
+    "^TestMergeNotAverage$",
+    "-count=1",
+    "-v",
+    "-timeout",
+    "120s"
+   ],
+   "cwd": "fleet",
+   "env": {
+    "GOWORK": "off"
+   },
+   "expect": {
+    "exit": "nonzero",
+    "line": "--- FAIL: TestMergeNotAverage|panic: test timed out|import cycle not allowed"
+   },
+   "file": "fleet/cssa/internal/window/window.go",
+   "anchor": "if !slices.Equal(a.Bounds, b.Bounds) || len(a.Counts) != len(b.Counts) {",
+   "replacement": "if len(a.Counts) != len(b.Counts) {"
+  },
+  {
+   "name": "R8 the instance directory kept at Shutdown for the next Run",
+   "test": "TestRestartStartsEmpty",
+   "command": [
+    "go",
+    "test",
+    "./cssa",
+    "-run",
+    "^TestRestartStartsEmpty$",
+    "-count=1",
+    "-v",
+    "-timeout",
+    "120s"
+   ],
+   "cwd": "fleet",
+   "env": {
+    "GOWORK": "off"
+   },
+   "expect": {
+    "exit": "nonzero",
+    "line": "--- FAIL: TestRestartStartsEmpty|panic: test timed out|import cycle not allowed"
+   },
+   "file": "fleet/cssa/engine.go",
+   "anchor": "if err := os.RemoveAll(e.instanceDir()); err != nil {",
+   "replacement": "if err := error(nil); err != nil {"
+  },
+  {
+   "name": "R10 the nearest bound returned instead of interpolating",
+   "test": "TestQuantileInterpolation",
+   "command": [
+    "go",
+    "test",
+    "./cssa/internal/window",
+    "-run",
+    "^TestQuantileInterpolation$",
+    "-count=1",
+    "-v",
+    "-timeout",
+    "120s"
+   ],
+   "cwd": "fleet",
+   "env": {
+    "GOWORK": "off"
+   },
+   "expect": {
+    "exit": "nonzero",
+    "line": "--- FAIL: TestQuantileInterpolation|panic: test timed out|import cycle not allowed"
+   },
+   "file": "fleet/cssa/internal/window/window.go",
+   "anchor": "return lower + (upper-lower)*(rank-cum)/float64(c), \"\"",
+   "replacement": "return upper + 0*lower, \"\""
+  },
+  {
+   "name": "P1 the ERROR reservation removed",
+   "test": "TestLogStormReservations",
+   "command": [
+    "go",
+    "test",
+    "./cssa",
+    "-run",
+    "^TestLogStormReservations$",
+    "-count=1",
+    "-v",
+    "-timeout",
+    "120s"
+   ],
+   "cwd": "fleet",
+   "env": {
+    "GOWORK": "off"
+   },
+   "expect": {
+    "exit": "nonzero",
+    "line": "--- FAIL: TestLogStormReservations|panic: test timed out|import cycle not allowed"
+   },
+   "file": "fleet/cssa/sink.go",
+   "anchor": "if w.stopped || n >= w.capacity || (!errClass && n >= w.capacity-w.reserve) {",
+   "replacement": "if w.stopped || n >= w.capacity {"
+  },
+  {
+   "name": "P4 entity 501 accepted",
+   "test": "TestCardinalityCaps",
+   "command": [
+    "go",
+    "test",
+    "./cssa/internal/state",
+    "-run",
+    "^TestCardinalityCaps$",
+    "-count=1",
+    "-v",
+    "-timeout",
+    "120s"
+   ],
+   "cwd": "fleet",
+   "env": {
+    "GOWORK": "off"
+   },
+   "expect": {
+    "exit": "nonzero",
+    "line": "--- FAIL: TestCardinalityCaps|panic: test timed out|import cycle not allowed"
+   },
+   "file": "fleet/cssa/internal/state/state.go",
+   "anchor": "if len(s.entities) >= s.limit && !s.evictOne(now) {",
+   "replacement": "if len(s.entities) >= s.limit+1 && !s.evictOne(now) {"
+  },
+  {
+   "name": "P4 series over the cap accepted",
+   "test": "TestSeriesCap",
+   "command": [
+    "go",
+    "test",
+    "./cssa/internal/window",
+    "-run",
+    "^TestSeriesCap$",
+    "-count=1",
+    "-v",
+    "-timeout",
+    "120s"
+   ],
+   "cwd": "fleet",
+   "env": {
+    "GOWORK": "off"
+   },
+   "expect": {
+    "exit": "nonzero",
+    "line": "--- FAIL: TestSeriesCap|panic: test timed out|import cycle not allowed"
+   },
+   "file": "fleet/cssa/internal/window/window.go",
+   "anchor": "if len(s.series) >= s.maxSeries {",
+   "replacement": "if len(s.series) >= s.maxSeries+1 {"
+  },
+  {
+   "name": "P6 the window byte budget not checked",
+   "test": "TestWindowBudget",
+   "command": [
+    "go",
+    "test",
+    "./cssa/internal/window",
+    "-run",
+    "^TestWindowBudget$",
+    "-count=1",
+    "-v",
+    "-timeout",
+    "120s"
+   ],
+   "cwd": "fleet",
+   "env": {
+    "GOWORK": "off"
+   },
+   "expect": {
+    "exit": "nonzero",
+    "line": "--- FAIL: TestWindowBudget|panic: test timed out|import cycle not allowed"
+   },
+   "file": "fleet/cssa/internal/window/window.go",
+   "anchor": "sr.window = s.budget.charge(sr.cost)",
+   "replacement": "sr.window = true"
+  },
+  {
+   "name": "X1 a package-level os.Getenv in cssa",
+   "test": "TestCSSANoImportSideEffects",
+   "edits": [
+    {
+     "file": "fleet/cssa/plant_env.go",
+     "create": true,
+     "content": "package cssa\n\nimport \"os\"\n\nvar plantedHome = os.Getenv(\"HOME\")\n"
+    }
+   ],
+   "command": [
+    "go",
+    "test",
+    "./cssa",
+    "-run",
+    "^TestCSSANoImportSideEffects$",
+    "-count=1",
+    "-v",
+    "-timeout",
+    "120s"
+   ],
+   "cwd": "fleet",
+   "env": {
+    "GOWORK": "off"
+   },
+   "expect": {
+    "exit": "nonzero",
+    "line": "--- FAIL: TestCSSANoImportSideEffects|panic: test timed out|import cycle not allowed"
+   }
+  },
+  {
+   "name": "X1 an init that starts a goroutine",
+   "test": "TestCSSANoImportSideEffects",
+   "edits": [
+    {
+     "file": "fleet/cssa/redact/plant_init.go",
+     "create": true,
+     "content": "package redact\n\nfunc init() { go func() {}() }\n"
+    }
+   ],
+   "command": [
+    "go",
+    "test",
+    "./cssa",
+    "-run",
+    "^TestCSSANoImportSideEffects$",
+    "-count=1",
+    "-v",
+    "-timeout",
+    "120s"
+   ],
+   "cwd": "fleet",
+   "env": {
+    "GOWORK": "off"
+   },
+   "expect": {
+    "exit": "nonzero",
+    "line": "--- FAIL: TestCSSANoImportSideEffects|panic: test timed out|import cycle not allowed"
+   }
+  },
+  {
+   "name": "X2 admission closed before the flushers run",
+   "test": "TestShutdownOrdering",
+   "command": [
+    "go",
+    "test",
+    "./cssa",
+    "-run",
+    "^TestShutdownOrdering$",
+    "-count=1",
+    "-v",
+    "-timeout",
+    "120s"
+   ],
+   "cwd": "fleet",
+   "env": {
+    "GOWORK": "off"
+   },
+   "expect": {
+    "exit": "nonzero",
+    "line": "--- FAIL: TestShutdownOrdering|panic: test timed out|import cycle not allowed"
+   },
+   "file": "fleet/cssa/engine.go",
+   "anchor": "\tvar errs []error\n\t// 1. Dependent flushers",
+   "replacement": "\tvar errs []error\n\te.callersClosed.Store(true)\n\t// 1. Dependent flushers"
+  },
+  {
+   "name": "X3 a fleet/cssa/query file importing go-mcp-lib",
+   "test": "TestCSSAImportBoundaries",
+   "edits": [
+    {
+     "file": "fleet/cssa/query/plant.go",
+     "create": true,
+     "content": "package query\n\nimport _ \"github.com/maccavelli/go-mcp-lib/mcp\"\n"
+    }
+   ],
+   "command": [
+    "go",
+    "test",
+    "./cssa",
+    "-run",
+    "^TestCSSAImportBoundaries$",
+    "-count=1",
+    "-v",
+    "-timeout",
+    "300s"
+   ],
+   "cwd": "fleet",
+   "env": {
+    "GOWORK": "off"
+   },
+   "expect": {
+    "exit": "nonzero",
+    "line": "--- FAIL: TestCSSAImportBoundaries|panic: test timed out|import cycle not allowed"
+   }
+  },
+  {
+   "name": "X3 a scratch fleet/cssa/logs file importing fleet/hfsc",
+   "test": "TestCSSAImportBoundaries",
+   "edits": [
+    {
+     "file": "fleet/cssa/logs/plant.go",
+     "create": true,
+     "content": "package logs\n\nimport _ \"github.com/maccavelli/mcp-server-magictools/fleet/hfsc\"\n"
+    }
+   ],
+   "command": [
+    "go",
+    "test",
+    "./cssa",
+    "-run",
+    "^TestCSSAImportBoundaries$",
+    "-count=1",
+    "-v",
+    "-timeout",
+    "120s"
+   ],
+   "cwd": "fleet",
+   "env": {
+    "GOWORK": "off"
+   },
+   "expect": {
+    "exit": "nonzero",
+    "line": "--- FAIL: TestCSSAImportBoundaries|panic: test timed out|import cycle not allowed"
+   }
+  },
+  {
+   "name": "X3 a scratch fleet/cssa/logs file importing go-mcp-lib",
+   "test": "TestCSSAImportBoundaries",
+   "edits": [
+    {
+     "file": "fleet/cssa/logs/plant.go",
+     "create": true,
+     "content": "package logs\n\nimport _ \"github.com/maccavelli/go-mcp-lib/mcp\"\n"
+    }
+   ],
+   "command": [
+    "go",
+    "test",
+    "./cssa",
+    "-run",
+    "^TestCSSAImportBoundaries$",
+    "-count=1",
+    "-v",
+    "-timeout",
+    "120s"
+   ],
+   "cwd": "fleet",
+   "env": {
+    "GOWORK": "off"
+   },
+   "expect": {
+    "exit": "nonzero",
+    "line": "--- FAIL: TestCSSAImportBoundaries|panic: test timed out|import cycle not allowed"
+   }
+  },
+  {
+   "name": "X3 a scratch fleet/cssa/dashboard file importing go-mcp-lib",
+   "test": "TestCSSAImportBoundaries",
+   "edits": [
+    {
+     "file": "fleet/cssa/dashboard/plant.go",
+     "create": true,
+     "content": "package dashboard\n\nimport _ \"github.com/maccavelli/go-mcp-lib/mcp\"\n"
+    }
+   ],
+   "command": [
+    "go",
+    "test",
+    "./cssa",
+    "-run",
+    "^TestCSSAImportBoundaries$",
+    "-count=1",
+    "-v",
+    "-timeout",
+    "120s"
+   ],
+   "cwd": "fleet",
+   "env": {
+    "GOWORK": "off"
+   },
+   "expect": {
+    "exit": "nonzero",
+    "line": "--- FAIL: TestCSSAImportBoundaries|panic: test timed out|import cycle not allowed"
+   }
+  },
+  {
+   "name": "X3 a scratch fleet/cssa/dashboard file importing an unnamed module (badger)",
+   "test": "TestCSSAImportBoundaries",
+   "edits": [
+    {
+     "file": "fleet/cssa/dashboard/plant.go",
+     "create": true,
+     "content": "package dashboard\n\nimport _ \"github.com/dgraph-io/badger/v4\"\n"
+    }
+   ],
+   "command": [
+    "go",
+    "test",
+    "./cssa",
+    "-run",
+    "^TestCSSAImportBoundaries$",
+    "-count=1",
+    "-v",
+    "-timeout",
+    "120s"
+   ],
+   "cwd": "fleet",
+   "env": {
+    "GOWORK": "off"
+   },
+   "expect": {
+    "exit": "nonzero",
+    "line": "--- FAIL: TestCSSAImportBoundaries|panic: test timed out|import cycle not allowed"
+   }
+  },
+  {
+   "name": "X3 a fleet/cssa/wire test file importing jsonschema-go (re-points case 48 now that wire exists)",
+   "test": "TestCSSAImportBoundaries",
+   "edits": [
+    {
+     "file": "fleet/cssa/wire/plant_schema_test.go",
+     "create": true,
+     "content": "package wire\n\nimport _ \"github.com/google/jsonschema-go/jsonschema\"\n"
+    }
+   ],
+   "command": [
+    "go",
+    "test",
+    "./cssa",
+    "-run",
+    "^TestCSSAImportBoundaries$",
+    "-count=1",
+    "-v",
+    "-timeout",
+    "120s"
+   ],
+   "cwd": "fleet",
+   "env": {
+    "GOWORK": "off"
+   },
+   "expect": {
+    "exit": "nonzero",
+    "line": "--- FAIL: TestCSSAImportBoundaries|panic: test timed out|import cycle not allowed"
+   }
+  },
+  {
+   "name": "Y2 a fleet/cssa test file importing an unnamed module (badger)",
+   "test": "TestCSSAImportBoundaries",
+   "edits": [
+    {
+     "file": "fleet/cssa/redact/plant_badger_test.go",
+     "create": true,
+     "content": "package redact_test\n\nimport _ \"github.com/dgraph-io/badger/v4\"\n"
+    }
+   ],
+   "command": [
+    "go",
+    "test",
+    "./cssa",
+    "-run",
+    "^TestCSSAImportBoundaries$",
+    "-count=1",
+    "-v",
+    "-timeout",
+    "120s"
+   ],
+   "cwd": "fleet",
+   "env": {
+    "GOWORK": "off"
+   },
+   "expect": {
+    "exit": "nonzero",
+    "line": "--- FAIL: TestCSSAImportBoundaries|panic: test timed out|import cycle not allowed"
+   }
+  },
+  {
+   "name": "X4 a second concurrent Run allowed",
+   "test": "TestEngineLifecycle",
+   "command": [
+    "go",
+    "test",
+    "./cssa",
+    "-run",
+    "^TestEngineLifecycle$",
+    "-count=1",
+    "-v",
+    "-timeout",
+    "60s"
+   ],
+   "cwd": "fleet",
+   "env": {
+    "GOWORK": "off"
+   },
+   "expect": {
+    "exit": "nonzero",
+    "line": "--- FAIL: TestEngineLifecycle|panic: test timed out|import cycle not allowed"
+   },
+   "file": "fleet/cssa/engine.go",
+   "anchor": "\tcase e.runActive:\n",
+   "replacement": "\tcase false:\n"
+  },
+  {
+   "name": "X5 a GOOS file in cssa/internal/ring importing cssa (the source view)",
+   "test": "TestCSSANoImportCycle",
+   "edits": [
+    {
+     "file": "fleet/cssa/internal/ring/plant_windows.go",
+     "create": true,
+     "content": "package ring\n\nimport _ \"github.com/maccavelli/mcp-server-magictools/fleet/cssa\"\n"
+    }
+   ],
+   "command": [
+    "go",
+    "test",
+    "./cssa",
+    "-run",
+    "^TestCSSANoImportCycle$",
+    "-count=1",
+    "-v",
+    "-timeout",
+    "120s"
+   ],
+   "cwd": "fleet",
+   "env": {
+    "GOWORK": "off"
+   },
+   "expect": {
+    "exit": "nonzero",
+    "line": "--- FAIL: TestCSSANoImportCycle"
+   },
+   "goos": [
+    "linux",
+    "darwin"
+   ]
+  },
+  {
+   "name": "Y1 a fleet/cssa file importing the host module",
+   "test": "no-host-import",
+   "command": [
+    "{python}",
+    "scripts/fleet_boundary_check.py",
+    "--case",
+    "no-host-import"
+   ],
+   "edits": [
+    {
+     "file": "fleet/cssa/plant_host.go",
+     "create": true,
+     "content": "package cssa\n\nimport _ \"github.com/maccavelli/mcp-server-magictools/internal/config\"\n"
+    }
+   ]
+  },
+  {
+   "name": "Y1 go-mcp-lib's module path in fleet/go.mod",
+   "test": "module-path",
+   "command": [
+    "{python}",
+    "scripts/fleet_boundary_check.py",
+    "--case",
+    "module-path"
+   ],
+   "file": "fleet/go.mod",
+   "anchor": "module github.com/maccavelli/mcp-server-magictools/fleet\n",
+   "replacement": "module github.com/maccavelli/go-mcp-lib/fleet\n"
+  },
+  {
+   "name": "Y3 a cssanative build tag under fleet/cssa",
+   "test": "no-direct-go-sdk",
+   "command": [
+    "{python}",
+    "scripts/fleet_boundary_check.py",
+    "--case",
+    "no-direct-go-sdk"
+   ],
+   "edits": [
+    {
+     "file": "fleet/cssa/plant_tag_test.go",
+     "create": true,
+     "content": "//go:build cssanative\n\npackage cssa_test\n"
+    }
+   ]
+  },
+  {
+   "name": "C1 Emit keeps the caller's record (no copy at ingest)",
+   "test": "TestEmitDoesNotAliasCaller",
+   "command": [
+    "go",
+    "test",
+    "./cssa",
+    "-race",
+    "-run",
+    "^TestEmitDoesNotAliasCaller$",
+    "-count=1",
+    "-v",
+    "-timeout",
+    "300s"
+   ],
+   "cwd": "fleet",
+   "env": {
+    "GOWORK": "off"
+   },
+   "expect": {
+    "exit": "nonzero",
+    "line": "--- FAIL: TestEmitDoesNotAliasCaller|panic: test timed out|import cycle not allowed"
+   },
+   "file": "fleet/cssa/engine.go",
+   "anchor": "\tr = cloneRecord(r)\n",
+   "replacement": "\t_ = cloneRecord\n"
+  },
+  {
+   "name": "C1 a metric's dimensions shared with the caller",
+   "test": "TestEmitDoesNotAliasCaller",
+   "command": [
+    "go",
+    "test",
+    "./cssa",
+    "-run",
+    "^TestEmitDoesNotAliasCaller$",
+    "-count=1",
+    "-v",
+    "-timeout",
+    "300s"
+   ],
+   "cwd": "fleet",
+   "env": {
+    "GOWORK": "off"
+   },
+   "expect": {
+    "exit": "nonzero",
+    "line": "--- FAIL: TestEmitDoesNotAliasCaller|panic: test timed out|import cycle not allowed"
+   },
+   "file": "fleet/cssa/clone.go",
+   "anchor": "c.Attributes = cloneAttrs(m.Attributes)",
+   "replacement": "c.Attributes = m.Attributes"
+  },
+  {
+   "name": "C1 an event body shared with the caller",
+   "test": "TestEmitDoesNotAliasCaller",
+   "command": [
+    "go",
+    "test",
+    "./cssa",
+    "-run",
+    "^TestEmitDoesNotAliasCaller$",
+    "-count=1",
+    "-v",
+    "-timeout",
+    "300s"
+   ],
+   "cwd": "fleet",
+   "env": {
+    "GOWORK": "off"
+   },
+   "expect": {
+    "exit": "nonzero",
+    "line": "--- FAIL: TestEmitDoesNotAliasCaller|panic: test timed out|import cycle not allowed"
+   },
+   "file": "fleet/cssa/clone.go",
+   "anchor": "\t\tev.Payload = clonePayload(ev.Payload)\n\t\tr.Event = &ev\n",
+   "replacement": "\t\tev.Payload = clonePayload(ev.Payload)\n\t\t_ = &ev\n"
+  },
+  {
+   "name": "C2 internal/redact's key=value pass missing (camelCase, quoted, escaped, subscription_key, code_verifier)",
+   "test": "TestInternalRedactProbes",
+   "command": [
+    "go",
+    "test",
+    "./cssa/redact",
+    "-run",
+    "^TestInternalRedactProbes$",
+    "-count=1",
+    "-v",
+    "-timeout",
+    "300s"
+   ],
+   "cwd": "fleet",
+   "env": {
+    "GOWORK": "off"
+   },
+   "expect": {
+    "exit": "nonzero",
+    "line": "--- FAIL: TestInternalRedactProbes|panic: test timed out|import cycle not allowed"
+   },
+   "file": "fleet/cssa/redact/seed.go",
+   "anchor": "\t\t{name: \"kv\", anchors: []string{\"pass\", \"pwd\", kwSecret, kwKey, \"signature\", kwToken, kwAuthorization, kwCode}, apply: (*seed).kvPass},\n",
+   "replacement": ""
+  },
+  {
+   "name": "C2 the generic sk- and xai- fallback missing",
+   "test": "TestInternalRedactProbes",
+   "command": [
+    "go",
+    "test",
+    "./cssa/redact",
+    "-run",
+    "^TestInternalRedactProbes$",
+    "-count=1",
+    "-v",
+    "-timeout",
+    "300s"
+   ],
+   "cwd": "fleet",
+   "env": {
+    "GOWORK": "off"
+   },
+   "expect": {
+    "exit": "nonzero",
+    "line": "--- FAIL: TestInternalRedactProbes|panic: test timed out|import cycle not allowed"
+   },
+   "file": "fleet/cssa/redact/seed.go",
+   "anchor": "\t\t{name: \"token-fallback\", anchors: []string{\"sk-\", \"xai-\"}, apply: (*seed).fallbackPass},\n",
+   "replacement": ""
+  },
+  {
+   "name": "C2 hf_, ya29. and the other vendor shapes missing from the token pass",
+   "test": "TestInternalRedactProbes",
+   "command": [
+    "go",
+    "test",
+    "./cssa/redact",
+    "-run",
+    "^TestInternalRedactProbes$",
+    "-count=1",
+    "-v",
+    "-timeout",
+    "300s"
+   ],
+   "cwd": "fleet",
+   "env": {
+    "GOWORK": "off"
+   },
+   "expect": {
+    "exit": "nonzero",
+    "line": "--- FAIL: TestInternalRedactProbes|panic: test timed out|import cycle not allowed"
+   },
+   "file": "fleet/cssa/redact/seed.go",
+   "anchor": "reToken: regexp.MustCompile(strings.Join(tokenAlternatives(), \"|\")),",
+   "replacement": "reToken: regexp.MustCompile(strings.Join(tokenAlternatives()[15:], \"|\")),"
+  },
+  {
+   "name": "C2 the 256 KiB cap removed",
+   "test": "TestInternalRedactSizeCap",
+   "command": [
+    "go",
+    "test",
+    "./cssa/redact",
+    "-run",
+    "^TestInternalRedactSizeCap$",
+    "-count=1",
+    "-v",
+    "-timeout",
+    "300s"
+   ],
+   "cwd": "fleet",
+   "env": {
+    "GOWORK": "off"
+   },
+   "expect": {
+    "exit": "nonzero",
+    "line": "--- FAIL: TestInternalRedactSizeCap|panic: test timed out|import cycle not allowed"
+   },
+   "file": "fleet/cssa/redact/seed.go",
+   "anchor": "\tif len(p) > maxRedactBytes {\n",
+   "replacement": "\tif len(p) > maxRedactBytes*1024 {\n"
+  },
+  {
+   "name": "C3 core.Key.Valid accepts a zero Key (generic forger)",
+   "test": "TestStoresGateUnforgeable",
+   "command": [
+    "go",
+    "test",
+    "./cssa",
+    "-run",
+    "^TestStoresGateUnforgeable$",
+    "-count=1",
+    "-v",
+    "-timeout",
+    "300s"
+   ],
+   "cwd": "fleet",
+   "env": {
+    "GOWORK": "off"
+   },
+   "expect": {
+    "exit": "nonzero",
+    "line": "--- FAIL: TestStoresGateUnforgeable|panic: test timed out|import cycle not allowed"
+   },
+   "file": "fleet/cssa/internal/core/core.go",
+   "anchor": "func (k Key) Valid() bool { return k.p == &tok }",
+   "replacement": "func (k Key) Valid() bool { return true }"
+  },
+  {
+   "name": "I1 a state entity not redacted",
+   "test": "TestRedactionEverySink",
+   "command": [
+    "go",
+    "test",
+    "./cssa",
+    "-run",
+    "^TestRedactionEverySink$",
+    "-count=1",
+    "-v",
+    "-timeout",
+    "300s"
+   ],
+   "cwd": "fleet",
+   "env": {
+    "GOWORK": "off"
+   },
+   "expect": {
+    "exit": "nonzero",
+    "line": "--- FAIL: TestRedactionEverySink|panic: test timed out|import cycle not allowed"
+   },
+   "file": "fleet/cssa/record.go",
+   "anchor": "\t\tredactBounded(&r.State.Entity, pol, c)\n",
+   "replacement": ""
+  },
+  {
+   "name": "I1 scope.version not redacted",
+   "test": "TestRedactionEverySink",
+   "command": [
+    "go",
+    "test",
+    "./cssa",
+    "-run",
+    "^TestRedactionEverySink$",
+    "-count=1",
+    "-v",
+    "-timeout",
+    "300s"
+   ],
+   "cwd": "fleet",
+   "env": {
+    "GOWORK": "off"
+   },
+   "expect": {
+    "exit": "nonzero",
+    "line": "--- FAIL: TestRedactionEverySink|panic: test timed out|import cycle not allowed"
+   },
+   "file": "fleet/cssa/record.go",
+   "anchor": "\tredactBounded(&r.Scope.Version, pol, c)\n",
+   "replacement": ""
+  },
+  {
+   "name": "I2 a duplicate member or invalid UTF-8 passed to jsonschema-go",
+   "test": "TestValidateStrictJSON",
+   "command": [
+    "go",
+    "test",
+    "./cssa/internal/schema",
+    "-run",
+    "^TestValidateStrictJSON$",
+    "-count=1",
+    "-v",
+    "-timeout",
+    "300s"
+   ],
+   "cwd": "fleet",
+   "env": {
+    "GOWORK": "off"
+   },
+   "expect": {
+    "exit": "nonzero",
+    "line": "--- FAIL: TestValidateStrictJSON|panic: test timed out|import cycle not allowed"
+   },
+   "file": "fleet/cssa/internal/schema/schema.go",
+   "anchor": "if err := strictJSON(payload); err != nil {",
+   "replacement": "if err := strictJSON([]byte(\"{}\")); err != nil {"
+  },
+  {
+   "name": "I2 redactPayload returns partial output on a decode error",
+   "test": "TestRedactPayloadStrict",
+   "command": [
+    "go",
+    "test",
+    "./cssa",
+    "-run",
+    "^TestRedactPayloadStrict$",
+    "-count=1",
+    "-v",
+    "-timeout",
+    "300s"
+   ],
+   "cwd": "fleet",
+   "env": {
+    "GOWORK": "off"
+   },
+   "expect": {
+    "exit": "nonzero",
+    "line": "--- FAIL: TestRedactPayloadStrict|panic: test timed out|import cycle not allowed"
+   },
+   "file": "fleet/cssa/validate.go",
+   "anchor": "\t\tif err != nil {\n\t\t\treturn nil, 0, err\n\t\t}\n\t\t// A string is a member name",
+   "replacement": "\t\tif err != nil {\n\t\t\tbreak\n\t\t}\n\t\t// A string is a member name"
+  },
+  {
+   "name": "I3 the sink closed while its last write is in flight",
+   "test": "TestShutdownOrdering",
+   "command": [
+    "go",
+    "test",
+    "./cssa",
+    "-run",
+    "^TestShutdownOrdering$",
+    "-count=1",
+    "-v",
+    "-timeout",
+    "300s"
+   ],
+   "cwd": "fleet",
+   "env": {
+    "GOWORK": "off"
+   },
+   "expect": {
+    "exit": "nonzero",
+    "line": "--- FAIL: TestShutdownOrdering|panic: test timed out|import cycle not allowed"
+   },
+   "file": "fleet/cssa/sink.go",
+   "anchor": "\tw.abandoned = true\n",
+   "replacement": "\tw.abandoned = true\n\t_ = w.s.Close(ctx)\n"
+  },
+  {
+   "name": "I3 an abandoned queue not counted as dropped",
+   "test": "TestShutdownOrdering",
+   "command": [
+    "go",
+    "test",
+    "./cssa",
+    "-run",
+    "^TestShutdownOrdering$",
+    "-count=1",
+    "-v",
+    "-timeout",
+    "300s"
+   ],
+   "cwd": "fleet",
+   "env": {
+    "GOWORK": "off"
+   },
+   "expect": {
+    "exit": "nonzero",
+    "line": "--- FAIL: TestShutdownOrdering|panic: test timed out|import cycle not allowed"
+   },
+   "file": "fleet/cssa/sink.go",
+   "anchor": "\tw.dropLocked(w.q)\n\tw.q = nil\n",
+   "replacement": "\tw.q = nil\n"
+  },
+  {
+   "name": "I3 the worker never closes its sink",
+   "test": "TestShutdownOrdering",
+   "command": [
+    "go",
+    "test",
+    "./cssa",
+    "-run",
+    "^TestShutdownOrdering$",
+    "-count=1",
+    "-v",
+    "-timeout",
+    "300s"
+   ],
+   "cwd": "fleet",
+   "env": {
+    "GOWORK": "off"
+   },
+   "expect": {
+    "exit": "nonzero",
+    "line": "--- FAIL: TestShutdownOrdering|panic: test timed out|import cycle not allowed"
+   },
+   "file": "fleet/cssa/sink.go",
+   "anchor": "\tdefer w.closeSink()\n",
+   "replacement": ""
+  },
+  {
+   "name": "M1 Descriptor returns the engine's descriptor",
+   "test": "TestCatalogReturnsCopies",
+   "command": [
+    "go",
+    "test",
+    "./cssa",
+    "-run",
+    "^TestCatalogReturnsCopies$",
+    "-count=1",
+    "-v",
+    "-timeout",
+    "300s"
+   ],
+   "cwd": "fleet",
+   "env": {
+    "GOWORK": "off"
+   },
+   "expect": {
+    "exit": "nonzero",
+    "line": "--- FAIL: TestCatalogReturnsCopies|panic: test timed out|import cycle not allowed"
+   },
+   "file": "fleet/cssa/catalog.go",
+   "anchor": "return cloneDescriptor(d.d), true",
+   "replacement": "return d.d, true"
+  },
+  {
+   "name": "M1 Catalog returns the engine's catalog",
+   "test": "TestCatalogReturnsCopies",
+   "command": [
+    "go",
+    "test",
+    "./cssa",
+    "-run",
+    "^TestCatalogReturnsCopies$",
+    "-count=1",
+    "-v",
+    "-timeout",
+    "300s"
+   ],
+   "cwd": "fleet",
+   "env": {
+    "GOWORK": "off"
+   },
+   "expect": {
+    "exit": "nonzero",
+    "line": "--- FAIL: TestCatalogReturnsCopies|panic: test timed out|import cycle not allowed"
+   },
+   "file": "fleet/cssa/catalog.go",
+   "anchor": "\treturn cloneCatalog(e.cat.public)\n",
+   "replacement": "\treturn e.cat.public\n"
+  },
+  {
+   "name": "M1 Register keeps the caller's catalog",
+   "test": "TestCatalogReturnsCopies",
+   "command": [
+    "go",
+    "test",
+    "./cssa",
+    "-run",
+    "^TestCatalogReturnsCopies$",
+    "-count=1",
+    "-v",
+    "-timeout",
+    "300s"
+   ],
+   "cwd": "fleet",
+   "env": {
+    "GOWORK": "off"
+   },
+   "expect": {
+    "exit": "nonzero",
+    "line": "--- FAIL: TestCatalogReturnsCopies|panic: test timed out|import cycle not allowed"
+   },
+   "file": "fleet/cssa/catalog.go",
+   "anchor": "\tin = cloneCatalog(in)\n",
+   "replacement": ""
+  },
+  {
+   "name": "A.2 DecodeRecord accepts an unknown member",
+   "test": "TestDecodeRecordStrict",
+   "command": [
+    "go",
+    "test",
+    "./cssa",
+    "-run",
+    "^TestDecodeRecordStrict$",
+    "-count=1",
+    "-v",
+    "-timeout",
+    "300s"
+   ],
+   "cwd": "fleet",
+   "env": {
+    "GOWORK": "off"
+   },
+   "expect": {
+    "exit": "nonzero",
+    "line": "--- FAIL: TestDecodeRecordStrict|panic: test timed out|import cycle not allowed"
+   },
+   "file": "fleet/cssa/types.go",
+   "anchor": "jsonv2.Unmarshal(b, &r, jsonv2.RejectUnknownMembers(true))",
+   "replacement": "jsonv2.Unmarshal(b, &r)"
+  },
+  {
+   "name": "P8 a new entity refused at the cap with an expired one present",
+   "test": "TestEntityCapEviction",
+   "command": [
+    "go",
+    "test",
+    "./cssa/internal/state",
+    "-run",
+    "^TestEntityCapEviction$",
+    "-count=1",
+    "-v",
+    "-timeout",
+    "300s"
+   ],
+   "cwd": "fleet",
+   "env": {
+    "GOWORK": "off"
+   },
+   "expect": {
+    "exit": "nonzero",
+    "line": "--- FAIL: TestEntityCapEviction|panic: test timed out|import cycle not allowed"
+   },
+   "file": "fleet/cssa/internal/state/state.go",
+   "anchor": "if len(s.entities) >= s.limit && !s.evictOne(now) {",
+   "replacement": "if len(s.entities) >= s.limit {"
+  },
+  {
+   "name": "P8 a live entity evicted",
+   "test": "TestEntityCapEviction",
+   "command": [
+    "go",
+    "test",
+    "./cssa/internal/state",
+    "-run",
+    "^TestEntityCapEviction$",
+    "-count=1",
+    "-v",
+    "-timeout",
+    "300s"
+   ],
+   "cwd": "fleet",
+   "env": {
+    "GOWORK": "off"
+   },
+   "expect": {
+    "exit": "nonzero",
+    "line": "--- FAIL: TestEntityCapEviction|panic: test timed out|import cycle not allowed"
+   },
+   "file": "fleet/cssa/internal/state/state.go",
+   "anchor": "if !e.Tombstone && now.Before(e.ExpiresAt) {",
+   "replacement": "if false {"
+  },
+  {
+   "name": "P8 the newest candidate evicted first",
+   "test": "TestEntityCapEviction",
+   "command": [
+    "go",
+    "test",
+    "./cssa/internal/state",
+    "-run",
+    "^TestEntityCapEviction$",
+    "-count=1",
+    "-v",
+    "-timeout",
+    "300s"
+   ],
+   "cwd": "fleet",
+   "env": {
+    "GOWORK": "off"
+   },
+   "expect": {
+    "exit": "nonzero",
+    "line": "--- FAIL: TestEntityCapEviction|panic: test timed out|import cycle not allowed"
+   },
+   "file": "fleet/cssa/internal/state/state.go",
+   "anchor": "e.Time.Before(victim.Time)",
+   "replacement": "victim.Time.Before(e.Time)"
+  },
+  {
+   "name": "C3 Stores serves a zero Key",
+   "test": "TestStoresGateUnforgeable",
+   "command": [
+    "go",
+    "test",
+    "./cssa",
+    "-run",
+    "^TestStoresGateUnforgeable$",
+    "-count=1",
+    "-v",
+    "-timeout",
+    "300s"
+   ],
+   "cwd": "fleet",
+   "env": {
+    "GOWORK": "off"
+   },
+   "expect": {
+    "exit": "nonzero",
+    "line": "--- FAIL: TestStoresGateUnforgeable|panic: test timed out|import cycle not allowed"
+   },
+   "file": "fleet/cssa/engine.go",
+   "anchor": "func (e *Engine) Stores(k core.Key) *core.Stores {\n\tif !k.Valid() {\n\t\treturn nil\n\t}\n",
+   "replacement": "func (e *Engine) Stores(k core.Key) *core.Stores {\n"
+  },
+  {
+   "name": "C3 Catalog serves a zero Key",
+   "test": "TestStoresGateUnforgeable",
+   "command": [
+    "go",
+    "test",
+    "./cssa",
+    "-run",
+    "^TestStoresGateUnforgeable$",
+    "-count=1",
+    "-v",
+    "-timeout",
+    "300s"
+   ],
+   "cwd": "fleet",
+   "env": {
+    "GOWORK": "off"
+   },
+   "expect": {
+    "exit": "nonzero",
+    "line": "--- FAIL: TestStoresGateUnforgeable|panic: test timed out|import cycle not allowed"
+   },
+   "file": "fleet/cssa/catalog.go",
+   "anchor": "func (e *Engine) Catalog(k core.Key) Catalog {\n\tif !k.Valid() {\n\t\treturn Catalog{}\n\t}\n",
+   "replacement": "func (e *Engine) Catalog(k core.Key) Catalog {\n"
+  },
+  {
+   "name": "C3 AddCollector accepts a zero Key",
+   "test": "TestStoresGateUnforgeable",
+   "command": [
+    "go",
+    "test",
+    "./cssa",
+    "-run",
+    "^TestStoresGateUnforgeable$",
+    "-count=1",
+    "-v",
+    "-timeout",
+    "300s"
+   ],
+   "cwd": "fleet",
+   "env": {
+    "GOWORK": "off"
+   },
+   "expect": {
+    "exit": "nonzero",
+    "line": "--- FAIL: TestStoresGateUnforgeable|panic: test timed out|import cycle not allowed"
+   },
+   "file": "fleet/cssa/engine.go",
+   "anchor": "func (e *Engine) AddCollector(k core.Key, c core.Collector[Record]) func() {\n\tif !k.Valid() {\n\t\treturn nil\n\t}\n",
+   "replacement": "func (e *Engine) AddCollector(k core.Key, c core.Collector[Record]) func() {\n"
+  },
+  {
+   "name": "I1 log severityText not redacted",
+   "test": "TestRedactionEverySink",
+   "command": [
+    "go",
+    "test",
+    "./cssa",
+    "-run",
+    "^TestRedactionEverySink$",
+    "-count=1",
+    "-v",
+    "-timeout",
+    "300s"
+   ],
+   "cwd": "fleet",
+   "env": {
+    "GOWORK": "off"
+   },
+   "expect": {
+    "exit": "nonzero",
+    "line": "--- FAIL: TestRedactionEverySink|panic: test timed out|import cycle not allowed"
+   },
+   "file": "fleet/cssa/record.go",
+   "anchor": "\t\tredactBounded(&l.SeverityText, pol, c)\n",
+   "replacement": ""
+  },
+  {
+   "name": "P8 equal times: the higher key evicted first",
+   "test": "TestEntityCapEviction",
+   "command": [
+    "go",
+    "test",
+    "./cssa/internal/state",
+    "-run",
+    "^TestEntityCapEviction$",
+    "-count=1",
+    "-v",
+    "-timeout",
+    "300s"
+   ],
+   "cwd": "fleet",
+   "env": {
+    "GOWORK": "off"
+   },
+   "expect": {
+    "exit": "nonzero",
+    "line": "--- FAIL: TestEntityCapEviction|panic: test timed out|import cycle not allowed"
+   },
+   "file": "fleet/cssa/internal/state/state.go",
+   "anchor": "keyOf(e).less(keyOf(*victim))",
+   "replacement": "keyOf(*victim).less(keyOf(e))"
+  },
+  {
+   "name": "P8 equal times: no tie-break",
+   "test": "TestEntityCapEviction",
+   "command": [
+    "go",
+    "test",
+    "./cssa/internal/state",
+    "-run",
+    "^TestEntityCapEviction$",
+    "-count=1",
+    "-v",
+    "-timeout",
+    "300s"
+   ],
+   "cwd": "fleet",
+   "env": {
+    "GOWORK": "off"
+   },
+   "expect": {
+    "exit": "nonzero",
+    "line": "--- FAIL: TestEntityCapEviction|panic: test timed out|import cycle not allowed"
+   },
+   "file": "fleet/cssa/internal/state/state.go",
+   "anchor": "(e.Time.Equal(victim.Time) && keyOf(e).less(keyOf(*victim)))",
+   "replacement": "false"
+  },
+  {
+   "name": "S3 an integer of 9007199254740992 accepted",
+   "test": "TestNumericPolicy",
+   "edits": [
+    {
+     "file": "fleet/cssa/validate.go",
+     "anchor": "if n.I > IJSONMax || n.I < lo {",
+     "replacement": "if n.I > IJSONMax+1 || n.I < lo-1 {"
+    }
+   ],
+   "command": [
+    "go",
+    "test",
+    "./cssa/metric",
+    "-run",
+    "^TestNumericPolicy$",
+    "-count=1",
+    "-v",
+    "-timeout",
+    "300s"
+   ],
+   "cwd": "fleet",
+   "env": {
+    "GOWORK": "off"
+   },
+   "expect": {
+    "exit": "nonzero",
+    "line": "--- FAIL: TestNumericPolicy|panic: test timed out|import cycle not allowed"
+   }
+  },
+  {
+   "name": "S3 a NaN double accepted",
+   "test": "TestNumericPolicy",
+   "edits": [
+    {
+     "file": "fleet/cssa/validate.go",
+     "anchor": "if math.IsNaN(n.F) || math.IsInf(n.F, 0) {",
+     "replacement": "if false {"
+    }
+   ],
+   "command": [
+    "go",
+    "test",
+    "./cssa/metric",
+    "-run",
+    "^TestNumericPolicy$",
+    "-count=1",
+    "-v",
+    "-timeout",
+    "300s"
+   ],
+   "cwd": "fleet",
+   "env": {
+    "GOWORK": "off"
+   },
+   "expect": {
+    "exit": "nonzero",
+    "line": "--- FAIL: TestNumericPolicy|panic: test timed out|import cycle not allowed"
+   }
+  },
+  {
+   "name": "S3 a double accepted for an int descriptor",
+   "test": "TestNumericPolicy",
+   "edits": [
+    {
+     "file": "fleet/cssa/validate.go",
+     "anchor": "\t\tif n.Double {\n\t\t\treturn invalid(\"descriptor %s takes int values\", d.ID)",
+     "replacement": "\t\tif false {\n\t\t\treturn invalid(\"descriptor %s takes int values\", d.ID)"
+    }
+   ],
+   "command": [
+    "go",
+    "test",
+    "./cssa/metric",
+    "-run",
+    "^TestNumericPolicy$",
+    "-count=1",
+    "-v",
+    "-timeout",
+    "300s"
+   ],
+   "cwd": "fleet",
+   "env": {
+    "GOWORK": "off"
+   },
+   "expect": {
+    "exit": "nonzero",
+    "line": "--- FAIL: TestNumericPolicy|panic: test timed out|import cycle not allowed"
+   }
+  },
+  {
+   "name": "S3 a counter crossing the bound kept with no reset and the same startTime",
+   "test": "TestNumericPolicy",
+   "edits": [
+    {
+     "file": "fleet/cssa/metric/instruments.go",
+     "anchor": "\tif next > cssa.IJSONMax || next < -cssa.IJSONMax {\n",
+     "replacement": "\tif false {\n"
+    }
+   ],
+   "command": [
+    "go",
+    "test",
+    "./cssa/metric",
+    "-run",
+    "^TestNumericPolicy$",
+    "-count=1",
+    "-v",
+    "-timeout",
+    "300s"
+   ],
+   "cwd": "fleet",
+   "env": {
+    "GOWORK": "off"
+   },
+   "expect": {
+    "exit": "nonzero",
+    "line": "--- FAIL: TestNumericPolicy|panic: test timed out|import cycle not allowed"
+   }
+  },
+  {
+   "name": "S15 the reset at the bound not counted",
+   "test": "TestResetAtBoundAndUnknownStart",
+   "edits": [
+    {
+     "file": "fleet/cssa/metric/instruments.go",
+     "anchor": "\t\tp.i, p.start = n, s.st.now()\n\t\ts.st.count(reasonCounterReset)\n",
+     "replacement": "\t\tp.i, p.start = n, s.st.now()\n"
+    }
+   ],
+   "command": [
+    "go",
+    "test",
+    "./cssa/metric",
+    "-run",
+    "^TestResetAtBoundAndUnknownStart$",
+    "-count=1",
+    "-v",
+    "-timeout",
+    "300s"
+   ],
+   "cwd": "fleet",
+   "env": {
+    "GOWORK": "off"
+   },
+   "expect": {
+    "exit": "nonzero",
+    "line": "--- FAIL: TestResetAtBoundAndUnknownStart|panic: test timed out|import cycle not allowed"
+   }
+  },
+  {
+   "name": "S14 a value equal to a bound counted in the next bucket",
+   "test": "TestBucketUpperBoundInclusive",
+   "edits": [
+    {
+     "file": "fleet/cssa/metric/instruments.go",
+     "anchor": "{ return sort.SearchFloat64s(bounds, v) }",
+     "replacement": "{ return sort.Search(len(bounds), func(i int) bool { return bounds[i] > v }) }"
+    }
+   ],
+   "command": [
+    "go",
+    "test",
+    "./cssa/metric",
+    "-run",
+    "^TestBucketUpperBoundInclusive$",
+    "-count=1",
+    "-v",
+    "-timeout",
+    "300s"
+   ],
+   "cwd": "fleet",
+   "env": {
+    "GOWORK": "off"
+   },
+   "expect": {
+    "exit": "nonzero",
+    "line": "--- FAIL: TestBucketUpperBoundInclusive|panic: test timed out|import cycle not allowed"
+   }
+  },
+  {
+   "name": "C4 a negative Add decreases the counter",
+   "test": "TestNegativeAddIgnored",
+   "edits": [
+    {
+     "file": "fleet/cssa/metric/instruments.go",
+     "anchor": "\tif n < 0 {\n\t\tc.s.st.count(reasonNegativeAdd)\n\t\treturn\n\t}\n\tc.s.addInt(n, attrs)\n",
+     "replacement": "\tc.s.addInt(n, attrs)\n"
+    }
+   ],
+   "command": [
+    "go",
+    "test",
+    "./cssa/metric",
+    "-run",
+    "^TestNegativeAddIgnored$",
+    "-count=1",
+    "-v",
+    "-timeout",
+    "300s"
+   ],
+   "cwd": "fleet",
+   "env": {
+    "GOWORK": "off"
+   },
+   "expect": {
+    "exit": "nonzero",
+    "line": "--- FAIL: TestNegativeAddIgnored|panic: test timed out|import cycle not allowed"
+   }
+  },
+  {
+   "name": "C4 a negative Add ignored but not counted",
+   "test": "TestNegativeAddIgnored",
+   "edits": [
+    {
+     "file": "fleet/cssa/metric/instruments.go",
+     "anchor": "\tif n < 0 {\n\t\tc.s.st.count(reasonNegativeAdd)\n\t\treturn\n",
+     "replacement": "\tif n < 0 {\n\t\treturn\n"
+    }
+   ],
+   "command": [
+    "go",
+    "test",
+    "./cssa/metric",
+    "-run",
+    "^TestNegativeAddIgnored$",
+    "-count=1",
+    "-v",
+    "-timeout",
+    "300s"
+   ],
+   "cwd": "fleet",
+   "env": {
+    "GOWORK": "off"
+   },
+   "expect": {
+    "exit": "nonzero",
+    "line": "--- FAIL: TestNegativeAddIgnored|panic: test timed out|import cycle not allowed"
+   }
+  },
+  {
+   "name": "C4 the callback run on a read (Stores samples)",
+   "test": "TestObservableInstrumentsOnSampler",
+   "edits": [
+    {
+     "file": "fleet/cssa/engine.go",
+     "anchor": "func (e *Engine) Stores(k core.Key) *core.Stores {\n\tif !k.Valid() {\n\t\treturn nil\n\t}\n",
+     "replacement": "func (e *Engine) Stores(k core.Key) *core.Stores {\n\tif !k.Valid() {\n\t\treturn nil\n\t}\n\te.sample()\n"
+    }
+   ],
+   "command": [
+    "go",
+    "test",
+    "./cssa/metric",
+    "-run",
+    "^TestObservableInstrumentsOnSampler$",
+    "-count=1",
+    "-v",
+    "-timeout",
+    "300s"
+   ],
+   "cwd": "fleet",
+   "env": {
+    "GOWORK": "off"
+   },
+   "expect": {
+    "exit": "nonzero",
+    "line": "--- FAIL: TestObservableInstrumentsOnSampler|panic: test timed out|import cycle not allowed"
+   }
+  },
+  {
+   "name": "C4 the callback run at registration",
+   "test": "TestObservableInstrumentsOnSampler",
+   "edits": [
+    {
+     "file": "fleet/cssa/metric/observable.go",
+     "anchor": "\treturn &registration{st: m.st, id: id, in: in}, nil\n",
+     "replacement": "\t_ = in.run(context.Background(), &observation{in: in, pts: map[string]obsPoint{}})\n\treturn &registration{st: m.st, id: id, in: in}, nil\n"
+    }
+   ],
+   "command": [
+    "go",
+    "test",
+    "./cssa/metric",
+    "-run",
+    "^TestObservableInstrumentsOnSampler$",
+    "-count=1",
+    "-v",
+    "-timeout",
+    "300s"
+   ],
+   "cwd": "fleet",
+   "env": {
+    "GOWORK": "off"
+   },
+   "expect": {
+    "exit": "nonzero",
+    "line": "--- FAIL: TestObservableInstrumentsOnSampler|panic: test timed out|import cycle not allowed"
+   }
+  },
+  {
+   "name": "C2 a failed collector reports 0",
+   "test": "TestCollectorFailureReported",
+   "edits": [
+    {
+     "file": "fleet/cssa/metric/observable.go",
+     "anchor": "Gauge: &cssa.GaugePoint{Status: \"unavailable\", Reason: \"collector_error\"}",
+     "replacement": "Gauge: &cssa.GaugePoint{Value: new(cssa.Num)}"
+    }
+   ],
+   "command": [
+    "go",
+    "test",
+    "./cssa/metric",
+    "-run",
+    "^TestCollectorFailureReported$",
+    "-count=1",
+    "-v",
+    "-timeout",
+    "300s"
+   ],
+   "cwd": "fleet",
+   "env": {
+    "GOWORK": "off"
+   },
+   "expect": {
+    "exit": "nonzero",
+    "line": "--- FAIL: TestCollectorFailureReported|panic: test timed out|import cycle not allowed"
+   }
+  },
+  {
+   "name": "C2 the last success not reported",
+   "test": "TestCollectorFailureReported",
+   "edits": [
+    {
+     "file": "fleet/cssa/metric/observable.go",
+     "anchor": "\t\tlast = in.lastSuccess.UTC().Format(time.RFC3339Nano)\n",
+     "replacement": "\t\t_ = in.lastSuccess\n"
+    }
+   ],
+   "command": [
+    "go",
+    "test",
+    "./cssa/metric",
+    "-run",
+    "^TestCollectorFailureReported$",
+    "-count=1",
+    "-v",
+    "-timeout",
+    "300s"
+   ],
+   "cwd": "fleet",
+   "env": {
+    "GOWORK": "off"
+   },
+   "expect": {
+    "exit": "nonzero",
+    "line": "--- FAIL: TestCollectorFailureReported|panic: test timed out|import cycle not allowed"
+   }
+  },
+  {
+   "name": "C2 the error not reported",
+   "test": "TestCollectorFailureReported",
+   "edits": [
+    {
+     "file": "fleet/cssa/metric/observable.go",
+     "anchor": "Error: &cssa.ErrorInfo{Type: \"collector_error\", Message: msg}",
+     "replacement": "Error: &cssa.ErrorInfo{Type: \"collector_error\"}"
+    }
+   ],
+   "command": [
+    "go",
+    "test",
+    "./cssa/metric",
+    "-run",
+    "^TestCollectorFailureReported$",
+    "-count=1",
+    "-v",
+    "-timeout",
+    "300s"
+   ],
+   "cwd": "fleet",
+   "env": {
+    "GOWORK": "off"
+   },
+   "expect": {
+    "exit": "nonzero",
+    "line": "--- FAIL: TestCollectorFailureReported|panic: test timed out|import cycle not allowed"
+   }
+  },
+  {
+   "name": "C3 macOS process.memory.resident reported as 0",
+   "test": "TestRuntimeSamplerUnsupportedOS",
+   "edits": [
+    {
+     "file": "fleet/cssa/runtimemetrics/runtime_darwin.go",
+     "anchor": "func residentBytes() (int64, error) { return 0, errUnsupported }",
+     "replacement": "func residentBytes() (int64, error) { return 0, nil }"
+    }
+   ],
+   "command": [
+    "go",
+    "test",
+    "./cssa/runtimemetrics",
+    "-run",
+    "^TestRuntimeSamplerUnsupportedOS$",
+    "-count=1",
+    "-v",
+    "-timeout",
+    "300s"
+   ],
+   "cwd": "fleet",
+   "env": {
+    "GOWORK": "off"
+   },
+   "expect": {
+    "exit": "nonzero",
+    "line": "--- FAIL: TestRuntimeSamplerUnsupportedOS|panic: test timed out|import cycle not allowed"
+   },
+   "goos": "darwin"
+  },
+  {
+   "name": "C3 macOS host.cpu.utilization reported as 0",
+   "test": "TestRuntimeSamplerUnsupportedOS",
+   "edits": [
+    {
+     "file": "fleet/cssa/runtimemetrics/runtime_darwin.go",
+     "anchor": "func (*hostCPU) utilization() (float64, error) { return 0, errUnsupported }",
+     "replacement": "func (*hostCPU) utilization() (float64, error) { return 0, nil }"
+    }
+   ],
+   "command": [
+    "go",
+    "test",
+    "./cssa/runtimemetrics",
+    "-run",
+    "^TestRuntimeSamplerUnsupportedOS$",
+    "-count=1",
+    "-v",
+    "-timeout",
+    "300s"
+   ],
+   "cwd": "fleet",
+   "env": {
+    "GOWORK": "off"
+   },
+   "expect": {
+    "exit": "nonzero",
+    "line": "--- FAIL: TestRuntimeSamplerUnsupportedOS|panic: test timed out|import cycle not allowed"
+   },
+   "goos": "darwin"
+  },
+  {
+   "name": "C3 an unsupported figure reported with reason collector_error",
+   "test": "TestRuntimeSamplerUnsupportedOS",
+   "edits": [
+    {
+     "file": "fleet/cssa/runtimemetrics/runtimemetrics.go",
+     "anchor": "\tcase errors.Is(err, errUnsupported):\n",
+     "replacement": "\tcase false && errors.Is(err, errUnsupported):\n"
+    }
+   ],
+   "command": [
+    "go",
+    "test",
+    "./cssa/runtimemetrics",
+    "-run",
+    "^TestRuntimeSamplerUnsupportedOS$",
+    "-count=1",
+    "-v",
+    "-timeout",
+    "300s"
+   ],
+   "cwd": "fleet",
+   "env": {
+    "GOWORK": "off"
+   },
+   "expect": {
+    "exit": "nonzero",
+    "line": "--- FAIL: TestRuntimeSamplerUnsupportedOS|panic: test timed out|import cycle not allowed"
+   },
+   "goos": [
+    "darwin",
+    "windows"
+   ]
+  },
+  {
+   "name": "C3 Windows process.memory.resident reported as 0",
+   "test": "TestRuntimeSamplerUnsupportedOS",
+   "edits": [
+    {
+     "file": "fleet/cssa/runtimemetrics/runtime_windows.go",
+     "anchor": "func residentBytes() (int64, error) { return 0, errUnsupported }",
+     "replacement": "func residentBytes() (int64, error) { return 0, nil }"
+    }
+   ],
+   "command": [
+    "go",
+    "test",
+    "./cssa/runtimemetrics",
+    "-run",
+    "^TestRuntimeSamplerUnsupportedOS$",
+    "-count=1",
+    "-v",
+    "-timeout",
+    "300s"
+   ],
+   "cwd": "fleet",
+   "env": {
+    "GOWORK": "off"
+   },
+   "expect": {
+    "exit": "nonzero",
+    "line": "--- FAIL: TestRuntimeSamplerUnsupportedOS|panic: test timed out|import cycle not allowed"
+   },
+   "goos": "windows"
+  },
+  {
+   "name": "C3 Linux process.memory.resident unavailable instead of read from /proc",
+   "test": "TestRuntimeSamplerUnsupportedOS",
+   "edits": [
+    {
+     "file": "fleet/cssa/runtimemetrics/runtime_linux.go",
+     "anchor": "func residentBytes() (int64, error) {\n",
+     "replacement": "func residentBytes() (int64, error) {\n\tif true {\n\t\treturn 0, errUnsupported\n\t}\n"
+    }
+   ],
+   "command": [
+    "go",
+    "test",
+    "./cssa/runtimemetrics",
+    "-run",
+    "^TestRuntimeSamplerUnsupportedOS$",
+    "-count=1",
+    "-v",
+    "-timeout",
+    "300s"
+   ],
+   "cwd": "fleet",
+   "env": {
+    "GOWORK": "off"
+   },
+   "expect": {
+    "exit": "nonzero",
+    "line": "--- FAIL: TestRuntimeSamplerUnsupportedOS|panic: test timed out|import cycle not allowed"
+   },
+   "goos": "linux"
+  },
+  {
+   "name": "C1 a Snapshot (any read) triggers a sampler run",
+   "test": "TestReadsAreSideEffectFree",
+   "edits": [
+    {
+     "file": "fleet/cssa/engine.go",
+     "anchor": "func (e *Engine) Stores(k core.Key) *core.Stores {\n\tif !k.Valid() {\n\t\treturn nil\n\t}\n",
+     "replacement": "func (e *Engine) Stores(k core.Key) *core.Stores {\n\tif !k.Valid() {\n\t\treturn nil\n\t}\n\te.sample()\n"
+    }
+   ],
+   "command": [
+    "go",
+    "test",
+    "./cssa/query",
+    "-run",
+    "^TestReadsAreSideEffectFree$",
+    "-count=1",
+    "-v",
+    "-timeout",
+    "300s"
+   ],
+   "cwd": "fleet",
+   "env": {
+    "GOWORK": "off"
+   },
+   "expect": {
+    "exit": "nonzero",
+    "line": "--- FAIL: TestReadsAreSideEffectFree|panic: test timed out|import cycle not allowed"
+   }
+  },
+  {
+   "name": "R11 a newer-format record returns a page with no error",
+   "test": "TestCursorErrorCodes",
+   "edits": [
+    {
+     "file": "fleet/cssa/query/query.go",
+     "anchor": "\t\treturn resume(), qerr(op, cssa.CodeUnsupported, cssa.ErrUnsupported, \"a record of a newer format\")\n",
+     "replacement": "\t\treturn resume(), nil\n"
+    }
+   ],
+   "command": [
+    "go",
+    "test",
+    "./cssa/query",
+    "-run",
+    "^TestCursorErrorCodes$",
+    "-count=1",
+    "-v",
+    "-timeout",
+    "300s"
+   ],
+   "cwd": "fleet",
+   "env": {
+    "GOWORK": "off"
+   },
+   "expect": {
+    "exit": "nonzero",
+    "line": "--- FAIL: TestCursorErrorCodes|panic: test timed out|import cycle not allowed"
+   }
+  },
+  {
+   "name": "R11 an unknown ring answered from the local ring",
+   "test": "TestCursorErrorCodes",
+   "edits": [
+    {
+     "file": "fleet/cssa/query/records.go",
+     "anchor": "\tif !r.ownSource(q.Source) {\n\t\treturn nil, unavailable(op, \"source %q has no ring here\", q.Source)\n\t}\n",
+     "replacement": ""
+    }
+   ],
+   "command": [
+    "go",
+    "test",
+    "./cssa/query",
+    "-run",
+    "^TestCursorErrorCodes$",
+    "-count=1",
+    "-v",
+    "-timeout",
+    "300s"
+   ],
+   "cwd": "fleet",
+   "env": {
+    "GOWORK": "off"
+   },
+   "expect": {
+    "exit": "nonzero",
+    "line": "--- FAIL: TestCursorErrorCodes|panic: test timed out|import cycle not allowed"
+   }
+  },
+  {
+   "name": "R11 a cursor of another generation read as current",
+   "test": "TestCursorErrorCodes",
+   "edits": [
+    {
+     "file": "fleet/cssa/query/records.go",
+     "anchor": "\t\tif c.generation != st.Generation {\n",
+     "replacement": "\t\tif false {\n"
+    }
+   ],
+   "command": [
+    "go",
+    "test",
+    "./cssa/query",
+    "-run",
+    "^TestCursorErrorCodes$",
+    "-count=1",
+    "-v",
+    "-timeout",
+    "300s"
+   ],
+   "cwd": "fleet",
+   "env": {
+    "GOWORK": "off"
+   },
+   "expect": {
+    "exit": "nonzero",
+    "line": "--- FAIL: TestCursorErrorCodes|panic: test timed out|import cycle not allowed"
+   }
+  },
+  {
+   "name": "R11 an expired cursor reported as unavailable",
+   "test": "TestCursorErrorCodes",
+   "edits": [
+    {
+     "file": "fleet/cssa/query/query.go",
+     "anchor": "\t\treturn nil, qerr(op, cssa.CodeCursorExpired, cssa.ErrCursorExpired, \"the cursor's records were overwritten\")\n",
+     "replacement": "\t\treturn nil, unavailable(op, \"expired\")\n"
+    }
+   ],
+   "command": [
+    "go",
+    "test",
+    "./cssa/query",
+    "-run",
+    "^TestCursorErrorCodes$",
+    "-count=1",
+    "-v",
+    "-timeout",
+    "300s"
+   ],
+   "cwd": "fleet",
+   "env": {
+    "GOWORK": "off"
+   },
+   "expect": {
+    "exit": "nonzero",
+    "line": "--- FAIL: TestCursorErrorCodes|panic: test timed out|import cycle not allowed"
+   }
+  },
+  {
+   "name": "R12 the cursor built from seq instead of the ring position",
+   "test": "TestCursorAcrossInstanceBoundary",
+   "edits": [
+    {
+     "file": "fleet/cssa/query/records.go",
+     "anchor": "\tpage := &Page{Next: encodeCursor(st.Generation, rid, rp.Next), Records: make([]StoredRecord, 0, len(rp.Records))}\n",
+     "replacement": "\tnext := rp.Next\n\tif n := len(rp.Records); n > 0 {\n\t\tnext = rp.Records[n-1].Seq + 1\n\t}\n\tpage := &Page{Next: encodeCursor(st.Generation, rid, next), Records: make([]StoredRecord, 0, len(rp.Records))}\n"
+    }
+   ],
+   "command": [
+    "go",
+    "test",
+    "./cssa/query",
+    "-run",
+    "^TestCursorAcrossInstanceBoundary$",
+    "-count=1",
+    "-v",
+    "-timeout",
+    "300s"
+   ],
+   "cwd": "fleet",
+   "env": {
+    "GOWORK": "off"
+   },
+   "expect": {
+    "exit": "nonzero",
+    "line": "--- FAIL: TestCursorAcrossInstanceBoundary|panic: test timed out|import cycle not allowed"
+   }
+  },
+  {
+   "name": "R12 an eviction across the boundary reported as one gap",
+   "test": "TestCursorAcrossInstanceBoundary",
+   "edits": [
+    {
+     "file": "fleet/cssa/query/records.go",
+     "anchor": "\tfor _, g := range rp.Gaps {\n\t\tpage.Gaps = append(page.Gaps, Gap{InstanceID: g.InstanceID, From: g.From, To: g.To, Reason: g.Reason})\n\t}\n",
+     "replacement": "\tfor _, g := range rp.Gaps {\n\t\tif n := len(page.Gaps); n > 0 {\n\t\t\tpage.Gaps[n-1].To = g.To\n\t\t\tcontinue\n\t\t}\n\t\tpage.Gaps = append(page.Gaps, Gap{InstanceID: g.InstanceID, From: g.From, To: g.To, Reason: g.Reason})\n\t}\n"
+    }
+   ],
+   "command": [
+    "go",
+    "test",
+    "./cssa/query",
+    "-run",
+    "^TestCursorAcrossInstanceBoundary$",
+    "-count=1",
+    "-v",
+    "-timeout",
+    "300s"
+   ],
+   "cwd": "fleet",
+   "env": {
+    "GOWORK": "off"
+   },
+   "expect": {
+    "exit": "nonzero",
+    "line": "--- FAIL: TestCursorAcrossInstanceBoundary|panic: test timed out|import cycle not allowed"
+   }
+  },
+  {
+   "name": "R13 a cursor of another ring accepted",
+   "test": "TestReadQueryShape",
+   "edits": [
+    {
+     "file": "fleet/cssa/query/records.go",
+     "anchor": "\t\tif c.ring != rid {\n",
+     "replacement": "\t\tif false {\n"
+    }
+   ],
+   "command": [
+    "go",
+    "test",
+    "./cssa/query",
+    "-run",
+    "^TestReadQueryShape$",
+    "-count=1",
+    "-v",
+    "-timeout",
+    "300s"
+   ],
+   "cwd": "fleet",
+   "env": {
+    "GOWORK": "off"
+   },
+   "expect": {
+    "exit": "nonzero",
+    "line": "--- FAIL: TestReadQueryShape|panic: test timed out|import cycle not allowed"
+   }
+  },
+  {
+   "name": "R13 severityMin on the default channel ignored instead of 3005",
+   "test": "TestReadQueryShape",
+   "edits": [
+    {
+     "file": "fleet/cssa/query/records.go",
+     "anchor": "\t\tif q.SeverityMin != 0 {\n",
+     "replacement": "\t\tif false {\n"
+    }
+   ],
+   "command": [
+    "go",
+    "test",
+    "./cssa/query",
+    "-run",
+    "^TestReadQueryShape$",
+    "-count=1",
+    "-v",
+    "-timeout",
+    "300s"
+   ],
+   "cwd": "fleet",
+   "env": {
+    "GOWORK": "off"
+   },
+   "expect": {
+    "exit": "nonzero",
+    "line": "--- FAIL: TestReadQueryShape|panic: test timed out|import cycle not allowed"
+   }
+  },
+  {
+   "name": "R13 kinds on the logs channel ignored instead of 3005",
+   "test": "TestReadQueryShape",
+   "edits": [
+    {
+     "file": "fleet/cssa/query/records.go",
+     "anchor": "\t\tif len(q.Kinds) > 0 {\n",
+     "replacement": "\t\tif false {\n"
+    }
+   ],
+   "command": [
+    "go",
+    "test",
+    "./cssa/query",
+    "-run",
+    "^TestReadQueryShape$",
+    "-count=1",
+    "-v",
+    "-timeout",
+    "300s"
+   ],
+   "cwd": "fleet",
+   "env": {
+    "GOWORK": "off"
+   },
+   "expect": {
+    "exit": "nonzero",
+    "line": "--- FAIL: TestReadQueryShape|panic: test timed out|import cycle not allowed"
+   }
+  },
+  {
+   "name": "R13 a read with no cursor starts at position 0, not the oldest retained",
+   "test": "TestReadQueryShape",
+   "edits": [
+    {
+     "file": "fleet/cssa/query/records.go",
+     "anchor": "rp, err := rg.Read(from, q.Cursor != \"\", q.Limit, keep)",
+     "replacement": "rp, err := rg.Read(from, true, q.Limit, keep)"
+    }
+   ],
+   "command": [
+    "go",
+    "test",
+    "./cssa/query",
+    "-run",
+    "^TestReadQueryShape$",
+    "-count=1",
+    "-v",
+    "-timeout",
+    "300s"
+   ],
+   "cwd": "fleet",
+   "env": {
+    "GOWORK": "off"
+   },
+   "expect": {
+    "exit": "nonzero",
+    "line": "--- FAIL: TestReadQueryShape|panic: test timed out|import cycle not allowed"
+   }
+  },
+  {
+   "name": "R13 a series read of another source answered locally",
+   "test": "TestReadQueryShape",
+   "edits": [
+    {
+     "file": "fleet/cssa/query/series.go",
+     "anchor": "\tif !r.ownSource(q.Source) {\n\t\treturn nil, unavailable(opSeries, \"source %q has no series here\", q.Source)\n\t}\n",
+     "replacement": ""
+    }
+   ],
+   "command": [
+    "go",
+    "test",
+    "./cssa/query",
+    "-run",
+    "^TestReadQueryShape$",
+    "-count=1",
+    "-v",
+    "-timeout",
+    "300s"
+   ],
+   "cwd": "fleet",
+   "env": {
+    "GOWORK": "off"
+   },
+   "expect": {
+    "exit": "nonzero",
+    "line": "--- FAIL: TestReadQueryShape|panic: test timed out|import cycle not allowed"
+   }
+  },
+  {
+   "name": "B4 each panel's error rate with cancelled in the denominator",
+   "test": "TestDerivedSeriesOnce",
+   "edits": [
+    {
+     "file": "fleet/cssa/query/derived.go",
+     "anchor": "callOutcomes  = []string{\"ok\", \"tool_error\", \"protocol_error\"}",
+     "replacement": "callOutcomes  = []string{\"ok\", \"tool_error\", \"protocol_error\", \"cancelled\"}"
+    }
+   ],
+   "command": [
+    "go",
+    "test",
+    "./cssa/query",
+    "-run",
+    "^TestDerivedSeriesOnce$",
+    "-count=1",
+    "-v",
+    "-timeout",
+    "300s"
+   ],
+   "cwd": "fleet",
+   "env": {
+    "GOWORK": "off"
+   },
+   "expect": {
+    "exit": "nonzero",
+    "line": "--- FAIL: TestDerivedSeriesOnce|panic: test timed out|import cycle not allowed"
+   }
+  },
+  {
+   "name": "B4 cancelled in the numerator",
+   "test": "TestDerivedSeriesOnce",
+   "edits": [
+    {
+     "file": "fleet/cssa/query/derived.go",
+     "anchor": "errorOutcomes = []string{\"tool_error\", \"protocol_error\"}",
+     "replacement": "errorOutcomes = []string{\"tool_error\", \"protocol_error\", \"cancelled\"}"
+    }
+   ],
+   "command": [
+    "go",
+    "test",
+    "./cssa/query",
+    "-run",
+    "^TestDerivedSeriesOnce$",
+    "-count=1",
+    "-v",
+    "-timeout",
+    "300s"
+   ],
+   "cwd": "fleet",
+   "env": {
+    "GOWORK": "off"
+   },
+   "expect": {
+    "exit": "nonzero",
+    "line": "--- FAIL: TestDerivedSeriesOnce|panic: test timed out|import cycle not allowed"
+   }
+  },
+  {
+   "name": "B4 a derived ID defined twice, differently, read from its first definition",
+   "test": "TestDerivedSeriesDefinitions",
+   "edits": [
+    {
+     "file": "fleet/cssa/query/derived.go",
+     "anchor": "\t\tif found != nil && *found != d {\n",
+     "replacement": "\t\tif false {\n"
+    }
+   ],
+   "command": [
+    "go",
+    "test",
+    "./cssa/query",
+    "-run",
+    "^TestDerivedSeriesDefinitions$",
+    "-count=1",
+    "-v",
+    "-timeout",
+    "300s"
+   ],
+   "cwd": "fleet",
+   "env": {
+    "GOWORK": "off"
+   },
+   "expect": {
+    "exit": "nonzero",
+    "line": "--- FAIL: TestDerivedSeriesDefinitions|panic: test timed out|import cycle not allowed"
+   }
+  },
+  {
+   "name": "A.3 a template's counting moment and reset boundary undocumented",
+   "test": "TestTemplateCatalogDocumented",
+   "edits": [
+    {
+     "file": "fleet/cssa/metric/templates.go",
+     "anchor": "\t{\"cssa.late_samples\", \"when a sample arrives for a closed window bucket (row D8)\", resetBound},\n",
+     "replacement": ""
+    }
+   ],
+   "command": [
+    "go",
+    "test",
+    "./cssa/metric",
+    "-run",
+    "^TestTemplateCatalogDocumented$",
+    "-count=1",
+    "-v",
+    "-timeout",
+    "300s"
+   ],
+   "cwd": "fleet",
+   "env": {
+    "GOWORK": "off"
+   },
+   "expect": {
+    "exit": "nonzero",
+    "line": "--- FAIL: TestTemplateCatalogDocumented|panic: test timed out|import cycle not allowed"
+   }
+  },
+  {
+   "name": "Y2 golang.org/x/sys imported by query (runtimemetrics and collect only)",
+   "test": "TestCSSAImportBoundaries",
+   "edits": [
+    {
+     "file": "fleet/cssa/query/plant_sys.go",
+     "create": true,
+     "content": "package query\n\nimport _ \"golang.org/x/sys/unix\"\n"
+    }
+   ],
+   "command": [
+    "go",
+    "test",
+    "./cssa",
+    "-run",
+    "^TestCSSAImportBoundaries$",
+    "-count=1",
+    "-v",
+    "-timeout",
+    "300s"
+   ],
+   "cwd": "fleet",
+   "env": {
+    "GOWORK": "off"
+   },
+   "expect": {
+    "exit": "nonzero",
+    "line": "--- FAIL: TestCSSAImportBoundaries|panic: test timed out|import cycle not allowed"
+   },
+   "goos": [
+    "darwin",
+    "linux"
+   ]
+  },
+  {
+   "name": "X1 a package-level os.Getenv in metric",
+   "test": "TestCSSANoImportSideEffects",
+   "edits": [
+    {
+     "file": "fleet/cssa/metric/plant_env.go",
+     "create": true,
+     "content": "package metric\n\nimport \"os\"\n\nvar plantedHome = os.Getenv(\"HOME\")\n"
+    }
+   ],
+   "command": [
+    "go",
+    "test",
+    "./cssa",
+    "-run",
+    "^TestCSSANoImportSideEffects$",
+    "-count=1",
+    "-v",
+    "-timeout",
+    "300s"
+   ],
+   "cwd": "fleet",
+   "env": {
+    "GOWORK": "off"
+   },
+   "expect": {
+    "exit": "nonzero",
+    "line": "--- FAIL: TestCSSANoImportSideEffects|panic: test timed out|import cycle not allowed"
+   }
+  },
+  {
+   "name": "API a second meter's counter of one descriptor is a separate stream",
+   "test": "TestInstrumentsRequireTheirDescriptor",
+   "edits": [
+    {
+     "file": "fleet/cssa/metric/meter.go",
+     "anchor": "\t\tif shared && kindOf(old) == kind {\n",
+     "replacement": "\t\tif false {\n"
+    }
+   ],
+   "command": [
+    "go",
+    "test",
+    "./cssa/metric",
+    "-run",
+    "^TestInstrumentsRequireTheirDescriptor$",
+    "-count=1",
+    "-v",
+    "-timeout",
+    "300s"
+   ],
+   "cwd": "fleet",
+   "env": {
+    "GOWORK": "off"
+   },
+   "expect": {
+    "exit": "nonzero",
+    "line": "--- FAIL: TestInstrumentsRequireTheirDescriptor|panic: test timed out|import cycle not allowed"
+   }
+  },
+  {
+   "name": "API an observation of the wrong type reported",
+   "test": "TestObservableCounterCumulative",
+   "edits": [
+    {
+     "file": "fleet/cssa/metric/observable.go",
+     "anchor": "\tok := checkNum(&in.d, v) && !(in.d.Monotonic && (v.I < 0 || v.F < 0))\n",
+     "replacement": "\tok := !(in.d.Monotonic && (v.I < 0 || v.F < 0))\n"
+    }
+   ],
+   "command": [
+    "go",
+    "test",
+    "./cssa/metric",
+    "-run",
+    "^TestObservableCounterCumulative$",
+    "-count=1",
+    "-v",
+    "-timeout",
+    "300s"
+   ],
+   "cwd": "fleet",
+   "env": {
+    "GOWORK": "off"
+   },
+   "expect": {
+    "exit": "nonzero",
+    "line": "--- FAIL: TestObservableCounterCumulative|panic: test timed out|import cycle not allowed"
+   }
+  },
+  {
+   "name": "API a value outside a dimension's allowed values kept",
+   "test": "TestSyncGaugeAndAttributes",
+   "edits": [
+    {
+     "file": "fleet/cssa/metric/meter.go",
+     "anchor": "\t\tif vals := d.Dimensions[j].Values; vals != nil && !slices.Contains(vals, a.Value.Str()) {\n",
+     "replacement": "\t\tif false {\n"
+    }
+   ],
+   "command": [
+    "go",
+    "test",
+    "./cssa/metric",
+    "-run",
+    "^TestSyncGaugeAndAttributes$",
+    "-count=1",
+    "-v",
+    "-timeout",
+    "300s"
+   ],
+   "cwd": "fleet",
+   "env": {
+    "GOWORK": "off"
+   },
+   "expect": {
+    "exit": "nonzero",
+    "line": "--- FAIL: TestSyncGaugeAndAttributes|panic: test timed out|import cycle not allowed"
+   }
+  },
+  {
+   "name": "API increases of a group's series not added",
+   "test": "TestSeriesTransforms",
+   "edits": [
+    {
+     "file": "fleet/cssa/query/series.go",
+     "anchor": "\t\ttotal += res.Value\n",
+     "replacement": "\t\ttotal = res.Value\n"
+    }
+   ],
+   "command": [
+    "go",
+    "test",
+    "./cssa/query",
+    "-run",
+    "^TestSeriesTransforms$",
+    "-count=1",
+    "-v",
+    "-timeout",
+    "300s"
+   ],
+   "cwd": "fleet",
+   "env": {
+    "GOWORK": "off"
+   },
+   "expect": {
+    "exit": "nonzero",
+    "line": "--- FAIL: TestSeriesTransforms|panic: test timed out|import cycle not allowed"
+   }
+  },
+  {
+   "name": "API a sum's value read from the window instead of its latest total",
+   "test": "TestSeriesTransforms",
+   "edits": [
+    {
+     "file": "fleet/cssa/query/series.go",
+     "anchor": "\tif d.Instrument == \"sum\" {\n",
+     "replacement": "\tif false {\n"
+    }
+   ],
+   "command": [
+    "go",
+    "test",
+    "./cssa/query",
+    "-run",
+    "^TestSeriesTransforms$",
+    "-count=1",
+    "-v",
+    "-timeout",
+    "300s"
+   ],
+   "cwd": "fleet",
+   "env": {
+    "GOWORK": "off"
+   },
+   "expect": {
+    "exit": "nonzero",
+    "line": "--- FAIL: TestSeriesTransforms|panic: test timed out|import cycle not allowed"
+   }
+  },
+  {
+   "name": "R7 a group's quantile from one member, not the merged histogram",
+   "test": "TestSeriesTransforms",
+   "edits": [
+    {
+     "file": "fleet/cssa/query/series.go",
+     "anchor": "window.Merge(*merged, res.Hist)",
+     "replacement": "window.Merge(res.Hist, res.Hist)"
+    }
+   ],
+   "command": [
+    "go",
+    "test",
+    "./cssa/query",
+    "-run",
+    "^TestSeriesTransforms$",
+    "-count=1",
+    "-v",
+    "-timeout",
+    "300s"
+   ],
+   "cwd": "fleet",
+   "env": {
+    "GOWORK": "off"
+   },
+   "expect": {
+    "exit": "nonzero",
+    "line": "--- FAIL: TestSeriesTransforms|panic: test timed out|import cycle not allowed"
+   }
+  },
+  {
+   "name": "API a snapshot sharing the state store's payload",
+   "test": "TestSnapshotContents",
+   "edits": [
+    {
+     "file": "fleet/cssa/query/snapshot.go",
+     "anchor": "Payload: jsontext.Value(bytes.Clone(v.Payload))",
+     "replacement": "Payload: jsontext.Value(bytes.TrimSpace(v.Payload))"
+    }
+   ],
+   "command": [
+    "go",
+    "test",
+    "./cssa/query",
+    "-run",
+    "^TestSnapshotContents$",
+    "-count=1",
+    "-v",
+    "-timeout",
+    "300s"
+   ],
+   "cwd": "fleet",
+   "env": {
+    "GOWORK": "off"
+   },
+   "expect": {
+    "exit": "nonzero",
+    "line": "--- FAIL: TestSnapshotContents|panic: test timed out|import cycle not allowed"
+   }
+  },
+  {
+   "name": "API a named missing source not listed",
+   "test": "TestSnapshotContents",
+   "edits": [
+    {
+     "file": "fleet/cssa/query/snapshot.go",
+     "anchor": "\t\t} else if !slices.Contains(s.MissingSources, src) {\n",
+     "replacement": "\t\t} else if false {\n"
+    }
+   ],
+   "command": [
+    "go",
+    "test",
+    "./cssa/query",
+    "-run",
+    "^TestSnapshotContents$",
+    "-count=1",
+    "-v",
+    "-timeout",
+    "300s"
+   ],
+   "cwd": "fleet",
+   "env": {
+    "GOWORK": "off"
+   },
+   "expect": {
+    "exit": "nonzero",
+    "line": "--- FAIL: TestSnapshotContents|panic: test timed out|import cycle not allowed"
+   }
+  },
+  {
+   "name": "L1 a group in WithGroup flattened into its parent (slogtest fails)",
+   "test": "TestHandlerSlogtest",
+   "edits": [
+    {
+     "file": "fleet/cssa/logs/logs.go",
+     "anchor": "up = append(up, cssa.Group(h.layers[i+1].name, res...))",
+     "replacement": "up = append(up, res...)"
+    }
+   ],
+   "command": [
+    "go",
+    "test",
+    "./cssa/logs",
+    "-run",
+    "^TestHandlerSlogtest$",
+    "-count=1",
+    "-v",
+    "-timeout",
+    "300s"
+   ],
+   "cwd": "fleet",
+   "env": {
+    "GOWORK": "off"
+   },
+   "expect": {
+    "exit": "nonzero",
+    "line": "--- FAIL: TestHandlerSlogtest|panic: test timed out|import cycle not allowed"
+   }
+  },
+  {
+   "name": "L1 a record's group attribute flattened (slogtest fails)",
+   "test": "TestHandlerSlogtest",
+   "edits": [
+    {
+     "file": "fleet/cssa/logs/logs.go",
+     "anchor": "return append(out, cssa.Group(key, inner...))",
+     "replacement": "return append(out, inner...)"
+    }
+   ],
+   "command": [
+    "go",
+    "test",
+    "./cssa/logs",
+    "-run",
+    "^TestHandlerSlogtest$",
+    "-count=1",
+    "-v",
+    "-timeout",
+    "300s"
+   ],
+   "cwd": "fleet",
+   "env": {
+    "GOWORK": "off"
+   },
+   "expect": {
+    "exit": "nonzero",
+    "line": "--- FAIL: TestHandlerSlogtest|panic: test timed out|import cycle not allowed"
+   }
+  },
+  {
+   "name": "L1 an attribute with an empty group key dropped instead of inlined",
+   "test": "TestHandlerSlogtest",
+   "edits": [
+    {
+     "file": "fleet/cssa/logs/logs.go",
+     "anchor": "return append(out, inner...)\n\t\t}\n\t\treturn append(out, cssa.Group(key, inner...))",
+     "replacement": "return out\n\t\t}\n\t\treturn append(out, cssa.Group(key, inner...))"
+    }
+   ],
+   "command": [
+    "go",
+    "test",
+    "./cssa/logs",
+    "-run",
+    "^TestHandlerSlogtest$",
+    "-count=1",
+    "-v",
+    "-timeout",
+    "300s"
+   ],
+   "cwd": "fleet",
+   "env": {
+    "GOWORK": "off"
+   },
+   "expect": {
+    "exit": "nonzero",
+    "line": "--- FAIL: TestHandlerSlogtest|panic: test timed out|import cycle not allowed"
+   }
+  },
+  {
+   "name": "L1 a LogValuer left unresolved (slogtest fails)",
+   "test": "TestHandlerSlogtest",
+   "edits": [
+    {
+     "file": "fleet/cssa/logs/logs.go",
+     "anchor": "a.Value = a.Value.Resolve()",
+     "replacement": ""
+    }
+   ],
+   "command": [
+    "go",
+    "test",
+    "./cssa/logs",
+    "-run",
+    "^TestHandlerSlogtest$",
+    "-count=1",
+    "-v",
+    "-timeout",
+    "300s"
+   ],
+   "cwd": "fleet",
+   "env": {
+    "GOWORK": "off"
+   },
+   "expect": {
+    "exit": "nonzero",
+    "line": "--- FAIL: TestHandlerSlogtest|panic: test timed out|import cycle not allowed"
+   }
+  },
+  {
+   "name": "L1 AddSource places the source group under the open groups",
+   "test": "TestHandlerSlogtest",
+   "edits": [
+    {
+     "file": "fleet/cssa/logs/logs.go",
+     "anchor": "rec.Attributes = h.nest(own)\n\tif h.addSource && r.PC != 0 {\n\t\t// At the root, whatever groups are open, as slog's own handlers do.\n\t\trec.Attributes = append(rec.Attributes, sourceAttr(r.PC))\n\t}",
+     "replacement": "if h.addSource && r.PC != 0 {\n\t\town = append(own, sourceAttr(r.PC))\n\t}\n\trec.Attributes = h.nest(own)"
+    }
+   ],
+   "command": [
+    "go",
+    "test",
+    "./cssa/logs",
+    "-run",
+    "^TestHandlerSlogtest$",
+    "-count=1",
+    "-v",
+    "-timeout",
+    "300s"
+   ],
+   "cwd": "fleet",
+   "env": {
+    "GOWORK": "off"
+   },
+   "expect": {
+    "exit": "nonzero",
+    "line": "--- FAIL: TestHandlerSlogtest|panic: test timed out|import cycle not allowed"
+   }
+  },
+  {
+   "name": "L1 an attribute named msg overwrites the envelope body",
+   "test": "TestReservedFields",
+   "edits": [
+    {
+     "file": "fleet/cssa/logs/logs.go",
+     "anchor": "own = appendAttr(own, a)",
+     "replacement": "if a.Key == \"msg\" {\n\t\t\trec.Log.Body = a.Value.String()\n\t\t}\n\t\town = appendAttr(own, a)"
+    }
+   ],
+   "command": [
+    "go",
+    "test",
+    "./cssa/logs",
+    "-run",
+    "^TestReservedFields$",
+    "-count=1",
+    "-v",
+    "-timeout",
+    "300s"
+   ],
+   "cwd": "fleet",
+   "env": {
+    "GOWORK": "off"
+   },
+   "expect": {
+    "exit": "nonzero",
+    "line": "--- FAIL: TestReservedFields|panic: test timed out|import cycle not allowed"
+   }
+  },
+  {
+   "name": "L1 a zero Record.Time stamped with a time (it must have no time member)",
+   "test": "TestReservedFields",
+   "edits": [
+    {
+     "file": "fleet/cssa/logs/logs.go",
+     "anchor": "if !r.Time.IsZero() {",
+     "replacement": "if r.Time.IsZero() {\n\t\trec.Time = time.Unix(0, 1).UTC()\n\t}\n\tif !r.Time.IsZero() {"
+    }
+   ],
+   "command": [
+    "go",
+    "test",
+    "./cssa/logs",
+    "-run",
+    "^TestReservedFields$",
+    "-count=1",
+    "-v",
+    "-timeout",
+    "300s"
+   ],
+   "cwd": "fleet",
+   "env": {
+    "GOWORK": "off"
+   },
+   "expect": {
+    "exit": "nonzero",
+    "line": "--- FAIL: TestReservedFields|panic: test timed out|import cycle not allowed"
+   }
+  },
+  {
+   "name": "L1 the admission floor defaults to DEBUG",
+   "test": "TestHandlerLevelAndEnabled",
+   "edits": [
+    {
+     "file": "fleet/cssa/logs/logs.go",
+     "anchor": "floor := slog.LevelInfo",
+     "replacement": "floor := slog.LevelDebug"
+    }
+   ],
+   "command": [
+    "go",
+    "test",
+    "./cssa/logs",
+    "-run",
+    "^TestHandlerLevelAndEnabled$",
+    "-count=1",
+    "-v",
+    "-timeout",
+    "300s"
+   ],
+   "cwd": "fleet",
+   "env": {
+    "GOWORK": "off"
+   },
+   "expect": {
+    "exit": "nonzero",
+    "line": "--- FAIL: TestHandlerLevelAndEnabled|panic: test timed out|import cycle not allowed"
+   }
+  },
+  {
+   "name": "L2 text with invalid UTF-8 not replaced (the record is lost)",
+   "test": "TestHandlerInvalidUTF8",
+   "edits": [
+    {
+     "file": "fleet/cssa/logs/logs.go",
+     "anchor": "func validUTF8(s string) string { return strings.ToValidUTF8(s, \"\\uFFFD\") }",
+     "replacement": "func validUTF8(s string) string { _ = strings.ToValidUTF8; return s }"
+    }
+   ],
+   "command": [
+    "go",
+    "test",
+    "./cssa/logs",
+    "-run",
+    "^TestHandlerInvalidUTF8$",
+    "-count=1",
+    "-v",
+    "-timeout",
+    "300s"
+   ],
+   "cwd": "fleet",
+   "env": {
+    "GOWORK": "off"
+   },
+   "expect": {
+    "exit": "nonzero",
+    "line": "--- FAIL: TestHandlerInvalidUTF8|panic: test timed out|import cycle not allowed"
+   }
+  },
+  {
+   "name": "L10 an out-of-bound uint64 encoded as a JSON number",
+   "test": "TestSlogKindConversion",
+   "edits": [
+    {
+     "file": "fleet/cssa/logs/logs.go",
+     "anchor": "if u > cssa.IJSONMax {",
+     "replacement": "if false {"
+    }
+   ],
+   "command": [
+    "go",
+    "test",
+    "./cssa/logs",
+    "-run",
+    "^TestSlogKindConversion$",
+    "-count=1",
+    "-v",
+    "-timeout",
+    "300s"
+   ],
+   "cwd": "fleet",
+   "env": {
+    "GOWORK": "off"
+   },
+   "expect": {
+    "exit": "nonzero",
+    "line": "--- FAIL: TestSlogKindConversion|panic: test timed out|import cycle not allowed"
+   }
+  },
+  {
+   "name": "L10 an out-of-bound int64 encoded as a JSON number",
+   "test": "TestSlogKindConversion",
+   "edits": [
+    {
+     "file": "fleet/cssa/logs/logs.go",
+     "anchor": "if n > cssa.IJSONMax || n < -cssa.IJSONMax {",
+     "replacement": "if false {"
+    }
+   ],
+   "command": [
+    "go",
+    "test",
+    "./cssa/logs",
+    "-run",
+    "^TestSlogKindConversion$",
+    "-count=1",
+    "-v",
+    "-timeout",
+    "300s"
+   ],
+   "cwd": "fleet",
+   "env": {
+    "GOWORK": "off"
+   },
+   "expect": {
+    "exit": "nonzero",
+    "line": "--- FAIL: TestSlogKindConversion|panic: test timed out|import cycle not allowed"
+   }
+  },
+  {
+   "name": "L10 KindDuration encoded as nanoseconds",
+   "test": "TestSlogKindConversion",
+   "edits": [
+    {
+     "file": "fleet/cssa/logs/logs.go",
+     "anchor": "v.Duration().Seconds()",
+     "replacement": "float64(v.Duration())"
+    }
+   ],
+   "command": [
+    "go",
+    "test",
+    "./cssa/logs",
+    "-run",
+    "^TestSlogKindConversion$",
+    "-count=1",
+    "-v",
+    "-timeout",
+    "300s"
+   ],
+   "cwd": "fleet",
+   "env": {
+    "GOWORK": "off"
+   },
+   "expect": {
+    "exit": "nonzero",
+    "line": "--- FAIL: TestSlogKindConversion|panic: test timed out|import cycle not allowed"
+   }
+  },
+  {
+   "name": "L10 a non-finite double encoded as a number (the record is lost)",
+   "test": "TestSlogKindConversion",
+   "edits": [
+    {
+     "file": "fleet/cssa/logs/logs.go",
+     "anchor": "if math.IsNaN(f) || math.IsInf(f, 0) {",
+     "replacement": "if math.IsNaN(f) && math.IsInf(f, 0) {"
+    }
+   ],
+   "command": [
+    "go",
+    "test",
+    "./cssa/logs",
+    "-run",
+    "^TestSlogKindConversion$",
+    "-count=1",
+    "-v",
+    "-timeout",
+    "300s"
+   ],
+   "cwd": "fleet",
+   "env": {
+    "GOWORK": "off"
+   },
+   "expect": {
+    "exit": "nonzero",
+    "line": "--- FAIL: TestSlogKindConversion|panic: test timed out|import cycle not allowed"
+   }
+  },
+  {
+   "name": "L10 KindTime not converted to UTC",
+   "test": "TestSlogKindConversion",
+   "edits": [
+    {
+     "file": "fleet/cssa/logs/logs.go",
+     "anchor": "v.Time().UTC().Format(time.RFC3339Nano)",
+     "replacement": "v.Time().Format(time.RFC3339Nano)"
+    }
+   ],
+   "command": [
+    "go",
+    "test",
+    "./cssa/logs",
+    "-run",
+    "^TestSlogKindConversion$",
+    "-count=1",
+    "-v",
+    "-timeout",
+    "300s"
+   ],
+   "cwd": "fleet",
+   "env": {
+    "GOWORK": "off"
+   },
+   "expect": {
+    "exit": "nonzero",
+    "line": "--- FAIL: TestSlogKindConversion|panic: test timed out|import cycle not allowed"
+   }
+  },
+  {
+   "name": "L10 KindAny given as an empty string",
+   "test": "TestSlogKindConversion",
+   "edits": [
+    {
+     "file": "fleet/cssa/logs/logs.go",
+     "anchor": "fmt.Sprintf(\"%v\", v.Any())",
+     "replacement": "fmt.Sprintf(\"%v\", \"\")"
+    }
+   ],
+   "command": [
+    "go",
+    "test",
+    "./cssa/logs",
+    "-run",
+    "^TestSlogKindConversion$",
+    "-count=1",
+    "-v",
+    "-timeout",
+    "300s"
+   ],
+   "cwd": "fleet",
+   "env": {
+    "GOWORK": "off"
+   },
+   "expect": {
+    "exit": "nonzero",
+    "line": "--- FAIL: TestSlogKindConversion|panic: test timed out|import cycle not allowed"
+   }
+  },
+  {
+   "name": "L11 the nearest-range-floor mapping, so Info+2 maps to 9",
+   "test": "TestSeverityMapping",
+   "edits": [
+    {
+     "file": "fleet/cssa/logs/logs.go",
+     "anchor": "return int(l) + 9",
+     "replacement": "return int(l)/4*4 + 9"
+    }
+   ],
+   "command": [
+    "go",
+    "test",
+    "./cssa/logs",
+    "-run",
+    "^TestSeverityMapping$",
+    "-count=1",
+    "-v",
+    "-timeout",
+    "300s"
+   ],
+   "cwd": "fleet",
+   "env": {
+    "GOWORK": "off"
+   },
+   "expect": {
+    "exit": "nonzero",
+    "line": "--- FAIL: TestSeverityMapping|panic: test timed out|import cycle not allowed"
+   }
+  },
+  {
+   "name": "L11 no clamp at 24, so a level above FATAL+3 is refused",
+   "test": "TestSeverityMapping",
+   "edits": [
+    {
+     "file": "fleet/cssa/logs/logs.go",
+     "anchor": "case l >= slog.Level(24-9):",
+     "replacement": "case false:"
+    }
+   ],
+   "command": [
+    "go",
+    "test",
+    "./cssa/logs",
+    "-run",
+    "^TestSeverityMapping$",
+    "-count=1",
+    "-v",
+    "-timeout",
+    "300s"
+   ],
+   "cwd": "fleet",
+   "env": {
+    "GOWORK": "off"
+   },
+   "expect": {
+    "exit": "nonzero",
+    "line": "--- FAIL: TestSeverityMapping|panic: test timed out|import cycle not allowed"
+   }
+  },
+  {
+   "name": "L11 no clamp at 1, so a level below TRACE is refused",
+   "test": "TestSeverityMapping",
+   "edits": [
+    {
+     "file": "fleet/cssa/logs/logs.go",
+     "anchor": "case l <= slog.Level(cssa.LevelTraceNumber-9):",
+     "replacement": "case false:"
+    }
+   ],
+   "command": [
+    "go",
+    "test",
+    "./cssa/logs",
+    "-run",
+    "^TestSeverityMapping$",
+    "-count=1",
+    "-v",
+    "-timeout",
+    "300s"
+   ],
+   "cwd": "fleet",
+   "env": {
+    "GOWORK": "off"
+   },
+   "expect": {
+    "exit": "nonzero",
+    "line": "--- FAIL: TestSeverityMapping|panic: test timed out|import cycle not allowed"
+   }
+  },
+  {
+   "name": "L11 LevelFatal moved to 8 (ERROR)",
+   "test": "TestSeverityMapping",
+   "edits": [
+    {
+     "file": "fleet/cssa/logs/logs.go",
+     "anchor": "LevelFatal = slog.Level(12)",
+     "replacement": "LevelFatal = slog.Level(8)"
+    }
+   ],
+   "command": [
+    "go",
+    "test",
+    "./cssa/logs",
+    "-run",
+    "^TestSeverityMapping$",
+    "-count=1",
+    "-v",
+    "-timeout",
+    "300s"
+   ],
+   "cwd": "fleet",
+   "env": {
+    "GOWORK": "off"
+   },
+   "expect": {
+    "exit": "nonzero",
+    "line": "--- FAIL: TestSeverityMapping|panic: test timed out|import cycle not allowed"
+   }
+  },
+  {
+   "name": "L6 cssa.log.records incremented for ERROR only",
+   "test": "TestLogVolumeCounter",
+   "edits": [
+    {
+     "file": "fleet/cssa/logs/volume.go",
+     "anchor": "func (v *volume) count(n int) { v.counts[(n-1)/4].Add(1) }",
+     "replacement": "func (v *volume) count(n int) {\n\tif n >= cssa.LevelErrorNumber {\n\t\tv.counts[(n-1)/4].Add(1)\n\t}\n}"
+    }
+   ],
+   "command": [
+    "go",
+    "test",
+    "./cssa/logs",
+    "-run",
+    "^TestLogVolumeCounter$",
+    "-count=1",
+    "-v",
+    "-timeout",
+    "300s"
+   ],
+   "cwd": "fleet",
+   "env": {
+    "GOWORK": "off"
+   },
+   "expect": {
+    "exit": "nonzero",
+    "line": "--- FAIL: TestLogVolumeCounter|panic: test timed out|import cycle not allowed"
+   }
+  },
+  {
+   "name": "L6 the handler counts nothing",
+   "test": "TestLogVolumeCounter",
+   "edits": [
+    {
+     "file": "fleet/cssa/logs/logs.go",
+     "anchor": "h.vol.count(n)",
+     "replacement": "_ = n"
+    }
+   ],
+   "command": [
+    "go",
+    "test",
+    "./cssa/logs",
+    "-run",
+    "^TestLogVolumeCounter$",
+    "-count=1",
+    "-v",
+    "-timeout",
+    "300s"
+   ],
+   "cwd": "fleet",
+   "env": {
+    "GOWORK": "off"
+   },
+   "expect": {
+    "exit": "nonzero",
+    "line": "--- FAIL: TestLogVolumeCounter|panic: test timed out|import cycle not allowed"
+   }
+  },
+  {
+   "name": "L6 one collector per handler, so two loggers make two series",
+   "test": "TestLogVolumeCounter",
+   "edits": [
+    {
+     "file": "fleet/cssa/logs/volume.go",
+     "anchor": "actual, loaded := st.Attached.LoadOrStore(volumeKey{}, nv)",
+     "replacement": "actual, loaded := any(nv), false"
+    }
+   ],
+   "command": [
+    "go",
+    "test",
+    "./cssa/logs",
+    "-run",
+    "^TestLogVolumeCounter$",
+    "-count=1",
+    "-v",
+    "-timeout",
+    "300s"
+   ],
+   "cwd": "fleet",
+   "env": {
+    "GOWORK": "off"
+   },
+   "expect": {
+    "exit": "nonzero",
+    "line": "--- FAIL: TestLogVolumeCounter|panic: test timed out|import cycle not allowed"
+   }
+  },
+  {
+   "name": "B1 rate on a gauge accepted",
+   "test": "TestManifestValidation",
+   "edits": [
+    {
+     "file": "fleet/cssa/dashboard/parse.go",
+     "anchor": "case d.Instrument == \"gauge\" && q.Transform != TransformValue:",
+     "replacement": "case false:"
+    }
+   ],
+   "command": [
+    "go",
+    "test",
+    "./cssa/dashboard",
+    "-run",
+    "^TestManifestValidation$",
+    "-count=1",
+    "-v",
+    "-timeout",
+    "300s"
+   ],
+   "cwd": "fleet",
+   "env": {
+    "GOWORK": "off"
+   },
+   "expect": {
+    "exit": "nonzero",
+    "line": "--- FAIL: TestManifestValidation|panic: test timed out|import cycle not allowed"
+   }
+  },
+  {
+   "name": "B1 a histogram accepted in a timeseries or stat panel",
+   "test": "TestManifestValidation",
+   "edits": [
+    {
+     "file": "fleet/cssa/dashboard/parse.go",
+     "anchor": "case d.Instrument == \"histogram\":",
+     "replacement": "case false:"
+    }
+   ],
+   "command": [
+    "go",
+    "test",
+    "./cssa/dashboard",
+    "-run",
+    "^TestManifestValidation$",
+    "-count=1",
+    "-v",
+    "-timeout",
+    "300s"
+   ],
+   "cwd": "fleet",
+   "env": {
+    "GOWORK": "off"
+   },
+   "expect": {
+    "exit": "nonzero",
+    "line": "--- FAIL: TestManifestValidation|panic: test timed out|import cycle not allowed"
+   }
+  },
+  {
+   "name": "B1 an unresolved metric reference accepted",
+   "test": "TestManifestValidation",
+   "edits": [
+    {
+     "file": "fleet/cssa/dashboard/parse.go",
+     "anchor": "return cssa.Descriptor{}, refuse(at, \"%q is not declared by this source or a fleet template\", s)",
+     "replacement": "return cssa.Descriptor{ID: cssa.DescriptorID(s), Instrument: \"sum\"}, nil"
+    }
+   ],
+   "command": [
+    "go",
+    "test",
+    "./cssa/dashboard",
+    "-run",
+    "^TestManifestValidation$",
+    "-count=1",
+    "-v",
+    "-timeout",
+    "300s"
+   ],
+   "cwd": "fleet",
+   "env": {
+    "GOWORK": "off"
+   },
+   "expect": {
+    "exit": "nonzero",
+    "line": "--- FAIL: TestManifestValidation|panic: test timed out|import cycle not allowed"
+   }
+  },
+  {
+   "name": "B1 a derived series over a gauge accepted",
+   "test": "TestManifestValidation",
+   "edits": [
+    {
+     "file": "fleet/cssa/dashboard/parse.go",
+     "anchor": "if d.Instrument != \"sum\" {",
+     "replacement": "if false {"
+    }
+   ],
+   "command": [
+    "go",
+    "test",
+    "./cssa/dashboard",
+    "-run",
+    "^TestManifestValidation$",
+    "-count=1",
+    "-v",
+    "-timeout",
+    "300s"
+   ],
+   "cwd": "fleet",
+   "env": {
+    "GOWORK": "off"
+   },
+   "expect": {
+    "exit": "nonzero",
+    "line": "--- FAIL: TestManifestValidation|panic: test timed out|import cycle not allowed"
+   }
+  },
+  {
+   "name": "B1 an errorRate over a descriptor with no outcome dimension accepted",
+   "test": "TestManifestValidation",
+   "edits": [
+    {
+     "file": "fleet/cssa/dashboard/parse.go",
+     "anchor": "return refuse(path, \"%s has no outcome dimension\", d.ID)",
+     "replacement": "return nil"
+    }
+   ],
+   "command": [
+    "go",
+    "test",
+    "./cssa/dashboard",
+    "-run",
+    "^TestManifestValidation$",
+    "-count=1",
+    "-v",
+    "-timeout",
+    "300s"
+   ],
+   "cwd": "fleet",
+   "env": {
+    "GOWORK": "off"
+   },
+   "expect": {
+    "exit": "nonzero",
+    "line": "--- FAIL: TestManifestValidation|panic: test timed out|import cycle not allowed"
+   }
+  },
+  {
+   "name": "B1 the outcome values check removed from errorRate",
+   "test": "TestManifestValidation",
+   "edits": [
+    {
+     "file": "fleet/cssa/dashboard/parse.go",
+     "anchor": "if dim.Values != nil && (!slices.Contains(dim.Values, \"tool_error\") || !slices.Contains(dim.Values, \"protocol_error\")) {",
+     "replacement": "if dim.Values != nil && false {"
+    }
+   ],
+   "command": [
+    "go",
+    "test",
+    "./cssa/dashboard",
+    "-run",
+    "^TestManifestValidation$",
+    "-count=1",
+    "-v",
+    "-timeout",
+    "300s"
+   ],
+   "cwd": "fleet",
+   "env": {
+    "GOWORK": "off"
+   },
+   "expect": {
+    "exit": "nonzero",
+    "line": "--- FAIL: TestManifestValidation|panic: test timed out|import cycle not allowed"
+   }
+  },
+  {
+   "name": "B1 a derived series read with rate accepted",
+   "test": "TestManifestValidation",
+   "edits": [
+    {
+     "file": "fleet/cssa/dashboard/parse.go",
+     "anchor": "if q.Transform != TransformValue {",
+     "replacement": "if false {"
+    }
+   ],
+   "command": [
+    "go",
+    "test",
+    "./cssa/dashboard",
+    "-run",
+    "^TestManifestValidation$",
+    "-count=1",
+    "-v",
+    "-timeout",
+    "300s"
+   ],
+   "cwd": "fleet",
+   "env": {
+    "GOWORK": "off"
+   },
+   "expect": {
+    "exit": "nonzero",
+    "line": "--- FAIL: TestManifestValidation|panic: test timed out|import cycle not allowed"
+   }
+  },
+  {
+   "name": "B1 a groupBy dimension the descriptor lacks accepted",
+   "test": "TestManifestValidation",
+   "edits": [
+    {
+     "file": "fleet/cssa/dashboard/parse.go",
+     "anchor": "return refuse(at(gpath, i), \"%q is not a dimension of %s\", n, d.ID)",
+     "replacement": "_ = i\n\t\t\tcontinue"
+    }
+   ],
+   "command": [
+    "go",
+    "test",
+    "./cssa/dashboard",
+    "-run",
+    "^TestManifestValidation$",
+    "-count=1",
+    "-v",
+    "-timeout",
+    "300s"
+   ],
+   "cwd": "fleet",
+   "env": {
+    "GOWORK": "off"
+   },
+   "expect": {
+    "exit": "nonzero",
+    "line": "--- FAIL: TestManifestValidation|panic: test timed out|import cycle not allowed"
+   }
+  },
+  {
+   "name": "B1 the result cardinality bound removed",
+   "test": "TestManifestValidation",
+   "edits": [
+    {
+     "file": "fleet/cssa/dashboard/parse.go",
+     "anchor": "if groups > MaxPanelSeries {",
+     "replacement": "if false {"
+    }
+   ],
+   "command": [
+    "go",
+    "test",
+    "./cssa/dashboard",
+    "-run",
+    "^TestManifestValidation$",
+    "-count=1",
+    "-v",
+    "-timeout",
+    "300s"
+   ],
+   "cwd": "fleet",
+   "env": {
+    "GOWORK": "off"
+   },
+   "expect": {
+    "exit": "nonzero",
+    "line": "--- FAIL: TestManifestValidation|panic: test timed out|import cycle not allowed"
+   }
+  },
+  {
+   "name": "B1 a filter value outside the declared values accepted",
+   "test": "TestManifestValidation",
+   "edits": [
+    {
+     "file": "fleet/cssa/dashboard/parse.go",
+     "anchor": "if dim.Values != nil && !slices.Contains(dim.Values, s) {",
+     "replacement": "if dim.Values != nil && false {"
+    }
+   ],
+   "command": [
+    "go",
+    "test",
+    "./cssa/dashboard",
+    "-run",
+    "^TestManifestValidation$",
+    "-count=1",
+    "-v",
+    "-timeout",
+    "300s"
+   ],
+   "cwd": "fleet",
+   "env": {
+    "GOWORK": "off"
+   },
+   "expect": {
+    "exit": "nonzero",
+    "line": "--- FAIL: TestManifestValidation|panic: test timed out|import cycle not allowed"
+   }
+  },
+  {
+   "name": "B1 the window and integer bounds removed",
+   "test": "TestManifestValidation",
+   "edits": [
+    {
+     "file": "fleet/cssa/dashboard/parse.go",
+     "anchor": "if n < int64(lo) || n > int64(hi) {",
+     "replacement": "if false {"
+    }
+   ],
+   "command": [
+    "go",
+    "test",
+    "./cssa/dashboard",
+    "-run",
+    "^TestManifestValidation$",
+    "-count=1",
+    "-v",
+    "-timeout",
+    "300s"
+   ],
+   "cwd": "fleet",
+   "env": {
+    "GOWORK": "off"
+   },
+   "expect": {
+    "exit": "nonzero",
+    "line": "--- FAIL: TestManifestValidation|panic: test timed out|import cycle not allowed"
+   }
+  },
+  {
+   "name": "B1 a quantile outside (0, 1) accepted",
+   "test": "TestManifestValidation",
+   "edits": [
+    {
+     "file": "fleet/cssa/dashboard/parse.go",
+     "anchor": "if f <= 0 || f >= 1 {",
+     "replacement": "if false {"
+    }
+   ],
+   "command": [
+    "go",
+    "test",
+    "./cssa/dashboard",
+    "-run",
+    "^TestManifestValidation$",
+    "-count=1",
+    "-v",
+    "-timeout",
+    "300s"
+   ],
+   "cwd": "fleet",
+   "env": {
+    "GOWORK": "off"
+   },
+   "expect": {
+    "exit": "nonzero",
+    "line": "--- FAIL: TestManifestValidation|panic: test timed out|import cycle not allowed"
+   }
+  },
+  {
+   "name": "B1 quantiles over a non-histogram accepted",
+   "test": "TestManifestValidation",
+   "edits": [
+    {
+     "file": "fleet/cssa/dashboard/parse.go",
+     "anchor": "if d.Instrument != \"histogram\" {",
+     "replacement": "if false {"
+    }
+   ],
+   "command": [
+    "go",
+    "test",
+    "./cssa/dashboard",
+    "-run",
+    "^TestManifestValidation$",
+    "-count=1",
+    "-v",
+    "-timeout",
+    "300s"
+   ],
+   "cwd": "fleet",
+   "env": {
+    "GOWORK": "off"
+   },
+   "expect": {
+    "exit": "nonzero",
+    "line": "--- FAIL: TestManifestValidation|panic: test timed out|import cycle not allowed"
+   }
+  },
+  {
+   "name": "B1 a stateTable column the schema lacks accepted",
+   "test": "TestManifestValidation",
+   "edits": [
+    {
+     "file": "fleet/cssa/dashboard/parse.go",
+     "anchor": "if !slices.Contains(allowed, c) {",
+     "replacement": "if allowed == nil {"
+    }
+   ],
+   "command": [
+    "go",
+    "test",
+    "./cssa/dashboard",
+    "-run",
+    "^TestManifestValidation$",
+    "-count=1",
+    "-v",
+    "-timeout",
+    "300s"
+   ],
+   "cwd": "fleet",
+   "env": {
+    "GOWORK": "off"
+   },
+   "expect": {
+    "exit": "nonzero",
+    "line": "--- FAIL: TestManifestValidation|panic: test timed out|import cycle not allowed"
+   }
+  },
+  {
+   "name": "B1 a panel ID used twice accepted",
+   "test": "TestManifestValidation",
+   "edits": [
+    {
+     "file": "fleet/cssa/dashboard/parse.go",
+     "anchor": "if ids[pn.ID] {",
+     "replacement": "if false {"
+    }
+   ],
+   "command": [
+    "go",
+    "test",
+    "./cssa/dashboard",
+    "-run",
+    "^TestManifestValidation$",
+    "-count=1",
+    "-v",
+    "-timeout",
+    "300s"
+   ],
+   "cwd": "fleet",
+   "env": {
+    "GOWORK": "off"
+   },
+   "expect": {
+    "exit": "nonzero",
+    "line": "--- FAIL: TestManifestValidation|panic: test timed out|import cycle not allowed"
+   }
+  },
+  {
+   "name": "B1 the panel count bound removed",
+   "test": "TestManifestValidation",
+   "edits": [
+    {
+     "file": "fleet/cssa/dashboard/parse.go",
+     "anchor": "list(raw, \"panels\", 1, MaxPanels)",
+     "replacement": "list(raw, \"panels\", 0, 1000)"
+    }
+   ],
+   "command": [
+    "go",
+    "test",
+    "./cssa/dashboard",
+    "-run",
+    "^TestManifestValidation$",
+    "-count=1",
+    "-v",
+    "-timeout",
+    "300s"
+   ],
+   "cwd": "fleet",
+   "env": {
+    "GOWORK": "off"
+   },
+   "expect": {
+    "exit": "nonzero",
+    "line": "--- FAIL: TestManifestValidation|panic: test timed out|import cycle not allowed"
+   }
+  },
+  {
+   "name": "B1 the description cap removed",
+   "test": "TestManifestValidation",
+   "edits": [
+    {
+     "file": "fleet/cssa/dashboard/parse.go",
+     "anchor": "text(m, path, \"description\", MaxDescription, false)",
+     "replacement": "text(m, path, \"description\", 1<<20, false)"
+    }
+   ],
+   "command": [
+    "go",
+    "test",
+    "./cssa/dashboard",
+    "-run",
+    "^TestManifestValidation$",
+    "-count=1",
+    "-v",
+    "-timeout",
+    "300s"
+   ],
+   "cwd": "fleet",
+   "env": {
+    "GOWORK": "off"
+   },
+   "expect": {
+    "exit": "nonzero",
+    "line": "--- FAIL: TestManifestValidation|panic: test timed out|import cycle not allowed"
+   }
+  },
+  {
+   "name": "B1 the dashboardId pattern removed",
+   "test": "TestManifestValidation",
+   "edits": [
+    {
+     "file": "fleet/cssa/dashboard/parse.go",
+     "anchor": "if !dashboardIDPattern.MatchString(m.DashboardID) {",
+     "replacement": "if false {"
+    }
+   ],
+   "command": [
+    "go",
+    "test",
+    "./cssa/dashboard",
+    "-run",
+    "^TestManifestValidation$",
+    "-count=1",
+    "-v",
+    "-timeout",
+    "300s"
+   ],
+   "cwd": "fleet",
+   "env": {
+    "GOWORK": "off"
+   },
+   "expect": {
+    "exit": "nonzero",
+    "line": "--- FAIL: TestManifestValidation|panic: test timed out|import cycle not allowed"
+   }
+  },
+  {
+   "name": "B1 an unresolved derived reference accepted",
+   "test": "TestManifestValidation",
+   "edits": [
+    {
+     "file": "fleet/cssa/dashboard/parse.go",
+     "anchor": "if d == nil {\n\t\treturn refuse(joinPath(path, \"derived\")",
+     "replacement": "if false {\n\t\treturn refuse(joinPath(path, \"derived\")"
+    }
+   ],
+   "command": [
+    "go",
+    "test",
+    "./cssa/dashboard",
+    "-run",
+    "^TestManifestValidation$",
+    "-count=1",
+    "-v",
+    "-timeout",
+    "300s"
+   ],
+   "cwd": "fleet",
+   "env": {
+    "GOWORK": "off"
+   },
+   "expect": {
+    "exit": "nonzero",
+    "line": "--- FAIL: TestManifestValidation|panic: test timed out|import cycle not allowed"
+   }
+  },
+  {
+   "name": "B2 a member the grammar does not name accepted (source, script, SQL, URL, HTML)",
+   "test": "TestManifestScope",
+   "edits": [
+    {
+     "file": "fleet/cssa/dashboard/parse.go",
+     "anchor": "if !slices.Contains(allowed, k) {",
+     "replacement": "if false {"
+    }
+   ],
+   "command": [
+    "go",
+    "test",
+    "./cssa/dashboard",
+    "-run",
+    "^TestManifestScope$",
+    "-count=1",
+    "-v",
+    "-timeout",
+    "300s"
+   ],
+   "cwd": "fleet",
+   "env": {
+    "GOWORK": "off"
+   },
+   "expect": {
+    "exit": "nonzero",
+    "line": "--- FAIL: TestManifestScope|panic: test timed out|import cycle not allowed"
+   }
+  },
+  {
+   "name": "B2 a descriptor of another source accepted",
+   "test": "TestManifestScope",
+   "edits": [
+    {
+     "file": "fleet/cssa/dashboard/parse.go",
+     "anchor": "return cssa.Descriptor{}, refuse(at, \"%q is not declared by this source or a fleet template\", s)",
+     "replacement": "return cssa.Descriptor{ID: cssa.DescriptorID(s), Instrument: \"sum\"}, nil"
+    }
+   ],
+   "command": [
+    "go",
+    "test",
+    "./cssa/dashboard",
+    "-run",
+    "^TestManifestScope$",
+    "-count=1",
+    "-v",
+    "-timeout",
+    "300s"
+   ],
+   "cwd": "fleet",
+   "env": {
+    "GOWORK": "off"
+   },
+   "expect": {
+    "exit": "nonzero",
+    "line": "--- FAIL: TestManifestScope|panic: test timed out|import cycle not allowed"
+   }
+  },
+  {
+   "name": "B2 a descriptor ID outside A.1's pattern accepted",
+   "test": "TestManifestScope",
+   "edits": [
+    {
+     "file": "fleet/cssa/dashboard/parse.go",
+     "anchor": "if !descriptorIDPattern.MatchString(s) {\n\t\treturn cssa.Descriptor{}",
+     "replacement": "if false {\n\t\treturn cssa.Descriptor{}"
+    }
+   ],
+   "command": [
+    "go",
+    "test",
+    "./cssa/dashboard",
+    "-run",
+    "^TestManifestScope$",
+    "-count=1",
+    "-v",
+    "-timeout",
+    "300s"
+   ],
+   "cwd": "fleet",
+   "env": {
+    "GOWORK": "off"
+   },
+   "expect": {
+    "exit": "nonzero",
+    "line": "--- FAIL: TestManifestScope|panic: test timed out|import cycle not allowed"
+   }
+  },
+  {
+   "name": "B3 an unknown panel type rendered as stat",
+   "test": "TestUnsupportedPanel",
+   "edits": [
+    {
+     "file": "fleet/cssa/dashboard/parse.go",
+     "anchor": "pn.Supported = false\n",
+     "replacement": "pn.Supported = true\n\t\tpn.Series = &SeriesQuery{Transform: TransformValue}\n"
+    }
+   ],
+   "command": [
+    "go",
+    "test",
+    "./cssa/dashboard",
+    "-run",
+    "^TestUnsupportedPanel$",
+    "-count=1",
+    "-v",
+    "-timeout",
+    "300s"
+   ],
+   "cwd": "fleet",
+   "env": {
+    "GOWORK": "off"
+   },
+   "expect": {
+    "exit": "nonzero",
+    "line": "--- FAIL: TestUnsupportedPanel|panic: test timed out|import cycle not allowed"
+   }
+  },
+  {
+   "name": "B3 a panel type of markup accepted",
+   "test": "TestUnsupportedPanel",
+   "edits": [
+    {
+     "file": "fleet/cssa/dashboard/parse.go",
+     "anchor": "if !viewPattern.MatchString(pn.View) {",
+     "replacement": "if false {"
+    }
+   ],
+   "command": [
+    "go",
+    "test",
+    "./cssa/dashboard",
+    "-run",
+    "^TestUnsupportedPanel$",
+    "-count=1",
+    "-v",
+    "-timeout",
+    "300s"
+   ],
+   "cwd": "fleet",
+   "env": {
+    "GOWORK": "off"
+   },
+   "expect": {
+    "exit": "nonzero",
+    "line": "--- FAIL: TestUnsupportedPanel|panic: test timed out|import cycle not allowed"
+   }
+  },
+  {
+   "name": "B4 each panel holds its own copy of the derived definition",
+   "test": "TestManifestDerivedDefinedOnce",
+   "edits": [
+    {
+     "file": "fleet/cssa/dashboard/parse.go",
+     "anchor": "q.Derived = d\n",
+     "replacement": "cp := *d\n\tq.Derived = &cp\n"
+    }
+   ],
+   "command": [
+    "go",
+    "test",
+    "./cssa/dashboard",
+    "-run",
+    "^TestManifestDerivedDefinedOnce$",
+    "-count=1",
+    "-v",
+    "-timeout",
+    "300s"
+   ],
+   "cwd": "fleet",
+   "env": {
+    "GOWORK": "off"
+   },
+   "expect": {
+    "exit": "nonzero",
+    "line": "--- FAIL: TestManifestDerivedDefinedOnce|panic: test timed out|import cycle not allowed"
+   }
+  },
+  {
+   "name": "B4 a derived series defined twice accepted",
+   "test": "TestManifestValidation",
+   "edits": [
+    {
+     "file": "fleet/cssa/dashboard/parse.go",
+     "anchor": "if p.derived[d.ID] != nil {",
+     "replacement": "if false {"
+    }
+   ],
+   "command": [
+    "go",
+    "test",
+    "./cssa/dashboard",
+    "-run",
+    "^TestManifestValidation$",
+    "-count=1",
+    "-v",
+    "-timeout",
+    "300s"
+   ],
+   "cwd": "fleet",
+   "env": {
+    "GOWORK": "off"
+   },
+   "expect": {
+    "exit": "nonzero",
+    "line": "--- FAIL: TestManifestValidation|panic: test timed out|import cycle not allowed"
+   }
+  },
+  {
+   "name": "L5 ESC (0x1b) passed through unescaped",
+   "test": "TestPresentationEscaping",
+   "edits": [
+    {
+     "file": "fleet/cssa/dashboard/escape.go",
+     "anchor": "case r < 0x20 || r == 0x7f:",
+     "replacement": "case r == 0x7f:"
+    }
+   ],
+   "command": [
+    "go",
+    "test",
+    "./cssa/dashboard",
+    "-run",
+    "^TestPresentationEscaping$",
+    "-count=1",
+    "-v",
+    "-timeout",
+    "300s"
+   ],
+   "cwd": "fleet",
+   "env": {
+    "GOWORK": "off"
+   },
+   "expect": {
+    "exit": "nonzero",
+    "line": "--- FAIL: TestPresentationEscaping|panic: test timed out|import cycle not allowed"
+   }
+  },
+  {
+   "name": "L5 <script> passed through raw",
+   "test": "TestPresentationEscaping",
+   "edits": [
+    {
+     "file": "fleet/cssa/dashboard/escape.go",
+     "anchor": "b.WriteString(\"&lt;\")",
+     "replacement": "b.WriteRune(r)"
+    }
+   ],
+   "command": [
+    "go",
+    "test",
+    "./cssa/dashboard",
+    "-run",
+    "^TestPresentationEscaping$",
+    "-count=1",
+    "-v",
+    "-timeout",
+    "300s"
+   ],
+   "cwd": "fleet",
+   "env": {
+    "GOWORK": "off"
+   },
+   "expect": {
+    "exit": "nonzero",
+    "line": "--- FAIL: TestPresentationEscaping|panic: test timed out|import cycle not allowed"
+   }
+  },
+  {
+   "name": "L5 & passed through raw",
+   "test": "TestPresentationEscapingEveryRune",
+   "edits": [
+    {
+     "file": "fleet/cssa/dashboard/escape.go",
+     "anchor": "b.WriteString(\"&amp;\")",
+     "replacement": "b.WriteRune(r)"
+    }
+   ],
+   "command": [
+    "go",
+    "test",
+    "./cssa/dashboard",
+    "-run",
+    "^TestPresentationEscapingEveryRune$",
+    "-count=1",
+    "-v",
+    "-timeout",
+    "300s"
+   ],
+   "cwd": "fleet",
+   "env": {
+    "GOWORK": "off"
+   },
+   "expect": {
+    "exit": "nonzero",
+    "line": "--- FAIL: TestPresentationEscapingEveryRune|panic: test timed out|import cycle not allowed"
+   }
+  },
+  {
+   "name": "L5 a quote passed through raw",
+   "test": "TestPresentationEscaping",
+   "edits": [
+    {
+     "file": "fleet/cssa/dashboard/escape.go",
+     "anchor": "b.WriteString(\"&#34;\")",
+     "replacement": "b.WriteRune(r)"
+    }
+   ],
+   "command": [
+    "go",
+    "test",
+    "./cssa/dashboard",
+    "-run",
+    "^TestPresentationEscaping$",
+    "-count=1",
+    "-v",
+    "-timeout",
+    "300s"
+   ],
+   "cwd": "fleet",
+   "env": {
+    "GOWORK": "off"
+   },
+   "expect": {
+    "exit": "nonzero",
+    "line": "--- FAIL: TestPresentationEscaping|panic: test timed out|import cycle not allowed"
+   }
+  },
+  {
+   "name": "L5 the C1 controls passed through",
+   "test": "TestPresentationEscapingEveryRune",
+   "edits": [
+    {
+     "file": "fleet/cssa/dashboard/escape.go",
+     "anchor": "case r >= 0x80 && r <= 0x9f: // C1 controls",
+     "replacement": "case false:"
+    }
+   ],
+   "command": [
+    "go",
+    "test",
+    "./cssa/dashboard",
+    "-run",
+    "^TestPresentationEscapingEveryRune$",
+    "-count=1",
+    "-v",
+    "-timeout",
+    "300s"
+   ],
+   "cwd": "fleet",
+   "env": {
+    "GOWORK": "off"
+   },
+   "expect": {
+    "exit": "nonzero",
+    "line": "--- FAIL: TestPresentationEscapingEveryRune|panic: test timed out|import cycle not allowed"
+   }
+  },
+  {
+   "name": "L5 the bidi overrides and separators passed through",
+   "test": "TestPresentationEscapingEveryRune",
+   "edits": [
+    {
+     "file": "fleet/cssa/dashboard/escape.go",
+     "anchor": "case r >= 0x2028 && r <= 0x202e:",
+     "replacement": "case false:"
+    }
+   ],
+   "command": [
+    "go",
+    "test",
+    "./cssa/dashboard",
+    "-run",
+    "^TestPresentationEscapingEveryRune$",
+    "-count=1",
+    "-v",
+    "-timeout",
+    "300s"
+   ],
+   "cwd": "fleet",
+   "env": {
+    "GOWORK": "off"
+   },
+   "expect": {
+    "exit": "nonzero",
+    "line": "--- FAIL: TestPresentationEscapingEveryRune|panic: test timed out|import cycle not allowed"
+   }
+  },
+  {
+   "name": "L5 a byte that is not UTF-8 written as the replacement character",
+   "test": "TestPresentationEscaping",
+   "edits": [
+    {
+     "file": "fleet/cssa/dashboard/escape.go",
+     "anchor": "if r == utf8.RuneError && size == 1 {",
+     "replacement": "if false {"
+    }
+   ],
+   "command": [
+    "go",
+    "test",
+    "./cssa/dashboard",
+    "-run",
+    "^TestPresentationEscaping$",
+    "-count=1",
+    "-v",
+    "-timeout",
+    "300s"
+   ],
+   "cwd": "fleet",
+   "env": {
+    "GOWORK": "off"
+   },
+   "expect": {
+    "exit": "nonzero",
+    "line": "--- FAIL: TestPresentationEscaping|panic: test timed out|import cycle not allowed"
+   }
+  },
+  {
+   "name": "FuzzManifest seed: an empty panels list accepted",
+   "test": "FuzzManifest",
+   "edits": [
+    {
+     "file": "fleet/cssa/dashboard/parse.go",
+     "anchor": "list(raw, \"panels\", 1, MaxPanels)",
+     "replacement": "list(raw, \"panels\", 0, MaxPanels)"
+    }
+   ],
+   "command": [
+    "go",
+    "test",
+    "./cssa/dashboard",
+    "-run",
+    "^FuzzManifest$",
+    "-count=1",
+    "-v",
+    "-timeout",
+    "300s"
+   ],
+   "cwd": "fleet",
+   "env": {
+    "GOWORK": "off"
+   },
+   "expect": {
+    "exit": "nonzero",
+    "line": "--- FAIL: FuzzManifest|panic: test timed out|import cycle not allowed"
+   }
+  },
+  {
+   "name": "FuzzManifest seed: a window under 10 s accepted",
+   "test": "FuzzManifest",
+   "edits": [
+    {
+     "file": "fleet/cssa/dashboard/parse.go",
+     "anchor": "if n < int64(lo) || n > int64(hi) {",
+     "replacement": "if n < 0 || n > int64(hi) {"
+    }
+   ],
+   "command": [
+    "go",
+    "test",
+    "./cssa/dashboard",
+    "-run",
+    "^FuzzManifest$",
+    "-count=1",
+    "-v",
+    "-timeout",
+    "300s"
+   ],
+   "cwd": "fleet",
+   "env": {
+    "GOWORK": "off"
+   },
+   "expect": {
+    "exit": "nonzero",
+    "line": "--- FAIL: FuzzManifest|panic: test timed out|import cycle not allowed"
+   }
+  },
+  {
+   "name": "FuzzManifest seed: a 129-byte panel title accepted",
+   "test": "FuzzManifest",
+   "edits": [
+    {
+     "file": "fleet/cssa/dashboard/parse.go",
+     "anchor": "if pn.Title, err = text(m, path, \"title\", MaxTitle, true); err != nil {",
+     "replacement": "if pn.Title, err = text(m, path, \"title\", 1<<20, true); err != nil {"
+    }
+   ],
+   "command": [
+    "go",
+    "test",
+    "./cssa/dashboard",
+    "-run",
+    "^FuzzManifest$",
+    "-count=1",
+    "-v",
+    "-timeout",
+    "300s"
+   ],
+   "cwd": "fleet",
+   "env": {
+    "GOWORK": "off"
+   },
+   "expect": {
+    "exit": "nonzero",
+    "line": "--- FAIL: FuzzManifest|panic: test timed out|import cycle not allowed"
+   }
+  },
+  {
+   "name": "S8 sentAt renamed sentAT in a DTO",
+   "test": "TestSchemasMatchAppendixA",
+   "command": [
+    "go",
+    "test",
+    "./cssa/wire",
+    "-run",
+    "^TestSchemasMatchAppendixA$/^(appendix|generated)$",
+    "-count=1",
+    "-v",
+    "-timeout",
+    "300s"
+   ],
+   "cwd": "fleet",
+   "env": {
+    "GOWORK": "off"
+   },
+   "expect": {
+    "exit": "nonzero",
+    "line": "--- FAIL: TestSchemasMatchAppendixA/(appendix/ExportParams|generated)|panic: test timed out|import cycle not allowed|build failed"
+   },
+   "edits": [
+    {
+     "file": "fleet/cssa/wire/dto.go",
+     "anchor": "SentAt      time.Time     `json:\"sentAt\"`",
+     "replacement": "SentAt      time.Time     `json:\"sentAT\"`"
+    }
+   ]
+  },
+  {
+   "name": "S8 one A.4 bound dropped from a DTO (limit's maximum)",
+   "test": "TestSchemasMatchAppendixA",
+   "command": [
+    "go",
+    "test",
+    "./cssa/wire",
+    "-run",
+    "^TestSchemasMatchAppendixA$/^(appendix|generated)$",
+    "-count=1",
+    "-v",
+    "-timeout",
+    "300s"
+   ],
+   "cwd": "fleet",
+   "env": {
+    "GOWORK": "off"
+   },
+   "expect": {
+    "exit": "nonzero",
+    "line": "--- FAIL: TestSchemasMatchAppendixA/(appendix/RecordsReadParams|generated)|panic: test timed out|import cycle not allowed|build failed"
+   },
+   "edits": [
+    {
+     "file": "fleet/cssa/wire/dto.go",
+     "anchor": "`json:\"limit\" cssa:\"min=1;max=500\"`",
+     "replacement": "`json:\"limit\" cssa:\"min=1\"`"
+    }
+   ]
+  },
+  {
+   "name": "S8 one A.4 bound dropped by the generator (maxItems)",
+   "test": "TestSchemasMatchAppendixA",
+   "command": [
+    "go",
+    "test",
+    "./cssa/wire",
+    "-run",
+    "^TestSchemasMatchAppendixA$/^generated$",
+    "-count=1",
+    "-v",
+    "-timeout",
+    "300s"
+   ],
+   "cwd": "fleet",
+   "env": {
+    "GOWORK": "off"
+   },
+   "expect": {
+    "exit": "nonzero",
+    "line": "--- FAIL: TestSchemasMatchAppendixA/generated|panic: test timed out|import cycle not allowed|build failed"
+   },
+   "edits": [
+    {
+     "file": "fleet/cssa/wire/generator_test.go",
+     "anchor": "\t\t\ts[k] = n\n",
+     "replacement": "\t\t\tif k != \"maxItems\" {\n\t\t\t\ts[k] = n\n\t\t\t}\n"
+    }
+   ]
+  },
+  {
+   "name": "S8 the generator ignores omitzero",
+   "test": "TestSchemasMatchAppendixA",
+   "command": [
+    "go",
+    "test",
+    "./cssa/wire",
+    "-run",
+    "^TestSchemasMatchAppendixA$/^generated$",
+    "-count=1",
+    "-v",
+    "-timeout",
+    "300s"
+   ],
+   "cwd": "fleet",
+   "env": {
+    "GOWORK": "off"
+   },
+   "expect": {
+    "exit": "nonzero",
+    "line": "--- FAIL: TestSchemasMatchAppendixA/generated|panic: test timed out|import cycle not allowed|build failed"
+   },
+   "edits": [
+    {
+     "file": "fleet/cssa/wire/generator_test.go",
+     "anchor": "case \"omitempty\", \"omitzero\":",
+     "replacement": "case \"omitempty\":"
+    }
+   ]
+  },
+  {
+   "name": "S8 canonical form by sorting keys instead of Canonicalize",
+   "test": "TestSchemasMatchAppendixA",
+   "command": [
+    "go",
+    "test",
+    "./cssa/wire",
+    "-run",
+    "^TestSchemasMatchAppendixA$/^rfc8785$",
+    "-count=1",
+    "-v",
+    "-timeout",
+    "300s"
+   ],
+   "cwd": "fleet",
+   "env": {
+    "GOWORK": "off"
+   },
+   "expect": {
+    "exit": "nonzero",
+    "line": "--- FAIL: TestSchemasMatchAppendixA/rfc8785|panic: test timed out|import cycle not allowed|build failed"
+   },
+   "edits": [
+    {
+     "file": "fleet/cssa/wire/schema.go",
+     "anchor": "\tv := jsontext.Value(bytes.Clone(in))\n\tif err := v.Canonicalize(); err != nil {\n\t\treturn nil, fmt.Errorf(\"wire: canonical form: %w\", err)\n\t}\n\treturn v, nil\n",
+     "replacement": "\tvar x any\n\tif err := json.Unmarshal(in, &x); err != nil {\n\t\treturn nil, err\n\t}\n\t_ = jsontext.Value(nil)\n\treturn json.Marshal(x)\n"
+    },
+    {
+     "file": "fleet/cssa/wire/schema.go",
+     "anchor": "\t\"encoding/hex\"\n",
+     "replacement": "\t\"encoding/hex\"\n\t\"encoding/json\"\n"
+    }
+   ]
+  },
+  {
+   "name": "S8 schema-hash drift: a committed schema changed without the hash",
+   "test": "TestSchemasMatchAppendixA",
+   "command": [
+    "go",
+    "test",
+    "./cssa/wire",
+    "-run",
+    "^TestSchemasMatchAppendixA$/^hash$",
+    "-count=1",
+    "-v",
+    "-timeout",
+    "300s"
+   ],
+   "cwd": "fleet",
+   "env": {
+    "GOWORK": "off"
+   },
+   "expect": {
+    "exit": "nonzero",
+    "line": "--- FAIL: TestSchemasMatchAppendixA/hash|panic: test timed out|import cycle not allowed|build failed"
+   },
+   "edits": [
+    {
+     "file": "fleet/cssa/wire/schema/1/AuthParams.json",
+     "anchor": "\"pattern\": \"^[0-9a-f]{64}$\",",
+     "replacement": "\"pattern\": \"^[0-9a-f]{63}$\","
+    }
+   ]
+  },
+  {
+   "name": "S8 the bundle drops a document",
+   "test": "TestSchemasMatchAppendixA",
+   "command": [
+    "go",
+    "test",
+    "./cssa/wire",
+    "-run",
+    "^TestSchemasMatchAppendixA$/^hash$",
+    "-count=1",
+    "-v",
+    "-timeout",
+    "300s"
+   ],
+   "cwd": "fleet",
+   "env": {
+    "GOWORK": "off"
+   },
+   "expect": {
+    "exit": "nonzero",
+    "line": "--- FAIL: TestSchemasMatchAppendixA/hash|panic: test timed out|import cycle not allowed|build failed"
+   },
+   "edits": [
+    {
+     "file": "fleet/cssa/wire/schema.go",
+     "anchor": "\t\tmembers[head.ID] = raw\n",
+     "replacement": "\t\tif !strings.Contains(f, \"Record\") {\n\t\t\tmembers[head.ID] = raw\n\t\t}\n"
+    }
+   ]
+  },
+  {
+   "name": "S8 a payload type field renamed (document-members case)",
+   "test": "TestSchemasMatchAppendixA",
+   "command": [
+    "go",
+    "test",
+    "./cssa/wire",
+    "-run",
+    "^TestSchemasMatchAppendixA$/^document-members$",
+    "-count=1",
+    "-v",
+    "-timeout",
+    "300s"
+   ],
+   "cwd": "fleet",
+   "env": {
+    "GOWORK": "off"
+   },
+   "expect": {
+    "exit": "nonzero",
+    "line": "--- FAIL: TestSchemasMatchAppendixA/document-members/events/tool.completed|panic: test timed out|import cycle not allowed|build failed"
+   },
+   "edits": [
+    {
+     "file": "fleet/cssa/wire/payload.go",
+     "anchor": "`json:\"durationSeconds\"`",
+     "replacement": "`json:\"durationSecs\"`"
+    }
+   ]
+  },
+  {
+   "name": "S8 a catalog document outside the dialect (string without maxLength)",
+   "test": "TestSchemasMatchAppendixA",
+   "command": [
+    "go",
+    "test",
+    "./cssa/wire",
+    "-run",
+    "^TestSchemasMatchAppendixA$/^catalog$",
+    "-count=1",
+    "-v",
+    "-timeout",
+    "300s"
+   ],
+   "cwd": "fleet",
+   "env": {
+    "GOWORK": "off"
+   },
+   "expect": {
+    "exit": "nonzero",
+    "line": "--- FAIL: TestSchemasMatchAppendixA/catalog|panic: test timed out|import cycle not allowed|build failed"
+   },
+   "edits": [
+    {
+     "file": "fleet/cssa/wire/schema/1/events/tool.completed.json",
+     "anchor": "\"maxLength\": 128",
+     "replacement": "\"minLength\": 1"
+    }
+   ]
+  },
+  {
+   "name": "S8 a catalog document's title not its name",
+   "test": "TestSchemasMatchAppendixA",
+   "command": [
+    "go",
+    "test",
+    "./cssa/wire",
+    "-run",
+    "^TestSchemasMatchAppendixA$/^catalog$",
+    "-count=1",
+    "-v",
+    "-timeout",
+    "300s"
+   ],
+   "cwd": "fleet",
+   "env": {
+    "GOWORK": "off"
+   },
+   "expect": {
+    "exit": "nonzero",
+    "line": "--- FAIL: TestSchemasMatchAppendixA/catalog|panic: test timed out|import cycle not allowed|build failed"
+   },
+   "edits": [
+    {
+     "file": "fleet/cssa/wire/schema/1/events/tool.completed.json",
+     "anchor": "\"title\": \"tool.completed\"",
+     "replacement": "\"title\": \"tool.done\""
+    }
+   ]
+  },
+  {
+   "name": "S8 FleetEventSchemas serves the state documents",
+   "test": "TestSchemasMatchAppendixA",
+   "command": [
+    "go",
+    "test",
+    "./cssa/wire",
+    "-run",
+    "^TestSchemasMatchAppendixA$/^catalog$",
+    "-count=1",
+    "-v",
+    "-timeout",
+    "300s"
+   ],
+   "cwd": "fleet",
+   "env": {
+    "GOWORK": "off"
+   },
+   "expect": {
+    "exit": "nonzero",
+    "line": "--- FAIL: TestSchemasMatchAppendixA/catalog|panic: test timed out|import cycle not allowed|build failed"
+   },
+   "edits": [
+    {
+     "file": "fleet/cssa/wire/schema.go",
+     "anchor": "return catalogSchemas(\"events\") }",
+     "replacement": "return catalogSchemas(\"states\") }"
+    }
+   ]
+  },
+  {
+   "name": "A.5 CodeName off by one",
+   "test": "TestCodeNames",
+   "command": [
+    "go",
+    "test",
+    "./cssa/wire",
+    "-run",
+    "^TestCodeNames$",
+    "-count=1",
+    "-v",
+    "-timeout",
+    "300s"
+   ],
+   "cwd": "fleet",
+   "env": {
+    "GOWORK": "off"
+   },
+   "expect": {
+    "exit": "nonzero",
+    "line": "--- FAIL: TestCodeNames|panic: test timed out|import cycle not allowed|build failed"
+   },
+   "edits": [
+    {
+     "file": "fleet/cssa/wire/dto.go",
+     "anchor": "i := int(c) - int(cssa.CodeBusy)",
+     "replacement": "i := int(c) - int(cssa.CodeBusy) + 1"
+    }
+   ]
+  },
+  {
+   "name": "Canonical changes its input",
+   "test": "TestCanonicalRefusesInvalidJSON",
+   "command": [
+    "go",
+    "test",
+    "./cssa/wire",
+    "-run",
+    "^TestCanonicalRefusesInvalidJSON$",
+    "-count=1",
+    "-v",
+    "-timeout",
+    "300s"
+   ],
+   "cwd": "fleet",
+   "env": {
+    "GOWORK": "off"
+   },
+   "expect": {
+    "exit": "nonzero",
+    "line": "--- FAIL: TestCanonicalRefusesInvalidJSON|panic: test timed out|import cycle not allowed|build failed"
+   },
+   "edits": [
+    {
+     "file": "fleet/cssa/wire/schema.go",
+     "anchor": "v := jsontext.Value(bytes.Clone(in))",
+     "replacement": "v := jsontext.Value(in)"
+    }
+   ]
+  },
+  {
+   "name": "X1 an init in wire",
+   "test": "TestCSSANoImportSideEffects",
+   "edits": [
+    {
+     "file": "fleet/cssa/wire/plant_init.go",
+     "create": true,
+     "content": "package wire\n\nfunc init() { go func() {}() }\n"
+    }
+   ],
+   "command": [
+    "go",
+    "test",
+    "./cssa",
+    "-run",
+    "^TestCSSANoImportSideEffects$",
+    "-count=1",
+    "-v",
+    "-timeout",
+    "120s"
+   ],
+   "cwd": "fleet",
+   "env": {
+    "GOWORK": "off"
+   },
+   "expect": {
+    "exit": "nonzero",
+    "line": "--- FAIL: TestCSSANoImportSideEffects|panic: test timed out"
+   }
+  },
+  {
+   "name": "S8 a member's maxLength changed in a catalog document (check_catalog_schemas.py)",
+   "test": "events/tool.completed",
+   "command": [
+    "{python}",
+    "scripts/check_catalog_schemas.py"
+   ],
+   "edits": [
+    {
+     "file": "fleet/cssa/wire/schema/1/events/tool.completed.json",
+     "anchor": "\"maxLength\": 128",
+     "replacement": "\"maxLength\": 127"
+    }
+   ]
+  },
+  {
+   "name": "S8 the read ignores an A.8 member's optional mark",
+   "test": "events/source.lifecycle",
+   "command": [
+    "{python}",
+    "scripts/check_catalog_schemas.py"
+   ],
+   "edits": [
+    {
+     "file": "scripts/check_catalog_schemas.py",
+     "anchor": "if not m.group(\"optional\"):",
+     "replacement": "if True:"
+    }
+   ]
+  },
+  {
+   "name": "S8 the read takes an O cell as required",
+   "test": "events/cssa.control.audit",
+   "command": [
+    "{python}",
+    "scripts/check_catalog_schemas.py"
+   ],
+   "edits": [
+    {
+     "file": "scripts/check_catalog_schemas.py",
+     "anchor": "if cell == \"O\":\n        return True, False",
+     "replacement": "if cell == \"O\":\n        return True, True"
+    }
+   ]
+  },
+  {
+   "name": "S8 the read's comparison disabled (its test catches it)",
+   "test": "max-length",
+   "command": [
+    "{python}",
+    "scripts/check_catalog_schemas_test.py",
+    "--case",
+    "max-length"
+   ],
+   "edits": [
+    {
+     "file": "scripts/check_catalog_schemas.py",
+     "anchor": "why = first_difference(normalise(expected[name]), normalise(got))",
+     "replacement": "why = None"
+    }
+   ]
+  },
+  {
+   "name": "Integ the fleet templates not handed to the manifest validator",
+   "test": "TestValidatorSeesFleetTemplates",
+   "edits": [
+    {
+     "file": "fleet/cssa/catalog.go",
+     "anchor": "\tfor _, t := range fleetTemplates() {\n\t\tif d, ok := c.descs[t.ID]; ok && d.template {\n\t\t\tmerged.Descriptors = append(merged.Descriptors, cloneDescriptor(d.d))\n\t\t}\n\t}\n",
+     "replacement": ""
+    }
+   ],
+   "command": [
+    "go",
+    "test",
+    "./cssa",
+    "-run",
+    "^TestValidatorSeesFleetTemplates$",
+    "-count=1",
+    "-v",
+    "-timeout",
+    "300s"
+   ],
+   "cwd": "fleet",
+   "env": {
+    "GOWORK": "off"
+   },
+   "expect": {
+    "exit": "nonzero",
+    "line": "--- FAIL: TestValidatorSeesFleetTemplates|panic: test timed out|import cycle not allowed"
+   }
+  },
+  {
+   "name": "Integ a template manifest refused through Register (no templates handed over)",
+   "test": "TestValidatorThroughEngine",
+   "edits": [
+    {
+     "file": "fleet/cssa/catalog.go",
+     "anchor": "\tfor _, t := range fleetTemplates() {\n\t\tif d, ok := c.descs[t.ID]; ok && d.template {\n\t\t\tmerged.Descriptors = append(merged.Descriptors, cloneDescriptor(d.d))\n\t\t}\n\t}\n",
+     "replacement": ""
+    }
+   ],
+   "command": [
+    "go",
+    "test",
+    "./cssa/dashboard",
+    "-run",
+    "^TestValidatorThroughEngine$",
+    "-count=1",
+    "-v",
+    "-timeout",
+    "300s"
+   ],
+   "cwd": "fleet",
+   "env": {
+    "GOWORK": "off"
+   },
+   "expect": {
+    "exit": "nonzero",
+    "line": "--- FAIL: TestValidatorThroughEngine|panic: test timed out|import cycle not allowed"
+   }
+  },
+  {
+   "name": "Integ the validator handed the engine's templates, not copies",
+   "test": "TestValidatorSeesFleetTemplates",
+   "edits": [
+    {
+     "file": "fleet/cssa/catalog.go",
+     "anchor": "merged.Descriptors = append(merged.Descriptors, cloneDescriptor(d.d))",
+     "replacement": "merged.Descriptors = append(merged.Descriptors, d.d)"
+    }
+   ],
+   "command": [
+    "go",
+    "test",
+    "./cssa",
+    "-run",
+    "^TestValidatorSeesFleetTemplates$",
+    "-count=1",
+    "-v",
+    "-timeout",
+    "300s"
+   ],
+   "cwd": "fleet",
+   "env": {
+    "GOWORK": "off"
+   },
+   "expect": {
+    "exit": "nonzero",
+    "line": "--- FAIL: TestValidatorSeesFleetTemplates|panic: test timed out|import cycle not allowed"
+   }
+  },
+  {
+   "name": "Integ query reads a definition from an object in a panel's query",
+   "test": "TestDerivedSeriesDefinitions",
+   "edits": [
+    {
+     "file": "fleet/cssa/query/derived.go",
+     "anchor": "type manifestDerived struct {\n\tDerived []derivedDef `json:\"derived\"`\n}",
+     "replacement": "type manifestDerived struct {\n\tDerived []derivedDef `json:\"derived\"`\n\tPanels  []struct {\n\t\tQuery struct {\n\t\t\tDerived any `json:\"derived\"`\n\t\t} `json:\"query\"`\n\t} `json:\"panels\"`\n}"
+    },
+    {
+     "file": "fleet/cssa/query/derived.go",
+     "anchor": "\t\tfor _, d := range m.Derived {\n",
+     "replacement": "\t\tfor _, p := range m.Panels {\n\t\t\tif o, ok := p.Query.Derived.(map[string]any); ok {\n\t\t\t\tb, _ := jsonv2.Marshal(o)\n\t\t\t\tvar d derivedDef\n\t\t\t\tif jsonv2.Unmarshal(b, &d) == nil {\n\t\t\t\t\tm.Derived = append(m.Derived, d)\n\t\t\t\t}\n\t\t\t}\n\t\t}\n\t\tfor _, d := range m.Derived {\n"
+    }
+   ],
+   "command": [
+    "go",
+    "test",
+    "./cssa/query",
+    "-run",
+    "^TestDerivedSeriesDefinitions$",
+    "-count=1",
+    "-v",
+    "-timeout",
+    "300s"
+   ],
+   "cwd": "fleet",
+   "env": {
+    "GOWORK": "off"
+   },
+   "expect": {
+    "exit": "nonzero",
+    "line": "--- FAIL: TestDerivedSeriesDefinitions|panic: test timed out|import cycle not allowed"
+   }
+  },
+  {
+   "name": "Integ query.StoredRecord a type of its own, not wire.StoredRecord",
+   "test": "TestStoredRecordIsWireType",
+   "edits": [
+    {
+     "file": "fleet/cssa/query/records.go",
+     "anchor": "type StoredRecord = wire.StoredRecord",
+     "replacement": "type StoredRecord wire.StoredRecord"
+    }
+   ],
+   "command": [
+    "go",
+    "test",
+    "./cssa/query",
+    "-run",
+    "^TestStoredRecordIsWireType$",
+    "-count=1",
+    "-v",
+    "-timeout",
+    "300s"
+   ],
+   "cwd": "fleet",
+   "env": {
+    "GOWORK": "off"
+   },
+   "expect": {
+    "exit": "nonzero",
+    "line": "--- FAIL: TestStoredRecordIsWireType|panic: test timed out|import cycle not allowed"
+   }
+  },
+  {
+   "name": "Ruling omitempty kept on log.severityText (A.2 requires it)",
+   "test": "TestSchemasMatchAppendixA",
+   "edits": [
+    {
+     "file": "fleet/cssa/types.go",
+     "anchor": "SeverityText      string     `json:\"severityText\"`",
+     "replacement": "SeverityText      string     `json:\"severityText,omitempty\"`"
+    }
+   ],
+   "command": [
+    "go",
+    "test",
+    "./cssa/wire",
+    "-run",
+    "^TestSchemasMatchAppendixA$/^appendix$",
+    "-count=1",
+    "-v",
+    "-timeout",
+    "300s"
+   ],
+   "cwd": "fleet",
+   "env": {
+    "GOWORK": "off"
+   },
+   "expect": {
+    "exit": "nonzero",
+    "line": "--- FAIL: TestSchemasMatchAppendixA/appendix/(Record|StoredRecord)|panic: test timed out|import cycle not allowed"
+   }
+  },
+  {
+   "name": "Ruling omitempty kept on the descriptor's owner (A.3 requires it)",
+   "test": "TestSchemasMatchAppendixA",
+   "edits": [
+    {
+     "file": "fleet/cssa/types.go",
+     "anchor": "Owner       string       `json:\"owner\"`",
+     "replacement": "Owner       string       `json:\"owner,omitempty\"`"
+    }
+   ],
+   "command": [
+    "go",
+    "test",
+    "./cssa/wire",
+    "-run",
+    "^TestSchemasMatchAppendixA$/^appendix$",
+    "-count=1",
+    "-v",
+    "-timeout",
+    "300s"
+   ],
+   "cwd": "fleet",
+   "env": {
+    "GOWORK": "off"
+   },
+   "expect": {
+    "exit": "nonzero",
+    "line": "--- FAIL: TestSchemasMatchAppendixA/appendix/CatalogPutParams|panic: test timed out|import cycle not allowed"
+   }
+  },
+  {
+   "name": "Ruling omitempty kept on histogram.exemplars (A.2 requires it)",
+   "test": "TestSchemasMatchAppendixA",
+   "edits": [
+    {
+     "file": "fleet/cssa/types.go",
+     "anchor": "Exemplars    []Exemplar `json:\"exemplars\"`",
+     "replacement": "Exemplars    []Exemplar `json:\"exemplars,omitempty\"`"
+    }
+   ],
+   "command": [
+    "go",
+    "test",
+    "./cssa/wire",
+    "-run",
+    "^TestSchemasMatchAppendixA$/^appendix$",
+    "-count=1",
+    "-v",
+    "-timeout",
+    "300s"
+   ],
+   "cwd": "fleet",
+   "env": {
+    "GOWORK": "off"
+   },
+   "expect": {
+    "exit": "nonzero",
+    "line": "--- FAIL: TestSchemasMatchAppendixA/appendix/(Record|StoredRecord)|panic: test timed out|import cycle not allowed"
+   }
+  },
+  {
+   "name": "C5 ObserveUnavailable accepted on a sum",
+   "test": "TestObserveUnavailable",
+   "edits": [
+    {
+     "file": "fleet/cssa/metric/observable.go",
+     "anchor": "ok := o.in.gauge && (reason == reasonUnsupportedOS || reason == reasonNotReady)",
+     "replacement": "ok := reason == reasonUnsupportedOS || reason == reasonNotReady"
+    }
+   ],
+   "command": [
+    "go",
+    "test",
+    "./cssa/metric",
+    "-run",
+    "^TestObserveUnavailable$",
+    "-count=1",
+    "-v",
+    "-timeout",
+    "300s"
+   ],
+   "cwd": "fleet",
+   "env": {
+    "GOWORK": "off"
+   },
+   "expect": {
+    "exit": "nonzero",
+    "line": "--- FAIL: TestObserveUnavailable|panic: test timed out|import cycle not allowed"
+   }
+  },
+  {
+   "name": "C5 a reason outside unsupported_os and not_ready accepted",
+   "test": "TestObserveUnavailable",
+   "edits": [
+    {
+     "file": "fleet/cssa/metric/observable.go",
+     "anchor": "ok := o.in.gauge && (reason == reasonUnsupportedOS || reason == reasonNotReady)",
+     "replacement": "ok := o.in.gauge && reason != \"\""
+    }
+   ],
+   "command": [
+    "go",
+    "test",
+    "./cssa/metric",
+    "-run",
+    "^TestObserveUnavailable$",
+    "-count=1",
+    "-v",
+    "-timeout",
+    "300s"
+   ],
+   "cwd": "fleet",
+   "env": {
+    "GOWORK": "off"
+   },
+   "expect": {
+    "exit": "nonzero",
+    "line": "--- FAIL: TestObserveUnavailable|panic: test timed out|import cycle not allowed"
+   }
+  },
+  {
+   "name": "C5 an unavailable observation recorded as a value",
+   "test": "TestObserveUnavailable",
+   "edits": [
+    {
+     "file": "fleet/cssa/metric/observable.go",
+     "anchor": "\t\tcase in.gauge && p.reason != \"\":\n",
+     "replacement": "\t\tcase false:\n"
+    }
+   ],
+   "command": [
+    "go",
+    "test",
+    "./cssa/metric",
+    "-run",
+    "^TestObserveUnavailable$",
+    "-count=1",
+    "-v",
+    "-timeout",
+    "300s"
+   ],
+   "cwd": "fleet",
+   "env": {
+    "GOWORK": "off"
+   },
+   "expect": {
+    "exit": "nonzero",
+    "line": "--- FAIL: TestObserveUnavailable|panic: test timed out|import cycle not allowed"
+   }
+  },
+  {
+   "name": "C5 a second Register on one engine accepted",
+   "test": "TestRegisterTwiceConflicts",
+   "edits": [
+    {
+     "file": "fleet/cssa/runtimemetrics/runtimemetrics.go",
+     "anchor": "\t\t\treturn nil, errors.Join(err, r.Unregister())\n",
+     "replacement": "\t\t\tcontinue\n"
+    }
+   ],
+   "command": [
+    "go",
+    "test",
+    "./cssa/runtimemetrics",
+    "-run",
+    "^TestRegisterTwiceConflicts$",
+    "-count=1",
+    "-v",
+    "-timeout",
+    "300s"
+   ],
+   "cwd": "fleet",
+   "env": {
+    "GOWORK": "off"
+   },
+   "expect": {
+    "exit": "nonzero",
+    "line": "--- FAIL: TestRegisterTwiceConflicts|panic: test timed out|import cycle not allowed"
+   }
+  },
+  {
+   "name": "FuzzRecord seed: an unknown member accepted by DecodeRecord",
+   "test": "FuzzRecord",
+   "edits": [
+    {
+     "file": "fleet/cssa/types.go",
+     "anchor": "jsonv2.Unmarshal(b, &r, jsonv2.RejectUnknownMembers(true))",
+     "replacement": "jsonv2.Unmarshal(b, &r)"
+    }
+   ],
+   "command": [
+    "go",
+    "test",
+    "./cssa",
+    "-run",
+    "^FuzzRecord$",
+    "-count=1",
+    "-v",
+    "-timeout",
+    "300s"
+   ],
+   "cwd": "fleet",
+   "env": {
+    "GOWORK": "off"
+   },
+   "expect": {
+    "exit": "nonzero",
+    "line": "--- FAIL: FuzzRecord|panic: test timed out|import cycle not allowed"
+   }
+  },
+  {
+   "name": "FuzzCatalog seed: a document over row S17's bound accepted",
+   "test": "FuzzCatalog",
+   "edits": [
+    {
+     "file": "fleet/cssa/internal/schema/schema.go",
+     "anchor": "if o.MaxRecordBytes > 0 && d.MaxEncoded > o.MaxRecordBytes {",
+     "replacement": "if false {"
+    }
+   ],
+   "command": [
+    "go",
+    "test",
+    "./cssa/internal/schema",
+    "-run",
+    "^FuzzCatalog$",
+    "-count=1",
+    "-v",
+    "-timeout",
+    "300s"
+   ],
+   "cwd": "fleet",
+   "env": {
+    "GOWORK": "off"
+   },
+   "expect": {
+    "exit": "nonzero",
+    "line": "--- FAIL: FuzzCatalog|panic: test timed out|import cycle not allowed"
+   }
+  },
+  {
+   "name": "L2p14 sessionId given [REDACTED], over its 128-byte cap",
+   "test": "TestRedactionKeepsCaps",
+   "edits": [
+    {
+     "file": "fleet/cssa/record.go",
+     "anchor": "\tredactBounded(&r.SessionID, pol, c)\n",
+     "replacement": "\tredactString(&r.SessionID, pol, c)\n"
+    }
+   ],
+   "command": [
+    "go",
+    "test",
+    "./cssa",
+    "-run",
+    "^TestRedactionKeepsCaps$",
+    "-count=1",
+    "-v",
+    "-timeout",
+    "120s"
+   ],
+   "cwd": "fleet",
+   "env": {
+    "GOWORK": "off"
+   },
+   "expect": {
+    "exit": "nonzero",
+    "line": "--- FAIL: TestRedactionKeepsCaps|panic: test timed out|import cycle not allowed"
+   }
+  },
+  {
+   "name": "L2p14 operationId given [REDACTED], over its 128-byte cap",
+   "test": "TestRedactionKeepsCaps",
+   "edits": [
+    {
+     "file": "fleet/cssa/record.go",
+     "anchor": "\tredactBounded(&r.OperationID, pol, c)\n",
+     "replacement": "\tredactString(&r.OperationID, pol, c)\n"
+    }
+   ],
+   "command": [
+    "go",
+    "test",
+    "./cssa",
+    "-run",
+    "^TestRedactionKeepsCaps$",
+    "-count=1",
+    "-v",
+    "-timeout",
+    "120s"
+   ],
+   "cwd": "fleet",
+   "env": {
+    "GOWORK": "off"
+   },
+   "expect": {
+    "exit": "nonzero",
+    "line": "--- FAIL: TestRedactionKeepsCaps|panic: test timed out|import cycle not allowed"
+   }
+  },
+  {
+   "name": "L2p14 a log's eventName given [REDACTED]",
+   "test": "TestRedactionKeepsCaps",
+   "edits": [
+    {
+     "file": "fleet/cssa/record.go",
+     "anchor": "redactBounded(&l.EventName, pol, c)",
+     "replacement": "redactString(&l.EventName, pol, c)"
+    }
+   ],
+   "command": [
+    "go",
+    "test",
+    "./cssa",
+    "-run",
+    "^TestRedactionKeepsCaps$",
+    "-count=1",
+    "-v",
+    "-timeout",
+    "120s"
+   ],
+   "cwd": "fleet",
+   "env": {
+    "GOWORK": "off"
+   },
+   "expect": {
+    "exit": "nonzero",
+    "line": "--- FAIL: TestRedactionKeepsCaps|panic: test timed out|import cycle not allowed"
+   }
+  },
+  {
+   "name": "L2p14 a log's error.type given [REDACTED]",
+   "test": "TestRedactionKeepsCaps",
+   "edits": [
+    {
+     "file": "fleet/cssa/record.go",
+     "anchor": "redactBounded(&l.Error.Type, pol, c)",
+     "replacement": "redactString(&l.Error.Type, pol, c)"
+    }
+   ],
+   "command": [
+    "go",
+    "test",
+    "./cssa",
+    "-run",
+    "^TestRedactionKeepsCaps$",
+    "-count=1",
+    "-v",
+    "-timeout",
+    "120s"
+   ],
+   "cwd": "fleet",
+   "env": {
+    "GOWORK": "off"
+   },
+   "expect": {
+    "exit": "nonzero",
+    "line": "--- FAIL: TestRedactionKeepsCaps|panic: test timed out|import cycle not allowed"
+   }
+  },
+  {
+   "name": "L2p14 a span's name given [REDACTED]",
+   "test": "TestRedactionKeepsCaps",
+   "edits": [
+    {
+     "file": "fleet/cssa/record.go",
+     "anchor": "redactBounded(&r.Span.Name, pol, c)",
+     "replacement": "redactString(&r.Span.Name, pol, c)"
+    }
+   ],
+   "command": [
+    "go",
+    "test",
+    "./cssa",
+    "-run",
+    "^TestRedactionKeepsCaps$",
+    "-count=1",
+    "-v",
+    "-timeout",
+    "120s"
+   ],
+   "cwd": "fleet",
+   "env": {
+    "GOWORK": "off"
+   },
+   "expect": {
+    "exit": "nonzero",
+    "line": "--- FAIL: TestRedactionKeepsCaps|panic: test timed out|import cycle not allowed"
+   }
+  },
+  {
+   "name": "L2p14 a span's statusMessage given [REDACTED]",
+   "test": "TestRedactionKeepsCaps",
+   "edits": [
+    {
+     "file": "fleet/cssa/record.go",
+     "anchor": "redactBounded(&r.Span.StatusMessage, pol, c)",
+     "replacement": "redactString(&r.Span.StatusMessage, pol, c)"
+    }
+   ],
+   "command": [
+    "go",
+    "test",
+    "./cssa",
+    "-run",
+    "^TestRedactionKeepsCaps$",
+    "-count=1",
+    "-v",
+    "-timeout",
+    "120s"
+   ],
+   "cwd": "fleet",
+   "env": {
+    "GOWORK": "off"
+   },
+   "expect": {
+    "exit": "nonzero",
+    "line": "--- FAIL: TestRedactionKeepsCaps|panic: test timed out|import cycle not allowed"
+   }
+  },
+  {
+   "name": "L2p14 metric, span and state attribute values given [REDACTED]",
+   "test": "TestRedactionKeepsCaps",
+   "edits": [
+    {
+     "file": "fleet/cssa/record.go",
+     "anchor": "attrRewrite := redactBounded",
+     "replacement": "attrRewrite := redactString"
+    }
+   ],
+   "command": [
+    "go",
+    "test",
+    "./cssa",
+    "-run",
+    "^TestRedactionKeepsCaps$",
+    "-count=1",
+    "-v",
+    "-timeout",
+    "120s"
+   ],
+   "cwd": "fleet",
+   "env": {
+    "GOWORK": "off"
+   },
+   "expect": {
+    "exit": "nonzero",
+    "line": "--- FAIL: TestRedactionKeepsCaps|panic: test timed out|import cycle not allowed"
+   }
+  },
+  {
+   "name": "L2p14 a metric dimension value given [REDACTED]",
+   "test": "TestRedactionKeepsCaps",
+   "edits": [
+    {
+     "file": "fleet/cssa/record.go",
+     "anchor": "redactBounded(&a.Value.s, pol, c)",
+     "replacement": "redactString(&a.Value.s, pol, c)"
+    }
+   ],
+   "command": [
+    "go",
+    "test",
+    "./cssa",
+    "-run",
+    "^TestRedactionKeepsCaps$",
+    "-count=1",
+    "-v",
+    "-timeout",
+    "120s"
+   ],
+   "cwd": "fleet",
+   "env": {
+    "GOWORK": "off"
+   },
+   "expect": {
+    "exit": "nonzero",
+    "line": "--- FAIL: TestRedactionKeepsCaps|panic: test timed out|import cycle not allowed"
+   }
+  },
+  {
+   "name": "L2p14 a secret word's unquoted value ending at & and ; again",
+   "test": "TestDiagnosticsParity",
+   "edits": [
+    {
+     "file": "fleet/cssa/redact/seed.go",
+     "anchor": "`(?:(\\\\?\")([^\"\\\\]{4,})(\\\\?\")?|(')([^']{4,})(')?|(\\\\?[\"']?)([^\"'\\s,}]{4,}))`",
+     "replacement": "`(?:(\\\\?\")([^\"\\\\]{4,})(\\\\?\")?|(')([^']{4,})(')?|(\\\\?[\"']?)([^\"'\\\\\\s,}&;]{4,}))`"
+    }
+   ],
+   "command": [
+    "go",
+    "test",
+    "./cssa/redact",
+    "-run",
+    "^TestDiagnosticsParity$",
+    "-count=1",
+    "-v",
+    "-timeout",
+    "120s"
+   ],
+   "cwd": "fleet",
+   "env": {
+    "GOWORK": "off"
+   },
+   "expect": {
+    "exit": "nonzero",
+    "line": "--- FAIL: TestDiagnosticsParity|panic: test timed out|import cycle not allowed"
+   }
+  },
+  {
+   "name": "S8p14 seq required on the stored record",
+   "test": "TestStoredRecordOptionalMembers",
+   "edits": [
+    {
+     "file": "fleet/cssa/wire/dto.go",
+     "anchor": "`json:\"seq,omitempty\"`",
+     "replacement": "`json:\"seq\"`"
+    }
+   ],
+   "command": [
+    "go",
+    "test",
+    "./cssa/wire",
+    "-run",
+    "^TestStoredRecordOptionalMembers$",
+    "-count=1",
+    "-v",
+    "-timeout",
+    "120s"
+   ],
+   "cwd": "fleet",
+   "env": {
+    "GOWORK": "off"
+   },
+   "expect": {
+    "exit": "nonzero",
+    "line": "--- FAIL: TestStoredRecordOptionalMembers|panic: test timed out|import cycle not allowed"
+   }
+  },
+  {
+   "name": "S8p14 childGeneration on every stored record",
+   "test": "TestStoredRecordOptionalMembers",
+   "edits": [
+    {
+     "file": "fleet/cssa/wire/dto.go",
+     "anchor": "`json:\"childGeneration,omitzero\"`",
+     "replacement": "`json:\"childGeneration\"`"
+    }
+   ],
+   "command": [
+    "go",
+    "test",
+    "./cssa/wire",
+    "-run",
+    "^TestStoredRecordOptionalMembers$",
+    "-count=1",
+    "-v",
+    "-timeout",
+    "120s"
+   ],
+   "cwd": "fleet",
+   "env": {
+    "GOWORK": "off"
+   },
+   "expect": {
+    "exit": "nonzero",
+    "line": "--- FAIL: TestStoredRecordOptionalMembers|panic: test timed out|import cycle not allowed"
+   }
+  },
+  {
+   "name": "R14 the refusal ignored, so the seq is consumed with no ring record",
+   "test": "TestRingRefusalTakesNoSeq",
+   "edits": [
+    {
+     "file": "fleet/cssa/engine.go",
+     "anchor": "\tif !e.rings[ch].Fits(errClass, e.src.InstanceID, encodedLen(&r)) {",
+     "replacement": "\tif false && !e.rings[ch].Fits(errClass, e.src.InstanceID, encodedLen(&r)) {"
+    },
+    {
+     "file": "fleet/cssa/engine.go",
+     "anchor": "Severity: sev, ErrorClass: errClass, Observed: e.clock.Now().UnixNano()}, body); !ok {",
+     "replacement": "Severity: sev, ErrorClass: errClass, Observed: e.clock.Now().UnixNano()}, body); false && !ok {"
+    }
+   ],
+   "command": [
+    "go",
+    "test",
+    "./cssa",
+    "-run",
+    "^TestRingRefusalTakesNoSeq$",
+    "-count=1",
+    "-v",
+    "-timeout",
+    "120s"
+   ],
+   "cwd": "fleet",
+   "env": {
+    "GOWORK": "off"
+   },
+   "expect": {
+    "exit": "nonzero",
+    "line": "--- FAIL: TestRingRefusalTakesNoSeq|panic: test timed out|import cycle not allowed"
+   }
+  },
+  {
+   "name": "R14 the record handed to the sinks after a refusal",
+   "test": "TestRingRefusalTakesNoSeq",
+   "edits": [
+    {
+     "file": "fleet/cssa/engine.go",
+     "anchor": "\t\treturn fail(\"emit\", ErrTooLarge, \"a %s record larger than its ring partition (row R14)\", r.Kind)\n\t}\n\tswitch r.Kind {",
+     "replacement": "\t\tfor _, s := range e.sinks {\n\t\t\ts.enqueue(r, errClass)\n\t\t}\n\t\treturn fail(\"emit\", ErrTooLarge, \"a %s record larger than its ring partition (row R14)\", r.Kind)\n\t}\n\tswitch r.Kind {"
+    }
+   ],
+   "command": [
+    "go",
+    "test",
+    "./cssa",
+    "-run",
+    "^TestRingRefusalTakesNoSeq$",
+    "-count=1",
+    "-v",
+    "-timeout",
+    "120s"
+   ],
+   "cwd": "fleet",
+   "env": {
+    "GOWORK": "off"
+   },
+   "expect": {
+    "exit": "nonzero",
+    "line": "--- FAIL: TestRingRefusalTakesNoSeq|panic: test timed out|import cycle not allowed"
+   }
+  },
+  {
+   "name": "S4p14 the second document of one ID in one call stored over the first",
+   "test": "TestCatalogDuplicates",
+   "edits": [
+    {
+     "file": "fleet/cssa/catalog.go",
+     "anchor": "\t\t\tif !bytes.Equal(out[i].doc.Raw, d.Raw) {\n\t\t\t\treturn nil, conflict(\"schema %s declared twice with different documents\", s.ID)\n\t\t\t}\n\t\t\tcontinue",
+     "replacement": "\t\t\tout[i] = parsedSchema{s: s, doc: d}\n\t\t\tcontinue"
+    }
+   ],
+   "command": [
+    "go",
+    "test",
+    "./cssa",
+    "-run",
+    "^TestCatalogDuplicates$",
+    "-count=1",
+    "-v",
+    "-timeout",
+    "120s"
+   ],
+   "cwd": "fleet",
+   "env": {
+    "GOWORK": "off"
+   },
+   "expect": {
+    "exit": "nonzero",
+    "line": "--- FAIL: TestCatalogDuplicates|panic: test timed out|import cycle not allowed"
+   }
+  },
+  {
+   "name": "S4p14 an identical re-registration appended to the public lists",
+   "test": "TestCatalogDuplicates",
+   "edits": [
+    {
+     "file": "fleet/cssa/catalog.go",
+     "anchor": "return nil, conflict(\"schema %s already registered with another document\", ps.s.ID)\n\t\t\t\t}\n\t\t\t\tcontinue\n",
+     "replacement": "return nil, conflict(\"schema %s already registered with another document\", ps.s.ID)\n\t\t\t\t}\n"
+    }
+   ],
+   "command": [
+    "go",
+    "test",
+    "./cssa",
+    "-run",
+    "^TestCatalogDuplicates$",
+    "-count=1",
+    "-v",
+    "-timeout",
+    "120s"
+   ],
+   "cwd": "fleet",
+   "env": {
+    "GOWORK": "off"
+   },
+   "expect": {
+    "exit": "nonzero",
+    "line": "--- FAIL: TestCatalogDuplicates|panic: test timed out|import cycle not allowed"
+   }
+  },
+  {
+   "name": "X6 the validator called with the catalog lock held",
+   "test": "TestValidatorMayCallEngine",
+   "edits": [
+    {
+     "file": "fleet/cssa/catalog.go",
+     "anchor": "\tc.mu.Unlock()\n\tif err != nil {\n\t\treturn err\n\t}\n\tfor _, m := range a.manifests {",
+     "replacement": "\tif err != nil {\n\t\tc.mu.Unlock()\n\t\treturn err\n\t}\n\tfor _, m := range a.manifests {"
+    },
+    {
+     "file": "fleet/cssa/catalog.go",
+     "anchor": "\tc.mu.Lock()\n\tdefer c.mu.Unlock()\n\tif a, err = checkCatalog(c, p); err != nil {",
+     "replacement": "\tc.mu.Unlock()\n\tc.mu.Lock()\n\tdefer c.mu.Unlock()\n\tif a, err = checkCatalog(c, p); err != nil {"
+    }
+   ],
+   "command": [
+    "go",
+    "test",
+    "./cssa",
+    "-run",
+    "^TestValidatorMayCallEngine$",
+    "-count=1",
+    "-v",
+    "-timeout",
+    "120s"
+   ],
+   "cwd": "fleet",
+   "env": {
+    "GOWORK": "off"
+   },
+   "expect": {
+    "exit": "nonzero",
+    "line": "--- FAIL: TestValidatorMayCallEngine|panic: test timed out|import cycle not allowed"
+   }
+  },
+  {
+   "name": "S25 the store keyed by entity alone (state store)",
+   "test": "TestStoreKeysBySchema",
+   "edits": [
+    {
+     "file": "fleet/cssa/internal/state/state.go",
+     "anchor": "func keyOf(e Entity) key { return key{e.SchemaID, e.Key} }",
+     "replacement": "func keyOf(e Entity) key { return key{\"\", e.Key} }"
+    },
+    {
+     "file": "fleet/cssa/internal/state/state.go",
+     "anchor": "e, ok := s.entities[key{schemaID, k}]",
+     "replacement": "e, ok := s.entities[key{\"\", k}]"
+    }
+   ],
+   "command": [
+    "go",
+    "test",
+    "./cssa/internal/state",
+    "-run",
+    "^TestStoreKeysBySchema$",
+    "-count=1",
+    "-v",
+    "-timeout",
+    "120s"
+   ],
+   "cwd": "fleet",
+   "env": {
+    "GOWORK": "off"
+   },
+   "expect": {
+    "exit": "nonzero",
+    "line": "--- FAIL: TestStoreKeysBySchema|panic: test timed out|import cycle not allowed"
+   }
+  },
+  {
+   "name": "S25 the store keyed by entity alone (through Emit)",
+   "test": "TestStateKeyedBySchemaAndEntity",
+   "edits": [
+    {
+     "file": "fleet/cssa/internal/state/state.go",
+     "anchor": "func keyOf(e Entity) key { return key{e.SchemaID, e.Key} }",
+     "replacement": "func keyOf(e Entity) key { return key{\"\", e.Key} }"
+    },
+    {
+     "file": "fleet/cssa/internal/state/state.go",
+     "anchor": "e, ok := s.entities[key{schemaID, k}]",
+     "replacement": "e, ok := s.entities[key{\"\", k}]"
+    }
+   ],
+   "command": [
+    "go",
+    "test",
+    "./cssa",
+    "-run",
+    "^TestStateKeyedBySchemaAndEntity$",
+    "-count=1",
+    "-v",
+    "-timeout",
+    "120s"
+   ],
+   "cwd": "fleet",
+   "env": {
+    "GOWORK": "off"
+   },
+   "expect": {
+    "exit": "nonzero",
+    "line": "--- FAIL: TestStateKeyedBySchemaAndEntity|panic: test timed out|import cycle not allowed"
+   }
+  },
+  {
+   "name": "S25 row P8's tie-break comparing the entity alone",
+   "test": "TestStoreKeysBySchema",
+   "edits": [
+    {
+     "file": "fleet/cssa/internal/state/state.go",
+     "anchor": "(e.Time.Equal(victim.Time) && keyOf(e).less(keyOf(*victim)))",
+     "replacement": "(e.Time.Equal(victim.Time) && e.Key < victim.Key)"
+    }
+   ],
+   "command": [
+    "go",
+    "test",
+    "./cssa/internal/state",
+    "-run",
+    "^TestStoreKeysBySchema$",
+    "-count=1",
+    "-v",
+    "-timeout",
+    "120s"
+   ],
+   "cwd": "fleet",
+   "env": {
+    "GOWORK": "off"
+   },
+   "expect": {
+    "exit": "nonzero",
+    "line": "--- FAIL: TestStoreKeysBySchema|panic: test timed out|import cycle not allowed"
+   }
+  },
+  {
+   "name": "X7 the log volume counters kept in a package-level map keyed by engine",
+   "test": "TestHandlerAfterShutdownDoesNotPin",
+   "edits": [
+    {
+     "file": "fleet/cssa/logs/volume.go",
+     "anchor": "\t\"sync/atomic\"\n",
+     "replacement": "\t\"sync\"\n\t\"sync/atomic\"\n"
+    },
+    {
+     "file": "fleet/cssa/logs/volume.go",
+     "anchor": "type volumeKey struct{}\n",
+     "replacement": "type volumeKey struct{}\n\nvar pinned sync.Map\n"
+    },
+    {
+     "file": "fleet/cssa/logs/volume.go",
+     "anchor": "\tactual, loaded := st.Attached.LoadOrStore(volumeKey{}, nv)\n",
+     "replacement": "\tpinned.Store(e, nv)\n\tactual, loaded := st.Attached.LoadOrStore(volumeKey{}, nv)\n"
+    }
+   ],
+   "command": [
+    "go",
+    "test",
+    "./cssa/logs",
+    "-run",
+    "^TestHandlerAfterShutdownDoesNotPin$",
+    "-count=1",
+    "-v",
+    "-timeout",
+    "120s"
+   ],
+   "cwd": "fleet",
+   "env": {
+    "GOWORK": "off"
+   },
+   "expect": {
+    "exit": "nonzero",
+    "line": "--- FAIL: TestHandlerAfterShutdownDoesNotPin|panic: test timed out|import cycle not allowed"
+   }
+  },
+  {
+   "name": "X7 AddCollector after Shutdown adds a collector",
+   "test": "TestHandlerAfterShutdownDoesNotPin",
+   "edits": [
+    {
+     "file": "fleet/cssa/engine.go",
+     "anchor": "\tif e.lc == lcShutdown {\n\t\treturn nil // the sampler has stopped or is stopping: nothing to add (row X7)\n\t}\n",
+     "replacement": ""
+    }
+   ],
+   "command": [
+    "go",
+    "test",
+    "./cssa/logs",
+    "-run",
+    "^TestHandlerAfterShutdownDoesNotPin$",
+    "-count=1",
+    "-v",
+    "-timeout",
+    "120s"
+   ],
+   "cwd": "fleet",
+   "env": {
+    "GOWORK": "off"
+   },
+   "expect": {
+    "exit": "nonzero",
+    "line": "--- FAIL: TestHandlerAfterShutdownDoesNotPin|panic: test timed out|import cycle not allowed"
+   }
+  },
+  {
+   "name": "L22 the handler emitting the scope's name with no version",
+   "test": "TestHandlerScopeVersion",
+   "edits": [
+    {
+     "file": "fleet/cssa/logs/logs.go",
+     "anchor": "\t\tScope: h.scope,\n",
+     "replacement": "\t\tScope: cssa.Scope{Name: h.scope.Name},\n"
+    }
+   ],
+   "command": [
+    "go",
+    "test",
+    "./cssa/logs",
+    "-run",
+    "^TestHandlerScopeVersion$",
+    "-count=1",
+    "-v",
+    "-timeout",
+    "120s"
+   ],
+   "cwd": "fleet",
+   "env": {
+    "GOWORK": "off"
+   },
+   "expect": {
+    "exit": "nonzero",
+    "line": "--- FAIL: TestHandlerScopeVersion|panic: test timed out|import cycle not allowed"
+   }
+  },
+  {
+   "name": "B5 a dimension with no declared values accepted in groupBy",
+   "test": "TestManifestValidation",
+   "edits": [
+    {
+     "file": "fleet/cssa/dashboard/parse.go",
+     "anchor": "if len(dim.Values) == 0 {",
+     "replacement": "if false {"
+    }
+   ],
+   "command": [
+    "go",
+    "test",
+    "./cssa/dashboard",
+    "-run",
+    "^TestManifestValidation$",
+    "-count=1",
+    "-v",
+    "-timeout",
+    "120s"
+   ],
+   "cwd": "fleet",
+   "env": {
+    "GOWORK": "off"
+   },
+   "expect": {
+    "exit": "nonzero",
+    "line": "--- FAIL: TestManifestValidation|panic: test timed out|import cycle not allowed"
+   }
+  },
+  {
+   "name": "B6 rate over a non-monotonic sum accepted",
+   "test": "TestManifestValidation",
+   "edits": [
+    {
+     "file": "fleet/cssa/dashboard/parse.go",
+     "anchor": "case d.Instrument == instrumentSum && !d.Monotonic && q.Transform != TransformValue:",
+     "replacement": "case false:"
+    }
+   ],
+   "command": [
+    "go",
+    "test",
+    "./cssa/dashboard",
+    "-run",
+    "^TestManifestValidation$",
+    "-count=1",
+    "-v",
+    "-timeout",
+    "120s"
+   ],
+   "cwd": "fleet",
+   "env": {
+    "GOWORK": "off"
+   },
+   "expect": {
+    "exit": "nonzero",
+    "line": "--- FAIL: TestManifestValidation|panic: test timed out|import cycle not allowed"
+   }
+  },
+  {
+   "name": "B6 a derived series over a non-monotonic sum accepted",
+   "test": "TestManifestValidation",
+   "edits": [
+    {
+     "file": "fleet/cssa/dashboard/parse.go",
+     "anchor": "\tif d.Instrument == instrumentSum && !d.Monotonic {\n",
+     "replacement": "\tif false {\n"
+    }
+   ],
+   "command": [
+    "go",
+    "test",
+    "./cssa/dashboard",
+    "-run",
+    "^TestManifestValidation$",
+    "-count=1",
+    "-v",
+    "-timeout",
+    "120s"
+   ],
+   "cwd": "fleet",
+   "env": {
+    "GOWORK": "off"
+   },
+   "expect": {
+    "exit": "nonzero",
+    "line": "--- FAIL: TestManifestValidation|panic: test timed out|import cycle not allowed"
+   }
+  },
+  {
+   "name": "S23p14 items.enum not checked by the redaction-safe rule",
+   "test": "TestCatalogUnionRules",
+   "edits": [
+    {
+     "file": "fleet/cssa/internal/schema/schema.go",
+     "anchor": "{{ptr, m.enum}, {ptr + \"/items\", itemsEnum(m)}}",
+     "replacement": "{{ptr, m.enum}}"
+    }
+   ],
+   "command": [
+    "go",
+    "test",
+    "./cssa/internal/schema",
+    "-run",
+    "^TestCatalogUnionRules$",
+    "-count=1",
+    "-v",
+    "-timeout",
+    "120s"
+   ],
+   "cwd": "fleet",
+   "env": {
+    "GOWORK": "off"
+   },
+   "expect": {
+    "exit": "nonzero",
+    "line": "--- FAIL: TestCatalogUnionRules|panic: test timed out|import cycle not allowed"
+   }
+  },
+  {
+   "name": "L5 U+200B passed through",
+   "test": "TestPresentationEscaping",
+   "edits": [
+    {
+     "file": "fleet/cssa/dashboard/escape.go",
+     "anchor": "case r >= 0x200b && r <= 0x200d: // zero-width space, non-joiner, joiner",
+     "replacement": "case false:"
+    }
+   ],
+   "command": [
+    "go",
+    "test",
+    "./cssa/dashboard",
+    "-run",
+    "^TestPresentationEscaping$",
+    "-count=1",
+    "-v",
+    "-timeout",
+    "120s"
+   ],
+   "cwd": "fleet",
+   "env": {
+    "GOWORK": "off"
+   },
+   "expect": {
+    "exit": "nonzero",
+    "line": "--- FAIL: TestPresentationEscaping|panic: test timed out|import cycle not allowed"
+   }
+  },
+  {
+   "name": "S26 a pattern longer than maxLength accepted",
+   "test": "TestSatisfiableStringMember",
+   "command": [
+    "go",
+    "test",
+    "./cssa/internal/schema",
+    "-run",
+    "^TestSatisfiableStringMember$",
+    "-count=1",
+    "-v",
+    "-timeout",
+    "120s"
+   ],
+   "cwd": "fleet",
+   "env": {
+    "GOWORK": "off"
+   },
+   "expect": {
+    "exit": "nonzero",
+    "line": "--- FAIL: TestSatisfiableStringMember|panic: test timed out|import cycle not allowed"
+   },
+   "file": "fleet/cssa/internal/schema/schema.go",
+   "anchor": "if n := shortestMatch(tree); n > mb.maxLen {",
+   "replacement": "if n := shortestMatch(tree); false && n > mb.maxLen {"
+  },
+  {
+   "name": "S26 the committed fuzz seed passes with the rule removed",
+   "test": "FuzzCatalog",
+   "command": [
+    "go",
+    "test",
+    "./cssa/internal/schema",
+    "-run",
+    "^FuzzCatalog$",
+    "-count=1",
+    "-v",
+    "-timeout",
+    "120s"
+   ],
+   "cwd": "fleet",
+   "env": {
+    "GOWORK": "off"
+   },
+   "expect": {
+    "exit": "nonzero",
+    "line": "--- FAIL: FuzzCatalog|panic: test timed out|import cycle not allowed"
+   },
+   "file": "fleet/cssa/internal/schema/schema.go",
+   "anchor": "if n := shortestMatch(tree); n > mb.maxLen {",
+   "replacement": "if n := shortestMatch(tree); false && n > mb.maxLen {"
+  },
+  {
+   "name": "S26 plus counted as zero",
+   "test": "TestPatternShortestMatch",
+   "command": [
+    "go",
+    "test",
+    "./cssa/internal/schema",
+    "-run",
+    "^TestPatternShortestMatch$",
+    "-count=1",
+    "-v",
+    "-timeout",
+    "120s"
+   ],
+   "cwd": "fleet",
+   "env": {
+    "GOWORK": "off"
+   },
+   "expect": {
+    "exit": "nonzero",
+    "line": "--- FAIL: TestPatternShortestMatch|panic: test timed out|import cycle not allowed"
+   },
+   "file": "fleet/cssa/internal/schema/pattern.go",
+   "anchor": "case syntax.OpCapture, syntax.OpPlus:\n\t\treturn shortestMatch(re.Sub[0])",
+   "replacement": "case syntax.OpCapture:\n\t\treturn shortestMatch(re.Sub[0])"
+  },
+  {
+   "name": "S26 an alternation counted by its longest branch",
+   "test": "TestPatternShortestMatch",
+   "command": [
+    "go",
+    "test",
+    "./cssa/internal/schema",
+    "-run",
+    "^TestPatternShortestMatch$",
+    "-count=1",
+    "-v",
+    "-timeout",
+    "120s"
+   ],
+   "cwd": "fleet",
+   "env": {
+    "GOWORK": "off"
+   },
+   "expect": {
+    "exit": "nonzero",
+    "line": "--- FAIL: TestPatternShortestMatch|panic: test timed out|import cycle not allowed"
+   },
+   "file": "fleet/cssa/internal/schema/pattern.go",
+   "anchor": "n = min(n, shortestMatch(s))",
+   "replacement": "n = max(n, shortestMatch(s))"
+  },
+  {
+   "name": "L23 a listed dimension value stored as the policy's partial rewrite",
+   "test": "TestDimensionRedactedStaysAllowed",
+   "command": [
+    "go",
+    "test",
+    "./cssa",
+    "-run",
+    "^TestDimensionRedactedStaysAllowed$",
+    "-count=1",
+    "-v",
+    "-timeout",
+    "120s"
+   ],
+   "cwd": "fleet",
+   "env": {
+    "GOWORK": "off"
+   },
+   "expect": {
+    "exit": "nonzero",
+    "line": "--- FAIL: TestDimensionRedactedStaysAllowed|panic: test timed out|import cycle not allowed"
+   },
+   "file": "fleet/cssa/record.go",
+   "anchor": "a.Value.s = redact.Marker",
+   "replacement": "a.Value.s, _ = pol.Bounded(a.Value.s)"
+  },
+  {
+   "name": "L23 a list that does not accept the marker",
+   "test": "TestDimensionRedactedStaysAllowed",
+   "command": [
+    "go",
+    "test",
+    "./cssa",
+    "-run",
+    "^TestDimensionRedactedStaysAllowed$",
+    "-count=1",
+    "-v",
+    "-timeout",
+    "120s"
+   ],
+   "cwd": "fleet",
+   "env": {
+    "GOWORK": "off"
+   },
+   "expect": {
+    "exit": "nonzero",
+    "line": "--- FAIL: TestDimensionRedactedStaysAllowed|panic: test timed out|import cycle not allowed"
+   },
+   "file": "fleet/cssa/validate.go",
+   "anchor": "a.Value.Str() != redact.Marker && ",
+   "replacement": ""
+  },
+  {
+   "name": "L23 a declared list treated as no list",
+   "test": "TestDimensionRedactedStaysAllowed",
+   "command": [
+    "go",
+    "test",
+    "./cssa",
+    "-run",
+    "^TestDimensionRedactedStaysAllowed$",
+    "-count=1",
+    "-v",
+    "-timeout",
+    "120s"
+   ],
+   "cwd": "fleet",
+   "env": {
+    "GOWORK": "off"
+   },
+   "expect": {
+    "exit": "nonzero",
+    "line": "--- FAIL: TestDimensionRedactedStaysAllowed|panic: test timed out|import cycle not allowed"
+   },
+   "file": "fleet/cssa/record.go",
+   "anchor": "return i >= 0 && dims[i].Values != nil",
+   "replacement": "return i >= 0 && dims[i].Values != nil && false"
+  },
+  {
+   "name": "S27 an optional tag's removal planted as a required member again",
+   "test": "TestCatalogVectorsOptionalTagRemoved",
+   "command": [
+    "go",
+    "test",
+    "./cssa/internal/schema",
+    "-run",
+    "^TestCatalogVectorsOptionalTagRemoved$",
+    "-count=1",
+    "-v",
+    "-timeout",
+    "120s"
+   ],
+   "cwd": "fleet",
+   "env": {
+    "GOWORK": "off"
+   },
+   "expect": {
+    "exit": "nonzero",
+    "line": "--- FAIL: TestCatalogVectorsOptionalTagRemoved|panic: test timed out|import cycle not allowed"
+   },
+   "file": "fleet/cssa/internal/schema/vectors.go",
+   "anchor": "if d.optionalTag(m) {",
+   "replacement": "if false && d.optionalTag(m) {"
+  },
+  {
+   "name": "S27 the tag-absent vector built valid whatever the model says",
+   "test": "TestCatalogVectorsOptionalTagRemoved",
+   "command": [
+    "go",
+    "test",
+    "./cssa/internal/schema",
+    "-run",
+    "^TestCatalogVectorsOptionalTagRemoved$",
+    "-count=1",
+    "-v",
+    "-timeout",
+    "120s"
+   ],
+   "cwd": "fleet",
+   "env": {
+    "GOWORK": "off"
+   },
+   "expect": {
+    "exit": "nonzero",
+    "line": "--- FAIL: TestCatalogVectorsOptionalTagRemoved|panic: test timed out|import cycle not allowed"
+   },
+   "file": "fleet/cssa/internal/schema/vectors.go",
+   "anchor": "add(\"tag-absent\", m, i, d.diagnose(roundTrip(i), true) == nil)",
+   "replacement": "add(\"tag-absent\", m, i, true)"
+  },
+  {
+   "name": "S27 the committed fuzz seed passes with the fix removed",
+   "test": "FuzzCatalog",
+   "command": [
+    "go",
+    "test",
+    "./cssa/internal/schema",
+    "-run",
+    "^FuzzCatalog$",
+    "-count=1",
+    "-v",
+    "-timeout",
+    "120s"
+   ],
+   "cwd": "fleet",
+   "env": {
+    "GOWORK": "off"
+   },
+   "expect": {
+    "exit": "nonzero",
+    "line": "--- FAIL: FuzzCatalog|panic: test timed out|import cycle not allowed"
+   },
+   "file": "fleet/cssa/internal/schema/vectors.go",
+   "anchor": "if d.optionalTag(m) {",
+   "replacement": "if false && d.optionalTag(m) {"
+  },
+  {
+   "name": "S28 the inner-anchor rule removed",
+   "test": "TestPatternInnerAnchor",
+   "command": [
+    "go",
+    "test",
+    "./cssa/internal/schema",
+    "-run",
+    "^TestPatternInnerAnchor$",
+    "-count=1",
+    "-v",
+    "-timeout",
+    "120s"
+   ],
+   "cwd": "fleet",
+   "env": {
+    "GOWORK": "off"
+   },
+   "expect": {
+    "exit": "nonzero",
+    "line": "--- FAIL: TestPatternInnerAnchor|panic: test timed out|import cycle not allowed"
+   },
+   "file": "fleet/cssa/internal/schema/pattern.go",
+   "anchor": "case (c == '^' && i != 0) || (c == '$' && i != len(p)-1):",
+   "replacement": "case false && ((c == '^' && i != 0) || (c == '$' && i != len(p)-1)):"
+  },
+  {
+   "name": "S28 an inner ^ not checked",
+   "test": "TestPatternInnerAnchor",
+   "command": [
+    "go",
+    "test",
+    "./cssa/internal/schema",
+    "-run",
+    "^TestPatternInnerAnchor$",
+    "-count=1",
+    "-v",
+    "-timeout",
+    "120s"
+   ],
+   "cwd": "fleet",
+   "env": {
+    "GOWORK": "off"
+   },
+   "expect": {
+    "exit": "nonzero",
+    "line": "--- FAIL: TestPatternInnerAnchor|panic: test timed out|import cycle not allowed"
+   },
+   "file": "fleet/cssa/internal/schema/pattern.go",
+   "anchor": "(c == '^' && i != 0)",
+   "replacement": "(false && c == '^' && i != 0)"
+  },
+  {
+   "name": "S28 an inner $ not checked",
+   "test": "TestPatternInnerAnchor",
+   "command": [
+    "go",
+    "test",
+    "./cssa/internal/schema",
+    "-run",
+    "^TestPatternInnerAnchor$",
+    "-count=1",
+    "-v",
+    "-timeout",
+    "120s"
+   ],
+   "cwd": "fleet",
+   "env": {
+    "GOWORK": "off"
+   },
+   "expect": {
+    "exit": "nonzero",
+    "line": "--- FAIL: TestPatternInnerAnchor|panic: test timed out|import cycle not allowed"
+   },
+   "file": "fleet/cssa/internal/schema/pattern.go",
+   "anchor": "(c == '$' && i != len(p)-1)",
+   "replacement": "(false && c == '$' && i != len(p)-1)"
+  },
+  {
+   "name": "S28 a ^ or $ inside a bracket class taken as an anchor",
+   "test": "TestPatternInnerAnchor",
+   "command": [
+    "go",
+    "test",
+    "./cssa/internal/schema",
+    "-run",
+    "^TestPatternInnerAnchor$",
+    "-count=1",
+    "-v",
+    "-timeout",
+    "120s"
+   ],
+   "cwd": "fleet",
+   "env": {
+    "GOWORK": "off"
+   },
+   "expect": {
+    "exit": "nonzero",
+    "line": "--- FAIL: TestPatternInnerAnchor|panic: test timed out|import cycle not allowed"
+   },
+   "file": "fleet/cssa/internal/schema/pattern.go",
+   "anchor": "case inClass:",
+   "replacement": "case inClass && c != '^' && c != '$':"
+  },
+  {
+   "name": "S28 the committed fuzz seed passes with the rule removed",
+   "test": "FuzzCatalog",
+   "command": [
+    "go",
+    "test",
+    "./cssa/internal/schema",
+    "-run",
+    "^FuzzCatalog$",
+    "-count=1",
+    "-v",
+    "-timeout",
+    "120s"
+   ],
+   "cwd": "fleet",
+   "env": {
+    "GOWORK": "off"
+   },
+   "expect": {
+    "exit": "nonzero",
+    "line": "--- FAIL: FuzzCatalog|panic: test timed out|import cycle not allowed"
+   },
+   "file": "fleet/cssa/internal/schema/pattern.go",
+   "anchor": "case (c == '^' && i != 0) || (c == '$' && i != len(p)-1):",
+   "replacement": "case false && ((c == '^' && i != 0) || (c == '$' && i != len(p)-1)):"
+  },
+  {
+   "name": "S29 a negated bracket class accepted",
+   "test": "TestPatternNegatedClassRefused",
+   "command": [
+    "go",
+    "test",
+    "./cssa/internal/schema",
+    "-run",
+    "^TestPatternNegatedClassRefused$",
+    "-count=1",
+    "-v",
+    "-timeout",
+    "120s"
+   ],
+   "cwd": "fleet",
+   "env": {
+    "GOWORK": "off"
+   },
+   "expect": {
+    "exit": "nonzero",
+    "line": "--- FAIL: TestPatternNegatedClassRefused|panic: test timed out|import cycle not allowed"
+   },
+   "file": "fleet/cssa/internal/schema/pattern.go",
+   "anchor": "if r > 0x7e {",
+   "replacement": "if false && r > 0x7e {"
+  }
+ ]
+}

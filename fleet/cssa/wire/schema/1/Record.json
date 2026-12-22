@@ -1,0 +1,374 @@
+{
+  "$id": "https://github.com/maccavelli/mcp-server-magictools/fleet/cssa/schema/1/Record.json",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "additionalProperties": false,
+  "properties": {
+    "attributes": {
+      "maxProperties": 32,
+      "type": "object"
+    },
+    "event": {
+      "additionalProperties": false,
+      "properties": {
+        "name": {
+          "pattern": "^[a-z][a-z0-9_.]{0,127}$",
+          "type": "string"
+        },
+        "payload": {
+          "type": "object"
+        }
+      },
+      "required": [
+        "name",
+        "payload"
+      ],
+      "type": "object"
+    },
+    "kind": {
+      "enum": [
+        "log",
+        "event",
+        "metric",
+        "span",
+        "state"
+      ],
+      "type": "string"
+    },
+    "log": {
+      "additionalProperties": false,
+      "properties": {
+        "body": {
+          "type": "string"
+        },
+        "droppedAttributes": {
+          "minimum": 1,
+          "type": "integer"
+        },
+        "error": {
+          "additionalProperties": false,
+          "properties": {
+            "message": {
+              "maxLength": 2048,
+              "type": "string"
+            },
+            "type": {
+              "maxLength": 128,
+              "type": "string"
+            }
+          },
+          "required": [
+            "type",
+            "message"
+          ],
+          "type": "object"
+        },
+        "eventName": {
+          "maxLength": 128,
+          "type": "string"
+        },
+        "originalLength": {
+          "minimum": 0,
+          "type": "integer"
+        },
+        "severityNumber": {
+          "maximum": 24,
+          "minimum": 1,
+          "type": "integer"
+        },
+        "severityText": {
+          "maxLength": 16,
+          "type": "string"
+        },
+        "truncated": {
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "severityNumber",
+        "severityText",
+        "body"
+      ],
+      "type": "object"
+    },
+    "metric": {
+      "additionalProperties": false,
+      "properties": {
+        "attributes": {
+          "maxProperties": 8,
+          "type": "object"
+        },
+        "descriptorId": {
+          "pattern": "^[a-z][a-z0-9_.]{0,127}$",
+          "type": "string"
+        },
+        "gauge": {
+          "additionalProperties": false,
+          "properties": {
+            "reason": {
+              "enum": [
+                "unsupported_os",
+                "collector_error",
+                "not_ready",
+                "window_budget",
+                "overflow_bucket"
+              ],
+              "type": "string"
+            },
+            "status": {
+              "enum": [
+                "unavailable",
+                "lower_bound"
+              ],
+              "type": "string"
+            },
+            "value": {
+              "type": "number"
+            }
+          },
+          "type": "object"
+        },
+        "histogram": {
+          "additionalProperties": false,
+          "properties": {
+            "bounds": {
+              "items": {
+                "type": "number"
+              },
+              "type": "array"
+            },
+            "bucketCounts": {
+              "items": {
+                "maximum": 9007199254740991,
+                "minimum": 0,
+                "type": "integer"
+              },
+              "type": "array"
+            },
+            "count": {
+              "maximum": 9007199254740991,
+              "minimum": 0,
+              "type": "integer"
+            },
+            "exemplars": {
+              "items": {
+                "additionalProperties": false,
+                "properties": {
+                  "spanId": {
+                    "pattern": "^[0-9a-f]{16}$",
+                    "type": "string"
+                  },
+                  "time": {
+                    "format": "date-time",
+                    "maxLength": 30,
+                    "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}([.][0-9]{1,9})?Z$",
+                    "type": "string"
+                  },
+                  "traceId": {
+                    "pattern": "^[0-9a-f]{32}$",
+                    "type": "string"
+                  },
+                  "value": {
+                    "type": "number"
+                  }
+                },
+                "required": [
+                  "value",
+                  "time"
+                ],
+                "type": "object"
+              },
+              "maxItems": 4,
+              "type": "array"
+            },
+            "max": {
+              "type": "number"
+            },
+            "min": {
+              "type": "number"
+            },
+            "sum": {
+              "type": "number"
+            }
+          },
+          "required": [
+            "count",
+            "bounds",
+            "bucketCounts",
+            "exemplars"
+          ],
+          "type": "object"
+        },
+        "startTime": {
+          "format": "date-time",
+          "maxLength": 30,
+          "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}([.][0-9]{1,9})?Z$",
+          "type": "string"
+        },
+        "sum": {
+          "additionalProperties": false,
+          "properties": {
+            "value": {
+              "type": "number"
+            }
+          },
+          "required": [
+            "value"
+          ],
+          "type": "object"
+        }
+      },
+      "required": [
+        "descriptorId"
+      ],
+      "type": "object"
+    },
+    "operationId": {
+      "maxLength": 128,
+      "type": "string"
+    },
+    "parentSpanId": {
+      "pattern": "^[0-9a-f]{16}$",
+      "type": "string"
+    },
+    "scope": {
+      "additionalProperties": false,
+      "properties": {
+        "name": {
+          "pattern": "^[a-z0-9][a-z0-9._-]{0,63}$",
+          "type": "string"
+        },
+        "version": {
+          "maxLength": 64,
+          "type": "string"
+        }
+      },
+      "required": [
+        "name",
+        "version"
+      ],
+      "type": "object"
+    },
+    "seq": {
+      "maximum": 9007199254740991,
+      "minimum": 0,
+      "type": "integer"
+    },
+    "sessionId": {
+      "maxLength": 128,
+      "type": "string"
+    },
+    "span": {
+      "additionalProperties": false,
+      "properties": {
+        "durationSeconds": {
+          "type": "number"
+        },
+        "end": {
+          "format": "date-time",
+          "maxLength": 30,
+          "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}([.][0-9]{1,9})?Z$",
+          "type": "string"
+        },
+        "name": {
+          "type": "string"
+        },
+        "spanKind": {
+          "enum": [
+            "internal",
+            "server",
+            "client"
+          ],
+          "type": "string"
+        },
+        "start": {
+          "format": "date-time",
+          "maxLength": 30,
+          "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}([.][0-9]{1,9})?Z$",
+          "type": "string"
+        },
+        "status": {
+          "enum": [
+            "unset",
+            "ok",
+            "error"
+          ],
+          "type": "string"
+        },
+        "statusMessage": {
+          "maxLength": 256,
+          "type": "string"
+        }
+      },
+      "required": [
+        "name",
+        "spanKind",
+        "start",
+        "end",
+        "durationSeconds",
+        "status"
+      ],
+      "type": "object"
+    },
+    "spanId": {
+      "pattern": "^[0-9a-f]{16}$",
+      "type": "string"
+    },
+    "state": {
+      "additionalProperties": false,
+      "properties": {
+        "entity": {
+          "maxLength": 128,
+          "type": "string"
+        },
+        "expiresAt": {
+          "format": "date-time",
+          "maxLength": 30,
+          "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}([.][0-9]{1,9})?Z$",
+          "type": "string"
+        },
+        "payload": {},
+        "revision": {
+          "maximum": 9007199254740991,
+          "minimum": 0,
+          "type": "integer"
+        },
+        "schemaId": {
+          "pattern": "^[a-z][a-z0-9_.]{0,127}$",
+          "type": "string"
+        },
+        "tombstone": {
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "entity",
+        "schemaId",
+        "revision",
+        "payload",
+        "expiresAt"
+      ],
+      "type": "object"
+    },
+    "time": {
+      "format": "date-time",
+      "maxLength": 30,
+      "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}([.][0-9]{1,9})?Z$",
+      "type": "string"
+    },
+    "traceFlags": {
+      "pattern": "^[0-9a-f]{2}$",
+      "type": "string"
+    },
+    "traceId": {
+      "pattern": "^[0-9a-f]{32}$",
+      "type": "string"
+    }
+  },
+  "required": [
+    "seq",
+    "scope",
+    "kind"
+  ],
+  "title": "Record",
+  "type": "object"
+}

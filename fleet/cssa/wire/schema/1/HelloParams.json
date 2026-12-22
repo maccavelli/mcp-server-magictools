@@ -1,0 +1,72 @@
+{
+  "$id": "https://github.com/maccavelli/mcp-server-magictools/fleet/cssa/schema/1/HelloParams.json",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "additionalProperties": false,
+  "properties": {
+    "clientNonce": {
+      "pattern": "^[0-9a-f]{64}$",
+      "type": "string"
+    },
+    "credentialId": {
+      "pattern": "^[0-9a-f]{32}$",
+      "type": "string"
+    },
+    "encodings": {
+      "items": {
+        "enum": [
+          "identity"
+        ],
+        "type": "string"
+      },
+      "maxItems": 1,
+      "minItems": 1,
+      "type": "array"
+    },
+    "expectedIntervalSeconds": {
+      "maximum": 30,
+      "minimum": 2,
+      "type": "integer"
+    },
+    "instanceId": {
+      "pattern": "^[0-9a-f]{32}$",
+      "type": "string"
+    },
+    "profiles": {
+      "items": {
+        "enum": [
+          "default",
+          "logs"
+        ],
+        "type": "string"
+      },
+      "maxItems": 1,
+      "minItems": 1,
+      "type": "array"
+    },
+    "protocols": {
+      "items": {
+        "enum": [
+          "cssa/1"
+        ],
+        "type": "string"
+      },
+      "maxItems": 1,
+      "minItems": 1,
+      "type": "array"
+    },
+    "schemaHash": {
+      "pattern": "^[0-9a-f]{64}$",
+      "type": "string"
+    }
+  },
+  "required": [
+    "protocols",
+    "profiles",
+    "encodings",
+    "credentialId",
+    "clientNonce",
+    "schemaHash"
+  ],
+  "title": "HelloParams",
+  "type": "object"
+}

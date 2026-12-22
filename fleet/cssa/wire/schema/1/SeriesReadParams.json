@@ -1,0 +1,53 @@
+{
+  "$id": "https://github.com/maccavelli/mcp-server-magictools/fleet/cssa/schema/1/SeriesReadParams.json",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "additionalProperties": false,
+  "properties": {
+    "derived": {
+      "type": "string"
+    },
+    "descriptorId": {
+      "pattern": "^[a-z][a-z0-9_.]{0,127}$",
+      "type": "string"
+    },
+    "filters": {
+      "additionalProperties": {
+        "type": "string"
+      },
+      "type": "object"
+    },
+    "groupBy": {
+      "items": {
+        "type": "string"
+      },
+      "type": "array"
+    },
+    "quantile": {
+      "type": "number"
+    },
+    "source": {
+      "type": "string"
+    },
+    "transform": {
+      "enum": [
+        "value",
+        "rate",
+        "increase",
+        "quantile"
+      ],
+      "type": "string"
+    },
+    "windowSeconds": {
+      "maximum": 86400,
+      "minimum": 10,
+      "type": "integer"
+    }
+  },
+  "required": [
+    "source",
+    "transform",
+    "windowSeconds"
+  ],
+  "title": "SeriesReadParams",
+  "type": "object"
+}

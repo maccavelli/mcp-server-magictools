@@ -1,0 +1,29 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/maccavelli/mcp-server-magictools/fleet/cssa/schema/1/events/source.lifecycle.json",
+  "title": "source.lifecycle",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "managedServer",
+    "state"
+  ],
+  "properties": {
+    "managedServer": {
+      "type": "string",
+      "maxLength": 128
+    },
+    "state": {
+      "type": "string",
+      "enum": [
+        "started",
+        "stopped",
+        "respawned",
+        "exited"
+      ]
+    },
+    "exitCode": {
+      "type": "integer"
+    }
+  }
+}

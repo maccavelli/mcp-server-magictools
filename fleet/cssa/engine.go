@@ -1,0 +1,716 @@
+// Package cssa is the fleet's telemetry and logging engine (0046 MADR): the
+// Engine, the record model of section 3 and Appendix A.2, the catalog, the
+// sinks and the errors. It imports only redact and its internal stores,
+// none of which imports cssa (row X5). New starts nothing; nothing happens at
+// import (row X1).
+package cssa
+
+import (
+	"context"
+	"crypto/rand"
+	"encoding/hex"
+	"errors"
+	"fmt"
+	"io"
+	"log/slog"
+	"os"
+	"path/filepath"
+	"slices"
+	"sort"
+	"strings"
+	"sync"
+	"sync/atomic"
+	"time"
+
+	"github.com/maccavelli/mcp-server-magictools/fleet/cssa/internal/core"
+	"github.com/maccavelli/mcp-server-magictools/fleet/cssa/internal/ring"
+	"github.com/maccavelli/mcp-server-magictools/fleet/cssa/internal/state"
+	"github.com/maccavelli/mcp-server-magictools/fleet/cssa/internal/window"
+	"github.com/maccavelli/mcp-server-magictools/fleet/cssa/redact"
+)
+
+// Sizes are the section 9 defaults; a zero field takes its default.
+type Sizes struct {
+	LocalRingBytes  int           // 16 MiB, split evenly between the two channel rings
+	WindowBudget    int64         // 16 MiB
+	MaxSeries       int           // 2,000 live series
+	MaxEntities     int           // 500 entities
+	SamplerInterval time.Duration // 2 s
+	SinkQueue       int           // records queued per sink
+	SinkDeadline    time.Duration // a sink write's deadline
+}
+
+func (s Sizes) withDefaults() Sizes {
+	if s.LocalRingBytes == 0 {
+		s.LocalRingBytes = 16 << 20
+	}
+	if s.WindowBudget == 0 {
+		s.WindowBudget = 16 << 20
+	}
+	if s.MaxSeries == 0 {
+		s.MaxSeries = 2000
+	}
+	if s.MaxEntities == 0 {
+		s.MaxEntities = 500
+	}
+	if s.SamplerInterval == 0 {
+		s.SamplerInterval = 2 * time.Second
+	}
+	if s.SinkQueue == 0 {
+		s.SinkQueue = 4096
+	}
+	if s.SinkDeadline == 0 {
+		s.SinkDeadline = 5 * time.Second
+	}
+	return s
+}
+
+// Options configure an engine (A.7). The exporter options are CS2's.
+type Options struct {
+	Namespace    string
+	Service      Source
+	Root         string
+	Sizes        Sizes
+	Redact       *redact.Policy
+	Sinks        []Sink
+	Manifests    ManifestValidator
+	Clock        Clock
+	CloseTimeout time.Duration
+	Logger       *slog.Logger
+}
+
+// Flusher limits (section 12).
+const flusherDeadline = 2 * time.Second
+
+type lifecycle int
+
+const (
+	lcNew lifecycle = iota
+	lcRunning
+	lcShutdown
+)
+
+type flusher struct {
+	name string
+	f    func(context.Context) error
+}
+
+// Engine is one server's telemetry engine. Safe for concurrent use.
+type Engine struct {
+	opts       Options
+	sizes      Sizes
+	clock      Clock
+	pol        *redact.Policy
+	src        Source
+	generation string
+	root       string
+	started    time.Time
+
+	mu        sync.Mutex
+	lc        lifecycle
+	runActive bool
+	flushers  []flusher
+	colls     map[int]core.Collector[Record]
+	collSeq   int
+
+	shutdownOnce sync.Once
+	shutdownDone chan struct{}
+	shutdownErr  error
+
+	callersClosed atomic.Bool
+	diagClosed    atomic.Bool
+
+	cat     *catalog
+	ringMu  [2]sync.Mutex
+	seq     [2]uint64
+	rings   [2]*ring.Ring
+	windows *window.Store
+	states  *state.Store
+	series  sync.Map // key -> core.SeriesInfo
+	// attached is core.Stores.Attached: per-engine values of the fleet/cssa
+	// packages, which live as long as the engine (row X7).
+	attached sync.Map
+	sinks    []*sinkWorker
+
+	stopSampler chan struct{}
+	workers     sync.WaitGroup
+
+	samples, closedEmits, diagBypass atomic.Int64
+	redacted, droppedFields, trunc   atomic.Int64
+}
+
+var namespacePattern = namePattern
+
+func randomHex() string {
+	var b [16]byte
+	_, _ = rand.Read(b[:])
+	return hex.EncodeToString(b[:])
+}
+
+// New validates opts and builds an engine. It starts nothing.
+func New(opts Options) (*Engine, error) {
+	if !namespacePattern.MatchString(opts.Namespace) {
+		return nil, fail("new", ErrInvalid, "namespace %q does not match %s", opts.Namespace, namespacePattern)
+	}
+	if !namePattern.MatchString(opts.Service.ServiceName) || len(opts.Service.ServiceVersion) > MaxVersion {
+		return nil, fail("new", ErrInvalid, "service name or version outside A.1")
+	}
+	if opts.Service.InstanceID != "" {
+		return nil, fail("new", ErrInvalid, "InstanceID is set by New")
+	}
+	root := opts.Root
+	if root == "" {
+		cache, err := os.UserCacheDir()
+		if err != nil {
+			return nil, fail("new", ErrUnavailable, "no user cache directory: %v", err)
+		}
+		root = filepath.Join(cache, opts.Namespace, "cssa")
+	}
+	e := &Engine{
+		opts:         opts,
+		sizes:        opts.Sizes.withDefaults(),
+		clock:        opts.Clock,
+		pol:          opts.Redact,
+		src:          opts.Service,
+		generation:   randomHex(),
+		root:         root,
+		colls:        map[int]core.Collector[Record]{},
+		shutdownDone: make(chan struct{}),
+		stopSampler:  make(chan struct{}),
+		cat:          newCatalog(),
+	}
+	if e.clock == nil {
+		e.clock = realClock{}
+	}
+	if e.pol == nil {
+		e.pol = defaultPolicy()
+	}
+	if e.opts.CloseTimeout == 0 {
+		e.opts.CloseTimeout = 5 * time.Second
+	}
+	e.src.InstanceID = randomHex()
+	e.started = e.clock.Now()
+	half := e.sizes.LocalRingBytes / 2
+	e.rings[0] = ring.New(e.generation, half)
+	e.rings[1] = ring.New(e.generation, half)
+	e.windows = window.NewStore(window.NewBudget(e.sizes.WindowBudget, nil), e.sizes.MaxSeries)
+	e.states = state.New(e.sizes.MaxEntities, state.Producer)
+	for _, s := range opts.Sinks {
+		e.sinks = append(e.sinks, newSinkWorker(e, s))
+	}
+	return e, nil
+}
+
+// Source returns the engine's source, InstanceID included.
+func (e *Engine) Source() Source { return e.src }
+
+// Root returns the engine's root directory.
+func (e *Engine) Root() string { return e.root }
+
+// instanceDir is the engine's instance directory under its root.
+func (e *Engine) instanceDir() string { return filepath.Join(e.root, "instances", e.src.InstanceID) }
+
+// Run starts the samplers and the sinks' workers, then blocks until ctx
+// ends or Shutdown completes, like http.Server.Serve (row X4).
+func (e *Engine) Run(ctx context.Context) error {
+	e.mu.Lock()
+	switch {
+	case e.lc == lcShutdown:
+		e.mu.Unlock()
+		return fail("run", ErrClosed, "")
+	case e.runActive:
+		e.mu.Unlock()
+		return fail("run", ErrRunning, "")
+	}
+	e.runActive, e.lc = true, lcRunning
+	// The workers start under e.mu, so no WaitGroup.Add can follow the
+	// Wait of a Shutdown, which marks lcShutdown under the same lock.
+	for _, s := range e.sinks {
+		s.start()
+	}
+	e.workers.Add(1)
+	go e.sampler()
+	err := e.makeInstanceDir() // under e.mu too, so Shutdown removes what Run made
+	e.mu.Unlock()
+	if err != nil {
+		e.emergency("instance directory: " + err.Error())
+	}
+	select {
+	case <-ctx.Done():
+		sctx, cancel := context.WithTimeout(context.Background(), e.opts.CloseTimeout)
+		defer cancel()
+		return e.Shutdown(sctx)
+	case <-e.shutdownDone:
+		return nil
+	}
+}
+
+func (e *Engine) makeInstanceDir() error {
+	dir := e.instanceDir()
+	if err := os.MkdirAll(dir, 0o700); err != nil {
+		return err
+	}
+	return os.WriteFile(filepath.Join(dir, "VERSION"), []byte("1\n"), 0o600)
+}
+
+// OnShutdown registers a dependent flusher, run LIFO at Shutdown with
+// admission open, each under its own deadline (section 12).
+func (e *Engine) OnShutdown(name string, f func(context.Context) error) {
+	e.mu.Lock()
+	defer e.mu.Unlock()
+	e.flushers = append(e.flushers, flusher{name, f})
+}
+
+// Shutdown is the ordered drain of section 12. It is idempotent; later
+// calls return the first result.
+func (e *Engine) Shutdown(ctx context.Context) error {
+	e.shutdownOnce.Do(func() {
+		e.mu.Lock()
+		e.lc = lcShutdown
+		fl := slices.Clone(e.flushers)
+		e.mu.Unlock()
+		e.shutdownErr = e.drain(ctx, fl)
+		close(e.shutdownDone)
+	})
+	<-e.shutdownDone
+	return e.shutdownErr
+}
+
+func (e *Engine) drain(ctx context.Context, fl []flusher) error {
+	var errs []error
+	// 1. Dependent flushers, LIFO, admission open.
+	for i := len(fl) - 1; i >= 0; i-- {
+		d := flusherDeadline
+		if dl, ok := ctx.Deadline(); ok && time.Until(dl) < d {
+			d = time.Until(dl)
+		}
+		fctx, cancel := context.WithTimeout(ctx, d)
+		done := make(chan error, 1)
+		go func(f func(context.Context) error) { done <- f(fctx) }(fl[i].f)
+		select {
+		case err := <-done:
+			if err != nil {
+				e.diag(LevelWarnNumber, fmt.Sprintf("flusher %s: %v", fl[i].name, err))
+			}
+		case <-fctx.Done():
+			e.diag(LevelWarnNumber, fmt.Sprintf("flusher %s timed out and was skipped", fl[i].name))
+		}
+		cancel()
+	}
+	// 2. Admission closes for callers; the sampler stops with it.
+	e.callersClosed.Store(true)
+	close(e.stopSampler)
+	// 3. The exporters drain (CS2); CSSA's own diagnostics pass until here.
+	e.diagClosed.Store(true)
+	// 4. The sinks close, each after its queue drains. A sink still
+	// draining when ctx ends is abandoned: its queue is dropped and
+	// counted, and its worker closes it once its last write returns.
+	for _, s := range e.sinks {
+		if err := s.close(ctx); err != nil {
+			errs = append(errs, err)
+		}
+	}
+	// 5. Every worker joins.
+	joined := make(chan struct{})
+	go func() { e.workers.Wait(); close(joined) }()
+	select {
+	case <-joined:
+	case <-ctx.Done():
+		errs = append(errs, fail("shutdown", ErrUnavailable, "workers did not join: %v", ctx.Err()))
+	}
+	if err := os.RemoveAll(e.instanceDir()); err != nil {
+		e.emergency("instance directory: " + err.Error())
+	}
+	return errors.Join(errs...)
+}
+
+// Close is Shutdown with Options.CloseTimeout; idempotent (io.Closer).
+func (e *Engine) Close() error {
+	ctx, cancel := context.WithTimeout(context.Background(), e.opts.CloseTimeout)
+	defer cancel()
+	return e.Shutdown(ctx)
+}
+
+var _ io.Closer = (*Engine)(nil)
+
+// Register adds a catalog: descriptors, event and state schemas, manifests;
+// atomic (0038 H5).
+func (e *Engine) Register(ctx context.Context, c Catalog) error { return e.registerCatalog(ctx, c) }
+
+// AddCollector adds a collector to the sampler and returns its removal. A
+// Key that did not come from core.Mint, which only fleet/cssa packages can
+// call, adds nothing and returns nil; metric and logs call it. Once Shutdown
+// has begun it adds nothing and returns nil (row X7).
+func (e *Engine) AddCollector(k core.Key, c core.Collector[Record]) func() {
+	if !k.Valid() {
+		return nil
+	}
+	e.mu.Lock()
+	defer e.mu.Unlock()
+	if e.lc == lcShutdown {
+		return nil // the sampler has stopped or is stopping: nothing to add (row X7)
+	}
+	e.collSeq++
+	id := e.collSeq
+	e.colls[id] = c
+	return func() {
+		e.mu.Lock()
+		defer e.mu.Unlock()
+		delete(e.colls, id)
+	}
+}
+
+func (e *Engine) sampler() {
+	defer e.workers.Done()
+	t := e.clock.NewTimer(e.sizes.SamplerInterval)
+	defer t.Stop()
+	for {
+		select {
+		case <-e.stopSampler:
+			return
+		case <-t.C():
+			e.sample()
+			t.Reset(e.sizes.SamplerInterval)
+		}
+	}
+}
+
+func (e *Engine) sample() {
+	e.mu.Lock()
+	ids := make([]int, 0, len(e.colls))
+	for id := range e.colls {
+		ids = append(ids, id)
+	}
+	sort.Ints(ids)
+	colls := make([]core.Collector[Record], len(ids))
+	for i, id := range ids {
+		colls[i] = e.colls[id]
+	}
+	e.mu.Unlock()
+	now := e.clock.Now()
+	for _, c := range colls {
+		for _, r := range c.Collect(context.Background(), now) {
+			if err := e.ingest(r, false); err != nil {
+				e.diag(LevelWarnNumber, "sampler record refused: "+err.Error())
+			}
+		}
+	}
+	e.samples.Add(1)
+}
+
+// Emit admits one record: validated, redacted, bounded, given its channel's
+// seq and fanned out. It never blocks beyond the admission check.
+func (e *Engine) Emit(_ context.Context, r Record) error {
+	if e.callersClosed.Load() {
+		e.closedEmits.Add(1)
+		return fail("emit", ErrClosed, "")
+	}
+	return e.ingest(r, false)
+}
+
+// Severity numbers of the slog mapping (row L11).
+const (
+	LevelTraceNumber = 1
+	LevelDebugNumber = 5
+	LevelInfoNumber  = 9
+	LevelWarnNumber  = 13
+	LevelErrorNumber = 17
+	LevelFatalNumber = 21
+)
+
+// diag records one of CSSA's own diagnostics: it bypasses the closed caller
+// gate until the exporters have drained, counted (row X2).
+func (e *Engine) diag(sev int, msg string) {
+	if e.diagClosed.Load() {
+		e.emergency(msg)
+		return
+	}
+	if e.callersClosed.Load() {
+		e.diagBypass.Add(1)
+	}
+	r := Record{Time: e.clock.Now(), Scope: Scope{Name: "cssa"}, Kind: KindLog,
+		Log: &LogBody{SeverityNumber: sev, SeverityText: SeverityText(sev), Body: msg}}
+	if err := e.ingest(r, true); err != nil {
+		e.emergency(msg)
+	}
+}
+
+// emergency is the minimal sanitized stderr path (section 5).
+func (e *Engine) emergency(msg string) {
+	msg, _ = e.pol.String(msg)
+	if e.opts.Logger != nil {
+		e.opts.Logger.Warn(msg, "component", "cssa")
+		return
+	}
+	var b strings.Builder
+	for _, c := range msg {
+		if c < 0x20 || c == 0x7f {
+			fmt.Fprintf(&b, "\\x%02x", c)
+			continue
+		}
+		b.WriteRune(c)
+	}
+	fmt.Fprintf(os.Stderr, "cssa: %s\n", b.String())
+}
+
+// SeverityText is the slog spelling of a severity number's range.
+func SeverityText(n int) string {
+	switch {
+	case n >= LevelFatalNumber:
+		return "FATAL"
+	case n >= LevelErrorNumber:
+		return "ERROR"
+	case n >= LevelWarnNumber:
+		return "WARN"
+	case n >= LevelInfoNumber:
+		return "INFO"
+	case n >= LevelDebugNumber:
+		return "DEBUG"
+	}
+	return "TRACE"
+}
+
+func seriesKey(id DescriptorID, inst string, attrs Attributes) (string, map[string]string) {
+	dims := map[string]string{}
+	parts := make([]string, 0, len(attrs))
+	for _, a := range attrs {
+		dims[a.Key] = a.Value.Str()
+		parts = append(parts, a.Key+"="+a.Value.Str())
+	}
+	sort.Strings(parts)
+	return string(id) + "|" + inst + "|" + strings.Join(parts, ","), dims
+}
+
+func spec(d *Descriptor) window.Spec {
+	switch d.Instrument {
+	case instrumentSum:
+		return window.Spec{Kind: window.Sum, Monotonic: d.Monotonic}
+	case instrumentHistogram:
+		return window.Spec{Kind: window.Histogram, Bounds: d.Buckets}
+	}
+	return window.Spec{Kind: window.Gauge}
+}
+
+func sample(r *Record) window.Sample {
+	m := r.Metric
+	s := window.Sample{Time: r.Time, Start: m.StartTime}
+	switch {
+	case m.Gauge != nil:
+		if m.Gauge.Value != nil {
+			s.Value = m.Gauge.Value.Float()
+		}
+		s.Status, s.Reason = m.Gauge.Status, m.Gauge.Reason
+	case m.Sum != nil:
+		s.Value = m.Sum.Value.Float()
+	case m.Histogram != nil:
+		h := m.Histogram
+		s.Hist = window.Hist{Bounds: h.Bounds, Counts: h.BucketCounts, Count: h.Count}
+		if h.Sum != nil {
+			s.Hist.Sum = *h.Sum
+		}
+	}
+	return s
+}
+
+func (e *Engine) validate(r *Record) error {
+	if err := checkEnvelope(r); err != nil {
+		return err
+	}
+	switch r.Kind {
+	case KindLog:
+		return checkLog(r.Log)
+	case KindEvent:
+		if !descriptorIDPattern.MatchString(r.Event.Name) {
+			return invalid("event name %q does not match %s (row S20)", r.Event.Name, descriptorIDPattern)
+		}
+		e.cat.mu.RLock()
+		d := e.cat.events[SchemaID(r.Event.Name)]
+		e.cat.mu.RUnlock()
+		if d == nil {
+			return invalid("event %q has no registered schema", r.Event.Name)
+		}
+		if err := d.Validate(r.Event.Payload); err != nil {
+			return invalid("event %s: %v", r.Event.Name, err)
+		}
+	case KindMetric:
+		e.cat.mu.RLock()
+		de := e.cat.descs[r.Metric.DescriptorID]
+		e.cat.mu.RUnlock()
+		if de == nil {
+			return fail("emit", ErrUnknownDescriptor, "%s", r.Metric.DescriptorID)
+		}
+		return checkMetric(&de.d, r)
+	case KindSpan:
+		return checkSpan(r)
+	case KindState:
+		if err := checkState(r.State); err != nil {
+			return err
+		}
+		e.cat.mu.RLock()
+		d := e.cat.states[r.State.SchemaID]
+		e.cat.mu.RUnlock()
+		if d == nil {
+			return invalid("state schema %q is not registered", r.State.SchemaID)
+		}
+		if !r.State.Tombstone {
+			if err := d.Validate(r.State.Payload); err != nil {
+				return invalid("state %s: %v", r.State.SchemaID, err)
+			}
+		}
+	}
+	return nil
+}
+
+func utc(t time.Time) time.Time {
+	if t.IsZero() {
+		return t
+	}
+	return t.UTC()
+}
+
+// ingest is Emit's path, shared by CSSA's own diagnostics and the sampler.
+func (e *Engine) ingest(r Record, diag bool) error {
+	_ = diag
+	// The engine's own copy: nothing below writes or keeps caller memory.
+	r = cloneRecord(r)
+	r.Time = utc(r.Time)
+	if r.Metric != nil {
+		r.Metric.StartTime = utc(r.Metric.StartTime)
+	}
+	if r.Span != nil {
+		r.Span.Start, r.Span.End = utc(r.Span.Start), utc(r.Span.End)
+	}
+	if r.State != nil {
+		r.State.ExpiresAt = utc(r.State.ExpiresAt)
+	}
+	// Validate first, then redact (rows S19, S22), then bound (row L3).
+	if err := e.validate(&r); err != nil {
+		return err
+	}
+	var fc fieldCounts
+	var dims []Dimension
+	if r.Metric != nil {
+		d, _ := e.Descriptor(r.Metric.DescriptorID) // validated above
+		dims = d.Dimensions
+	}
+	if err := redactRecord(&r, dims, e.pol, &fc); err != nil {
+		return invalid("redact: %v", err)
+	}
+	if r.Log != nil {
+		boundLog(&r, &fc)
+	} else if r.Kind == KindEvent && encodedLen(&r) > MaxRecordBytes {
+		return fail("emit", ErrTooLarge, "event over 16 KiB")
+	}
+	e.redacted.Add(fc.redacted)
+	e.droppedFields.Add(fc.dropped)
+	e.trunc.Add(fc.truncated)
+	ch, sev, errClass := 0, 0, false
+	if r.Log != nil {
+		ch, sev, errClass = 1, r.Log.SeverityNumber, r.Log.SeverityNumber >= LevelErrorNumber
+	}
+	// A record its ring cannot hold is refused here, before any store sees
+	// it, and takes no seq (row R14); encodedLen counts the largest seq.
+	if !e.rings[ch].Fits(errClass, e.src.InstanceID, encodedLen(&r)) {
+		return fail("emit", ErrTooLarge, "a %s record larger than its ring partition (row R14)", r.Kind)
+	}
+	switch r.Kind {
+	case KindMetric:
+		de, _ := e.Descriptor(r.Metric.DescriptorID)
+		key, dimensions := seriesKey(de.ID, e.src.InstanceID, r.Metric.Attributes)
+		if err := e.windows.Observe(key, spec(&de), sample(&r)); err != nil {
+			switch {
+			case errors.Is(err, window.ErrDecrease):
+				return invalid("%s: %v (row S10)", de.ID, err)
+			case errors.Is(err, window.ErrCardinality):
+				return &Error{Op: "emit", Code: CodeCardinality, Err: errorf(ErrInvalid, "%v", err)}
+			}
+			return invalid("%s: %v", de.ID, err)
+		}
+		e.series.LoadOrStore(key, core.SeriesInfo{Key: key, DescriptorID: string(de.ID), InstanceID: e.src.InstanceID, Dimensions: dimensions})
+	case KindState:
+		s := r.State
+		var payload []byte
+		if !s.Tombstone {
+			payload = s.Payload
+		}
+		_, err := e.states.Put(state.Entity{Key: s.Entity, SchemaID: string(s.SchemaID), Payload: payload,
+			Tombstone: s.Tombstone, Revision: s.Revision, Time: r.Time, ExpiresAt: s.ExpiresAt}, e.clock.Now())
+		switch {
+		case errors.Is(err, state.ErrTooLarge):
+			return fail("emit", ErrTooLarge, "state payload over 4 KiB (row S21)")
+		case errors.Is(err, state.ErrCardinality):
+			return &Error{Op: "emit", Code: CodeCardinality, Err: errorf(ErrInvalid, "%v", err)}
+		case err != nil:
+			return invalid("state %s: %v (row S21)", s.Entity, err)
+		}
+	}
+	e.ringMu[ch].Lock()
+	r.Seq = e.seq[ch]
+	body, err := r.Encode()
+	if err != nil {
+		e.ringMu[ch].Unlock()
+		return invalid("encode: %v", err)
+	}
+	if _, ok := e.rings[ch].Append(ring.Header{InstanceID: e.src.InstanceID, Seq: r.Seq, HasSeq: true, Kind: kindCode(r.Kind),
+		Severity: sev, ErrorClass: errClass, Observed: e.clock.Now().UnixNano()}, body); !ok {
+		// Not reached after Fits; were it, the seq stays unused (row R14).
+		e.ringMu[ch].Unlock()
+		return fail("emit", ErrTooLarge, "a %s record larger than its ring partition (row R14)", r.Kind)
+	}
+	e.seq[ch]++
+	e.ringMu[ch].Unlock()
+	for _, s := range e.sinks {
+		s.enqueue(r, errClass)
+	}
+	return nil
+}
+
+// kindCode is a kind's ring header code; core.KindName maps it back.
+func kindCode(k Kind) uint8 { return core.KindCode(string(k)) }
+
+// Health returns queue depths, drops and export state.
+func (e *Engine) Health() Health {
+	h := Health{Queues: map[string]QueueHealth{}, Dropped: map[string]int64{}, Upstream: UpstreamDisabled,
+		Generation: e.generation, Samples: e.samples.Load(), ClosedEmits: e.closedEmits.Load(),
+		DiagnosticBypass: e.diagBypass.Load(), Redacted: e.redacted.Load(), DroppedFields: e.droppedFields.Load(), Truncated: e.trunc.Load()}
+	for _, s := range e.sinks {
+		depth, capacity, dropped, byKey := s.stats()
+		h.Queues["sink:"+s.s.Name()] = QueueHealth{Depth: depth, Capacity: capacity, Dropped: dropped}
+		for k, v := range byKey {
+			h.Dropped[k] += v
+		}
+	}
+	return h
+}
+
+// Stores returns the engine's stores to the fleet/cssa packages that read
+// them. A Key that did not come from core.Mint, which only fleet/cssa
+// packages can call, gets nil (TestStoresGateUnforgeable).
+func (e *Engine) Stores(k core.Key) *core.Stores {
+	if !k.Valid() {
+		return nil
+	}
+	return &core.Stores{
+		Generation:  e.generation,
+		ServiceName: e.src.ServiceName,
+		InstanceID:  e.src.InstanceID,
+		InstanceDir: e.instanceDir(),
+		Rings:       map[string]*ring.Ring{core.ChannelDefault: e.rings[0], core.ChannelLogs: e.rings[1]},
+		Windows:     e.windows,
+		State:       e.states,
+		Now:         e.clock.Now,
+		Started:     e.started,
+		Series: func() []core.SeriesInfo {
+			var out []core.SeriesInfo
+			e.series.Range(func(_, v any) bool {
+				if si, ok := v.(core.SeriesInfo); ok {
+					out = append(out, si)
+				}
+				return true
+			})
+			sort.Slice(out, func(i, j int) bool { return out[i].Key < out[j].Key })
+			return out
+		},
+		Attached: &e.attached,
+	}
+}

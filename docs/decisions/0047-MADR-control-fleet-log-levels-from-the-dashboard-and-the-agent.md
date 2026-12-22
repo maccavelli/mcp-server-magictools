@@ -2,7 +2,7 @@
 status: accepted
 date: 2026-12-19
 decision-makers: repository owner
-consulted: "0046-MADR (CSSA; its owner rulings Q3, Q10 G3, Q13, Q15, Q16, Q18 and Q20, its cryptographic review K1-K17, and its second delta re-check, 2026-12-12); 0038-REPORT C5 (remote log-level dial); the fresh full review of this record, 2026-12-12 (G1-G30); owner rulings of 2026-12-13 (G6, G7, G9, G18); the first delta check of this record (2026-12-13, E-1 to E-6) and the owner's rulings on it (U15 here, Q28 in 0046); this repository at 2f795ed; record pass 2 (2026-12-15): the owner's request and scope ruling of 2026-12-15 (quoted in Context), this repository re-read at f7aa23c (the label 2f795ed above is the first pass's), 0046-MADR after its own record pass 2 of the same day, 0044-MADR after its record pass 2, 0048-MADR (accepted) and its PLAN (implemented), and 0050-REPORT as context only; record pass 3 (2026-12-15): the owner's rulings of 2026-12-15 on 0046's row J1 and 0044's rows F5, F7, U3 and U6, and on a missing-case review of 0044 and 0046 (items M1, M2 and M4; quoted in Context), that review's items M5 and M6 decided under standing rules (this repository's CLAUDE.md, 0010, and 0048's PLAN row H1), 0044-MADR and 0046-MADR after their record passes 3 of the same day, 0049-MADR (accepted) and its PLAN (in progress), and internal/handler/inventory.go at 69f0985 for row Y2; record pass 5 (2026-12-18): a missing-case review of this record and its PLAN at 753abd4 (rows R1-R16, defects 1-9; review IDs, not rows), the owner's rulings of 2026-12-18 on it (quoted in Context), internal/config/config.go, internal/handler/diagnostic_handlers.go and fleet/diagnostics/redact.go read at a5da3f2, and 0046-MADR and its PLAN after their record pass 7; record pass 6 (2026-12-19): the owner's rulings of 2026-12-18 and 2026-12-19 on A.4's design (D1-D6, quoted in Context), a read-only design study of A.4 (2026-12-19), 0046-MADR after its record pass 9, 0033-MADR (U9-U11), JSON Schema 2020-12 core and validation (sections 6.4, 7.1, 7.2, 10.2), Understanding JSON Schema's regular-expression subset, OpenAPI 3.1's discriminator object, and github.com/google/jsonschema-go v0.4.3 read in the module cache (jsonschema/validate.go, resolve.go, schema.go); record pass 6's delta check (2026-12-19): the owner's rulings of 2026-12-19 on V43, V48 and V51 (quoted in Context), internal/client/lifecycle.go and internal/client/snapshot_helpers.go read in the working tree, and jsonschema-go v0.4.3 with its bundled 2020-12 meta-schema run on a scratch copy of A.4; record pass 7 (2026-12-19): the owner's ruling of 2026-12-19 on item O4 (quoted in Context), JSON-RPC 2.0 section 5 (the response object), 0046-MADR's section 3, row S23, section 6's profile and A.5 in the working tree, and the delta check's tools re-run on a scratch copy of A.4; record pass 8 (2026-12-19): the owner's rulings of 2026-12-19 on V60 and on 0046's tag cap (quoted in Context), JSON-RPC 2.0 sections 5 and 5.1, 0046-MADR's section 6 (parsing), rows W1, S18 and A10, and A.5 in the working tree, and record pass 7's tools re-run on a scratch copy of A.4; record pass 9 (2026-12-19): the owner's ruling of 2026-12-19 on V63 (quoted in Context), 0046-MADR's A.5 in the working tree, and record pass 8's tools re-run on a scratch copy of A.4"
+consulted: "0046-MADR (CSSA; its owner rulings Q3, Q10 G3, Q13, Q15, Q16, Q18 and Q20, its cryptographic review K1-K17, and its second delta re-check, 2026-12-12); 0038-REPORT C5 (remote log-level dial); the fresh full review of this record, 2026-12-12 (G1-G30); owner rulings of 2026-12-13 (G6, G7, G9, G18); the first delta check of this record (2026-12-13, E-1 to E-6) and the owner's rulings on it (U15 here, Q28 in 0046); this repository at 2f795ed; record pass 2 (2026-12-15): the owner's request and scope ruling of 2026-12-15 (quoted in Context), this repository re-read at f7aa23c (the label 2f795ed above is the first pass's), 0046-MADR after its own record pass 2 of the same day, 0044-MADR after its record pass 2, 0048-MADR (accepted) and its PLAN (implemented), and 0050-REPORT as context only; record pass 3 (2026-12-15): the owner's rulings of 2026-12-15 on 0046's row J1 and 0044's rows F5, F7, U3 and U6, and on a missing-case review of 0044 and 0046 (items M1, M2 and M4; quoted in Context), that review's items M5 and M6 decided under standing rules (this repository's CLAUDE.md, 0010, and 0048's PLAN row H1), 0044-MADR and 0046-MADR after their record passes 3 of the same day, 0049-MADR (accepted) and its PLAN (in progress), and internal/handler/inventory.go at 69f0985 for row Y2; record pass 5 (2026-12-18): a missing-case review of this record and its PLAN at 753abd4 (rows R1-R16, defects 1-9; review IDs, not rows), the owner's rulings of 2026-12-18 on it (quoted in Context), internal/config/config.go, internal/handler/diagnostic_handlers.go and fleet/diagnostics/redact.go read at a5da3f2, and 0046-MADR and its PLAN after their record pass 7; record pass 6 (2026-12-19): the owner's rulings of 2026-12-18 and 2026-12-19 on A.4's design (D1-D6, quoted in Context), a read-only design study of A.4 (2026-12-19), 0046-MADR after its record pass 9, 0033-MADR (U9-U11), JSON Schema 2020-12 core and validation (sections 6.4, 7.1, 7.2, 10.2), Understanding JSON Schema's regular-expression subset, OpenAPI 3.1's discriminator object, and github.com/google/jsonschema-go v0.4.3 read in the module cache (jsonschema/validate.go, resolve.go, schema.go); record pass 6's delta check (2026-12-19): the owner's rulings of 2026-12-19 on V43, V48 and V51 (quoted in Context), internal/client/lifecycle.go and internal/client/snapshot_helpers.go read in the working tree, and jsonschema-go v0.4.3 with its bundled 2020-12 meta-schema run on a scratch copy of A.4; record pass 7 (2026-12-19): the owner's ruling of 2026-12-19 on item O4 (quoted in Context), JSON-RPC 2.0 section 5 (the response object), 0046-MADR's section 3, row S23, section 6's profile and A.5 in the working tree, and the delta check's tools re-run on a scratch copy of A.4; record pass 8 (2026-12-19): the owner's rulings of 2026-12-19 on V60 and on 0046's tag cap (quoted in Context), JSON-RPC 2.0 sections 5 and 5.1, 0046-MADR's section 6 (parsing), rows W1, S18 and A10, and A.5 in the working tree, and record pass 7's tools re-run on a scratch copy of A.4; record pass 9 (2026-12-19): the owner's ruling of 2026-12-19 on V63 (quoted in Context), 0046-MADR's A.5 in the working tree, and record pass 8's tools re-run on a scratch copy of A.4; record pass 10 (2026-12-20): the owner's rulings of 2026-12-20 (quoted in Context), 0046's CS0 finding 4, the MCP 2026-07-28 changelog, SEP-2575 and the 2026-07-28 and 2025-11-25 logging pages (read 2026-12-20), go-sdk v1.6.1 and v1.8.0 in the module cache, 0046-MADR's sections 6 and 14 and row L13 and 0046's PLAN Phase CS5, and this repository's working tree on 83b75e4"
 informed: "every fleet MCP server that forwards logs to MagicTools over the CSSA log channel; the MagicTools dashboard"
 ---
 
@@ -312,6 +312,26 @@ earlier rules, ~~and the code is one new open row, V63 (More Information,
 "Open rows").~~ *Record pass 9, 2026-12-19:* and the code is row V63, ruled by
 the owner (U49, quoted below): 3010.
 
+*Record pass 10 (2026-12-20).* 0046's phase CS0 (2026-12-20, its finding 4)
+re-read MCP's 2026-07-28 revision and found that SEP-2575 *removes*
+`logging/setLevel` and sets the log level per request through the `_meta`
+key `io.modelcontextprotocol/logLevel`; neither 0046 nor this record named
+it. The owner's ruling of 2026-12-20, verbatim: "Record pass now, in
+parallel"; the option read: "Start the 0047 record pass now, beside CS1 and
+P1." The same day the owner ruled on 0044's go-sdk question "Keep root
+v1.6.1, exempt go-sdk (Recommended)" (0044 row G14), so MagicTools' root
+negotiates MCP 2025-11-25 today. This pass re-read the published pages and
+this record (grounding added in record pass 10). The finding does not reach
+the dial: this record never sends MCP `logging/setLevel`. Its relay is
+`cssa.logs.setLevel`, a CSSA method on the producer's CSSA log session, a
+Unix-domain socket or named pipe under `cssa/1` (0046 section 6), and no
+MCP revision governs that session. Sub-server logs reach MagicTools only on
+that channel, and no CSSA sink sends `notifications/message` (0046 Q10,
+L13). Rows SL1 to SL7 record the states the revision creates, each decided
+from those rules; none is open, no earlier row or ruling changes, and the
+status stays `accepted` (More Information, "Amendment 2026-12-20: record
+pass 10").
+
 ### Grounding facts
 
 Read on 2026-12-12 at HEAD `2f795ed`; the rows marked (G) were read on
@@ -364,6 +384,23 @@ tree on `a5da3f2`, and the Go module cache):
 | `format` in 2020-12 | Collected as an annotation; assertion "MUST be disabled by default" | JSON Schema 2020-12 validation, sections 7.1, 7.2.1, 7.2.2 |
 | `pattern` in 2020-12 | ECMA-262 syntax, never taken as anchored (core section 6.4); Understanding JSON Schema recommends a token subset (literals, `^`, `$`, groups, alternation, bracket classes, greedy and lazy quantifiers, lookahead) | json-schema.org, core section 6.4; "Understanding JSON Schema", regular expressions |
 | Tagged unions in OpenAPI 3.1 | `discriminator` is a hint over `oneOf`, `anyOf` or `allOf`; the payload must still match exactly one schema by validation | OpenAPI 3.1.0, Discriminator Object |
+
+*Grounding added in record pass 10* (2026-12-20; this repository's
+working tree on `83b75e4`, the Go module cache, and the published MCP pages, each read on
+2026-12-20):
+
+| Subject | Fact | Evidence |
+| :--- | :--- | :--- |
+| MCP 2026-07-28: `logging/setLevel` | Removed, not deprecated with a fallback: "Remove `ping`, `logging/setLevel`, and `notifications/roots/list_changed`. Log level is now set per-request via `io.modelcontextprotocol/logLevel` in `_meta`; servers MUST NOT emit `notifications/message` for requests that did not include this field" (major change 5). SEP-2575: "`logging/setLevel`: Removed. … There is no replacement RPC" | <https://modelcontextprotocol.io/specification/2026-07-28/changelog>; <https://modelcontextprotocol.io/seps/2575-stateless-mcp> (status Final; PR #2575, merged 2026-05-11) |
+| MCP 2026-07-28: the `_meta` key | Optional, per request, no persistence: "the desired log level for this request. Optional. If absent, the server MUST NOT send any log notifications for this request"; messages go "at or above the requested level on the response stream of that request, before the final response", never on `subscriptions/listen` or another stream; servers "MUST NOT infer capabilities from prior requests"; an unrecognised value SHOULD be refused with −32602 | <https://modelcontextprotocol.io/specification/2026-07-28/server/utilities/logging>; SEP-2575, "Per-Request Metadata Schema" |
+| MCP: how a server signals logging | "Servers that emit log message notifications MUST declare the `logging` capability" (`"logging": {}`), in both revisions; at 2026-07-28 capabilities travel in the `server/discover` result, at 2025-11-25 in the `initialize` result | the 2026-07-28 and 2025-11-25 logging pages; SEP-2575, "`server/discover` RPC" |
+| MCP: Logging deprecated | Logging (with Roots and Sampling) is Deprecated at 2026-07-28 (SEP-2577), kept "for at least twelve months"; "existing implementations SHOULD migrate to logging to `stderr` … or to OpenTelemetry" | the 2026-07-28 logging page and changelog, "Deprecated" item 1 |
+| MCP 2025-11-25: what a session keeps | `logging/setLevel` "MAY" be sent; it sets the minimum level for the session until the next call. SEP-2575: a server "MAY" keep `initialize` for legacy clients, and a STDIO client that speaks both "SHOULD probe with `server/discover` first", falling back to `initialize` on −32601 or `UnsupportedProtocolVersion` | <https://modelcontextprotocol.io/specification/2025-11-25/server/utilities/logging>; SEP-2575, "Backward Compatibility" |
+| go-sdk v1.8.0, a server | Refuses `logging/setLevel` (with `initialize`, `ping`, `resources/subscribe`) on a request carrying the new protocol's `_meta`, −32601 "is not supported in the new protocol"; `ServerSession.Log` uses the request's `logLevel`, else the session level `setLevel` set, else sends nothing | go-sdk v1.8.0 `mcp/server.go:1969-1976`, `:1817-1830`, `:2012` |
+| go-sdk v1.6.1, a server | `ServerSession.Log` sends nothing until the client has called `setLevel` | go-sdk v1.6.1 `mcp/server.go:1310-1322` |
+| MagicTools sends no MCP log level | No file under `cmd/`, `internal/` or `fleet/` calls `SetLoggingLevel` or names `logging/setLevel` or `io.modelcontextprotocol/logLevel`; neither does mcplib v1.4.1; go-mcp-lib v0.1.0 names the key only in its generated protocol types and schema. MagicTools' client connects to every sub-server with nil options | `internal/client/lifecycle.go:330`; a scan of `cmd/`, `internal/` and `fleet/` in the working tree on `83b75e4`, test files included (0 hits; control: the same scan finds `LoggingMessageHandler` at `lifecycle.go:292`); go-mcp-lib v0.1.0 `protocol/owned.go:3689` |
+| MagicTools' MCP log bridge | MagicTools sends its own records to its MCP client as `notifications/message`, gated by go-sdk's session level; 0046's CS5 retires it in step 2 (row L13), before 0047's LV2 and LV3 in step 3 | `internal/logging/logging.go:399-424`; 0046's PLAN, Phase CS5, steps 2 and 3 |
+| The CSSA log session | `cssa.logs.setLevel` is a CSSA request on the log session over `fleet/internal/ipc` (Unix-domain socket or `go-winio` named pipe), JSON-RPC 2.0 with `RejectUnknownMembers`; CSSA codes 3001–3014 are "disjoint … from MCP's negative range" | 0046 section 6, "Transport", "Profile", "Methods", "Errors" |
 
 ## Decision Drivers
 
@@ -870,6 +907,13 @@ audit is written (section 10):
   the dial; the collector already did (section 7);
 * a configured change: `{minSeverity}`, with no TTL (section 2).
 
+*Record pass 10 (2026-12-20; rows SL1 to SL7):* the relay is a CSSA request
+on the CSSA log session (0046 section 6), never MCP's `logging/setLevel`,
+which MCP 2026-07-28 removes (SEP-2575), and never MCP's per-request `_meta`
+key `io.modelcontextprotocol/logLevel`. The MCP revision a producer's MCP
+session negotiated, 2025-11-25 or 2026-07-28, changes nothing in this
+section, in A.2 or in the audit.
+
 The producer replies with its dial floor, its admission floor and its
 configured floor (Appendix A.2). A request it cannot accept is refused with
 3005, and its floor is kept. The collector waits for the reply up to the
@@ -1108,6 +1152,12 @@ V60 and V62 and the A.1, A.3, A.4 and A.5 text are annotated, their earlier
 text kept and struck where it no longer holds. 121 rows: 119 decided, 2 out
 of scope (V53, V54), 0 open. The record stays `proposed`; 0046's A.5 gains a
 dated note, and 0046 stays `proposed` too.
+*Record pass 10 (2026-12-20):* MCP 2026-07-28's removal of
+`logging/setLevel` (SEP-2575) adds rows SL1 to SL7, a letter new to this
+table, each decided from earlier rows and rulings (section 9, A.2, 0046
+section 6 and rows Q10 and L13, 0046 section 14's "After S4"); no new owner
+ruling is needed and none is recorded. No earlier row changes. 128 rows: 126
+decided, 2 out of scope (V53, V54), 0 open. The record stays `accepted`.
 
 | ID | Condition | Outcome | Test |
 | :--- | :--- | :--- | :--- |
@@ -1232,6 +1282,13 @@ dated note, and 0046 stays `proposed` too.
 | Y3 | Where this record's code lands and ships, after the move (record pass 2) | decided — its fleet side, the A.1, A.2 and A.4 DTOs in `fleet/cssa/wire` and the producer's `cssa.logs.setLevel` handling with its monotonic TTL and its floors, lands in 0046's phase CS3 and ships in 0046's tag (0046 row Y6), held to 0046's golden test (S8) *(2026-12-16 amendment, owner ruling on the PLAN's LR4, "In LV1, inside CS3 (Recommended)": the fleet side also carries the collector-side plumbing in `fleet/cssa/collect`, namely the `cssa.control.setLevel` dispatch to a host-supplied function, the per-session `cssa.logs.setLevel` request with the 5 s deadline that closes the session at expiry, the hook at log-session open before any other request, per-server cut-over state where 0046's source status lacks it, and a public control-session client; it lands in CS3 and ships in the same tag; the row stays decided and the record stays accepted)* *(record pass 5, 2026-12-18: the plumbing's outcomes are rows LP1–LP5; A.4's `cause` enum carries `shutdown` (V47) and its 32-hex members a `pattern` (U22); both are in the tag; 0046's CHANGELOG entry names the plumbing's public `collect` API, 0046 row Y6 as amended by its record pass 8)*; its MagicTools side, the dial function and table, the per-target lock, the audit, the relay, configured-change detection, the two tools, the reserved name and the dashboard dial, lands in 0046's phase CS5 (section 14 step 3), after S4; this record cuts no tag and adds no root requirement (0046 row Y5) | 0046's `TestSchemasMatchAppendixA` (S8) over these DTOs and `TestProducerSetLevel` (V13), both in `fleet/` at 0046's tag; `fleet_consumer_smoke.py` case `consumer-tagged` at that tag; plant: an A.2 member renamed in a scratch copy fails S8 |
 | K3 | Tests in phase LV2 that could reach the live service: a test that binds the primary endpoint or resolves the default cache or store root, as the collector's dial function, audit and relay tests do through 0046's collector (missing-case review item M5; record pass 3) | decided (standing rules: this repository's CLAUDE.md, "A built binary beside the live service", and [0010-MADR-make-tests-unable-to-signal-real-processes.md](0010-MADR-make-tests-unable-to-signal-real-processes.md); as 0044 and 0046 row K3) — every LV2 test that reaches `ipc.ListenPrimary` (`internal/ipc/ipc_unix.go:13-31`), `ipc.AuthFilePath` (`internal/ipc/ipc.go:29` reads `XDG_RUNTIME_DIR`; added in record pass 3), `config.DefaultCacheDir` or `hfsc.DefaultRoot` (or 0046's CSSA root, its sibling) (*record pass 4, 2026-12-15:* or `config.DefaultConfigDir`, `config.DefaultDataPath`, `config.DiscoverIDEConfig`, or a helper on 0044 K3's list) sets ~~`TMPDIR`, `HOME`, `XDG_CACHE_HOME` and `XDG_RUNTIME_DIR`, and 0049's `MCP_MAGIC_TOOLS_PIPE_NAME`,~~ *record pass 4:* ~~`TMPDIR`, `HOME`, `XDG_CACHE_HOME`, `XDG_RUNTIME_DIR`, `LOCALAPPDATA`, `TMP` and `TEMP`, and 0049's `MCP_MAGIC_TOOLS_PIPE_NAME`, eight in all~~ *record pass 4, standing rule (follow-up P4-1 closed):* ~~`TMPDIR`, `HOME`, `USERPROFILE`, `XDG_CACHE_HOME`, `XDG_RUNTIME_DIR`, `LOCALAPPDATA`, `TMP` and `TEMP`, and 0049's `MCP_MAGIC_TOOLS_PIPE_NAME`, nine in all,~~ *record pass 4, 2026-12-15, standing rule:* `TMPDIR`, `HOME`, `USERPROFILE`, `XDG_CACHE_HOME`, `XDG_CONFIG_HOME`, `XDG_RUNTIME_DIR`, `LOCALAPPDATA`, `APPDATA`, `TMP` and `TEMP`; 0049's `MCP_MAGIC_TOOLS_PIPE_NAME`; and `MCP_MAGIC_TOOLS_CONFIG_DIR`, `MCP_MAGIC_TOOLS_DB_PATH` and `MCP_MAGIC_TOOLS_CONFIG` (a file path under a `t.TempDir()` directory), fourteen in all, on every OS, to `t.TempDir()` values with `t.Setenv` before the call. LV3 runs inside 0046's CS5, so its tests fall under CS5's rule. Windows primary-bind tests wait for 0049's build (its PLAN is in progress) and skip, naming it, until then. No test runs a built binary; the fleet log file and the config file a test writes are its own, under `t.TempDir()`. *Record pass 4, 2026-12-15 (standing rules: this repository's `CLAUDE.md`, "A built binary beside the live service", and [0010-MADR-make-tests-unable-to-signal-real-processes.md](0010-MADR-make-tests-unable-to-signal-real-processes.md); 0044 row G3):* on Windows `os.UserCacheDir` reads `LOCALAPPDATA`, and `os.TempDir` (`GetTempPath`) reads `TMP` and then `TEMP`, so with ~~the first five alone~~ *record pass 4, 2026-12-15:* `TMPDIR`, `HOME`, `XDG_CACHE_HOME`, `XDG_RUNTIME_DIR` and `MCP_MAGIC_TOOLS_PIPE_NAME` alone `config.DefaultCacheDir` (`internal/config/config.go:193-202`) still resolved to the live `%LocalAppData%\mcp-server-magictools` and the gate still passed; ~~the three are added~~ *record pass 4, 2026-12-15:* the four (`LOCALAPPDATA`, `TMP`, `TEMP` and `USERPROFILE`) are added, set on every OS. *Record pass 4, 2026-12-15, second set (same standing rules; 0044 rows K3 and G3):* `config.DefaultConfigDir` (`internal/config/config.go:175-188`) and `config.DefaultDataPath` (BadgerDB, `:214-216`) resolve through `os.UserConfigDir`, which reads `APPDATA` on Windows and `XDG_CONFIG_HOME` on Linux, and the three `MCP_MAGIC_TOOLS_*` path overrides are inherited too, so `APPDATA`, `XDG_CONFIG_HOME` and the three overrides are added; 0044 K3 lists the gate's seven functions and nine helpers. This record's status stays `accepted`; this row is the pass's only change (*record pass 4, 2026-12-15:* with the phase outline's LV2 annotation) | 0044's `TestTestsIsolateFromLiveService`, extended in LV2 to this record's tests (*record pass 4:* checking all ~~eight~~ ~~nine~~ fourteen variables, *record pass 4, 2026-12-15*); plant: a scratch LV2 test calling `ListenPrimary` without the pipe override fails the gate, naming the test; *record pass 4:* a scratch LV2 test that sets ~~the first five~~ *record pass 4, 2026-12-15:* `TMPDIR`, `HOME`, `XDG_CACHE_HOME`, `XDG_RUNTIME_DIR` and `MCP_MAGIC_TOOLS_PIPE_NAME` but not `LOCALAPPDATA` fails the gate, naming the test and the variable; *record pass 4, standing rule:* a scratch LV2 test that sets every variable except `USERPROFILE` fails the gate, naming the test and the variable; *record pass 4, 2026-12-15:* a scratch LV2 test that sets every variable except `APPDATA` fails the gate, naming the test and the variable |
 | K4 | Hosts for this record's native and race runs (missing-case review item M6; record pass 3) | decided (standing rules: 0048's PLAN row H1, and local first, CI last; as 0044 and 0046 row K4) — each LV phase that adds `_windows.go` code passes natively on the Windows laptop (`run-on-host --need windows`) before its push; Linux runs go to the Linux host (`--need linux`, with `--race` for a race run), never WSL and never `--distro`; native runs happen per phase, so nothing of this record waits for 0046's CS6 or 0044's P8 | The PLAN's execution record: for each LV phase that adds a `_windows.go` file, a `--need windows` run of its packages, exit 0, before the push; 0048 PLAN H1's read that every `run-on-host` line names `--need` and none `--distro`; plants: a scratch execution-record line with `--distro` fails the read; a scratch LV phase that adds a `_windows.go` file with no `--need windows` run fails it |
+| SL1 | A producer whose MCP session with MagicTools negotiated 2025-11-25, as every session does today (MagicTools' client on go-sdk v1.6.1 connects with nil options, `internal/client/lifecycle.go:330`; owner ruling 2026-12-20, 0044 row G14), during any dial, restore or configured change (record pass 10) | decided (from section 9, A.2, 0046 section 6 and rows Q10 and L13; no new ruling) — no effect: the dial reaches a producer only as `cssa.logs.setLevel` on its CSSA log session, never as MCP `logging/setLevel`; MagicTools sends no MCP `logging/setLevel` today (grounding added in record pass 10) and this record adds none, so the producer's go-sdk session level stays unset (go-sdk v1.6.1 then sends no `notifications/message`, `server.go:1310-1322`), and it is never the dial floor, the admission floor or the configured floor | `TestNoMCPLogLevelControl` (LV2): a Go AST read of every non-test `.go` file in the root module and in `fleet/` (`testdata/` trees excluded, as the Go tool ignores them) fails, naming file and line, on a call of a method named `SetLoggingLevel`, a use of the identifier `SetLoggingLevelParams` or `IoModelcontextprotocolLogLevel`, or a string literal `"logging/setLevel"` or `"io.modelcontextprotocol/logLevel"`; every failure printed as `FAIL <file>:<line> <name>` and the scan going on; plants (scratch copy): `internal/loglevel`'s relay also calling `session.SetLoggingLevel` fails naming it; a request `_meta` map holding the key `"io.modelcontextprotocol/logLevel"` fails naming it; a server middleware matching `req.Method == "logging/setLevel"` fails naming it |
+| SL2 | A producer whose MCP session negotiated 2026-07-28 (a sub-server on go-sdk v1.8.0, which go-mcp-lib v0.1.0 brings, reached by a client that sends `server/discover`: MagicTools after a go-sdk raise, or after S4 if its runtime then defaults to 2026-07-28), and what "a target's floor" means there (record pass 10) | decided (from section 1's "Dial floor" and "Admission floor", section 9, A.2, 0046 sections 6 and 8 and rows Q10 and L13; no new ruling) — as SL1: a target's floor is the producer's CSSA admission floor, set only by `cssa.logs.setLevel` on its log session, and its meaning does not depend on the MCP revision; MCP's per-request `io.modelcontextprotocol/logLevel` decides only whether a server may send `notifications/message` on that request's response stream (SEP-2575), which no fleet server sends to MagicTools (0046 L13; go-mcp-lib 0016 FA43); the dial neither sends the key nor reads it | `TestNoMCPLogLevelControl` (SL1's), with SL1's plants |
+| SL3 | A mixed fleet: some producers' MCP sessions at 2025-11-25 and some at 2026-07-28, under a dial for "all", a per-target dial, a restore or a configured change (record pass 10) | decided (from SL1, SL2, rows V4, V32 and V52; no new ruling) — each target's outcome depends only on its CSSA state (cut over, a live log session; V4, V32) and its reply to `cssa.logs.setLevel` (V29, V59, V60); the MCP revision appears in no outcome, no `levelChanges` member and no audit member, and A.4's `additionalProperties: false` refuses an event that would carry one | `TestNoMCPLogLevelControl` (SL1's); V52's `TestControlAuditSchemaVectors`, its undeclared-member vectors (LV1); plant: a scratch A.4 document with `additionalProperties` set to `true` accepts an event carrying `protocolVersion`, so the undeclared-member vectors fail the run |
+| SL4 | A producer that refuses an MCP `logging/setLevel` because the request carries 2026-07-28 metadata: go-sdk v1.8.0 answers −32601, "is not supported in the new protocol" (`server.go:1969-1976`) (record pass 10) | decided (from SL1, A.2, rows V60 and V63 and 0046 section 6; no new ruling) — unreachable for the dial: the collector sends no MCP `logging/setLevel` (SL1), and `cssa.logs.setLevel` carries A.2's members only, no MCP `_meta` (0046 section 6 parses with `RejectUnknownMembers`); a refusal of `cssa.logs.setLevel` is rows V29, V60 and V63, unchanged, so a −32601 answer on the log session is an error outside A.5, `replyKind: malformed`, 3010 (V60 rule 3, V63) | `TestNoMCPLogLevelControl` (SL1's); `TestProducerReplyClassification` (V60, LV2), its standard-code case extended with −32601; plant: a −32601 reply classified `error` |
+| SL5 | Whether MagicTools ever sends `io.modelcontextprotocol/logLevel`, or `logging/setLevel`, to a sub-server: while its root stays on go-sdk v1.6.1 (owner ruling 2026-12-20, 0044 row G14, "Keep root v1.6.1, exempt go-sdk (Recommended)"), and after S4 (record pass 10) | decided (from 0046 rows Q10 and L13, 0046 section 14's "After S4", go-mcp-lib 0016 FA14 and FA44, row Y3 and 0046 row K1's landing order; no new ruling) — never: the key only opts one request in to `notifications/message` on its own response stream (SEP-2575), sub-server logs reach MagicTools only on the CSSA log channel (Q10), and this record's MagicTools side lands after S4 (Y3), when MagicTools' client has no `notifications/message` handler (0046 section 14; FA14, FA44), so a level sent over MCP would set nothing MagicTools reads. Root's go-sdk version changes nothing here: no MCP revision governs CSSA | `TestNoMCPLogLevelControl` (SL1's), with SL1's plants |
+| SL6 | An MCP client of MagicTools itself (the IDE) that sends `logging/setLevel` (2025-11-25) or a request carrying `io.modelcontextprotocol/logLevel` (2026-07-28), a call of `analyze_system_logs` or `update_config` included (record pass 10) | decided (from section 1's "Surface", rows U2, U5 and U6, and 0046 row L13; no new ruling) — not a dial and not a surface: it sets no target's floor, MagicTools' `LevelVar` included, and writes no audit; the surfaces stay `dashboard`, `tool` and `config`. MagicTools' MCP log bridge (`internal/logging/logging.go:399-424`), its only sender of `notifications/message`, is retired by 0046's CS5 step 2 (L13), before LV2 (CS5 step 3), so on LV2's tree such a request yields no log notification. Checking the key's value (the 2026-07-28 logging page: an unrecognised level SHOULD be −32602) is the MCP runtime's, not this record's | `TestNoMCPLogLevelControl` (SL1's; its third plant is this row's); 0046's `TestMagicToolsLegacyLogSinksRetired` (L13), green on LV2's tree |
+| SL7 | `replyKind`, the audit causes, A.2 and A.4 under MCP 2026-07-28 (record pass 10) | decided (from SL1 to SL5, row U46 and 0046 row S24; no new ruling) — unchanged: no `replyKind` value, `cause`, `outcome`, `targetState` or member is added or removed, so U46's additive-only rule is not met; A.2 keeps its three forms and `cssa.logs.setLevel` its name, a CSSA method that shares only a word with MCP's removed `logging/setLevel` | 0046's `TestSchemasMatchAppendixA` (S8) over A.2 and A.4 and V52's `TestControlAuditSchemaVectors`, unchanged; plant: none new (S8's, an A.2 member renamed in a scratch copy, still fails) |
 
 ## Consequences
 
@@ -1322,6 +1379,10 @@ dated note, and 0046 stays `proposed` too.
   CS1. *Delta check (2026-12-19):* V43, V48 and V51 are recorded as decided
   (U38 to U40); no row is open. LV3 also waits for the `fleet/presentation`
   record (U40).
+* *Record pass 10 (2026-12-20):* rows SL1 to SL7 are decided from earlier
+  rows and rulings; no row is open. One new test, `TestNoMCPLogLevelControl`
+  (LV2), pins that MagicTools never drives an MCP log level; SL4 adds one
+  case to V60's test.
 
 ## Pros and Cons of the Options
 
@@ -1940,6 +2001,10 @@ CSSA's tag, and LV2's relay-reply step.
 rule stands: LV1's step 3 and LV2's relay-reply step are free. 121 rows, 119
 decided, 2 out of scope (V53, V54), 0 open.
 
+*Record pass 10 (2026-12-20):* none. SL1 to SL7 are decided from earlier
+rows and rulings (state table). 128 rows, 126 decided, 2 out of scope (V53,
+V54), 0 open.
+
 ~~None.~~ *(Record pass 4 and before.)* The former row V39 (which entry carries a managed server's own
 `logLevel`) is moot: the owner's re-ruling of 2026-12-13 (U14) keeps one
 fleet-wide sub-server level and leaves the per-entry `logLevel` unread, so no
@@ -2364,6 +2429,66 @@ place.
   0 open rows. A copy of record pass 8's document with the V63 cell left
   open fails the generator (exit 1).
 
+**Amendment 2026-12-20: record pass 10 (MCP 2026-07-28, SEP-2575).**
+
+The status stays `accepted`: no row is open and no owner ruling changes.
+Earlier text is kept; nothing in it is superseded, so nothing is struck.
+
+* **Trigger.** 0046's CS0 finding 4 (2026-12-20): MCP 2026-07-28 removes
+  `logging/setLevel` and sets the level per request through `_meta`
+  `io.modelcontextprotocol/logLevel`. The owner's ruling: "Record pass now,
+  in parallel" (Context).
+* **Read.** The published 2026-07-28 changelog, SEP-2575, the 2026-07-28 and
+  2025-11-25 logging pages (URLs in the grounding added in record pass 10,
+  read 2026-12-20); go-sdk v1.6.1 and v1.8.0 `mcp/server.go` and
+  `mcp/client.go` in the module cache; this repository's `cmd/`,
+  `internal/` and `fleet/`; 0046's section 6, section 14 and row L13, and
+  0046's PLAN, Phase CS5.
+* **Where this record names a set-level call.** Every one is CSSA's
+  `cssa.logs.setLevel` (collector to producer, log session only) or
+  `cssa.control.setLevel` (control session to collector): Context (what
+  0046 keeps; the restore ruling U8); section 9 (the relay, the sends at a
+  log-session open, the refusal and failure paths); A.1; A.2; rows V13,
+  V24, V29, V30, V59 to V64, LP1, LP2, U8 and Y3; and in the PLAN, LV1's
+  steps 4 and 5 and their map rows. The producer reply kinds (`replyKind`
+  `floors`, `error`, `malformed`) classify CSSA replies, and the audit
+  causes (`relay_failed`, `producer_refused`) name CSSA relays. None
+  assumes MCP's `logging/setLevel` or `notifications/message`.
+* **Added.** Rows SL1 to SL7 (state table), each decided from earlier rows
+  and rulings; the grounding added in record pass 10; a note in section 9.
+* **Changed.** Frontmatter (`consulted`); Context; section 9 (the note);
+  the state table (preamble; SL1 to SL7 added); Confirmation; "Open rows";
+  the phase outline; this amendment. In this record's PLAN: an amendment,
+  the map (SL1 to SL7), LV0's re-ground list, LV1's and LV2's rows, and
+  LV2's steps (its files already hold `internal/loglevel/**`, where the new
+  test lives).
+  0046 is not edited by this pass (its own annotation pass runs in
+  parallel); the note this pass proposes for 0046 goes to the coordinator.
+* **Unchanged.** Every owner ruling and decided outcome; A.1 to A.5; the
+  dial's design.
+* **Decided here by the record's own rules** (not owner rulings): SL1 to
+  SL7. Each rests on rules already decided: CSSA carries the dial (section
+  9, A.2, 0046 section 6), sub-server logs travel only on the CSSA log
+  channel (0046 Q10, L13), MagicTools' client has no `notifications/message`
+  handler after S4 (0046 section 14; go-mcp-lib FA14, FA44), the surfaces
+  are three (section 1), and A.4 changes only additively (U46).
+* **Deeper change.** None is needed. The dial's design does not depend on
+  MCP's logging feature, so neither SEP-2575's removal of
+  `logging/setLevel` nor SEP-2577's deprecation of Logging reaches it.
+  0046 already chose CSSA over MCP logging for that reason (0046 Q10,
+  SEP-2577).
+* **Missing-case question, asked once.** Does the revision leave a state
+  with no row? Considered and found covered: MagicTools' own MCP server
+  negotiating 2026-07-28 with an IDE after S4 (SL6; the tools' results are
+  ordinary tool results, A.3 unchanged); a producer still on go-sdk v1.6.1
+  beside go-sdk v1.8.0 ones (SL3); HFSC's use of `notifications/message`
+  for `HFSC_STREAM` frames, which 2026-07-28 also forbids without the key,
+  is 0044's and 0046's (0046 section 14, "After S4"; go-mcp-lib 0016,
+  "HFSC today and the resource-link alternative"), not a state of the dial.
+* **Checked, on a scratch copy:** `python3 scripts/check_records.py
+  --check-all` and markdownlint over this record and its PLAN (results in
+  the PLAN's amendment).
+
 **Phase outline the PLAN will take** (noted, not written: the PLAN follows
 this record's and 0046's acceptance). Phase names are this record's own,
 `LV0` to `LV3`, placed against 0046's `CS` phases and 0044's `P` phases.
@@ -2402,7 +2527,9 @@ LV2 gains U47, V59, V61 and V62, with V60 open; V52's new vectors are LV1's.
 *Record pass 8, 2026-12-19:* LV2 gains V60, U48 and V64; LV1 gains V65 and
 V60's LP2 case; ~~V63 is open and stops LV1's step 3 and LV2's relay-reply
 step.~~ *Record pass 9, 2026-12-19:* LV2 gains V63 and U49, and V63 stops
-nothing: no row is open.
+nothing: no row is open. *Record pass 10, 2026-12-20:* LV0 re-reads the
+grounding added in record pass 10; LV2 gains SL1 to SL7 (SL3's vector case
+runs in LV1 with V52's); no row is open.
 
 ~~Native runs of these tests ride 0046's CS6 and 0044's P8.~~ *Record pass
 3 (K4):* native runs happen in each phase that adds `_windows.go` code,
@@ -2414,3 +2541,5 @@ copy.
 0046 are accepted, starting with LV0.
 
 *Accepted 2026-12-19 (owner: "Accept 0047; re-accept 0046 (Recommended)"), at record pass 9: 121 rows, 119 decided, 2 out of scope, 0 open.*
+
+*Record pass 10, 2026-12-20: rows SL1 to SL7 added, each decided from earlier rows and rulings; 128 rows, 126 decided, 2 out of scope, 0 open; status still `accepted`.*

@@ -1,0 +1,72 @@
+{
+  "$id": "https://github.com/maccavelli/mcp-server-magictools/fleet/cssa/schema/1/SeriesReadResult.json",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "additionalProperties": false,
+  "properties": {
+    "insufficientData": {
+      "type": "boolean"
+    },
+    "series": {
+      "items": {
+        "additionalProperties": false,
+        "properties": {
+          "dimensions": {
+            "additionalProperties": {
+              "type": "string"
+            },
+            "type": "object"
+          },
+          "points": {
+            "items": {
+              "additionalProperties": false,
+              "properties": {
+                "reason": {
+                  "enum": [
+                    "unsupported_os",
+                    "collector_error",
+                    "not_ready",
+                    "window_budget",
+                    "overflow_bucket"
+                  ],
+                  "type": "string"
+                },
+                "status": {
+                  "enum": [
+                    "unavailable",
+                    "lower_bound"
+                  ],
+                  "type": "string"
+                },
+                "time": {
+                  "format": "date-time",
+                  "maxLength": 30,
+                  "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}([.][0-9]{1,9})?Z$",
+                  "type": "string"
+                },
+                "value": {
+                  "type": "number"
+                }
+              },
+              "required": [
+                "time"
+              ],
+              "type": "object"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "dimensions",
+          "points"
+        ],
+        "type": "object"
+      },
+      "type": "array"
+    }
+  },
+  "required": [
+    "series"
+  ],
+  "title": "SeriesReadResult",
+  "type": "object"
+}

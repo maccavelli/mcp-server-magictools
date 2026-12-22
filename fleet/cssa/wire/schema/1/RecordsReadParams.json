@@ -1,0 +1,50 @@
+{
+  "$id": "https://github.com/maccavelli/mcp-server-magictools/fleet/cssa/schema/1/RecordsReadParams.json",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "additionalProperties": false,
+  "properties": {
+    "channel": {
+      "enum": [
+        "default",
+        "logs"
+      ],
+      "type": "string"
+    },
+    "cursor": {
+      "maxLength": 128,
+      "type": "string"
+    },
+    "kinds": {
+      "items": {
+        "enum": [
+          "event",
+          "metric",
+          "span",
+          "state"
+        ],
+        "type": "string"
+      },
+      "type": "array"
+    },
+    "limit": {
+      "maximum": 500,
+      "minimum": 1,
+      "type": "integer"
+    },
+    "severityMin": {
+      "maximum": 24,
+      "minimum": 1,
+      "type": "integer"
+    },
+    "source": {
+      "type": "string"
+    }
+  },
+  "required": [
+    "source",
+    "channel",
+    "limit"
+  ],
+  "title": "RecordsReadParams",
+  "type": "object"
+}

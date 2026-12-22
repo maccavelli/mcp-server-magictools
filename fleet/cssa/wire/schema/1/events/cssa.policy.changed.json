@@ -1,0 +1,41 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/maccavelli/mcp-server-magictools/fleet/cssa/schema/1/events/cssa.policy.changed.json",
+  "title": "cssa.policy.changed",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "trigger",
+    "admissionFloor",
+    "exportIntervalSeconds",
+    "shedding"
+  ],
+  "properties": {
+    "trigger": {
+      "type": "string",
+      "enum": [
+        "high_water",
+        "recovered",
+        "reader_lag"
+      ]
+    },
+    "admissionFloor": {
+      "type": "string",
+      "enum": [
+        "trace",
+        "debug",
+        "info",
+        "warn",
+        "error"
+      ]
+    },
+    "exportIntervalSeconds": {
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 30
+    },
+    "shedding": {
+      "type": "boolean"
+    }
+  }
+}

@@ -1,0 +1,25 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/maccavelli/mcp-server-magictools/fleet/cssa/schema/1/events/provider.captcha.json",
+  "title": "provider.captcha",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "provider",
+    "action"
+  ],
+  "properties": {
+    "provider": {
+      "type": "string",
+      "maxLength": 64
+    },
+    "action": {
+      "type": "string",
+      "enum": [
+        "backoff",
+        "fallback",
+        "abandoned"
+      ]
+    }
+  }
+}

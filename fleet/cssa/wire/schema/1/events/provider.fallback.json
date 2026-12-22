@@ -1,0 +1,32 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/maccavelli/mcp-server-magictools/fleet/cssa/schema/1/events/provider.fallback.json",
+  "title": "provider.fallback",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "provider",
+    "fallbackTo",
+    "reason"
+  ],
+  "properties": {
+    "provider": {
+      "type": "string",
+      "maxLength": 64
+    },
+    "fallbackTo": {
+      "type": "string",
+      "maxLength": 64
+    },
+    "reason": {
+      "type": "string",
+      "enum": [
+        "error",
+        "timeout",
+        "rate_limited",
+        "captcha",
+        "empty"
+      ]
+    }
+  }
+}

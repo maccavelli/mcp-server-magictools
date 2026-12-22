@@ -1,0 +1,98 @@
+{
+  "$id": "https://github.com/maccavelli/mcp-server-magictools/fleet/cssa/schema/1/LogEntry.json",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "additionalProperties": false,
+  "properties": {
+    "attributes": {
+      "maxProperties": 32,
+      "type": "object"
+    },
+    "body": {
+      "type": "string"
+    },
+    "droppedAttributes": {
+      "minimum": 1,
+      "type": "integer"
+    },
+    "error": {
+      "additionalProperties": false,
+      "properties": {
+        "message": {
+          "maxLength": 2048,
+          "type": "string"
+        },
+        "type": {
+          "maxLength": 128,
+          "type": "string"
+        }
+      },
+      "required": [
+        "type",
+        "message"
+      ],
+      "type": "object"
+    },
+    "eventName": {
+      "maxLength": 128,
+      "type": "string"
+    },
+    "operationId": {
+      "maxLength": 128,
+      "type": "string"
+    },
+    "originalLength": {
+      "minimum": 0,
+      "type": "integer"
+    },
+    "parentSpanId": {
+      "pattern": "^[0-9a-f]{16}$",
+      "type": "string"
+    },
+    "scope": {
+      "maximum": 31,
+      "minimum": 0,
+      "type": "integer"
+    },
+    "sessionId": {
+      "maxLength": 128,
+      "type": "string"
+    },
+    "severityNumber": {
+      "maximum": 24,
+      "minimum": 1,
+      "type": "integer"
+    },
+    "severityText": {
+      "maxLength": 16,
+      "type": "string"
+    },
+    "spanId": {
+      "pattern": "^[0-9a-f]{16}$",
+      "type": "string"
+    },
+    "time": {
+      "format": "date-time",
+      "maxLength": 30,
+      "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}([.][0-9]{1,9})?Z$",
+      "type": "string"
+    },
+    "traceFlags": {
+      "pattern": "^[0-9a-f]{2}$",
+      "type": "string"
+    },
+    "traceId": {
+      "pattern": "^[0-9a-f]{32}$",
+      "type": "string"
+    },
+    "truncated": {
+      "type": "boolean"
+    }
+  },
+  "required": [
+    "scope",
+    "severityNumber",
+    "body"
+  ],
+  "title": "LogEntry",
+  "type": "object"
+}

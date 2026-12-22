@@ -1,0 +1,31 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/maccavelli/mcp-server-magictools/fleet/cssa/schema/1/events/tool.completed.json",
+  "title": "tool.completed",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "tool",
+    "outcome",
+    "durationSeconds"
+  ],
+  "properties": {
+    "tool": {
+      "type": "string",
+      "maxLength": 128
+    },
+    "outcome": {
+      "type": "string",
+      "enum": [
+        "ok",
+        "tool_error",
+        "protocol_error",
+        "cancelled"
+      ]
+    },
+    "durationSeconds": {
+      "type": "number",
+      "minimum": 0
+    }
+  }
+}

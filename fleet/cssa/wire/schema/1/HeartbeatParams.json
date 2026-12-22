@@ -1,0 +1,29 @@
+{
+  "$id": "https://github.com/maccavelli/mcp-server-magictools/fleet/cssa/schema/1/HeartbeatParams.json",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "additionalProperties": false,
+  "properties": {
+    "instanceId": {
+      "pattern": "^[0-9a-f]{32}$",
+      "type": "string"
+    },
+    "sentAt": {
+      "format": "date-time",
+      "maxLength": 30,
+      "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}([.][0-9]{1,9})?Z$",
+      "type": "string"
+    },
+    "seqHighWater": {
+      "maximum": 9007199254740991,
+      "minimum": 0,
+      "type": "integer"
+    }
+  },
+  "required": [
+    "instanceId",
+    "seqHighWater",
+    "sentAt"
+  ],
+  "title": "HeartbeatParams",
+  "type": "object"
+}

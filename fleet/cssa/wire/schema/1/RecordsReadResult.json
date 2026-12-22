@@ -1,0 +1,63 @@
+{
+  "$id": "https://github.com/maccavelli/mcp-server-magictools/fleet/cssa/schema/1/RecordsReadResult.json",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "additionalProperties": false,
+  "properties": {
+    "gaps": {
+      "items": {
+        "additionalProperties": false,
+        "properties": {
+          "from": {
+            "maximum": 9007199254740991,
+            "minimum": 0,
+            "type": "integer"
+          },
+          "instanceId": {
+            "pattern": "^[0-9a-f]{32}$",
+            "type": "string"
+          },
+          "reason": {
+            "enum": [
+              "superseded",
+              "shed",
+              "rejected",
+              "evicted",
+              "unknown"
+            ],
+            "type": "string"
+          },
+          "to": {
+            "maximum": 9007199254740991,
+            "minimum": 0,
+            "type": "integer"
+          }
+        },
+        "required": [
+          "instanceId",
+          "from",
+          "to",
+          "reason"
+        ],
+        "type": "object"
+      },
+      "type": "array"
+    },
+    "nextCursor": {
+      "maxLength": 128,
+      "type": "string"
+    },
+    "records": {
+      "items": {
+        "$ref": "https://github.com/maccavelli/mcp-server-magictools/fleet/cssa/schema/1/StoredRecord.json"
+      },
+      "type": "array"
+    }
+  },
+  "required": [
+    "records",
+    "nextCursor",
+    "gaps"
+  ],
+  "title": "RecordsReadResult",
+  "type": "object"
+}
