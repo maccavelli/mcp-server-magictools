@@ -1,0 +1,11 @@
+4000  write(1, "=== RUN   TestParent\n", 21) = 21
+4000  clone(child_stack=NULL, flags=CLONE_VM|CLONE_VFORK|SIGCHLD <unfinished ...>
+4003  write(1, "=== RUN   TestChild\n", 20) = 20
+4003  --- SIGSEGV {si_signo=SIGSEGV, si_code=SEGV_MAPERR, si_addr=NULL} ---
+4000  <... clone resumed>) = 4003
+4003  clone(child_stack=0x7f00, flags=CLONE_VM|CLONE_FS|CLONE_FILES|CLONE_SIGHAND|CLONE_THREAD|CLONE_SYSVSEM|CLONE_SETTLS) = 4004
+4004  --- SIGILL {si_signo=SIGILL, si_code=ILL_ILLOPN, si_addr=0x401000} ---
+4000  clone3({flags=CLONE_VM|CLONE_PIDFD|CLONE_VFORK|CLONE_CLEAR_SIGHAND, pidfd=0xc000012345, exit_signal=SIGCHLD, stack=NULL, stack_size=0}, 88) = 4005
+4005  write(1, "=== RUN   TestOther\n", 20) = 20
+4005  --- SIGSEGV {si_signo=SIGSEGV, si_code=SEGV_MAPERR, si_addr=0x10} ---
+4000  write(1, "--- PASS: TestParent (0.01s)\nPASS\n", 34) = 34

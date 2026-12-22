@@ -1,0 +1,4 @@
+2000  write(1, "=== RUN   TestA\n", 16) = 16
+2000  write(1, "=== PAUSE TestZ\n", 16) = 16
+2000  --- SIGSEGV {si_signo=SIGSEGV, si_code=SEGV_MAPERR, si_addr=0x8} ---
+2000  write(1, "--- PASS: TestA (0.00s)\nPASS\n", 29) = 29

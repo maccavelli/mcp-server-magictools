@@ -60,14 +60,15 @@ func recoveredListTools(r any) mcp.Result {
 // base is the base layer: the high-fidelity internal tools the SDK registered with s.AddTool, as next returns them.
 // When next fails, or returns a nil result, a result of another type, or a *mcp.ListToolsResult whose Tools slice is
 // nil, the error is dropped and the static inventory is served instead. An empty, non-nil slice is a valid answer
-// and is kept. A typed nil *mcp.ListToolsResult is not caught here: reading its Tools panics, and the recover in
-// handle answers with the empty list, not the fallback. The base result's cursor and metadata are not carried over.
+// and is kept. A typed nil *mcp.ListToolsResult is a nil result: it takes the fallback, and its Tools is never read
+// (0008-MADR row L22 as amended on 2026-12-22; 0052-MADR row W5). The base result's cursor and metadata are not
+// carried over.
 func (l *listToolsLayers) base(ctx context.Context, method string, req mcp.Request) []*mcp.Tool {
 	slog.Log(ctx, util.LevelTrace, "orchestrator: invoking base tools/list handler")
 	var tools []*mcp.Tool
 	baseRes, err := l.next(ctx, method, req)
 	if err == nil {
-		if listRes, ok := baseRes.(*mcp.ListToolsResult); ok {
+		if listRes, ok := baseRes.(*mcp.ListToolsResult); ok && listRes != nil {
 			tools = listRes.Tools
 		}
 	}
@@ -107,7 +108,9 @@ func (l *listToolsLayers) staticInventory() []*mcp.Tool {
 // session cache's own order, the tools that session has discovered and cached that are not already listed by name.
 // It extends and returns the slice it is given, so callers must use the result. The tools are the cached values
 // themselves: they are not copied, re-sanitised or capped here (the bound is the cache's own capacity), and the
-// cache is only read. Before the sync completes only the base layer is served.
+// cache is only read. Before the sync completes only the base layer is served. A value under the session id that is
+// not a tool cache is skipped, with the type assertion's warning, and the given tools are returned (0008-MADR row L18
+// as amended on 2026-12-22; 0052-MADR row W2).
 func (l *listToolsLayers) mergeSession(ctx context.Context, req mcp.Request, tools []*mcp.Tool) []*mcp.Tool {
 	if !l.h.Registry.IsSynced.Load() {
 		slog.Log(ctx, util.LevelTrace, "orchestrator: backplane sync in progress; returning base layer only")
@@ -117,7 +120,11 @@ func (l *listToolsLayers) mergeSession(ctx context.Context, req mcp.Request, too
 	if !ok {
 		return tools
 	}
-	lruTools := lruCacheFromAny(lruInterface).Values()
+	lruCache := lruCacheFromAny(lruInterface)
+	if lruCache == nil {
+		return tools
+	}
+	lruTools := lruCache.Values()
 	seen := make(map[string]bool)
 	for _, t := range tools {
 		if t != nil {

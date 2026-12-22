@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
+	"runtime"
 	"strings"
 	"sync"
 	"testing"
@@ -393,39 +394,51 @@ func sendOnClosedChannel() {
 	c <- 1
 }
 
+// indexPastEnd reads one element past the slice's end: a panic the runtime raises in software, through its own
+// frames (runtime.panicBounds and runtime.panicBounds64 on amd64 and arm64), with a runtime.Error value. It stands in
+// for a nil dereference, which would be a hardware fault: on Windows hosts with AVX-512 or AMX such a fault can kill
+// the test binary (golang/go#81238; docs/decisions/0052-MADR-retry-windows-ci-once-on-the-go-runtime-stack-fatal.md,
+// Amendment 1, rows W1 and W16).
+//
 //go:noinline
-func derefNil(p *int) int {
-	return *p
+func indexPastEnd(s []int, i int) int {
+	return s[i]
 }
 
-func panicOriginOf(f func()) (origin string, ok bool) {
+// panicOriginOf runs f and returns the origin panicOrigin names while f's panic unwinds, and the recovered value.
+func panicOriginOf(f func()) (origin string, ok bool, value any) {
 	defer func() {
 		origin, ok = panicOrigin(2)
-		_ = recover()
+		value = recover()
 	}()
 	f()
-	return "", false
+	return "", false, nil
 }
 
 // panicOrigin names the function that raised the panic, below the runtime's own frames, for a panic raised by the
-// runtime on a channel send (the library's commit-window panic is this kind), by a nil pointer, and by the library.
+// runtime on a channel send (the library's commit-window panic is this kind), by an index out of range, and by the
+// library.
 func TestPanicOrigin_NamesTheRaisingFunction(t *testing.T) {
 	const pkg = "github.com/maccavelli/mcp-server-magictools/internal/db."
-	if fn, ok := panicOriginOf(sendOnClosedChannel); !ok || fn != pkg+"sendOnClosedChannel" {
+	if fn, ok, _ := panicOriginOf(sendOnClosedChannel); !ok || fn != pkg+"sendOnClosedChannel" {
 		t.Errorf("send on closed channel: origin %q (%v), want %s", fn, ok, pkg+"sendOnClosedChannel")
 	}
-	if fn, ok := panicOriginOf(func() { derefNil(nil) }); !ok || fn != pkg+"derefNil" {
-		t.Errorf("nil pointer: origin %q (%v), want %s", fn, ok, pkg+"derefNil")
+	fn, ok, value := panicOriginOf(func() { indexPastEnd([]int{1}, 1) })
+	if !ok || fn != pkg+"indexPastEnd" {
+		t.Errorf("index out of range: origin %q (%v), want %s", fn, ok, pkg+"indexPastEnd")
+	}
+	if _, isRuntime := value.(runtime.Error); !isRuntime {
+		t.Errorf("index out of range: recovered %T (%v), want a runtime.Error", value, value)
 	}
 	s, _ := openForCloseTest(t)
 	defer s.Close()
 	txn := s.DB.NewTransaction(false)
 	txn.Discard()
-	fn, ok := panicOriginOf(func() { txn.NewIterator(badger.DefaultIteratorOptions).Close() })
+	fn, ok, _ = panicOriginOf(func() { txn.NewIterator(badger.DefaultIteratorOptions).Close() })
 	if !ok || fn != badgerPanicPrefix+".(*Txn).NewIterator" {
 		t.Errorf("library: origin %q (%v), want %s", fn, ok, badgerPanicPrefix+".(*Txn).NewIterator")
 	}
-	if fn, ok := panicOriginOf(func() {}); ok {
+	if fn, ok, _ := panicOriginOf(func() {}); ok {
 		t.Errorf("no panic: origin %q reported", fn)
 	}
 }

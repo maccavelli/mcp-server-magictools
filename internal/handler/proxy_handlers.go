@@ -85,15 +85,21 @@ func (h *OrchestratorHandler) triggerAutoHeal() {
 	}
 }
 
-// AlignTools is undocumented but satisfies standard structural requirements.
-// safeSessionID extracts the MCP session ID, returning "" if there is no session
-// or the session is only partially constructed. ALIGN-7: ServerSession.ID() can
-// nil-deref on a session without a live connection, so the call is recovered.
+// safeSessionID extracts the MCP session ID, returning "" when the request or its session is nil. ALIGN-7, as
+// corrected by 0052-MADR Amendment 1 (row W6, W-F4): the SDK's ServerSession.ID() dereferences only a nil session;
+// on a session without a live connection it returns "". The nil cases are checked here, before ID() is called,
+// because a nil dereference is a hardware fault that can kill the process on Windows hosts with AVX-512 or AMX
+// (golang/go#81238). The recover stays as defence only and is not expected to fire: ID() is the SDK's code, and a
+// panic in a later release of it should degrade to the active-session cache, not fail the align_tools call.
 func safeSessionID(req *mcp.CallToolRequest) (id string) {
+	if req == nil || req.Session == nil {
+		return ""
+	}
 	defer recoverOrWarn()
-	return req.GetSession().ID()
+	return req.Session.ID()
 }
 
+// AlignTools is undocumented but satisfies standard structural requirements.
 func (h *OrchestratorHandler) AlignTools(ctx context.Context, req *mcp.CallToolRequest) (resOut *mcp.CallToolResult, errOut error) {
 	defer func(start time.Time) {
 		telemetry.MetaLatencies.AlignTools.Record(time.Since(start).Milliseconds())

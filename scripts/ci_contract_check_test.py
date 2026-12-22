@@ -330,6 +330,23 @@ PLANTS += [
      + RACE_COMMENT),
 ]
 
+# 0052-MADR Amendment 1, W15: the test fault scan step in the go job.
+FAULT_SCAN_STEP = "      - name: Test fault scan\n        run: |\n"
+
+PLANTS += [
+    ("fault scan step removed", "test-fault-scan-step", FAULT_SCAN_STEP, "      - name: Something else\n        run: |\n"),
+    ("fault scan step renamed", "test-fault-scan-step", FAULT_SCAN_STEP, "      - name: Fault scan\n        run: |\n"),
+    ("fault scan step runs no scan", "test-fault-scan-step", "          python3 scripts/test_fault_scan.py\n", ""),
+    ("fault scan step runs no tests", "test-fault-scan-step", "          python3 scripts/test_fault_scan_test.py\n",
+     ""),
+    ("fault scan step runs no static check", "test-fault-scan-step",
+     "          python3 scripts/test_fault_scan.py --static\n", ""),
+    ("fault scan step's scan made non-fatal", "test-fault-scan-step", "          python3 scripts/test_fault_scan.py\n",
+     "          python3 scripts/test_fault_scan.py || true\n"),
+    ("fault scan step without set -e", "test-fault-scan-step",
+     FAULT_SCAN_STEP + "          set -euo pipefail\n", FAULT_SCAN_STEP),
+]
+
 # 0048-MADR section 11, "Fleet legs" (G20): (anchor in the workflow before the move, replacement). Phase 2 writes these.
 FLEET_ENV = "        working-directory: fleet\n        env:\n          GOWORK: off\n"
 FLEET_TIDY = (
@@ -503,7 +520,8 @@ def run_equivalents(original: str, equivalents: list[tuple[str, str, str, str]])
 
 # Cases the checker must print `ok` for on the base workflow (T1, T2, L20c; 0048-MADR G11; 0045-MADR CC10).
 REQUIRED_CASES = ["smoke-tag-only", "dispatch-trigger", "release-tag-needs-smoke", "smoke-no-live", "fleet-gofmt", "fleet-tidy",
-                  "fleet-vet-test", "fleet-native", "fleet-consumer-smoke", "fleet-boundary-step", "tags-v-only",
+                  "fleet-vet-test", "fleet-native", "fleet-consumer-smoke", "fleet-boundary-step",
+                  "test-fault-scan-step", "tags-v-only",
                   "fleet-vulncheck", "fleet-gowork-off", "no-continue-on-error", "step-if-pinned", "job-if-pinned",
                   "step-shell-pinned", "defaults-pinned", "race-make-race", "lint-three-goos", "layout"]
 CHECK_TIMEOUT = 60.0

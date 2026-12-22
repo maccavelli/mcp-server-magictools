@@ -134,7 +134,7 @@ the three existing test files assert it (E16): **yes**, **partly** (a weaker pro
 | L15 | fallback and synced | the inventory tools, then the session tools | no |
 | L16 | any success | a new `*mcp.ListToolsResult` holding only `Tools`: the base result's `NextCursor` and `Meta` are dropped (`:98-100`) | no |
 | L17 | `next` panics | recovered: counter incremented, an error log with the panic value and stack, an empty non-nil list, nil error (`:26-40`) | partly: `list_tools_handler_test.go:61-72` asserts nil error and a non-nil result |
-| L18 | a panic in the session merge (a wrong-typed cache makes `Values()` run on a nil cache, E7) | the same recovery: the base tools already gathered are discarded, the client sees an empty list | no |
+| L18 | a panic in the session merge (a wrong-typed cache makes `Values()` run on a nil cache, E7) | ~~the same recovery: the base tools already gathered are discarded, the client sees an empty list~~ *amended 2026-12-22 (Amendment of 2026-12-22 below): the wrong-typed cache is skipped, no panic is raised, and the client sees the base tools* | no |
 | L19 | a panic after `next` returned an error | the error is cleared, an empty list is returned (`:38`) | no |
 | L20 | request with a nil `*ServerSession` inside a non-nil interface, synced | `ID()` panics (E14); recovered; empty list | no: the concurrency test passes only because the backplane is never synced there |
 | L21 | any call | the session cache is not written | no |
@@ -227,7 +227,9 @@ Each is an open question for the owner where fixing it changes behaviour (Q2).
   client's list: a behaviour change.
 * **F2. A panic anywhere discards the base tools too.** `result` is only assigned by the final return, so the recover
   block always returns an empty list (L17 to L20); a nil session pointer (L20) or a wrong-typed cache (L18) therefore
-  empties the whole list, including the 18 registered tools, where returning the tools gathered so far would not. The
+  empties the whole list, including the 18 registered tools, where returning the tools gathered so far would not
+  *(amended 2026-12-22: a wrong-typed cache no longer panics, so L18 no longer reaches this path; the panic path itself
+  is unchanged)*. The
   `if result == nil` guard at `list_tools_handler.go:33` is always true: unreachable otherwise. Fixing it changes what
   a client sees after a panic.
 * **F3. The fallback reads `h.InternalTools` without `toolsMu`**, which `OnConfigReloaded` writes under the lock
@@ -573,3 +575,30 @@ Added after the record was accepted. Nothing above this heading changes.
 * **Named, found, documented, not fixed here.** The schema-map writes of registration. They are documented in the doc
   comment of `addTool` (and of `Register`), with the reasons they cannot be reached in the binary, and are owned by the
   F5 follow-up record together with N2, because sanitising a copy changes what the tools/list fallback emits.
+
+### Amendment, 2026-12-22: rows L18 and L22 change outcome (nil guards for the Windows runtime fault)
+
+Added after the record was implemented. Nothing above this heading changes except the annotations on row L18 and F2
+that point here.
+
+* **Why.** On Windows hosts with AVX-512 or AMX, a Go nil dereference that a test takes on purpose can kill the test
+  binary with `fatal error: exception dispatched below goroutine stack bottom` (golang/go#81238;
+  [0051-REPORT-windows-runtime-crash-in-db-and-handler-tests.md](../reports/0051-REPORT-windows-runtime-crash-in-db-and-handler-tests.md)).
+  Rows L18 and L22 fed the middleware inputs that make production code dereference nil, and pinned the recovery. Record
+  [0052-MADR-retry-windows-ci-once-on-the-go-runtime-stack-fatal.md](0052-MADR-retry-windows-ci-once-on-the-go-runtime-stack-fatal.md),
+  Amendment 1, rows W2, W5 and W17, removes those faults.
+* **The ruling.** The owner, 2026-12-22, verbatim: "Guard the nil in production (Recommended)".
+* **L18, as amended.** A value in the session cache map that is not a tool cache (`lruCacheFromAny` returns nil) is
+  skipped by `mergeSession`: the type assertion's warning is logged, the tools gathered so far are returned, no panic is
+  raised or counted, and the client sees the base tools. Previously the client saw an empty list. The test row is
+  renamed "a wrong-typed session cache is skipped: the base tools are served".
+* **L22, as amended** (the row the PLAN's N1 added). A typed nil `*mcp.ListToolsResult` from `next` is treated as a nil
+  result: the static inventory is served with its warning, and no panic is raised or counted. Previously the read of
+  its `Tools` panicked and the client saw an empty list. `base`'s doc comment says so. The test row is renamed "next
+  returns a typed nil list result: the static inventory is served".
+* **Unchanged.** Every other row, among them L17, L19 and L20, which still pin the recover path and F2 (a panic discards
+  the tools already gathered). L19's panic now comes from a test session whose own `ID()` panics explicitly, not from
+  the wrong-typed cache, and L20's request carries a typed nil session of a test type whose `ID()` panics explicitly
+  (0052 rows W3 and W4); their outcomes are as written. `listToolsSessionID` is not guarded, so L20 is unchanged.
+* **Tests and plants** are 0052's: each amended row is seen failing at the base commit first, and seen failing again
+  with its guard removed, in 0052's PLAN Phase 5 execution record.

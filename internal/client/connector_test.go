@@ -6,8 +6,6 @@ import (
 	"path/filepath"
 	"testing"
 	"time"
-
-	"github.com/modelcontextprotocol/go-sdk/mcp"
 )
 
 func TestDisconnectServer(t *testing.T) {
@@ -80,12 +78,12 @@ func TestEvictInactive(t *testing.T) {
 	m.Servers["active"] = &SubServer{
 		Name:     "active",
 		LastUsed: now,
-		Session:  &mcp.ClientSession{},
+		Session:  connectedClientSession(t),
 	}
 	m.Servers["inactive"] = &SubServer{
 		Name:     "inactive",
 		LastUsed: now.Add(-2 * time.Hour),
-		Session:  &mcp.ClientSession{},
+		Session:  connectedClientSession(t),
 	}
 
 	m.EvictInactive(1 * time.Hour)
@@ -107,7 +105,7 @@ func TestDisconnectSetsDesiredStateOnDelete(t *testing.T) {
 		Name:         "evictee",
 		DesiredState: StatusHealthy,
 		Status:       StatusHealthy,
-		Session:      &mcp.ClientSession{},
+		Session:      connectedClientSession(t),
 	}
 	m.Servers["evictee"] = srv
 
@@ -155,7 +153,7 @@ func TestEvictLRU(t *testing.T) {
 		m.Servers[name] = &SubServer{
 			Name:     name,
 			LastUsed: time.Now().Add(time.Duration(i) * time.Second),
-			Session:  &mcp.ClientSession{},
+			Session:  connectedClientSession(t),
 		}
 	}
 

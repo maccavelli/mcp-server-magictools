@@ -1,0 +1,1 @@
+7000  write(1, "testing: warning: no tests to run\nPASS\n", 39) = 39

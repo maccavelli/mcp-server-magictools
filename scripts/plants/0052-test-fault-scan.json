@@ -1,0 +1,343 @@
+{
+  "cases": [
+    {
+      "name": "W1 panicOrigin skips a fixed list of channel-send frames, not every runtime frame",
+      "test": "TestPanicOrigin_NamesTheRaisingFunction",
+      "package": "./internal/db",
+      "edits": [
+        {
+          "file": "internal/db/badger.go",
+          "anchor": "\t\tcase inPanic && !strings.HasPrefix(f.Function, \"runtime.\"):\n",
+          "replacement": "\t\tcase inPanic && f.Function != \"runtime.chansend1\" && f.Function != \"runtime.chansend\":\n"
+        }
+      ]
+    },
+    {
+      "name": "W16 indexPastEnd panics with a plain string",
+      "test": "TestPanicOrigin_NamesTheRaisingFunction",
+      "package": "./internal/db",
+      "edits": [
+        {
+          "file": "internal/db/store_close_recover_test.go",
+          "anchor": "\treturn s[i]\n",
+          "replacement": "\tpanic(\"index past end\")\n"
+        }
+      ]
+    },
+    {
+      "name": "W2 mergeSession's nil-cache guard removed",
+      "test": "TestListToolsCharacterization",
+      "package": "./internal/handler",
+      "edits": [
+        {
+          "file": "internal/handler/list_tools_handler.go",
+          "anchor": "\tif lruCache == nil {\n\t\treturn tools\n\t}\n",
+          "replacement": ""
+        }
+      ]
+    },
+    {
+      "name": "W3 the recover in handle returns an error",
+      "test": "TestListToolsCharacterization",
+      "package": "./internal/handler",
+      "edits": [
+        {
+          "file": "internal/handler/list_tools_handler.go",
+          "anchor": "result, err = recoveredListTools(r), nil",
+          "replacement": "result, err = recoveredListTools(r), fmt.Errorf(\"recovered\")"
+        }
+      ]
+    },
+    {
+      "name": "W4 listToolsSessionID treats any typed nil session as absent",
+      "test": "TestListToolsCharacterization",
+      "package": "./internal/handler",
+      "edits": [
+        {
+          "file": "internal/handler/list_tools_handler.go",
+          "anchor": "\t\"runtime/debug\"\n",
+          "replacement": "\t\"reflect\"\n\t\"runtime/debug\"\n"
+        },
+        {
+          "file": "internal/handler/list_tools_handler.go",
+          "anchor": "\tif req != nil && req.GetSession() != nil {\n",
+          "replacement": "\tif req != nil && req.GetSession() != nil && !(reflect.ValueOf(req.GetSession()).Kind() == reflect.Pointer && reflect.ValueOf(req.GetSession()).IsNil()) {\n"
+        }
+      ]
+    },
+    {
+      "name": "W5 base's typed-nil check removed",
+      "test": "TestListToolsCharacterization",
+      "package": "./internal/handler",
+      "edits": [
+        {
+          "file": "internal/handler/list_tools_handler.go",
+          "anchor": "ok && listRes != nil {",
+          "replacement": "ok {"
+        }
+      ]
+    },
+    {
+      "name": "W6 safeSessionID's nil guard removed",
+      "test": "TestSafeSessionID_NilSessionGuarded",
+      "package": "./internal/handler",
+      "edits": [
+        {
+          "file": "internal/handler/proxy_handlers.go",
+          "anchor": "\tif req == nil || req.Session == nil {\n\t\treturn \"\"\n\t}\n",
+          "replacement": ""
+        }
+      ]
+    },
+    {
+      "name": "W7 the output schema printed before the input schema",
+      "test": "TestAlignServesOutputSchema",
+      "package": "./internal/handler",
+      "edits": [
+        {
+          "file": "internal/handler/align_tools_helpers.go",
+          "anchor": "\t\tfmt.Fprintf(text, \"**[%s]**\\nDescription: %s\\nInputSchema:\\n```json\\n%s\\n```\\n\", r.URN, r.Description, string(schemaJSON))\n\t\tif len(r.OutputSchema) > 0 {\n\t\t\toutJSON := marshalIndentOrEmpty(r.OutputSchema)\n\t\t\tfmt.Fprintf(text, \"OutputSchema:\\n```json\\n%s\\n```\\n\", string(outJSON))\n\t\t}\n",
+          "replacement": "\t\tif len(r.OutputSchema) > 0 {\n\t\t\toutJSON := marshalIndentOrEmpty(r.OutputSchema)\n\t\t\tfmt.Fprintf(text, \"OutputSchema:\\n```json\\n%s\\n```\\n\", string(outJSON))\n\t\t}\n\t\tfmt.Fprintf(text, \"**[%s]**\\nDescription: %s\\nInputSchema:\\n```json\\n%s\\n```\\n\", r.URN, r.Description, string(schemaJSON))\n"
+        }
+      ]
+    },
+    {
+      "name": "W8 a validation failure executes instead of falling back to discovery",
+      "test": "TestS1_MissingRequiredRejected_AlignInline",
+      "package": "./internal/handler",
+      "edits": [
+        {
+          "file": "internal/handler/align_tools_helpers.go",
+          "anchor": "\t\tif valErr := ps.ValidateArguments(ctx, resolvedURN, toolRecord, args.Arguments); valErr != nil {\n",
+          "replacement": "\t\tif valErr := ps.ValidateArguments(ctx, resolvedURN, toolRecord, args.Arguments); false && valErr != nil {\n"
+        }
+      ]
+    },
+    {
+      "name": "W17 alignPrepareToolSchema's nil-cache guard removed",
+      "test": "TestAlignTools_WrongTypedSessionCacheSkipped",
+      "package": "./internal/handler",
+      "edits": [
+        {
+          "file": "internal/handler/align_tools_helpers.go",
+          "anchor": "\tif lruCache != nil {\n\t\tlruCache.Add(r.URN, t)\n\t}\n",
+          "replacement": "\tlruCache.Add(r.URN, t)\n"
+        }
+      ]
+    },
+    {
+      "name": "W9 eviction skips the inactive server",
+      "test": "TestEvictInactive",
+      "package": "./internal/client",
+      "edits": [
+        {
+          "file": "internal/client/health_monitor.go",
+          "anchor": "\t\tif s.Session != nil && now.Sub(s.LastUsed) > ttl {\n",
+          "replacement": "\t\tif s.Session != nil && now.Sub(s.LastUsed) > ttl && false {\n"
+        }
+      ]
+    },
+    {
+      "name": "W10 DisconnectServer leaves DesiredState",
+      "test": "TestDisconnectSetsDesiredStateOnDelete",
+      "package": "./internal/client",
+      "edits": [
+        {
+          "file": "internal/client/connector.go",
+          "anchor": "\t\ts.DesiredState = StatusDisconnected\n",
+          "replacement": "\t\t_ = StatusDisconnected\n"
+        }
+      ]
+    },
+    {
+      "name": "W11 EvictLRU evicts the newest",
+      "test": "TestEvictLRU",
+      "package": "./internal/client",
+      "edits": [
+        {
+          "file": "internal/client/health_monitor.go",
+          "anchor": "\t\tif s.LastUsed.Before(oldest.LastUsed) {\n",
+          "replacement": "\t\tif s.LastUsed.After(oldest.LastUsed) {\n"
+        }
+      ]
+    },
+    {
+      "name": "W12 EvictLRU evicts the newest (manager test)",
+      "test": "TestLRUEviction",
+      "package": "./internal/client",
+      "edits": [
+        {
+          "file": "internal/client/health_monitor.go",
+          "anchor": "\t\tif s.LastUsed.Before(oldest.LastUsed) {\n",
+          "replacement": "\t\tif s.LastUsed.After(oldest.LastUsed) {\n"
+        }
+      ]
+    },
+    {
+      "name": "W14 the fault count ignored",
+      "test": "attribution",
+      "command": [
+        "{python}",
+        "scripts/test_fault_scan_test.py",
+        "--case",
+        "attribution"
+      ],
+      "file": "scripts/test_fault_scan.py",
+      "anchor": "        faults += [f\"FAIL fault {package} {f.test} {f.signal} {f.address}\" for f in parsed.faults]\n",
+      "replacement": "        faults += []\n"
+    },
+    {
+      "name": "W14 the binary count check removed",
+      "test": "missing-binary",
+      "command": [
+        "{python}",
+        "scripts/test_fault_scan_test.py",
+        "--case",
+        "missing-binary"
+      ],
+      "file": "scripts/test_fault_scan.py",
+      "anchor": "    for package in sorted(packages - logs.keys()):\n",
+      "replacement": "    for package in sorted(set()):\n"
+    },
+    {
+      "name": "W14 the === RUN check removed",
+      "test": "binary-ran-nothing",
+      "command": [
+        "{python}",
+        "scripts/test_fault_scan_test.py",
+        "--case",
+        "binary-ran-nothing"
+      ],
+      "file": "scripts/test_fault_scan.py",
+      "anchor": "        if parsed.markers == 0:\n",
+      "replacement": "        if False:\n"
+    },
+    {
+      "name": "W14 the si_code filter removed",
+      "test": "si-user-ignored",
+      "command": [
+        "{python}",
+        "scripts/test_fault_scan_test.py",
+        "--case",
+        "si-user-ignored"
+      ],
+      "file": "scripts/test_fault_scan.py",
+      "anchor": "            if is_hardware_fault(code):\n",
+      "replacement": "            if True:\n"
+    },
+    {
+      "name": "W14 the pid filter removed",
+      "test": "child-pid-ignored",
+      "command": [
+        "{python}",
+        "scripts/test_fault_scan_test.py",
+        "--case",
+        "child-pid-ignored"
+      ],
+      "file": "scripts/test_fault_scan.py",
+      "anchor": "        if tid not in group:\n            continue\n",
+      "replacement": ""
+    },
+    {
+      "name": "W14 the self-test skipped",
+      "test": "selftest-gates",
+      "command": [
+        "{python}",
+        "scripts/test_fault_scan_test.py",
+        "--case",
+        "selftest-gates"
+      ],
+      "file": "scripts/test_fault_scan.py",
+      "anchor": "    if not selftest():\n        return 1\n",
+      "replacement": ""
+    },
+    {
+      "name": "W24 shape (a) disabled",
+      "test": "static-client-session",
+      "command": [
+        "{python}",
+        "scripts/test_fault_scan_test.py",
+        "--case",
+        "static-client-session"
+      ],
+      "file": "scripts/test_fault_scan.py",
+      "anchor": "            if CLIENT_SESSION_RE.search(code):\n",
+      "replacement": "            if False:\n"
+    },
+    {
+      "name": "W24 shape (b) disabled",
+      "test": "static-nil-conversion",
+      "command": [
+        "{python}",
+        "scripts/test_fault_scan_test.py",
+        "--case",
+        "static-nil-conversion"
+      ],
+      "file": "scripts/test_fault_scan.py",
+      "anchor": "            if NIL_CONVERSION_DEREF_RE.search(code) or NIL_CONVERSION_FIELD_RE.search(code):\n",
+      "replacement": "            if False:\n"
+    },
+    {
+      "name": "W24 shape (c) disabled",
+      "test": "static-nil-arg",
+      "command": [
+        "{python}",
+        "scripts/test_fault_scan_test.py",
+        "--case",
+        "static-nil-arg"
+      ],
+      "file": "scripts/test_fault_scan.py",
+      "anchor": "                if any(pos < len(args) and args[pos] == \"nil\" for pos in positions):\n",
+      "replacement": "                if False:\n"
+    },
+    {
+      "name": "W24 shape (c) ignores the nil check",
+      "test": "static-nil-arg-guarded",
+      "command": [
+        "{python}",
+        "scripts/test_fault_scan_test.py",
+        "--case",
+        "static-nil-arg-guarded"
+      ],
+      "file": "scripts/test_fault_scan.py",
+      "anchor": "    return bool(dereferenced) and not checked\n",
+      "replacement": "    return bool(dereferenced)\n"
+    },
+    {
+      "name": "W27 MonitorResources reads real process memory again (util.GetRSS, not the registry's reader)",
+      "test": "TestMonitorResources_Empty",
+      "package": "./internal/client",
+      "edits": [
+        {
+          "file": "internal/client/health_monitor.go",
+          "anchor": "\treadRSS := m.rss()\n",
+          "replacement": "\treadRSS := util.GetRSS\n"
+        }
+      ]
+    },
+    {
+      "name": "W27 the production reader is not util.GetRSS",
+      "test": "TestMonitorResources_ProductionReader",
+      "package": "./internal/client",
+      "edits": [
+        {
+          "file": "internal/client/health_monitor.go",
+          "anchor": "\treturn util.GetRSS\n",
+          "replacement": "\treturn func(int) (uint64, error) { return 0, nil }\n"
+        }
+      ]
+    },
+    {
+      "name": "W27 the self-watchdog panics at exactly the 2 GiB limit",
+      "test": "TestMonitorResources_SelfWatchdogLimit",
+      "package": "./internal/client",
+      "edits": [
+        {
+          "file": "internal/client/health_monitor.go",
+          "anchor": "\t\t\tif rss > limitBytes {\n",
+          "replacement": "\t\t\tif rss >= limitBytes {\n"
+        }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,5 @@
+5000  write(1, "=== RUN   TestKill\n", 19) = 19
+5000  --- SIGSEGV {si_signo=SIGSEGV, si_code=SI_USER, si_pid=5000, si_uid=1000} ---
+5000  --- SIGSEGV {si_signo=SIGSEGV, si_code=SI_TKILL, si_pid=5000, si_uid=1000} ---
+5000  --- SIGBUS {si_signo=SIGBUS, si_code=SI_QUEUE, si_pid=5000, si_uid=1000, si_int=0, si_ptr=NULL} ---
+5000  write(1, "--- PASS: TestKill (0.00s)\nPASS\n", 32) = 32

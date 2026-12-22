@@ -305,6 +305,14 @@ func (m *WarmRegistry) maybePingRestart(srv *SubServer, failures int) {
 	m.orchestrateRestart(srv, "ping_failures")
 }
 
+// rss is the registry's memory reader: util.GetRSS unless a test set one (0052-MADR, W27).
+func (m *WarmRegistry) rss() func(pid int) (uint64, error) {
+	if m.rssReader != nil {
+		return m.rssReader
+	}
+	return util.GetRSS
+}
+
 // MonitorResources reads RSS and CPU for each running sub-server.
 // NOTE: The PID snapshot taken under RLock can become stale if the process exits
 // before GetRSS/GetProcessCPU are called. This is intentionally tolerated because
@@ -329,8 +337,9 @@ func (m *WarmRegistry) MonitorResources() {
 	// 🛡️ SELF-WATCHDOG: Always monitor the orchestrator's own process footprint
 	snapshots = append(snapshots, pidSnapshot{name: "magictools (orchestrator)", pid: os.Getpid(), srv: nil})
 
+	readRSS := m.rss()
 	for _, snap := range snapshots {
-		rss, err := util.GetRSS(snap.pid)
+		rss, err := readRSS(snap.pid)
 		if err == nil {
 			m.mu.Lock()
 			if snap.srv != nil {

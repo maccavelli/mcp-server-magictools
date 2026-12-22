@@ -1,0 +1,10 @@
+1000  clone(child_stack=0xc000080000, flags=CLONE_VM|CLONE_FS|CLONE_FILES|CLONE_SIGHAND|CLONE_THREAD|CLONE_SYSVSEM|CLONE_SETTLS, tls=0xc000060098) = 1001
+1000  write(1, "=== RUN   TestA\n", 16) = 16
+1001  write(1, "--- PASS: TestA (0.00s)\n=== RUN   TestB\n", 40 <unfinished ...>
+1000  clone(child_stack=0xc000100000, flags=CLONE_VM|CLONE_FS|CLONE_FILES|CLONE_SIGHAND|CLONE_THREAD|CLONE_SYSVSEM|CLONE_SETTLS <unfinished ...>
+1001  <... write resumed>) = 40
+1002  --- SIGSEGV {si_signo=SIGSEGV, si_code=SEGV_MAPERR, si_addr=NULL} ---
+1000  <... clone resumed>, tls=0xc000100098) = 1002
+1001  write(1, "--- PASS: TestB (0.00s)\n=== RUN   TestC\n", 40) = 40
+1001  --- SIGBUS {si_signo=SIGBUS, si_code=BUS_ADRERR, si_addr=0x7f0000001000} ---
+1000  write(1, "--- PASS: TestC (0.00s)\nPASS\n", 29) = 29

@@ -1,0 +1,12 @@
+package db
+
+import "testing"
+
+type record struct{ n int }
+
+var _ interface{} = (*record)(nil) // a conversion alone dereferences nothing
+
+func TestNilConversions(t *testing.T) {
+	_ = *(*int)(nil)
+	_ = (*record)(nil).n
+}

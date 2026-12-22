@@ -2,19 +2,92 @@ package client
 
 import (
 	"context"
+	"fmt"
+	"os"
 	"path/filepath"
+	"reflect"
+	"sync"
 	"testing"
 	"time"
 
 	"github.com/maccavelli/mcp-server-magictools/internal/config"
+	"github.com/maccavelli/mcp-server-magictools/internal/util"
 )
 
+// selfWatchdogLimit is the orchestrator's own memory limit, 2 GiB (health_monitor.go). The tests below pin it.
+const selfWatchdogLimit = uint64(2048 * 1024 * 1024)
+
+// fakeRSS is a memory reader for MonitorResources that returns rss for every pid and records the pids it was asked
+// for. A test sets it so its outcome does not depend on the size of its own process, which under -race -count=50
+// passes the 2 GiB self-watchdog limit (0052-MADR, row W27).
+type fakeRSS struct {
+	mu   sync.Mutex
+	rss  uint64
+	pids []int
+}
+
+func (f *fakeRSS) read(pid int) (uint64, error) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	f.pids = append(f.pids, pid)
+	return f.rss, nil
+}
+
+func (f *fakeRSS) calls() []int {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	return append([]int(nil), f.pids...)
+}
+
+// TestMonitorResources_Empty: with no sub-server, the monitor reads only its own process, through the registry's
+// reader, and a footprint under the limit does not panic (0052-MADR, W27).
 func TestMonitorResources_Empty(t *testing.T) {
+	fake := &fakeRSS{rss: 64 * 1024 * 1024}
 	m := &WarmRegistry{
-		Servers: make(map[string]*SubServer),
+		Servers:   make(map[string]*SubServer),
+		rssReader: fake.read,
 	}
-	// Should not panic
 	m.MonitorResources()
+	if got := fake.calls(); len(got) != 1 || got[0] != os.Getpid() {
+		t.Fatalf("memory reader calls = %v, want exactly one, for this process (pid %d)", got, os.Getpid())
+	}
+}
+
+// TestMonitorResources_SelfWatchdogLimit pins the orchestrator's 2 GiB self-watchdog: exactly the limit is
+// tolerated, one byte over it panics with the footprint (0052-MADR, W27).
+func TestMonitorResources_SelfWatchdogLimit(t *testing.T) {
+	monitor := func(rss uint64) (recovered any) {
+		defer func() { recovered = recover() }()
+		m := &WarmRegistry{
+			Servers:   make(map[string]*SubServer),
+			rssReader: (&fakeRSS{rss: rss}).read,
+		}
+		m.MonitorResources()
+		return nil
+	}
+	if r := monitor(selfWatchdogLimit); r != nil {
+		t.Fatalf("a footprint of exactly the limit (%d bytes) panicked: %v", selfWatchdogLimit, r)
+	}
+	r := monitor(selfWatchdogLimit + 1)
+	want := fmt.Sprintf("Orchestrator self-watchdog: memory limit exceeded: %d bytes", selfWatchdogLimit+1)
+	if r != want {
+		t.Fatalf("a footprint one byte over the limit: recovered %v, want the panic %q", r, want)
+	}
+}
+
+// TestMonitorResources_ProductionReader pins the production path: a registry from NewWarmRegistry, and a zero one,
+// read memory with util.GetRSS, the real reader (0052-MADR, W27).
+func TestMonitorResources_ProductionReader(t *testing.T) {
+	throwawayHome(t)
+	want := reflect.ValueOf(util.GetRSS).Pointer()
+	for name, m := range map[string]*WarmRegistry{
+		"NewWarmRegistry": NewWarmRegistry(t.TempDir(), nil, &config.Config{}),
+		"zero registry":   {},
+	} {
+		if got := reflect.ValueOf(m.rss()).Pointer(); got != want {
+			t.Errorf("%s: the memory reader is not util.GetRSS", name)
+		}
+	}
 }
 
 func TestPingAll_Empty(t *testing.T) {
@@ -49,6 +122,9 @@ func TestHealthMonitor_Lifecycle(t *testing.T) {
 	m := &WarmRegistry{
 		Servers: make(map[string]*SubServer),
 		Config:  &config.Config{},
+		// The first tick runs MonitorResources: a fake reader keeps its self-watchdog off this test's own
+		// footprint (0052-MADR, W27).
+		rssReader: (&fakeRSS{rss: 64 * 1024 * 1024}).read,
 	}
 	m.clock = newFakeClock()
 	if err := m.AttachProcessTable(fake, t.TempDir()); err != nil {

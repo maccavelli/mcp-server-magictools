@@ -1,0 +1,19 @@
+package db
+
+import "testing"
+
+func derefOrZero(p *int) int {
+	if p == nil {
+		return 0
+	}
+	return *p
+}
+
+func passThrough(p *int) *int {
+	return p
+}
+
+func TestGuardedNilArgs(t *testing.T) {
+	_ = derefOrZero(nil)
+	_ = passThrough(nil)
+}

@@ -127,7 +127,9 @@ func TestS1_MissingRequiredRejected_AlignInline(t *testing.T) {
 	h.Config.TrustServers = []string{"test-server"}
 	h.Config.ScoreThreshold = 0.5
 
+	// A zero ServerSession: its ID() is "" with no dereference (0052-MADR Amendment 1, W-F4 and row W8).
 	req := &mcp.CallToolRequest{
+		Session: &mcp.ServerSession{},
 		Params: &mcp.CallToolParamsRaw{
 			Name:      "align_tools",
 			Arguments: json.RawMessage(`{"query": "test-server:search_web", "server_name": "test-server", "arguments": {"max_results": 5}}`),

@@ -36,6 +36,11 @@ The nested fleet module's legs (0048-MADR G1 to G3, G6 to G8, G11, G16, G17, G20
                             running the installed govulncheck in source mode (G16)
   fleet-gowork-off          every step with `working-directory: fleet` sets GOWORK off, and there is one (G17)
 
+The test fault scan (0052-MADR Amendment 1, W14, W15, W24):
+
+  test-fault-scan-step      the go job has "Test fault scan" after "Fleet boundary check", its run block starting
+                            `set -euo pipefail` and running the scan's tests, `--static`, then the scan (W15)
+
 The attributes every step and job can carry, the race and Lint steps, and the reader's layout (0045-MADR pass 6, rows
 CC1 to CC20):
 
@@ -564,6 +569,33 @@ def check_fleet_boundary_step(all_jobs: dict[str, list[str]]) -> list[str]:
     return problems
 
 
+FAULT_SCAN_COMMANDS = ["python3 scripts/test_fault_scan_test.py", "python3 scripts/test_fault_scan.py --static",
+                       "python3 scripts/test_fault_scan.py"]
+
+
+def check_test_fault_scan_step(all_jobs: dict[str, list[str]]) -> list[str]:
+    """0052-MADR Amendment 1, W15: the go job has one "Test fault scan" step after "Fleet boundary check", whose run
+    block starts `set -euo pipefail` and runs the scan's tests, the static check and the scan, in that order."""
+
+    block = all_jobs.get("go")
+    if block is None:
+        return ["no go job"]
+    problems: list[str] = []
+    found = one_step(block, "go", "Test fault scan", problems)
+    if found is None:
+        return problems
+    index, step = found
+    commands = step_run(step)
+    if commands[:1] != ["set -euo pipefail"]:
+        problems.append(f"the fault scan step's run block does not start with set -euo pipefail: {commands[:1]}")
+    if [cmd for cmd in commands if cmd in FAULT_SCAN_COMMANDS] != FAULT_SCAN_COMMANDS:
+        problems.append(f"the fault scan step runs {commands}, want the scan's tests, then --static, then the scan")
+    boundary = steps_named(block, "Fleet boundary check")
+    if not boundary or boundary[0][0] >= index:
+        problems.append("the fault scan step is not after Fleet boundary check")
+    return problems
+
+
 def check_fleet_vulncheck(all_jobs: dict[str, list[str]]) -> list[str]:
     return fleet_step(all_jobs, "release", "Fleet source has no called vulnerable code", FLEET_VULNCHECK,
                       after="Release assets carry no linked vulnerable code")
@@ -1069,6 +1101,7 @@ CASES: dict[str, Check] = {
     "fleet-native": check_fleet_native,
     "fleet-consumer-smoke": check_fleet_consumer_smoke,
     "fleet-boundary-step": check_fleet_boundary_step,
+    "test-fault-scan-step": check_test_fault_scan_step,
     "fleet-vulncheck": check_fleet_vulncheck,
     "fleet-gowork-off": check_fleet_gowork_off,
     "no-continue-on-error": check_no_continue_on_error,

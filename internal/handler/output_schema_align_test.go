@@ -39,7 +39,9 @@ func TestAlignServesOutputSchema(t *testing.T) {
 	if err := store.SaveTool(tool); err != nil {
 		t.Fatal(err)
 	}
+	// A zero ServerSession: its ID() is "" with no dereference (0052-MADR Amendment 1, W-F4 and row W7).
 	req := &mcp.CallToolRequest{
+		Session: &mcp.ServerSession{},
 		Params: &mcp.CallToolParamsRaw{
 			Name:      "align_tools",
 			Arguments: json.RawMessage(`{"query":"declared output","full_schema":true}`),

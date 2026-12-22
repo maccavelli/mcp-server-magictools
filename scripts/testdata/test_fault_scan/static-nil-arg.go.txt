@@ -1,0 +1,20 @@
+package db
+
+import "testing"
+
+//go:noinline
+func derefNil(p *int) int {
+	return *p
+}
+
+func fieldOf(label string, r *record) int {
+	return r.n + len(label)
+}
+
+type record struct{ n int }
+
+func TestNilArgs(t *testing.T) {
+	_ = derefNil(nil)
+	_ = fieldOf("x", nil)
+	_ = derefNil(new(int))
+}

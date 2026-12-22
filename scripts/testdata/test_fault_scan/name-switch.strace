@@ -1,0 +1,7 @@
+3000  write(1, "=== RUN   TestA\n", 16) = 16
+3000  write(1, "=== RUN   TestB\n", 16) = 16
+3000  write(1, "=== NAME  TestA\n", 16) = 16
+3000  --- SIGSEGV {si_signo=SIGSEGV, si_code=SEGV_ACCERR, si_addr=0x20} ---
+3000  write(1, "=== CONT  TestB\n", 16) = 16
+3000  --- SIGFPE {si_signo=SIGFPE, si_code=FPE_INTDIV, si_addr=0x4a1b2c} ---
+3000  write(1, "--- PASS: TestA (0.00s)\n--- PASS: TestB (0.00s)\nPASS\n", 53) = 53

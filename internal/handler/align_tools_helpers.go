@@ -226,7 +226,11 @@ func (h *OrchestratorHandler) alignPrepareToolSchema(
 		lruCache = util.NewS3FIFOCache[string, *mcp.Tool](h.Config.SessionLRUSize)
 		h.ActiveSessions.Store(sessionID, lruCache)
 	}
-	lruCache.Add(r.URN, t)
+	// A value under the session id that is not a tool cache is skipped, with lruCacheFromAny's warning, and left in
+	// place: the schema is still returned (0052-MADR Amendment 1, row W17).
+	if lruCache != nil {
+		lruCache.Add(r.URN, t)
+	}
 	_ = showFullSchema
 	_ = ctx
 	return schema, true

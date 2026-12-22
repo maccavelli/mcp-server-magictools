@@ -1,6 +1,6 @@
 ---
 status: accepted
-date: 2026-12-15
+date: 2026-12-22
 associated-madr: "0052-MADR-retry-windows-ci-once-on-the-go-runtime-stack-fatal.md"
 ---
 
@@ -324,6 +324,66 @@ dated MADR amendment that cites the release notes. The fleet pin-move brief carr
 
 Exit: `git grep windows_runtime_fatal` finds nothing outside `docs/`; the contract, pin and records checks exit 0.
 
+## Phase 5: take the hardware faults out of the tests (Amendment 1, ~~proposed~~ every row decided 2026-12-22)
+
+Rows W0 to W26 of the MADR's Amendment 1. Independent of Phases 0 to 4: it edits no file they edit except
+`ci.yml`, `ci_contract_check.py` and `ci_contract_check_test.py`, which it touches only to add W15's step and case (P3
+holds for it as for Phase 2). ~~Starts only when the open rows W2, W5, W6 and W17 are ruled, the amendment is accepted,
+and the owner says `do phase 5`. The steps below follow option 1 for the open rows; another ruling amends them first.~~
+The owner ruled the open rows on 2026-12-22, "Guard the nil in production (Recommended)" (option 1, which the steps
+below follow), and the release order, "Wait for the Windows fix (Recommended)" (row W26: `v1.7.1` is cut after this
+phase is committed). Phase 5 ran on the coordinator's brief of the same day. The phase's files also take
+`docs/decisions/0008-MADR-redesign-the-list-tools-middleware-under-the-complexity-limit.md` (its Amendment of
+2026-12-22: rows L18 and L22) and `internal/handler/proxy_align_session_test.go` (W6's and W17's new tests).
+Every gate run below is on a scratch clone of HEAD with only this phase's files copied in (W23), never on the shared
+working tree.
+
+**Files.** `internal/db/store_close_recover_test.go` (W1, W16); `internal/handler/list_tools_characterization_test.go`
+(W2 to W5); `internal/handler/output_schema_align_test.go` and `required_fields_test.go` (W7, W8); under option 1
+`internal/handler/proxy_handlers.go`, `list_tools_handler.go` and `align_tools_helpers.go` (W2, W5, W6, W17);
+`internal/client/connector_test.go`, `manager_test.go` and one new helper file `internal/client/session_fixture_test.go`
+(W9 to W12a); `internal/client/health_monitor.go`, `health_monitor_test.go` and `manager.go` (W27, pass 2);
+`scripts/test_fault_scan.py`, `scripts/test_fault_scan_test.py`, `scripts/testdata/test_fault_scan/`,
+`scripts/plants/0052-test-fault-scan.json` (W14, W24, and W27's three plants); `.github/workflows/ci.yml`,
+`scripts/ci_contract_check.py`, `scripts/ci_contract_check_test.py` (W15); this pair; the 0058 PLAN's note is already
+written.
+
+1. **Re-ground (read only).** Re-read every line Amendment 1 cites at the HEAD found; a difference stops the phase.
+   Make the scratch clone (W23) and record its `git status --porcelain`.
+2. **The guard first (W14, W24).** Write `test_fault_scan_test.py` and its strace-log and Go-source fixtures; run it
+   against no scanner: every case FAILs. Write `test_fault_scan.py` until every case is `ok` on this macOS machine.
+   `python3 scripts/test_fault_scan.py --static` on the unchanged tests: a `FAIL static` line for each of W1's call and
+   W9 to W12a's literals, exit 1. On the Linux machine, `run-on-host --need linux --no-wsl -- python3
+   scripts/test_fault_scan.py` on the clone before the rewrites: `ok selftest`, then the 12 faults of W-F1, exit 1;
+   record its wall time (W25). Those runs are the guard's failing inputs.
+3. **The rewrites (W1, W3, W4, W7 to W12a; under option 1 W2, W5, W6 and the production guards).** For each row, the
+   plant the MADR names runs on a scratch copy and FAILs its test, with the line recorded; then the tests pass on this
+   macOS machine for each changed package, one package at a time.
+4. **The scan on the built clone.** `run-on-host --need linux --no-wsl -- python3 scripts/test_fault_scan.py`: `ok
+   selftest`, `ok scanned <n> test binaries`, no `FAIL fault`, exit 0; `--static` exit 0. Then the same on a copy with
+   W1's leg restored to `derefNil(nil)`: `FAIL fault internal/db TestPanicOrigin_NamesTheRaisingFunction SIGSEGV NULL`,
+   exit 1; and `--static` on a copy with `connector_test.go:83` restored: `FAIL static`, exit 1.
+   `run-on-host --need linux --no-wsl -- python3 scripts/plant.py scripts/plants/0052-test-fault-scan.json`: every case
+   CAUGHT.
+5. **CI wiring (W15, W25).** If the `go` job's last green duration plus step 2's scan time exceeds 20 minutes, stop
+   (a deviation, the owner first). Otherwise: contract plants first in `ci_contract_check_test.py`, seen FAILing against
+   the unchanged checker; then the step in `ci.yml` and the case `test-fault-scan-step`; `ci_contract_check_test.py` and
+   `ci_contract_check.py` exit 0; `scripts/plants/0045-ci-contract.json` and `scripts/plants/0048-fleet-move.json` still
+   CAUGHT, through `run-on-host`. `actionlint .github/workflows/ci.yml` exit 0.
+6. **Windows and race (W19 to W21).** `run-on-host --need windows -- go test -count=1 -tags magictoolstestseam
+   ./internal/handler/... ./internal/db/... ./internal/config/... ./cmd/mcp-server-magictools ./internal/client/...`:
+   exit 0. `run-on-host --need linux --no-wsl --race -- go test -race -count=1 -tags magictoolstestseam` over the same
+   packages: exit 0, no `DATA RACE`. `run-on-host --need linux --no-wsl --race -- env GOMAXPROCS=2 go test -race -count=50
+   -tags magictoolstestseam ./internal/client/...`: exit 0, no `DATA RACE`. *(Pass 2, 2026-12-22: before this repeat,
+   row W27's memory-reader seam, test first and with its three plants; the repeat also once on this macOS machine
+   through `run-heavy`.)*
+7. **Lint and records (W22).** `gofmt -l` on the changed Go files; `go vet` and `golangci-lint run -c .golangci.yml` over
+   the changed packages with `GOOS` linux, darwin and windows; `python3 scripts/check_records.py --check-all`;
+   `npx --yes markdownlint-cli2@0.23.2`. Stage nothing; write the staging list from `git status --porcelain`.
+
+Exit: no blocker; every decided W row tested and its plant CAUGHT; the scan and `--static` exit 0 on the built clone and
+exit 1 on their planted copies; the Windows and race runs exit 0.
+
 ## Rollback
 
 Before a commit the owner reverts the named files. After a commit, a revert commit of the phase. Reverting Phase 2
@@ -344,6 +404,7 @@ disable the workflow and re-decide, not to tune.
 | 0045's Phase 15 committed first; `windows-cpu-step` and `rerun-workflow-pinned` `ok` on the tree and FAIL on every plant; the CC3 triple added with its plant; the checker plants and 0045's and 0048's plant files CAUGHT; actionlint and pin check exit 0 | Phase 2 | accepted |
 | T7's throwaway-branch runs observed (fatal re-run once; ordinary failure not re-run), run ids recorded, with C3's summary | Phase 3 | accepted |
 | The retry removed in the pin-move commit | Phase 4 | deferred to X1 |
+| Amendment 1: no test takes a hardware fault (the scan exit 0, its plant exit 1); every decided W row tested; Windows and race runs green | Phase 5 | built 2026-12-22 in two passes, uncommitted; ~~stopped on W21's `-count=50` repeat, a pre-existing failure (deviation open, execution record)~~ pass 2 closed W21's repeat by row W27 (exit 0 on the Linux machine and this macOS machine); `v1.7.1` waits for its commit (W26) |
 
 ## Execution Record
 
@@ -375,3 +436,162 @@ entry for every deviation.
   handled for `v1.7.1`, the owner ruled "Re-run failed jobs by hand (Recommended)". If the fatal recurs on the
   `v1.7.1` tag run, the coordinator re-runs just the failed Windows job once, on the owner's word that turn. This plan
   stays unbuilt: Phases 1 to 3 are not started, and no retry workflow is added for `v1.7.1`.
+- **2026-12-22, Amendment 1 drafted (records only).** The owner ruled on 2026-12-21, verbatim: "Windows, fix the test
+  then to work around the bug". The MADR gains Amendment 1 (rows W0 to W22) and this PLAN Phase 5. Evidence: the fault
+  scan of every test binary of both modules on the Linux machine, under `strace -f`, at HEAD `906746b` with the working
+  tree: its self-test `ok` (one fault, in the planted dereference's test, none in the explicit panic's), then 12
+  SIGSEGV faults: `internal/client` 4 (`TestEvictInactive`, `TestDisconnectSetsDesiredStateOnDelete`, `TestEvictLRU`,
+  `TestLRUEviction`, address `0x8`), `internal/db` 1 (`TestPanicOrigin_NamesTheRaisingFunction`, `NULL`),
+  `internal/handler` 7 (rows L18 and L19 `0x30`, L20 `0x20`, L22 `0x18`, `TestAlignServesOutputSchema`,
+  `TestAlignTools_SessionlessWithSchema` and `TestS1_MissingRequiredRejected_AlignInline` `0x20`); `fleet/` none. The
+  same run's `go test` exit 1 is `internal/testsafety` `TestModuleSafety`, a pre-existing failure on another stream's
+  uncommitted `fleet/cssa/` files (MADR W-F6), also seen on this macOS machine. No code was changed.
+- **2026-12-22, record pass 2 (records only).** A fresh read-only reviewer read the amendment for missing cases. Its
+  verdict, "FIX REQUIRED", named one blocker (the scan's gate could not pass on a tree holding another stream's failing
+  test: W23), four majors (W1's frame is `runtime.panicBounds64`, not `goPanicIndex`, and its plant was vacuous; W7 and
+  W8 can be decided with a zero `ServerSession`; option 1 missed `align_tools_helpers.go:223-229`; the guard's blind
+  spots: W24) and five minors (the `si_code` and pid filters and per-binary vacuity in W14; CI time, W25; the
+  `-count=50` repeat for `internal/client`, W21; 13 Windows-only files, not 12). Each is now a row or a corrected row,
+  and Phase 5 follows them. Open rows W2, W5, W6 and W17 go to the owner; Phase 5 does not start until they are ruled.
+- **2026-12-22, record pass 3 (records).** The owner ruled, verbatim: on W2, W5, W6 and W17, "Guard the nil in
+  production (Recommended)"; on the release order, "Wait for the Windows fix (Recommended)". The MADR records both
+  (rows W2, W5, W6, W17 decided, W26 added); no row of Amendment 1 is open. Rows L18 and L22 of
+  `0008-MADR-redesign-the-list-tools-middleware-under-the-complexity-limit.md` change outcome by that record's
+  Amendment of 2026-12-22, which quotes the ruling.
+- **2026-12-22, Phase 5 pass 1 (built, uncommitted, nothing staged).** HEAD `00c984f`. Every gate ran on a scratch
+  clone of HEAD with only this phase's files copied in (W23); its `git status --porcelain` listed exactly the 18 paths
+  of the staging list below that are not records (13 modified, 5 untracked: `internal/client/session_fixture_test.go`,
+  `scripts/plants/0052-test-fault-scan.json`, `scripts/test_fault_scan.py`, `scripts/test_fault_scan_test.py`,
+  `scripts/testdata/`). Hosts are named by kind only.
+  - **Step 1, re-ground.** `git diff --stat 906746b 00c984f` over `internal/handler`, `internal/client`, `internal/db`,
+    `internal/util`, `.github`, the contract scripts and `fleet` is empty, so every line Amendment 1 cites holds at
+    `00c984f`; each was read again (the test sites, `list_tools_handler.go:40-44,70-71,120,139-144`,
+    `proxy_handlers.go:89-95`, `align_tools_helpers.go:223-229`, `io_helpers.go:77-84`, `s3fifo.go:60,108-110`,
+    `connector.go:138,146`, `ci.yml:30,134-140`).
+  - **Step 2, the guard first.** `test_fault_scan_test.py` and its fixtures with no scanner: all 18 cases FAIL
+    (`ModuleNotFoundError`; `no-strace` exit 2). With `scripts/test_fault_scan.py`: 18 of 18 `ok` on this macOS
+    machine (two cases beyond the row's list: `selftest-gates`, `static-not-test-file`; the MADR's W14 and W24 rows name
+    them). `--static` on the unchanged tests (a pristine clone): exit 1 with exactly W1's call and W9 to W12a's six
+    literals (`connector_test.go:83,88,110,158`, `manager_test.go:25,85`, `store_close_recover_test.go:417 nil-arg
+    derefNil`). The scan on the Linux machine over that clone: `ok selftest`, then the 12 faults of W-F1 (the same
+    tests and addresses), `go test` exit 0 (the clone holds no `fleet/cssa/`), exit 1; wall time 73 s. A signal
+    counts as a fault on `SEGV_*`, `BUS_*`, `FPE_*`, `ILL_*` and also `SI_KERNEL` (a kernel-raised general protection
+    fault is a hardware fault too); `SI_USER`, `SI_TKILL` and `SI_QUEUE` do not.
+  - **W25.** The `go` job of the last green CI run (50957345985) took 439 s; 439 + 73 is under 20 minutes, so W15's
+    step went in.
+  - **Step 3, red then green.** With the rewritten tests on base production code, `internal/handler`: L18 FAILs
+    (`list_tools_characterization_test.go:510: tools = [], want [a b]`), L22 FAILs (`:590: tools = [], want
+    [sync_servers … generate_audit_report]`), `TestSafeSessionID_NilSessionGuarded` FAILs (`proxy_align_session_test.go:74:
+    safeSessionID recovered a panic instead of guarding the nil: … panic="runtime error: invalid memory address or nil
+    pointer dereference"`), `TestAlignTools_WrongTypedSessionCacheSkipped` FAILs (`:112: AlignTools with a wrong-typed
+    session cache failed: align_tools internal error: runtime error: invalid memory address or nil pointer
+    dereference`); L19, L20 and W7's and W8's tests pass (their behaviour does not change). `internal/db` and
+    `internal/client` pass at base. With the four guards: `go test -count=1` of `internal/handler`, `internal/db` and
+    `internal/client` each `ok` on this macOS machine (`internal/client` 6 s, from 24 s: the evicted sessions now
+    close instead of waiting out the close timeout).
+  - **The plants**, `scripts/plants/0052-test-fault-scan.json`, 24 cases: every W row's production or test plant (W1 to
+    W12, W16, W17) and the scanner's checker plants (W14: the fault count ignored, the binary count check removed, the
+    `=== RUN` check removed, the `si_code` filter removed, the pid filter removed, the self-test skipped; W24: each of
+    the three shapes disabled, and shape (c) ignoring the nil check). `run-on-host --need linux --no-wsl -- python3
+    scripts/plant.py scripts/plants/0052-test-fault-scan.json`: exit 0, `24/24 plants caught`. Pass 1's W4 plant
+    (`reflect.ValueOf(...).IsNil()` on any session) was caught for the wrong reason (it panicked on L10's struct
+    session); it now tests pointers only and is caught by L19 (`list_tools_characterization_test.go:527`, the static
+    inventory where the empty list was due) and L20 (`:542`, two tools, `a` and the active-session cache's `act`),
+    both seen in a separate run of the planted copy on this macOS machine.
+  - **Step 4, the scan on the built clone.** Linux machine: `ok selftest`, `ok scanned 24 test binaries` (root),
+    `ok scanned 10 test binaries` (fleet), no `FAIL fault`, exit 0, 63 s. `--static`: `ok static: 315 test files`,
+    exit 0. On a planted copy (W1's leg restored to `derefNil(nil)`, `safeSessionID`'s guard removed,
+    `connector_test.go:83` restored): the scan prints `FAIL fault internal/db TestPanicOrigin_NamesTheRaisingFunction
+    SIGSEGV NULL`, `FAIL fault internal/handler TestAlignTools_SessionlessWithSchema SIGSEGV 0x20` and two in
+    `TestSafeSessionID_NilSessionGuarded`, then `FAIL gotest: go test exited 1`, exit 1; `--static` prints `FAIL static
+    internal/client/connector_test.go:83 client-session-zero-value` and `FAIL static
+    internal/db/store_close_recover_test.go:431 nil-arg derefNil`, exit 1.
+  - **Step 5, CI wiring (W15).** Contract plants first: with the new `ci.yml` and test file and the unchanged checker,
+    `ci_contract_check_test.py` exit 1: `FAIL case-present test-fault-scan-step` and all seven new plants `exit 0, no
+    FAIL test-fault-scan-step line` (the step removed, renamed, its scan, tests or `--static` dropped, its scan made
+    `|| true`, its `set -euo pipefail` dropped). With the case: `ci_contract_check_test.py` exit 0 (141 `ok`),
+    `ci_contract_check.py` exit 0 with `ok test-fault-scan-step`. `scripts/plants/0045-ci-contract.json`: exit 0,
+    `27/27 plants caught` (a Windows laptop through `run-on-host --need any`). The 13 cases of
+    `scripts/plants/0048-fleet-move.json` that edit `ci.yml` or the contract checker, or run it (the only ones this
+    phase's files can reach), filtered into a scratch case file: exit 0, `13/13 plants caught` (this macOS machine,
+    through `run-on-host`); the other 51 cases edit and run nothing this phase changed. `actionlint
+    .github/workflows/ci.yml` exit 0.
+  - **Step 6, Windows and race.** `run-on-host --need windows -- go test -count=1 -tags magictoolstestseam
+    ./internal/handler/... ./internal/db/... ./internal/config/... ./cmd/mcp-server-magictools ./internal/client/...`
+    on a native Windows laptop: exit 0, all five `ok`. `run-on-host --need linux --no-wsl --race -- go test -race
+    -count=1 -tags magictoolstestseam` over the same packages: exit 0, all five `ok`, 0 `DATA RACE`.
+    `GOMAXPROCS=2 go test -race -count=50 -tags magictoolstestseam ./internal/client/...`: **exit 1, a stop (see the
+    deviation below)**, 0 `DATA RACE`, on this macOS machine and on the Linux machine alike: `--- FAIL:
+    TestMonitorResources_Empty` with `panic: Orchestrator self-watchdog: memory limit exceeded: 2184167424 bytes`
+    (macOS, 143 s) and `2161172480 bytes` (Linux, 211 s).
+  - **Deviation, 2026-12-22, ~~open~~ resolved in pass 2 (W27): W21's repeat cannot pass.** `TestMonitorResources_Empty`
+    (`internal/client/health_monitor_test.go:12-18`) calls `MonitorResources`, which reads the test process's own RSS
+    and panics above the production limit of 2 GiB (`health_monitor.go:341,365`). Under `-race -count=50` the
+    package's process passes 2 GiB. Not caused by this phase: the same run with this phase's five rewritten tests
+    skipped (`-skip`) fails the same way (`2204532736 bytes`, this macOS machine, 150 s), and a leak probe on a scratch
+    copy (five rounds of 52 fixture sessions, evicted and cleaned up) left the goroutine count at 6 before and after
+    and 3 MiB of heap. At base the repeat cannot be run at all: it hits go test's 10-minute timeout (`panic: test timed
+    out after 10m0s`, 601 s), because the faulting `Close` makes each eviction wait out the close timeout. W21's
+    `-count=1` race run passes. The resolution goes to the owner; nothing was changed for it. *(2026-12-22: the owner
+    ruled "Inject the memory reader (Recommended)"; MADR row W27; built in pass 2 below.)*
+  - **Step 7, lint and records.** `gofmt -l` over `internal/db`, `internal/handler`, `internal/client`: empty. `go vet
+    -tags magictoolstestseam` and `golangci-lint run -c .golangci.yml` over those packages for `GOOS` linux, darwin and
+    windows: six exits 0. The repository has no pre-add wrapper. `python3 scripts/check_records.py --check-all` exit 0.
+    `npx --yes markdownlint-cli2@0.23.2` exit 1 with two findings, both in the uncommitted
+    `0056-PLAN-remove-the-execute-pipeline-and-dag-orchestration.md` (MD040 at :30, MD043 at :139), another stream's.
+  - **Not done here.** No commit, no staging; the coordinator commits. `TestModuleSafety` fails on `fleet/cssa/`
+    (W-F6: rule B at `fleet/cssa/boundary_test.go:415` and `fleet/cssa/runtimemetrics/runtime_linux.go:20`), which HEAD
+    `60251a5` committed during this pass; it passes on the clone of `00c984f`. Until that is fixed, the scan's
+    `go test` in CI exits 1 (`FAIL gotest`) as the job's own Test step does. W13's darwin-only live helper is out of
+    scope. The three-host suite before a push is the coordinator's.
+- **2026-12-22, record pass 4 (records).** The owner ruled the pass 1 deviation, verbatim: "Inject the memory reader
+  (Recommended)". MADR row W27 records it with its tests and plants; this phase's files gain
+  `internal/client/health_monitor.go`, `health_monitor_test.go` and `manager.go`.
+- **2026-12-22, Phase 5 pass 2 (built, uncommitted, nothing staged).** HEAD `65e97c7`. Pass 1's files are unchanged;
+  pass 2 adds W27 and its plants only. Every gate ran on a new scratch clone of `65e97c7` with only this phase's files
+  copied in (W23): its `git status --porcelain` lists 21 paths, pass 1's 18 (13 modified, 5 untracked) and this
+  pass's three, `internal/client/health_monitor.go`, `health_monitor_test.go` and `manager.go`.
+  - **Re-ground.** `git diff --stat 00c984f 65e97c7 -- internal .github scripts go.mod` lists only
+    `scripts/check_catalog_schemas.py`, `scripts/check_catalog_schemas_test.py` and `scripts/plants/0046-cs1.json`
+    (another stream's); `health_monitor.go` and `health_monitor_test.go` are as pass 1's deviation cites them. A second
+    caller of the self-watchdog was found: `TestHealthMonitor_Lifecycle` runs `MonitorResources` on
+    `StartHealthMonitor`'s first tick, so W27 gives it the fake reader too.
+  - **Fragile at base.** Pass 1's repeat: `--- FAIL: TestMonitorResources_Empty (0.00s)` and `panic: Orchestrator
+    self-watchdog: memory limit exceeded: 2184167424 bytes [recovered, repanicked]` (this macOS machine), `2161172480
+    bytes` (the Linux machine).
+  - **Test first, red.** The rewritten `TestMonitorResources_Empty`, new `TestMonitorResources_SelfWatchdogLimit` and
+    `TestMonitorResources_ProductionReader`, on base production code: `[build failed]`,
+    `health_monitor_test.go:48:3: unknown field rssReader in struct literal of type WarmRegistry` and `:87:31: m.rss
+    undefined`. With the field and `rss()` added but `MonitorResources` still calling `util.GetRSS`: exit 1,
+    `health_monitor_test.go:52: memory reader calls = [], want exactly one, for this process (pid …)` and `:74: a
+    footprint one byte over the limit: recovered <nil>, want the panic "Orchestrator self-watchdog: memory limit
+    exceeded: 2147483649 bytes"`.
+  - **Green.** `MonitorResources` reads through `rss()` (`health_monitor.go:340`); the field is
+    `manager.go:109`, the accessor `health_monitor.go:309-314`, after `clock`/`clk()` and `pingTimeout`. The four tests
+    pass; `go test -count=1 ./internal/client/` `ok` (3.6 s) on this macOS machine. The limit (`:350,354`) and the
+    panic (`:374`) are unchanged.
+  - **The plants**, three cases appended to `scripts/plants/0052-test-fault-scan.json` (27 in all):
+    `readRSS := util.GetRSS` (the test reads real process memory again), caught by `TestMonitorResources_Empty`
+    (`:52`, calls `[]`); `rss()`'s default a reader that returns 0, caught by `TestMonitorResources_ProductionReader`
+    (`:88: NewWarmRegistry: the memory reader is not util.GetRSS`); the limit compared with `>=`, caught by
+    `TestMonitorResources_SelfWatchdogLimit` (`:69: a footprint of exactly the limit (2147483648 bytes) panicked`).
+    `run-on-host --need linux --no-wsl -- python3 scripts/plant.py scripts/plants/0052-test-fault-scan.json` on the
+    Linux machine: exit 0, `27/27 plants caught`.
+  - **The first plant under W21's repeat.** A copy of the clone with `readRSS := util.GetRSS`, `run-heavy -- env
+    GOMAXPROCS=2 go test -race -count=50 -tags magictoolstestseam ./internal/client/...` on this macOS machine: exit 1
+    (146 s), 0 `DATA RACE`: 32 iterations FAIL `TestMonitorResources_Empty` (`:52`) and `…_SelfWatchdogLimit`
+    (`:74`), then the 33rd dies of the real footprint, `panic: Orchestrator self-watchdog: memory limit exceeded:
+    2186248192 bytes [recovered, repanicked]`: the defect pass 1 met.
+  - **W21's repeat.** `GOMAXPROCS=2 go test -race -count=50 -tags magictoolstestseam ./internal/client/...`:
+    `run-on-host --need linux --no-wsl --race` on the Linux machine, exit 0, `ok` 257.9 s, 0 `DATA RACE`; `run-heavy`
+    on this macOS machine, exit 0, `ok` 234.9 s, 0 `DATA RACE`.
+  - **Windows.** `run-on-host --need windows -- go test -count=1 -tags magictoolstestseam ./internal/handler/...
+    ./internal/db/... ./internal/config/... ./cmd/mcp-server-magictools ./internal/client/...` on a native Windows
+    laptop: exit 0, all five `ok`.
+  - **Lint and records.** `gofmt -l` over `internal/client`, `internal/db`, `internal/handler`: empty. `go vet -tags
+    magictoolstestseam` and `golangci-lint run -c .golangci.yml` over those packages for `GOOS` linux, darwin and
+    windows: six exits 0. `python3 scripts/check_records.py --check-all` exit 0. markdownlint: below.
+  - **Not done here.** No commit, no staging. `internal/testsafety` `TestModuleSafety` was not run: it fails at HEAD on
+    `fleet/cssa/` (W-F6), another stream's, handled separately; every gate above ran per package. W21's `-count=1`
+    race run of the five packages is pass 1's and was not repeated: pass 2 changes only `internal/client`, whose
+    `-count=50` race run above covers it.

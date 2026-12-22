@@ -10,8 +10,6 @@ import (
 	"time"
 
 	"github.com/maccavelli/mcp-server-magictools/internal/config"
-
-	"github.com/modelcontextprotocol/go-sdk/mcp"
 )
 
 func TestLRUEviction(t *testing.T) {
@@ -22,7 +20,7 @@ func TestLRUEviction(t *testing.T) {
 		name := fmt.Sprintf("Server-%02d", i)
 		srv := m.initSubServer(name)
 		srv.LastUsed = time.Now().Add(time.Duration(i) * time.Second) // sorted by i
-		srv.Session = &mcp.ClientSession{}                            // mock non-nil session to make it 'active' for LRU calc
+		srv.Session = connectedClientSession(t)                       // a live session makes it 'active' for the LRU count
 		m.mu.Lock()
 		m.Servers[name] = srv
 		m.mu.Unlock()
@@ -82,7 +80,7 @@ func TestGetStatusReport(t *testing.T) {
 	m.mu.Lock()
 	srv := m.initSubServer("active")
 	srv.StartTime = time.Now().Add(-1 * time.Hour)
-	srv.Session = &mcp.ClientSession{} // active
+	srv.Session = connectedClientSession(t) // active
 	srv.TotalCalls = 42
 	m.Servers["active"] = srv
 	m.mu.Unlock()

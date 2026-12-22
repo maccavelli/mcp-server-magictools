@@ -31,6 +31,16 @@ type lsFakeSession struct {
 
 func (f lsFakeSession) ID() string { return f.id }
 
+// lsNilSession stands in for a typed nil session: a (*lsNilSession)(nil) in a non-nil mcp.Session interface. Its own
+// ID panics explicitly, a software panic, where the SDK's (*mcp.ServerSession).ID on a nil pointer would dereference
+// nil, a hardware fault that can kill the test binary on Windows hosts with AVX-512 or AMX (golang/go#81238;
+// docs/decisions/0052-MADR-retry-windows-ci-once-on-the-go-runtime-stack-fatal.md, Amendment 1, rows W3 and W4).
+type lsNilSession struct {
+	*mcp.ServerSession
+}
+
+func (*lsNilSession) ID() string { panic("lsNilSession.ID: a typed nil session") }
+
 type lsFakeReq struct {
 	*mcp.ServerRequest[*mcp.ListToolsParams]
 	sess mcp.Session
@@ -163,11 +173,11 @@ func TestListToolsCharacterization(t *testing.T) {
 		{"L15 fallback is followed by the session merge when synced", lsRowL15},
 		{"L16 the result is a new object: cursor and meta of the base result are dropped", lsRowL16},
 		{"L17 a panic in next: recovered, empty non-nil list, nil error, counter and log", lsRowL17},
-		{"L18 a panic in the session merge discards the base tools too", lsRowL18},
+		{"L18 a wrong-typed session cache is skipped: the base tools are served", lsRowL18},
 		{"L19 a panic after next returned an error clears that error", lsRowL19},
 		{"L20 a request whose session is a typed nil pointer panics in ID() and is recovered", lsRowL20},
 		{"L21 the middleware writes nothing to the session cache", lsRowL21},
-		{"L22 next returns a typed nil list result: the nil dereference is recovered, not the fallback", lsRowL22},
+		{"L22 next returns a typed nil list result: the static inventory is served", lsRowL22},
 		{"L23 spare capacity in the base slice is used: session tools are appended into next's own array", lsRowL23},
 	}
 	for _, r := range rows {
@@ -485,44 +495,55 @@ func lsRowL17(t *testing.T, e *lsEnv) {
 	}
 }
 
+// L18, as amended on 2026-12-22 (0008-MADR, Amendment of 2026-12-22; 0052-MADR row W2): a value under the session id
+// that is not a tool cache is skipped, so the base tools are served and nothing is recovered.
 func lsRowL18(t *testing.T, e *lsEnv) {
 	h := e.h
 	e.reset()
 	e.synced(true)
-	e.h.ActiveSessions.Store("active-session", "not a cache") // lruCacheFromAny returns a nil cache; Values() panics
+	e.h.ActiveSessions.Store("active-session", "not a cache") // lruCacheFromAny returns a nil cache
 	before := telemetry.GetPanicCount()
 	res, err := lsList(t, h.ListToolsMiddleware(lsNext([]*mcp.Tool{lsTool("a"), lsTool("b")})), nil)
-	if err != nil || res == nil || res.Tools == nil || len(res.Tools) != 0 {
+	if err != nil || res == nil {
 		t.Fatalf("res=%+v err=%v", res, err)
 	}
-	if telemetry.GetPanicCount() != before+1 {
-		t.Fatal("panic not counted")
+	lsEqualNames(t, res.Tools, "a", "b")
+	if telemetry.GetPanicCount() != before {
+		t.Fatalf("panic counter %d -> %d: the wrong-typed cache was not skipped", before, telemetry.GetPanicCount())
 	}
 }
 
+// L19: the panic comes from a typed nil session whose ID panics explicitly (0052-MADR row W3), with next failing.
 func lsRowL19(t *testing.T, e *lsEnv) {
 	h := e.h
 	e.reset()
 	e.synced(true)
-	e.h.ActiveSessions.Store("active-session", "not a cache")
 	mw := h.ListToolsMiddleware(func(context.Context, string, mcp.Request) (mcp.Result, error) {
 		return nil, errors.New("base failed")
 	})
-	res, err := lsList(t, mw, nil)
+	req := lsFakeReq{ServerRequest: &mcp.ServerRequest[*mcp.ListToolsParams]{}, sess: (*lsNilSession)(nil)}
+	res, err := lsList(t, mw, req)
 	if err != nil || res == nil || len(res.Tools) != 0 {
 		t.Fatalf("res=%+v err=%v", res, err)
 	}
 }
 
+// L20: a typed nil session in a non-nil interface (0052-MADR row W4). (a) A test type stands in for the SDK's nil
+// *mcp.ServerSession, so the panic in ID is explicit, not a nil dereference. (b) The premise that the SDK's zero
+// request carries such a session (E14): its GetSession is non-nil; ID is not called on it here.
 func lsRowL20(t *testing.T, e *lsEnv) {
 	h := e.h
 	e.reset()
 	e.synced(true)
 	e.cache("active-session", 20, lsTool("act"))
-	req := &mcp.ServerRequest[*mcp.ListToolsParams]{} // Session is a nil *ServerSession inside a non-nil interface
+	req := lsFakeReq{ServerRequest: &mcp.ServerRequest[*mcp.ListToolsParams]{}, sess: (*lsNilSession)(nil)}
 	res, err := lsList(t, h.ListToolsMiddleware(lsNext([]*mcp.Tool{lsTool("a")})), req)
 	if err != nil || res == nil || len(res.Tools) != 0 {
 		t.Fatalf("res=%+v err=%v", res, err)
+	}
+	sdkReq := &mcp.ServerRequest[*mcp.ListToolsParams]{} // Session is a nil *ServerSession inside a non-nil interface
+	if sdkReq.GetSession() == nil {
+		t.Fatal("the SDK's zero request returns a nil Session interface; E14's premise no longer holds")
 	}
 }
 
@@ -546,6 +567,8 @@ func lsRowL23(t *testing.T, e *lsEnv) {
 	}
 }
 
+// L22, as amended on 2026-12-22 (0008-MADR, Amendment of 2026-12-22; 0052-MADR row W5): a typed nil list result is
+// treated as a nil result, so the static inventory is served and nothing is recovered.
 func lsRowL22(t *testing.T, e *lsEnv) {
 	h := e.h
 	e.reset()
@@ -554,14 +577,22 @@ func lsRowL22(t *testing.T, e *lsEnv) {
 	var typedNil *mcp.ListToolsResult // a non-nil mcp.Result holding a nil pointer
 	mw := h.ListToolsMiddleware(func(context.Context, string, mcp.Request) (mcp.Result, error) { return typedNil, nil })
 	res, err := lsList(t, mw, nil)
-	if err != nil || res == nil || res.Tools == nil || len(res.Tools) != 0 {
+	if err != nil || res == nil {
 		t.Fatalf("res=%+v err=%v", res, err)
 	}
-	if telemetry.GetPanicCount() != before+1 {
-		t.Fatalf("panic counter %d -> %d: the nil dereference was not recovered", before, telemetry.GetPanicCount())
+	var want []string
+	for _, it := range h.InternalTools {
+		want = append(want, it.Name)
 	}
-	if strings.Contains(logs.String(), "falling back to static inventory") {
-		t.Fatalf("a typed nil result took the fallback: %s", logs.String())
+	if len(want) == 0 {
+		t.Fatal("the static inventory is empty; the row cannot tell the fallback from an empty list")
+	}
+	lsEqualNames(t, res.Tools, want...)
+	if telemetry.GetPanicCount() != before {
+		t.Fatalf("panic counter %d -> %d: the typed nil result was dereferenced", before, telemetry.GetPanicCount())
+	}
+	if !strings.Contains(logs.String(), "falling back to static inventory") {
+		t.Fatalf("a typed nil result did not take the fallback: %s", logs.String())
 	}
 }
 

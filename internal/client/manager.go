@@ -104,6 +104,9 @@ type WarmRegistry struct {
 	// pingTimeout bounds a health-monitor ping; the zero value means 5 seconds.
 	// Tests set a short timeout (0040-MADR, phase 1).
 	pingTimeout time.Duration
+	// rssReader reads a process's resident set size in bytes for MonitorResources; nil is util.GetRSS. Tests set a
+	// fake, so the self-watchdog's outcome does not depend on the size of the test process (0052-MADR, W27).
+	rssReader func(pid int) (uint64, error)
 	// reapWG tracks the orphan reaper's escalations in flight, so tests can wait for them.
 	reapWG sync.WaitGroup
 	// childExits maps each child this registry started (*exec.Cmd) to a channel its Wait goroutine closes, then

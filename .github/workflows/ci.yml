@@ -165,6 +165,20 @@ jobs:
           python3 scripts/fleet_boundary_check_test.py
           python3 scripts/fleet_boundary_check.py
 
+      # docs/decisions/0052-MADR-retry-windows-ci-once-on-the-go-runtime-stack-fatal.md, Amendment 1, W14, W15, W24: no
+      # test may take a hardware fault, the trigger of golang/go#81238 on Windows. The scan's own tests, the static
+      # check of every test file, then both modules' tests under strace.
+      - name: Test fault scan
+        run: |
+          set -euo pipefail
+          if ! command -v strace >/dev/null 2>&1; then
+            sudo apt-get update -qq
+            sudo apt-get install -y -qq strace
+          fi
+          python3 scripts/test_fault_scan_test.py
+          python3 scripts/test_fault_scan.py --static
+          python3 scripts/test_fault_scan.py
+
       # Every run builds the release assets (0045 C2): a tag stamps its version; any other run is the per-push
       # release rehearsal at 0.0.0, which is smoked, scanned and staged but never published (C3). Both stamp
       # BUILD_KIND=release (K1).
