@@ -478,6 +478,7 @@ rulings follow the phase rows; out-of-scope rows close the table.
 | S27 | CS1 (*record pass 16, 2026-12-21; decided by row S23's text; owner ruling "Fix it, then fuzz 1 hour (Recommended)"*) | `TestCatalogVectorsOptionalTagRemoved`, `TestCatalogUnionVectors`, the committed `FuzzCatalog` seed `s27-optional-tag-removed`, a 60-minute `FuzzCatalog` run | an optional tag's removal planted as "required member removed" again; the tag-absent vector built valid whatever the model says; the committed seed with the fix removed |
 | S28 | CS1 (*record pass 17, 2026-12-21; owner ruling "Refuse inner ^ or \$ (Recommended)"*) | `TestPatternInnerAnchor`, the committed `FuzzCatalog` seed `s28-inner-anchor`, a 60-minute `FuzzCatalog` run | the rule removed; an inner `^` not checked; an inner `$` not checked; a `^` or `$` inside a bracket class taken as an anchor; the committed seed with the rule removed |
 | S29 | CS1 (*record pass 18, 2026-12-22; owner ruling "Record refuses them (Recommended)"*) | `TestPatternNegatedClassRefused`, with `TestPatternInnerAnchor` pinning only that S28 is not the reason | the ASCII range check disabled, so a negated class is accepted |
+| S30 | CS1 (*record pass 19, 2026-12-22; owner ruling "Fix the code (Recommended)"*) | `TestPatternEscapedEnd`, the committed seed `s30-escaped-end` | the end-anchor check reverted to the suffix test `strings.HasSuffix(p, "\\$")` |
 | L1 | CS1 | `TestHandlerSlogtest`, `TestReservedFields` | groups flattened, so `testing/slogtest` fails; an attribute `msg` overwrites the envelope; a zero `Record.Time` encoded as `0001-01-01T00:00:00Z` |
 | L2 | CS1 (ingress case in CS2) | `TestRedactionEverySink`, `TestIngressReRedaction` (a planted secret per pattern); *record pass 14, 2026-12-21:* `TestRedactionKeepsCaps`, `TestDiagnosticsParity` | the JWT pattern removed from the policy; the file sink handed a record before redaction; (CS2) ingress re-redaction skipped; *record pass 14:* each capped member given `[REDACTED]` again (one plant per member); the secret-word unquoted value ending at `&` and `;` again |
 | L3 | CS1 | `TestStructuredTruncation` | the body cut through a UTF-8 sequence; the last step removed, so 32 attributes of 256 control characters exceed 16 KiB |
@@ -2015,8 +2016,8 @@ the code was found and left for the owner (deviation 2).
 `Parse` refuses an unescaped `^` or `$` outside a bracket class anywhere but the pattern's first and last character, at
 `<member>/pattern` with 3005; the reason is "^ and $ only as the pattern's first and last character (row S28)". The
 escape and class cases were decided from section 3's existing text, not a new choice: a backslash stands only before a
-syntax character, so `\^` and `\$` are literals; bracket classes are admitted "negated or not", so a class's leading `^`
-is its negation; and a `^` or `$` elsewhere in a class is a literal in both RE2 and ECMA-262. Row S28 refuses none of
+syntax character, so `\^` and `\$` are literals; bracket classes are admitted ~~"negated or not", so a class's leading `^`
+is its negation~~ *(2026-12-22: superseded by row S29, which refuses a negated class; a class's leading `^` is not an anchor either way)*; and a `^` or `$` elsewhere in a class is a literal in both RE2 and ECMA-262. Row S28 refuses none of
 them. Row S26 and section 3's token list gain dated notes.
 
 #### Fix, tests and plants
@@ -2090,3 +2091,38 @@ already refuses. `TestPatternInnerAnchor`'s negated-class case is unchanged in w
 only its comment now points at S29. New plant "S29 a negated bracket class accepted" (the ASCII range check disabled): on a
 scratch copy `FAIL negclass_test.go: FAIL single member (^[^a]$): accepted` (all four refused cases), and the plant
 harness reports `CAUGHT`. The plant file holds 262 cases. Evidence: `<scratch>/mt-cs1h/`.
+
+### CS1 follow-up (2026-12-22)
+
+The CS1 delta review (CS1 committed at `60251a5`) found that `checkPatternShape` refused `^a\\$`, a literal backslash then
+the end anchor, because it treated any pattern ending in `\` and `$` as ending in an escaped `$`. Section 3 allows
+"a backslash only before a syntax character", and `\` is one. Owner ruling, 2026-12-22, verbatim: "Fix the code
+(Recommended)". MADR record pass 19, new row S30 (a new row, not an amendment of S28: S28 decides which anchors are
+refused, S30 which characters the end anchor is). Evidence: `<scratch>/mt-cs1i/`. Nothing was staged or committed.
+
+| Row | Fix | Red line before the fix | Plant |
+| :--- | :--- | :--- | :--- |
+| S30 | `endsEscaped` in `pattern.go`: the final `$` is escaped only after an odd run of backslashes | `TestPatternEscapedEnd`: `FAIL a literal backslash then the anchor (^a\\$): refused: schema: /properties/a/pattern: a pattern starts with ^ and ends with $`, and the same for `^\\\\$` and `^\\$` (3 FAIL lines; the 3 odd-run cases and `^a$` already passed) | the check reverted to `strings.HasSuffix(p, "\\$")`: `CAUGHT` |
+
+New: `escapedend_test.go` and the seed `testdata/fuzz/FuzzCatalog/s30-escaped-end` (a catalog whose member pattern is
+`^a\\$`). The seed cannot be red at HEAD: `FuzzCatalog` returns on a refused document, so it passes before the fix and
+exercises the vector generator on the accepted pattern after it; the unit test and its plant carry the regression. The
+existing plant "S13 ^[0-9a-f]{32} (no $) accepted" anchored the old suffix test; its anchor now names `endsEscaped(p)`
+(same replacement), found by the first plant run (`FAIL ... anchor occurs 0 times`) and fixed. The plant file holds 263 cases.
+
+**The committed patterns.** All 79 `pattern` strings in `fleet/cssa/wire/schema/**/*.json` pass the new `checkPattern`
+(a scratch-only test in a copy of `fleet/`: "79 patterns, 0 refused"); seen failing on a deliberately broken scratch copy
+(every pattern refused): "79 patterns, 79 refused".
+
+| Check | Host | Result |
+| :--- | :--- | :--- |
+| Red, `go test ./cssa/internal/schema -run '^TestPatternEscapedEnd$'` | this Mac | exit 1, the 3 lines above |
+| Schema package, `go test ./cssa/internal/schema -count=1 -v` | the Linux machine (`run-on-host`) | exit 0, 16 tests plus the 4 committed seeds |
+| Plants, `scripts/plant.py scripts/plants/0046-cs1.json` | first run: a Windows laptop; second: the Linux machine | first 257/258, the S13 anchor; second `259/259 plants caught, 4 skipped (goos)`, exit 0 |
+| `FuzzCatalog`, 15 minutes | the Linux machine (`run-on-host`) | exit 0, `PASS`, about 40.6 million executions, no failure, nothing written to `testdata/` |
+| gofmt, vet, golangci-lint (darwin, linux, windows) | this Mac | all exit 0 |
+| check_records | this Mac | exit 0 |
+| markdownlint | this Mac | see the hand-back (0056's 2 errors expected) |
+
+The pass 7 decision text above that admits classes "negated or not" is struck through and points to row S29.
+The README's 0046 rows are patched by `<scratch>/mt-cs1i/readme_patch.py`, not edited here.

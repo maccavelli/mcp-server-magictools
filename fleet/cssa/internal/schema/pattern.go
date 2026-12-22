@@ -87,10 +87,20 @@ func checkPatternShape(p string) string {
 			return "a pattern is printable ASCII"
 		}
 	}
-	if !strings.HasPrefix(p, "^") || !strings.HasSuffix(p, "$") || strings.HasSuffix(p, `\$`) {
+	if !strings.HasPrefix(p, "^") || !strings.HasSuffix(p, "$") || endsEscaped(p) {
 		return "a pattern starts with ^ and ends with $"
 	}
 	return ""
+}
+
+// endsEscaped reports whether the final $ is escaped (row S30): an odd run of
+// backslashes right before it. An even run, zero included, leaves it the anchor.
+func endsEscaped(p string) bool {
+	run := 0
+	for i := len(p) - 2; i >= 0 && p[i] == '\\'; i-- {
+		run++
+	}
+	return run%2 == 1
 }
 
 func walkPattern(re *syntax.Regexp) string {

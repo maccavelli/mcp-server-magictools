@@ -1,5 +1,5 @@
 {
- "record": "docs/decisions/0046-PLAN-build-cssa-into-fleet-as-the-telemetry-and-logging-engine.md phase CS1, passes 1 to 7 and the S29 ruling (2026-12-22). Go tests run in fleet/ with GOWORK=off. One plant per row or review finding the passes built; the map names each row's plant.",
+ "record": "docs/decisions/0046-PLAN-build-cssa-into-fleet-as-the-telemetry-and-logging-engine.md phase CS1, passes 1 to 7, the S29 ruling and the S30 follow-up (2026-12-22). Go tests run in fleet/ with GOWORK=off. One plant per row or review finding the passes built; the map names each row's plant.",
  "cases": [
   {
    "name": "S1 a record with two bodies accepted",
@@ -258,7 +258,7 @@
     "line": "--- FAIL: TestRestrictedSchemaProfile|panic: test timed out|import cycle not allowed"
    },
    "file": "fleet/cssa/internal/schema/pattern.go",
-   "anchor": "if !strings.HasPrefix(p, \"^\") || !strings.HasSuffix(p, \"$\") || strings.HasSuffix(p, `\\$`) {",
+   "anchor": "if !strings.HasPrefix(p, \"^\") || !strings.HasSuffix(p, \"$\") || endsEscaped(p) {",
    "replacement": "if !strings.HasPrefix(p, \"^\") {"
   },
   {
@@ -7464,6 +7464,32 @@
    "file": "fleet/cssa/internal/schema/pattern.go",
    "anchor": "if r > 0x7e {",
    "replacement": "if false && r > 0x7e {"
+  },
+  {
+   "name": "S30 the end-anchor check reverts to the suffix test",
+   "test": "TestPatternEscapedEnd",
+   "command": [
+    "go",
+    "test",
+    "./cssa/internal/schema",
+    "-run",
+    "^TestPatternEscapedEnd$",
+    "-count=1",
+    "-v",
+    "-timeout",
+    "120s"
+   ],
+   "cwd": "fleet",
+   "env": {
+    "GOWORK": "off"
+   },
+   "expect": {
+    "exit": "nonzero",
+    "line": "--- FAIL: TestPatternEscapedEnd|panic: test timed out|import cycle not allowed"
+   },
+   "file": "fleet/cssa/internal/schema/pattern.go",
+   "anchor": "|| endsEscaped(p) {",
+   "replacement": "|| strings.HasSuffix(p, `\\$`) {"
   }
  ]
 }
