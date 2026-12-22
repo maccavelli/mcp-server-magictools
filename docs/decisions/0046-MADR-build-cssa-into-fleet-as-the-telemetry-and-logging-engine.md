@@ -2,7 +2,7 @@
 status: accepted
 date: 2026-12-19
 decision-makers: repository owner
-consulted: "a fresh full review of this record as split (2026-12-12, findings F1-F39 and owner questions OQ1-OQ5; F1-F24 folded 2026-12-13 with the owner's rulings Q23-Q27, F25-F39 kept as follow-ups); a delta check of that fold (2026-12-13, D-1 to D-6, folded with the owner's ruling Q28, its other follow-ups kept); 0038-REPORT (CSSA redesign, its web research W1-W11 and review amendments G1-G6, H1-H5, C1-C7); 0025-MADR and 0025-PLAN (observability truthfulness; dead-dispatcher deletion; the owner's B6 token-ledger ruling); 0033-MADR (declared schemas); 0043-REPORT (fleet relocation and owner direction 2026-12-11); 0044-MADR (HFSC, its handshake Appendix A.6 and its cryptographic review); an independent review of this record's first draft (2026-12-11, findings R1-R49, folded 2026-12-12); a focused cryptographic review of Appendix A.9 (2026-12-12, findings K1-K17, folded); a delta-only re-check (2026-12-12, folded with its 11 follow-ups); a second, confirming delta re-check (2026-12-12, failed; log-level control split into 0047-MADR-control-fleet-log-levels-from-the-dashboard-and-the-agent.md by owner ruling, the rest folded); 0046-REPORT (Q6 and Q10 research); MCP 2026-07-28 and SEP-2577 (Logging deprecated); MCP SEP-414; this repository at 2508239; go-mcp-lib at 9695072; the Go 1.27.5 standard library (log/slog, testing/slogtest, hash/crc32, encoding/json/v2, net, os) read through go doc and a build probe; golang.org/x/sys v0.50.0; record pass 2 (2026-12-15): the owner's request and scope ruling of 2026-12-15 (quoted in Context), this repository re-read at f7aa23c (the labels 2508239, 2f795ed, 9695072 and 8df5892 above and below are the first pass's), go-mcp-lib at 23c8bca and at its tag v0.1.0, the fleet module as published at fleet/v0.2.0 (f26781a), 0048-MADR (accepted) and its PLAN (implemented), scripts/fleet_boundary_check.py and scripts/fleet_consumer_smoke.py, golang.org/x/sys v0.41.0 (the fleet module's) beside v0.50.0 (the root's), 0044-MADR after its own record pass 2 (2026-12-15), 0025-PLAN (proposed, not executed), and 0050-REPORT as context only; record pass 3 (2026-12-15): the owner's rulings of 2026-12-15 on this record's row J1, on 0044's rows F5, F7, U3 and U6, and on a missing-case review's items M1, M2 and M4 (quoted in Context), that review's items M5 and M6 decided under standing rules (this repository's CLAUDE.md, 0010, and 0048's PLAN row H1), 0044-MADR after its record pass 3 of the same day, 0025-MADR (accepted) and its PLAN (proposed, not executed), 0049-MADR (accepted) and its PLAN (in progress), and this repository at 69f0985 for the lines rows K1 and K3 cite; record pass 5 (2026-12-15): the owner's rulings of 2026-12-15 on the PLAN's schema-generator item PR7 and on get_internal_logs' members and output bound (quoted in Context), this repository at 4544c76 (fleet/diagnostics/tool.go, internal/handler/diagnostic_handlers.go), mcplib v1.4.1 diagnostic.go in the module cache, and go-mcp-lib's 0024-MADR-release-core-v0-2-0-with-the-image-and-resource-link-helpers.md, its row V48; record pass 7 (2026-12-18): the owner's ruling of 2026-12-18 on 0044's Phase PS deviation 3 (quoted in the record pass 7 amendment), 0044-MADR after its record pass 7 (row G10), 0044-PLAN's Phase PS passes 1 and 2, PS's uncommitted working tree (fleet/internal/ipc/ipc.go:23-33,98-100), and the untracked 0053-MADR and 0053-PLAN; record pass 8 (2026-12-18): the owner's ruling of 2026-12-18 on 0047's missing-case review item R6 (quoted in Context), 0047-MADR after its record pass 5, and fleet/diagnostics/redact.go at a5da3f2; record pass 9 (2026-12-19): the owner's rulings of 2026-12-18 and 2026-12-19 on row S22, on this record's status and on 0047's A.4 design study (D1, D4, D6; quoted in Context), 0047-MADR after its record pass 6, JSON Schema 2020-12 core and validation (sections 6.4, 7.1, 7.2, 10.2), Understanding JSON Schema's regular-expression subset, OpenAPI 3.1's discriminator object, fleet/go.mod, go.mod and go-mcp-lib's go.mod in the working tree, and github.com/google/jsonschema-go v0.4.3 in the module cache"
+consulted: "a fresh full review of this record as split (2026-12-12, findings F1-F39 and owner questions OQ1-OQ5; F1-F24 folded 2026-12-13 with the owner's rulings Q23-Q27, F25-F39 kept as follow-ups); a delta check of that fold (2026-12-13, D-1 to D-6, folded with the owner's ruling Q28, its other follow-ups kept); 0038-REPORT (CSSA redesign, its web research W1-W11 and review amendments G1-G6, H1-H5, C1-C7); 0025-MADR and 0025-PLAN (observability truthfulness; dead-dispatcher deletion; the owner's B6 token-ledger ruling); 0033-MADR (declared schemas); 0043-REPORT (fleet relocation and owner direction 2026-12-11); 0044-MADR (HFSC, its handshake Appendix A.6 and its cryptographic review); an independent review of this record's first draft (2026-12-11, findings R1-R49, folded 2026-12-12); a focused cryptographic review of Appendix A.9 (2026-12-12, findings K1-K17, folded); a delta-only re-check (2026-12-12, folded with its 11 follow-ups); a second, confirming delta re-check (2026-12-12, failed; log-level control split into 0047-MADR-control-fleet-log-levels-from-the-dashboard-and-the-agent.md by owner ruling, the rest folded); 0046-REPORT (Q6 and Q10 research); MCP 2026-07-28 and SEP-2577 (Logging deprecated); MCP SEP-414; this repository at 2508239; go-mcp-lib at 9695072; the Go 1.27.5 standard library (log/slog, testing/slogtest, hash/crc32, encoding/json/v2, net, os) read through go doc and a build probe; golang.org/x/sys v0.50.0; record pass 2 (2026-12-15): the owner's request and scope ruling of 2026-12-15 (quoted in Context), this repository re-read at f7aa23c (the labels 2508239, 2f795ed, 9695072 and 8df5892 above and below are the first pass's), go-mcp-lib at 23c8bca and at its tag v0.1.0, the fleet module as published at fleet/v0.2.0 (f26781a), 0048-MADR (accepted) and its PLAN (implemented), scripts/fleet_boundary_check.py and scripts/fleet_consumer_smoke.py, golang.org/x/sys v0.41.0 (the fleet module's) beside v0.50.0 (the root's), 0044-MADR after its own record pass 2 (2026-12-15), 0025-PLAN (proposed, not executed), and 0050-REPORT as context only; record pass 3 (2026-12-15): the owner's rulings of 2026-12-15 on this record's row J1, on 0044's rows F5, F7, U3 and U6, and on a missing-case review's items M1, M2 and M4 (quoted in Context), that review's items M5 and M6 decided under standing rules (this repository's CLAUDE.md, 0010, and 0048's PLAN row H1), 0044-MADR after its record pass 3 of the same day, 0025-MADR (accepted) and its PLAN (proposed, not executed), 0049-MADR (accepted) and its PLAN (in progress), and this repository at 69f0985 for the lines rows K1 and K3 cite; record pass 5 (2026-12-15): the owner's rulings of 2026-12-15 on the PLAN's schema-generator item PR7 and on get_internal_logs' members and output bound (quoted in Context), this repository at 4544c76 (fleet/diagnostics/tool.go, internal/handler/diagnostic_handlers.go), mcplib v1.4.1 diagnostic.go in the module cache, and go-mcp-lib's 0024-MADR-release-core-v0-2-0-with-the-image-and-resource-link-helpers.md, its row V48; record pass 7 (2026-12-18): the owner's ruling of 2026-12-18 on 0044's Phase PS deviation 3 (quoted in the record pass 7 amendment), 0044-MADR after its record pass 7 (row G10), 0044-PLAN's Phase PS passes 1 and 2, PS's uncommitted working tree (fleet/internal/ipc/ipc.go:23-33,98-100), and the untracked 0053-MADR and 0053-PLAN; record pass 8 (2026-12-18): the owner's ruling of 2026-12-18 on 0047's missing-case review item R6 (quoted in Context), 0047-MADR after its record pass 5, and fleet/diagnostics/redact.go at a5da3f2; record pass 9 (2026-12-19): the owner's rulings of 2026-12-18 and 2026-12-19 on row S22, on this record's status and on 0047's A.4 design study (D1, D4, D6; quoted in Context), 0047-MADR after its record pass 6, JSON Schema 2020-12 core and validation (sections 6.4, 7.1, 7.2, 10.2), Understanding JSON Schema's regular-expression subset, OpenAPI 3.1's discriminator object, fleet/go.mod, go.mod and go-mcp-lib's go.mod in the working tree, and github.com/google/jsonschema-go v0.4.3 in the module cache; record pass 22 (2026-12-22): the owner's rulings of 2026-12-22 on the PLAN's CS2 part (a) pass 1 (quoted in the record pass 22 amendment), 0044-MADR's Appendix A.6.1 (its record pass 18), this repository at c5d832d (fleet/internal/handshake, fleet/cssa/wire/schema/1/), encoding/json/v2's decoding of non-integer literals into an int (scratch probe), and C1 to C3 derived two ways, a Python script and a scratch Go test through the committed handshake.Transcript, Extend and MAC"
 informed: "every fleet MCP server that will import github.com/maccavelli/mcp-server-magictools/fleet; mcp-server-duckduckgo as the first downstream adopter, under its own record (row Q29, owner ruling 2026-12-13, which removed mcp-server-recall, mcp-server-socratic-thinker and mcp-server-magicdev as following adopters of this work)"
 ---
 
@@ -1544,6 +1544,12 @@ changed. The delta is:
 * concurrent reader sessions, and a control role;
 * the CSSA notification allowlist.
 
+*Record pass 22, 2026-12-22 (owner ruling "One contract; CSSA's A.9 conforms (Recommended)"; rows A1, A12, A14, A16,
+A24 to A27):* HFSC and CSSA share one handshake contract,
+[0044-MADR-build-hfsc-into-fleet-as-the-large-content-engine.md](0044-MADR-build-hfsc-into-fleet-as-the-large-content-engine.md)
+Appendix A.6.1, and A.9 is CSSA's use of it. The extra hello members enter the transcript at A.6.1's extension
+point, after the result's members. Each delta above is one of A.6.1's settings, set by CSSA.
+
 The 0044 cryptographic review covered short-lived, per-call grants. The A.9
 delta (long-lived credentials, many sessions, a shared reader credential,
 profiles, a control role, and extra transcript members) had its own focused
@@ -2612,7 +2618,7 @@ out of scope; no row is open.
 | S6 | Histogram without bounds, including unit `1` and `{token}`; a duration over 60 s | decided — inherits the unit-class template (duration to 300 s by Q9, size, or count); merges only with identical bounds | `TestBucketTemplates` |
 | S7 | Trace or span ID malformed, all zeros, or a span without a trace | decided — rejected at emit; a propagated invalid `traceparent` starts a new trace | `TestTraceIdentity` |
 | S8 | Generated schemas or DTOs differ from Appendix A; schema-hash drift; *record pass 9:* a committed catalog document (A.8, 0047 A.4) that differs from Appendix A's tables, or whose Go payload type's JSON members differ from its properties | decided — golden test fails; *record pass 9:* the same | `TestSchemasMatchAppendixA`; *record pass 9:* its catalog-document cases, and `scripts/check_catalog_schemas.py`, a Python read of Appendix A's event and state tables (and 0047's A.4 tables) against the committed documents; plants: a member's `maxLength` changed in a scratch document; a payload type field renamed; *record pass 14, 2026-12-21 (CS1 review; owner ruling "Blockers, seq, real bugs (Recommended)"):* `TestStoredRecordOptionalMembers`: a stored record with no `seq` (a captured stderr line, A.2, row L8) encodes no `seq` and is valid under `StoredRecord.json`, whose `seq` is optional while `Record.json`'s stays required; a stored line of child generation 0 encodes `childGeneration: 0`, and a producer's stored record encodes none; plants: `seq` required on the stored record; `childGeneration` a plain integer again, so every stored record, a producer's included, carries one |
-| S9 | CSSA's per-listener parameters (frame ceiling, pre-auth admission, handshake labels, transcript, `usable` and session rules) change HFSC behaviour in the shared `internal/frame`, `internal/ipc` or `internal/handshake` | decided — CSSA's parameters do not change HFSC's vectors or frame tests: HFSC's A.6 vectors, frame tests and pre-auth admission tests pass unchanged with CSSA's listener configured beside HFSC's | `TestSharedPrimitivesKeepHFSCVectors` |
+| S9 | CSSA's per-listener parameters (frame ceiling, pre-auth admission, handshake labels, transcript, `usable` and session rules) change HFSC behaviour in the shared `internal/frame`, `internal/ipc` or `internal/handshake` | decided — CSSA's parameters do not change HFSC's vectors or frame tests: HFSC's A.6 vectors, frame tests and pre-auth admission tests pass unchanged with CSSA's listener configured beside HFSC's. *Record pass 22, 2026-12-22:* CS2 also extends `fleet/internal/handshake` additively (0044 A.6.1, rows G34 to G42). 0044's G34 pins that HFSC's settings are the defaults, and the A.6.1 list of HFSC tests runs unchanged | `TestSharedPrimitivesKeepHFSCVectors` |
 | S10 | Monotonic sum decreases with an unchanged `startTime` (review R20) | decided — rejected as `invalid_record` | `TestMonotonicDecreaseRejected` |
 | S11 | Cross-source merge where descriptor hashes differ (review R19) | decided — views stay separate and say so | `TestCrossSourceMergeNeedsSameHash` |
 | S12 | A source's catalog redefines a fleet template (review R19) | decided — rejected with 3004 `conflict` | `TestFleetTemplatesNotRedefinable` |
@@ -2636,7 +2642,7 @@ out of scope; no row is open.
 | S30 | A string member's `pattern` ending in a backslash run and then `$`, such as `^a\\$` (record pass 19, 2026-12-22; the CS1 delta review found that `checkPatternShape` refused any pattern whose last two characters are `\` and `$`, so `^a\\$`, a literal backslash then the end anchor, was refused with "a pattern starts with ^ and ends with $" although section 3 allows "a backslash only before a syntax character" and `\` is one) | decided (owner ruling, 2026-12-22, "Fix the code (Recommended)") — the final `$` is escaped, and so is no end anchor, only when an odd number of backslashes immediately precedes it; an even number, zero included, leaves it the anchor. `Parse` accepts `^a\\$` and `^\\\\$` and still refuses `^a\$` and `^a\\\$` (odd runs) with 3005 at `<member>/pattern` and the reason "a pattern starts with ^ and ends with $". Section 3's scan already pairs each backslash with the character it escapes, so rows S28 and S30 now agree on what is escaped. The code changes, the record's text does not | `TestPatternEscapedEnd` (accepted: `^a\\$`, `^\\\\$`, `^\\$`, `^a$`; refused with 3005: `^a\$`, `^a\\\$`, `^\$`), the committed seed `testdata/fuzz/FuzzCatalog/s30-escaped-end`, all 79 committed patterns still parsing, and a 15-minute `FuzzCatalog` run; plant: the end-anchor check reverted to the suffix test `strings.HasSuffix(p, "\\$")` |
 | W1 | Malformed frame: duplicate keys, invalid UTF-8, unknown member, depth > 32, over the ceiling | decided — closed before dispatch; ceiling checked before allocation | `FuzzCSSAFrame`, `TestCSSAFrameRejects` |
 | W2 | After auth: a client notification; a batch (crypto review K9) | decided — only `cssa.heartbeat` on a producer default session is processed; any other client notification, `cssa.changed` and `cssa.closing` included, closes the connection; batch `-32600` | `TestNotificationProfile` |
-| W3 | Schema hash at hello is the current release's, the previous release's, or neither | decided (owner ruling, 2026-12-12) Q5 — the first two are accepted and validated against their own DTOs; any other fails with 3002 `schema_mismatch`, no aliasing; checked from the hello alone, before the credential lookup, identically for unknown, revoked, producer, reader and control credentials (crypto review K3) | `TestSchemaHashWindow`, `TestSchemaHashMismatch` |
+| W3 | Schema hash at hello is the current release's, the previous release's, or neither | decided (owner ruling, 2026-12-12) Q5 — the first two are accepted and validated against their own DTOs; any other fails with 3002 `schema_mismatch`, no aliasing; checked from the hello alone, before the credential lookup, identically for unknown, revoked, producer, reader and control credentials (crypto review K3). *Record pass 22, 2026-12-22:* the check is 0044 A.6.1's `PreLookup` (its G40). The reply and the close after it are row A26 | `TestSchemaHashWindow`, `TestSchemaHashMismatch` |
 | W4 | Empty request ID (review R44) | decided — `-32600` | `TestRequestIDNonEmpty` |
 | W5 | Batch reaches 256 records or the frame minus the reserve (review R49) | decided — the exporter closes the batch at whichever comes first; the collector rejects a batch over either limit inside a well-formed frame with 3008; a frame over the ceiling is closed (W1) | `TestBatchSplitsAtEitherLimit` |
 | W6 | Producer opens the log connection; a second log session for the same credential | decided (Q10 C1) — `profiles: ["logs"]` gets its own session, reader, budget and ring; one live session per credential and profile, the older sent `cssa.closing` `superseded` and closed | `TestLogProfileSeparateSession` |
@@ -2651,7 +2657,7 @@ out of scope; no row is open.
 | W15 | The log channel's last records are shed and no later log batch follows, so no `gaps` report reaches the collector; `HeartbeatParams.seqHighWater` covers the default channel only (second re-check follow-up 4) | decided (owner ruling, 2026-12-12, Q22) — a gaps-only `cssa.logs.append`: with records shed and nothing else to send, the log exporter sends one with no records and only a `gaps` list, on the 200 ms flush timer; `records` is 0–256 and may be empty only when `gaps` is present; both empty is 3005 `invalid_record`; `HeartbeatParams.seqHighWater` stays default-channel only | `TestLogGapsOnlyAppend` |
 | W16 | A forwarded log record carrying `parentSpanId`, `sessionId` or `operationId` (full review F16) | decided — carried as `LogEntry` members (≤ 128 bytes for the two IDs) and stored; never dropped or rejected | `TestLogEntryCorrelationMembers` |
 | W17 | A producer gap range that includes a `seq` carried in the same batch; one that reaches or lies above the batch's bound (its highest `seq`; in a gaps-only `cssa.logs.append`, its `firstSeq`, the producer's next unsent `seq`), and a gaps-only append's range ending at `firstSeq` − 1 (second delta check); a default-channel range naming a coalesced `seq` that lies between the batch's own records (delta check D-1); that overlaps numbers accepted in an earlier batch; reported twice; for a batch dropped from the outbox after it was sent; naming a range the collector marked `unknown` (full review F23) | decided — 3005; 3005, and the range ending at `firstSeq` − 1 accepted; the batch accepted and the range stored as `superseded`; ignored for the accepted numbers, which keep their records, and counted, never refused; ignored; `shed` reported only for numbers never acknowledged, accepted ones kept; re-labelled with the reported reason | `TestProducerGapEdges` |
-| A1 | Handshake | decided — 0044 A.6 construction with the A.9 CSSA delta and `cssa/1` labels; re-derived vectors committed; cryptographically reviewed 2026-12-12 | `TestCSSAHandshakeVectors` |
+| A1 | Handshake | decided — 0044 A.6 construction with the A.9 CSSA delta and `cssa/1` labels; re-derived vectors committed; cryptographically reviewed 2026-12-12. *Record pass 22, 2026-12-22 (owner ruling, verbatim: "One contract; CSSA's A.9 conforms (Recommended)"):* the construction is 0044 A.6.1's shared contract with CSSA's settings. A.9's three members sit at its extension point after `result.serverNonce`, and C1 to C3 are recomputed (A.9, "Vectors, record pass 22"), ~~C1's TH `f3786f25…ca66d`~~ now `4843afe8…db942`. They were derived two ways and matched byte for byte. The 2026-12-12 review covered the earlier order; row A27 is open | `TestCSSAHandshakeVectors`: C1 to C3 through the committed `handshake.Transcript`, CSSA's `Protocol.Extend` and `handshake.MAC`, with 0044's V1 reproduced through the same calls as the control. Plants: one byte of `"cssa/1 server proof"` changed; `expectedIntervalSeconds` left out of X; X spliced in before the result's members, A.9's superseded order, so C1's TH is `f3786f25…` again |
 | A2 | Producer credential delivery; a malformed value | decided (owner ruling, 2026-12-12) Q1 — `MCP_CSSA_CREDENTIAL=<id>.<secret>`, read once and unset by `CredentialFromEnv`; a malformed value is an error and never logged | `TestCredentialFromEnvUnsets` |
 | A3 | Producer claims another server's `serviceName` | decided — kept as a claim only; records are stamped with the collector's managed name | `TestSourceBindingStamp` |
 | A4 | Record or heartbeat with an `instanceId` other than the one bound at hello (review R41) | decided — rejected | `TestInstanceIdBoundAtHello` |
@@ -2662,18 +2668,22 @@ out of scope; no row is open.
 | A9 | Credential or reader secret in a log, frame tap, or record | decided — never; trace-level canary as in 0044 A5 | `TestCSSACredentialCanaryAbsent` |
 | A10 | Producer reconnects more than 4 times; an attempt over the limit; two processes sharing one credential (review R2; crypto review K4) | decided — admitted; the rate is checked before any eviction and counts admitted sessions only, sliding 60 s across both profiles; over 10, `busy` with `retryAfterMs` and the live session is kept; a newest-wins close sends `cssa.closing` `superseded`, and emits `cssa.session.superseded`, with `sameInstance` false when the `instanceId` differs | `TestProducerReconnectsBeyondFour`, `TestReconnectLimitBeforeEviction` |
 | A11 | Two or more dashboards read at once (review R2) | decided — up to 8 concurrent sessions per reader credential, no newest-wins; a ninth gets `busy` | `TestConcurrentReaderSessions` |
-| A12 | A hello member (`schemaHash`, `instanceId`, `expectedIntervalSeconds`, `credentialId`) altered in transit (review R2) | decided — the proof fails; the connection closes | `TestHelloMembersInTranscript` |
+| A12 | A hello member (`schemaHash`, `instanceId`, `expectedIntervalSeconds`, `credentialId`) altered in transit (review R2) | decided — the proof fails; the connection closes. *Record pass 22, 2026-12-22 (the same ruling):* `credentialId` is in T_A6's credential slot, and the other three are X's members 1 to 3 (0044 A.6.1). The outcome is unchanged | `TestHelloMembersInTranscript`, each of the four altered after the proofs were computed, through `handshake.Transcript` and CSSA's `Extend`. Plants: `schemaHash` changed after the proofs still verifies (A.9's own plant); `Extend` returning X without `instanceId` |
 | A13 | Dashboard reads `current.json` naming a dead instance (review R17) | decided — ignored; collector reported unavailable | `TestDashboardDiscoveryPointer` |
-| A14 | Hello offering `["logs"]` with an unknown, revoked, producer, reader or control credential; an offer that is not exactly one of `default` or `logs` (crypto review K1) | decided — the selection equals the offer and depends on nothing else; the hello result has the same shape, selection and lengths in every case, and only `serverNonce` and `serverProof` differ; a reader or control credential offering `logs` gets the dummy key; any other offer fails the schema and closes, the same for every credential; the client requires `result.profiles` to equal its offer | `TestCSSAProfileSelectionCredentialIndependent` |
+| A14 | Hello offering `["logs"]` with an unknown, revoked, producer, reader or control credential; an offer that is not exactly one of `default` or `logs` (crypto review K1) | decided — the selection equals the offer and depends on nothing else; the hello result has the same shape, selection and lengths in every case, and only `serverNonce` and `serverProof` differ; a reader or control credential offering `logs` gets the dummy key; any other offer fails the schema and closes, the same for every credential; the client requires `result.profiles` to equal its offer. *Record pass 22, 2026-12-22 (the same ruling):* the selection is 0044 A.6.1's `SelectEcho` (its G38). The client's equality is A.6.1's check under `SelectEcho` (its G39): the same length and the same elements in the same order, else no auth. The outcome is unchanged | `TestCSSAProfileSelectionCredentialIndependent` (the collector's selection for an unknown, revoked, producer, reader and control credential, `["default"]` and `["logs"]` each; the client given `[]`, `["default","logs"]` and `["logs"]` for an offer of `["default"]`). Plants: the selection depends on the role; the client accepts `[]` for `["default"]`, which the pass 1 probe saw at `c43562c` |
 | A15 | A gateway MCP tool, or code reachable from a tool handler, opening `control.json` or calling `cssa.control.setLevel` (crypto review K5) | decided (owner ruling, 2026-12-12, Q13, carried in 0047 as row U2) — the control credential is never reachable from a tool, and a gate fails on any such path. The agent-dial case moved to 0047 row V7 | `TestControlCredentialNotReachableFromTools` |
-| A16 | Producer hello with only one of `instanceId` and `expectedIntervalSeconds`; reader or control hello with either; an interval not in its shortest decimal form (crypto review K2) | decided — not usable, dummy key; the interval is encoded as its shortest decimal ASCII; a planted `10.0` changes the vectors | `TestHelloRoleFit`, `TestCSSAHandshakeVectors` |
+| A16 | Producer hello with only one of `instanceId` and `expectedIntervalSeconds`; reader or control hello with either; an interval not in its shortest decimal form (crypto review K2) | decided — not usable, dummy key; the interval is encoded as its shortest decimal ASCII; a planted `10.0` changes the vectors. *Record pass 22, 2026-12-22 (the same ruling):* role fit is evaluated in 0044 A.6.1's `UsableHello`, which reads the hello's members from `Hello.Ext`. `dec(n)` is X's member 3; LP("") stands for an absent member. A planted `10.0` changes the recomputed C1 (checked in the derivation script). A `10.0` on the wire never reaches T: the decode refuses it (A24) | `TestHelloRoleFit`, `TestCSSAHandshakeVectors`. Plants: a producer hello with only `instanceId` usable; the interval encoded as `10.0`, and the vectors do not change |
 | A17 | Log hello with a producer credential whose `logsAllowed` is false; no v1 spawn mints one, because only an orchestrated server gets a credential, always with `logsAllowed` (crypto review K12; owner rulings Q23 and Q28) | decided — not usable, dummy key; its default session is unaffected | `TestLogsAllowedInUsable` |
-| A18 | Unknown credential, revoked credential, role mismatch, profile not allowed, logs not allowed (crypto review K17) | decided — one code path: `usable` is evaluated in full, with no early return, before the proof is computed; identical bytes and close behaviour on failure | `TestUnknownGrantSameCodePath` (CSSA cases) |
+| A18 | Unknown credential, revoked credential, role mismatch, profile not allowed, logs not allowed (crypto review K17) | decided — one code path: `usable` is evaluated in full, with no early return, before the proof is computed; identical bytes and close behaviour on failure. *Record pass 22, 2026-12-22:* `usable` is 0044 A.6.1's `UsableHello`, which the Machine calls for an unknown credential too (`found` false; its G37), so an unknown credential takes the same path | `TestUnknownGrantSameCodePath` (CSSA cases) |
 | A19 | Pre-auth flood: 16 slots busy and 64 queued; a client holding a slot without sending; a connection queued 10 s (crypto review K10) | decided (owner ruling, 2026-12-12) Q14 — the oldest queued connection is closed to admit the new one; A.6's 2 s first-frame and 10 s handshake timers start at the slot and close the stuck client; a connection queued 10 s is closed. *Record pass 7, 2026-12-18:* the queue mechanism is built in 0044's PS (0044 row G10, owner ruling "Implement the queue in PS now (Recommended)"), so CS2 sets 16 slots, a queue of 64 and the 10 s queue wait on `fleet/internal/ipc` and tests them here, editing nothing under `fleet/internal/` | `TestPreAuthQueueEvictOldest` |
 | A20 | `reader.json` or `control.json` pre-exists, or is created by another process first; the run directory is not `0700` (crypto review K13) | decided — creation fails closed with `O_CREAT` and `O_EXCL` at `0600` and the endpoint does not accept; never a `chmod` after the write | `TestRunFilesCreatedPrivate` |
 | A21 | A third dashboard process opens a control session while two are live (section 7; A.9 step 5; second re-check follow-up 1) | decided (gap fill, owner ruling Q21) — after the proof is verified, 3001 `busy` with `retryAfterMs`, and that connection closes; the two live control sessions and the third process's reader session are unaffected | `TestControlSessionCap` |
 | A22 | The primary collector (section 7, "Primary and secondary") writes `current.json`; a dashboard of the same user discovers a live collector (section 7; second re-check follow-up 1) | decided (gap fill, owner ruling Q21) — written by the primary only (A23); atomically (temporary file, sync, rename) with `instanceId`, `endpoint`, `readerCredentialPath` and `controlCredentialPath`; the dashboard reads the pointer, then both credential files from the named paths | `TestDiscoveryPointerContents` |
 | A23 | A second MagicTools instance starts while a primary is listening, and spawns children; the primary then exits (full review F9) | decided (owner ruling, 2026-12-13, Q24) — the secondary runs a local engine only: no collector, no CSSA endpoint or credentials, no write to `current.json`, and its children get no CSSA variables (0044 section 14's degraded mode); it is never promoted, so the pointer keeps naming the primary's instance, and once that instance is dead a dashboard ignores it (A13) | `TestSecondaryInstanceHasNoCollector` |
+| A24 | A hello that fails A.4's `HelloParams`: a required member missing (`schemaHash`, `credentialId`, `clientNonce`); a member malformed (a pattern broken, an interval outside 2–30); an unknown member (`grantId`, `role`); a duplicate member; a member over its schema bound; the interval as a non-integer literal (`10.0`, `1e1`, `"10"`) or `-0` (record pass 22, 2026-12-22; 0044 A.6.1's hello decoding) | decided (A.9 step 2a, unchanged; owner ruling "One contract; CSSA's A.9 conforms (Recommended)") — CSSA's `DecodeHello` refuses it, and the connection closes with no response. This happens before the 3002 check, the lookup and any proof, the same for every credential. The probe of 2026-12-22 showed `encoding/json/v2` refusing `10.0`, `1e1`, `1.0e1`, `10.5` and `"10"` for an int member. `-0` decodes as 0, which the 2–30 range refuses. A frame over 4 KiB is closed earlier, unread (A.9 step 0) | `TestCSSAHelloDecodeCloses`: one case per input, each with a known credential and an unknown one, no reply either way, and a counting lookup that sees no call. Plants: `DecodeHello` without `RejectUnknownMembers`; the interval decoded as a float |
+| A25 | A wrong client proof, or a credential that is not usable, while that credential's cap is full: a producer over 10 admissions in 60 s, a ninth reader session, a third control session (record pass 22; A.9 step 5, "Busy replies come only after the proof is verified") | decided (A.9 step 5, unchanged; 0044 A.6.1's post-proof refusal, its G41) — the connection closes with no response, never 3001: `Authorize` runs only after the proof verifies and `usable` is true. A proven client at the cap gets 3001 `busy` with `retryAfterMs`, then a close (A10, A11, A21) | `TestBusyOnlyAfterProof` (each role at its cap: a wrong proof gets no reply; the right proof gets 3001). Plant: the cap checked before the proof |
+| A26 | `schemaHash` outside {current, previous}: what follows the 3002 reply (record pass 22) | decided (A.9 step 2b, unchanged, with 0044 A.6.1's pre-lookup refusal, its G40) — the reply is a JSON-RPC error with the hello's `id` and code 3002, its `data` per A.5. The connection then closes: no result exists to authenticate against, and a second hello closes anyway. The bytes are the same for every credential, known or not | `TestSchemaHashMismatch` (extended: the reply's `id` and code, then EOF, for a known and an unknown credential; no lookup call). Plant: the connection kept open after the reply |
+| A27 | The 2026-12-12 cryptographic review covered A.9's earlier member order. Record pass 22 moves the three members to 0044 A.6.1's extension point and recomputes C1 to C3. The same pass derived them two ways (a Python script; a scratch Go test through the committed package) and both matched; that work is this pass's, not an independent review's (record pass 22) | **open** — whether the moved transcript, with A.6.1's extension rule, needs its own review before CS2 resumes, and what kind. The question goes to the owner; CS2 part (a) does not resume until it is ruled | — |
 | D1 | Replayed `seq`, same content hash | decided — duplicate; not stored twice | `TestDedupIdentical` |
 | D2 | Replayed `seq`, different content hash | decided — rejected as invalid | `TestDedupConflict` |
 | D3 | Record below the dedup low watermark | decided — `too_old`; not re-accepted | `TestDedupLowWatermark` |
@@ -2942,7 +2952,8 @@ out of scope; no row is open.
     is open. **Amended again 2026-12-13 (record pass 2 of 0048):** Q29 is
     ruled; no row is open. **Amended 2026-12-15 (this record's pass 2):**
     row J1 is open. **Amended 2026-12-15 (record pass 3):** J1 is ruled;
-    no row is open. Rows whose check another record's change runs say
+    no row is open. **Amended 2026-12-22 (record pass 22):** row A27 is
+    open, and record pass 22 is pending re-approval until it is ruled. Rows whose check another record's change runs say
     "verified by" that record: Y5 by the S4 record (~~not yet written~~ *2026-12-17:* [0053-MADR-move-the-magictools-runtime-onto-go-mcp-lib.md](0053-MADR-move-the-magictools-runtime-onto-go-mcp-lib.md), `proposed`); O2,
     J2 and J1's Phases 6 to 8 by 0025's PLAN.
 
@@ -3263,6 +3274,15 @@ differences, never over raw cumulative values:
 Added by the fold (review R2). Notation, LP, LIST, str, K and HMAC are as in
 0044 A.6. Only what differs is stated. HFSC's A.6 is unchanged.
 
+*Record pass 22, 2026-12-22 (owner ruling, verbatim: "One contract; CSSA's A.9 conforms (Recommended)").* A.9 is
+CSSA's use of the shared contract in
+[0044-MADR-build-hfsc-into-fleet-as-the-large-content-engine.md](0044-MADR-build-hfsc-into-fleet-as-the-large-content-engine.md)
+Appendix A.6.1. That section defines the extension point, the hello decoding, the pre-lookup refusal, the selection
+setting and the client's check, `usable` over the hello and the profile, the auth result, the post-proof refusal and
+the shared schema; A.9 does not restate them. The transcript below moves CSSA's three members to the extension point
+after `result.serverNonce`, and C1 to C3 are recomputed. The earlier transcript and vectors are kept, marked
+superseded. No member, label, flow step or wire schema changes, so `schemaHash` does not change.
+
 ```text
 Labels
   "cssa/1 transcript"  "cssa/1 server proof"  "cssa/1 client proof"
@@ -3284,7 +3304,7 @@ Credential (all minted in the gateway process: a producer credential by the gate
   call that opens no session and uses no credential.
   The per-spawn LLM credential of Q6 A1 is the pool's, not CSSA's, and never reaches this table.
 
-Transcript
+Transcript (as reviewed 2026-12-12; SUPERSEDED by record pass 22, kept for the record)
   T = LP("cssa/1 transcript")
     ‖ LIST(hello.protocols) ‖ LIST(hello.profiles) ‖ LIST(hello.encodings)
     ‖ LP(str(hello.credentialId)) ‖ LP(str(hello.clientNonce))
@@ -3293,6 +3313,18 @@ Transcript
     ‖ LP(dec(hello.expectedIntervalSeconds))    (LP("") when absent: readers, control)
     ‖ LP(str(result.protocol)) ‖ LIST(result.profiles) ‖ LIST(result.encodings)
     ‖ LP(str(result.serverNonce))
+
+Transcript (record pass 22, 2026-12-22: 0044 A.6.1's T = T_A6 ‖ X, credential slot = credentialId)
+  T = LP("cssa/1 transcript")
+    ‖ LIST(hello.protocols) ‖ LIST(hello.profiles) ‖ LIST(hello.encodings)
+    ‖ LP(str(hello.credentialId)) ‖ LP(str(hello.clientNonce))
+    ‖ LP(str(result.protocol)) ‖ LIST(result.profiles) ‖ LIST(result.encodings)
+    ‖ LP(str(result.serverNonce))
+    ‖ LP(str(hello.schemaHash))                                  X, member 1
+    ‖ LP(str(hello.instanceId))                 (LP("") when absent: readers, control)   X, member 2
+    ‖ LP(dec(hello.expectedIntervalSeconds))    (LP("") when absent: readers, control)   X, member 3
+  X is built by CSSA's Protocol.Extend from the decoded hello (Hello.Ext), through the package's AppendLP.
+
   TH     = SHA-256(T), as A.6, reserved.
   proofs = HMAC(key, LP(label) ‖ T), as A.6, with the CSSA labels.
   dec(n) = the shortest decimal ASCII of the integer n: no sign, no leading zeros ("10") (K2).
@@ -3352,7 +3384,21 @@ IPC access control (section 6). A non-local transport would need a session key d
 TH, which stays reserved (K16).
 ```
 
-Vectors (`TestCSSAHandshakeVectors`), computed with K = `00 01 02 … 1f`,
+*Record pass 22, 2026-12-22: how each step runs on `fleet/internal/handshake` (0044 A.6.1; its rows G35 to G42).*
+
+| Step | A.6.1 setting CSSA sets | Row here |
+| :--- | :--- | :--- |
+| 2a, schema validation | `DecodeHello`: A.4's `HelloParams`; a missing, unknown, duplicate or malformed member, or the interval in a non-integer literal, closes with no response | A24 |
+| 2b, 3002 before the lookup | `PreLookup`: the 3002 reply carries the hello's `id`, then the connection closes; the lookup is not called | W3, A26 |
+| 2c, selection from the offer | `Selection: SelectEcho` | A14 |
+| 2d, `usable` | `UsableHello`, called once per hello, for an unknown credential too (`found` false), with no early return | A16 to A18 |
+| 3, the client's check | `Client` under `SelectEcho`: `result.profiles` equal to the offer, in order | A14 |
+| 5, after ok | `Authorize`: `{sessionId, generation, limits}`, or 3001 `busy` with `retryAfterMs` and a close; never before the proof | A10, A11, A21, A25 |
+| T | `Extend`: X = `LP(schemaHash) ‖ LP(instanceId) ‖ LP(dec(expectedIntervalSeconds))` | A1, A12, A16 |
+
+~~Vectors (`TestCSSAHandshakeVectors`), computed with K = `00 01 02 … 1f`,~~ *Record pass 22: the vectors in the next
+block are SUPERSEDED, kept for the record; they are of the transcript as reviewed 2026-12-12.* Vectors (as reviewed),
+computed with K = `00 01 02 … 1f`,
 `protocols` [`cssa/1`], `profiles` [`default`], `encodings` [`identity`],
 `credentialId` `00112233445566778899aabbccddeeff`, `clientNonce` `aa`×32,
 `schemaHash` `cc`×32, and a result of `cssa/1`, [`default`], [`identity`],
@@ -3360,6 +3406,7 @@ Vectors (`TestCSSAHandshakeVectors`), computed with K = `00 01 02 … 1f`,
 byte, as a control:
 
 ```text
+SUPERSEDED by record pass 22 (the members' old place); kept for the record
 C1 producer  instanceId "0123456789abcdef0123456789abcdef", expectedIntervalSeconds 10
   len(T)       = 389
   TH           = f3786f252fa28752c390fb9e4d9a4054826a763bf90c2b4029cd84b2eacca66d
@@ -3377,17 +3424,47 @@ C3 producer log session   as C1, with hello and result profiles ["logs"]
   clientProof  = e8f7fa4cbdc65ac08142cc18c2d2fb5b9134aa2a6a068534e2db6a6599edeb52
 ```
 
+**Vectors, record pass 22 (`TestCSSAHandshakeVectors`).** The same inputs, through the transcript of record pass 22.
+`TestCSSAHandshakeVectors` builds them through the committed `handshake.Transcript`, with CSSA's `Protocol.Extend`
+and `handshake.MAC`, and reproduces 0044's V1 through the same calls as its control. Each value was derived two ways
+on 2026-12-22 and matched byte for byte, T included. One derivation was a Python 3.12 standard-library script; the
+other was a scratch Go test in a copy of `fleet/` from `git archive c5d832d`, calling the committed `Transcript`,
+`Extend` and `MAC`. The same script reproduced V1 (`len(T)` 297, TH, both proofs) and V2, and the old C1 to C3 above,
+equal to the committed values. The move changes no length.
+
+```text
+C1 producer  instanceId "0123456789abcdef0123456789abcdef", expectedIntervalSeconds 10
+  len(T)       = 389
+  TH           = 4843afe8f27dbcba53aabce7ac5c7c8b9f53c6675a9f4910673154f4399db942
+  serverProof  = 19a538dda1a2f20230453825e9f68566c4d7a1a4515db04c7648d413f1603552
+  clientProof  = cae2eaddec0251098143fbce0b0e6b65108b0eea441a1011c01fae8a127e474d
+C2 reader    no instanceId, no expectedIntervalSeconds
+  len(T)       = 355
+  TH           = 44791795d17459eb13aa0415aba8b5238184936b90687e9e51da8ae0da006477
+  serverProof  = adca878c8dce3bc1acdce5dd4ddee90a2f50e80f0d1f15aef6255a309d333525
+  clientProof  = 0acb80e30db3dbfe70b9fce6ae0c5f8e23ce671325a4bb3b26bb2f1990f3f391
+C3 producer log session   as C1, with hello and result profiles ["logs"]
+  len(T)       = 383
+  TH           = 8644395d6c38964a722cf94fac5592ab04933ff3413c24735d3ca205fc240418
+  serverProof  = 89bbd54a2a98b68d210825b8ccc266ba4d5bca0dfbd88d8eeb5f14c7aaabaaf0
+  clientProof  = 3e0168b1a56ab2f0e94d7c7383ccd5dcf9850445c58ed6731f5d6324f4c1ca82
+```
+
 A plant that changes `schemaHash` after the proofs were computed must fail
 verification (row A12). It did in the derivation script. The fold of the
 cryptographic review changes no transcript member for these three cases, so
-the vectors stand.
+the vectors stand. *Record pass 22:* the vectors of record pass 22 replace them. In the same script, eight planted
+changes to C1 each changed TH and both proofs: `schemaHash`; `instanceId`; the interval as 11, as the literal `10.0`
+and as `010`; `credentialId`; the profile `logs`; `instanceId` absent.
 
 This delta, including the profile selection and the control role, had its
 focused cryptographic review on 2026-12-12. An independent derivation in that
 review reproduced C1–C3 and 0044's V1 and V2 byte for byte, and five planted
 member changes (`schemaHash`, `instanceId`, the interval, `credentialId`, the
 profile) each changed the proof. Its findings K1–K17 are folded above and
-listed in More Information, "Cryptographic review disposition".
+listed in More Information, "Cryptographic review disposition". *Record pass 22, 2026-12-22:* that review covered
+the transcript as it was then. Whether the moved transcript needs a review of its own before CS2 resumes is row A27,
+open.
 
 ### A.10 Tool-outcome signal, version 2
 
@@ -4471,3 +4548,34 @@ The status stays `accepted`. The review of CS1 follow-up 2 found the record inco
 * **Plant restored.** The C3 plant of `errUnsupported` mapping to `unsupported_os`, removed with the old C3 plants, is
   back as a `hostcpu` plant.
 * **Not changed.** No other row's outcome and no phase boundary. 214 rows, 212 decided, 2 out of scope; no row is open.
+
+**Amendment 2026-12-22: record pass 22 (one handshake contract; A.9 conforms).**
+
+The front matter stays `accepted`. Record pass 22 is pending re-approval while row A27 is open, as record pass 8 was
+(Confirmation, "every open row ruled").
+
+* **Trigger.** The PLAN's CS2 part (a) pass 1 stopped at its step 1. `fleet/internal/handshake`, as 0044's PS built
+  it, cannot run A.9. A.9 put its members between the hello's and the result's, but `Transcript` appends
+  `Protocol.Extend` after `serverNonce`. The client checks profiles by subset. `Machine.onHello` decodes HFSC's `Hello`.
+  `Usable` sees no hello or profile. `selectOffer` intersects. There is no 3002 step before the lookup, and the auth
+  result has no `generation`. The probe of that pass gave C1 a different TH through `Transcript` and `Extend`
+  (`4843afe8…`, not A.9's `f3786f25…`).
+* **Owner rulings, 2026-12-22, verbatim.** "CS2 extends it additively (Recommended)": CS2 extends
+  `fleet/internal/handshake` additively, and HFSC's V1, V2 and tests stay unchanged. Then, asked "for the handshake,
+  why are we not using a schema and contract shared by both cssa and hfsc for that compatibility?": "One contract;
+  CSSA's A.9 conforms (Recommended)". The shared contract keeps HFSC's transcript order. A.9's members move to the
+  shared extension point, and C1 to C3 are recomputed.
+* **Where the contract lives.**
+  [0044-MADR-build-hfsc-into-fleet-as-the-large-content-engine.md](0044-MADR-build-hfsc-into-fleet-as-the-large-content-engine.md)
+  Appendix A.6.1 (its record pass 18, rows G34 to G42) is the one home. This record cites it and does not restate it.
+* **Changed.** Frontmatter `consulted`. Section 7: a dated note. A.9: a dated note, the transcript of record pass 22
+  (the earlier one kept, marked superseded), a table mapping each step to its A.6.1 setting, and the vectors of record
+  pass 22 (the earlier ones kept, marked superseded). Rows A1, A12, A14 and A16 amended. Rows W3, A18 and S9
+  annotated. Rows A24 to A26 added, decided. Row A27 added, open. Confirmation: A27 named as the open row.
+* **C1 to C3, old to new** (`len(T)` unchanged: 389, 355, 383). TH: C1 `f3786f25…ca66d` to `4843afe8…db942`; C2
+  `11eff6b6…0d2fc` to `44791795…06477`; C3 `8b06094c…38d7d` to `8644395d…40418`. Both proofs change with TH. Two
+  derivations matched byte for byte, T included: a Python 3.12 standard-library script, and a scratch Go test through
+  the committed `handshake.Transcript`, `Extend` and `MAC`. The script also reproduced V1, V2 and the old C1 to C3 as
+  committed. Each derivation's check was seen to fail on a planted wrong value.
+* **Not changed.** No wire member, label, flow step, schema file or `schemaHash`; no other row's outcome; no phase
+  boundary. 218 rows: 215 decided, 2 out of scope, 1 open (A27).

@@ -1,6 +1,6 @@
 ---
-status: proposed
-date: 2026-12-19
+status: in-progress
+date: 2026-12-22
 associated-madr: "0046-MADR-build-cssa-into-fleet-as-the-telemetry-and-logging-engine.md"
 ---
 
@@ -438,7 +438,9 @@ only). *Record pass 9 (Q31):* `github.com/google/jsonschema-go` is the one named
   changes a decision or an asserted fact, before work continues.
 - A cited line that moved is annotated in the execution record; one whose meaning changed stops the phase.
 - A change CSSA needs in 0044's `fleet/internal/{ipc,frame,handshake}` stops the phase: those packages are 0044's and
-  reviewed once (section 2); the need goes to the owner against both records.
+  reviewed once (section 2); the need goes to the owner against both records. *2026-12-22:* the change of 0044's
+  A.6.1 was ruled that way and is in CS2's scope under 0044's PS amendment. Any change to those packages beyond A.6.1
+  still stops the phase.
 
 ## Rows-to-tests map
 
@@ -545,7 +547,7 @@ rulings follow the phase rows; out-of-scope rows close the table.
 | W15 | CS2 | `TestLogGapsOnlyAppend` | no gaps-only append sent after a trailing shed; an append with both `records` and `gaps` empty accepted |
 | W16 | CS2 | `TestLogEntryCorrelationMembers` | `sessionId` dropped on the log channel |
 | W17 | CS2 | `TestProducerGapEdges` | a range including a `seq` of the same batch accepted; a gaps-only range reaching `firstSeq` accepted; a later report removes records already accepted |
-| A1 | CS2 | `TestCSSAHandshakeVectors` (C1 to C3, with 0044's V1 reproduced as the control) | one byte of `"cssa/1 server proof"` changed, so C1 differs; `expectedIntervalSeconds` left out of `T` |
+| A1 | CS2 | `TestCSSAHandshakeVectors` (C1 to C3, with 0044's V1 reproduced as the control); *2026-12-22 (MADR record pass 22):* the vectors of record pass 22, through the committed `handshake.Transcript`, CSSA's `Protocol.Extend` and `handshake.MAC` | one byte of `"cssa/1 server proof"` changed, so C1 differs; `expectedIntervalSeconds` left out of `T`; *2026-12-22:* X spliced in before the result's members (the superseded order), so C1's TH is `f3786f25…` |
 | A2 | CS2 | `TestCredentialFromEnvUnsets` | `os.Unsetenv` removed; a malformed value echoed in the error |
 | A3 | CS2 | `TestSourceBindingStamp` | records stamped with the claimed `serviceName` |
 | A4 | CS2 | `TestInstanceIdBoundAtHello` | a record's `instanceId` not compared with the bound one |
@@ -556,16 +558,20 @@ rulings follow the phase rows; out-of-scope rows close the table.
 | A9 | CS2 (the gateway's taps in CS5) | `TestCSSACredentialCanaryAbsent` (trace level, as 0044 A5) | the secret formatted raw into an error message; a frame tap that logs before redaction |
 | A10 | CS2 | `TestProducerReconnectsBeyondFour`, `TestReconnectLimitBeforeEviction` | A.6's four-session cap kept; the live session evicted before the rate check; a refused attempt counted |
 | A11 | CS2 | `TestConcurrentReaderSessions` | newest-wins applied to readers; a ninth reader admitted |
-| A12 | CS2 | `TestHelloMembersInTranscript` | `schemaHash` changed after the proofs were computed still verifies (A.9's own plant) |
+| A12 | CS2 | `TestHelloMembersInTranscript` | `schemaHash` changed after the proofs were computed still verifies (A.9's own plant); *2026-12-22:* `Extend` returning X without `instanceId` |
 | A13 | CS2 | `TestDashboardDiscoveryPointer` | a pointer naming a dead instance followed |
-| A14 | CS2 | `TestCSSAProfileSelectionCredentialIndependent` | the selection depends on the role (a reader offering `logs` gets `["default"]`); the client accepts `result.profiles` unequal to its offer |
-| A16 | CS2 | `TestHelloRoleFit`, `TestCSSAHandshakeVectors` | a producer hello with only `instanceId` usable; the interval encoded as `10.0`, and the vectors do not change |
+| A14 | CS2 | `TestCSSAProfileSelectionCredentialIndependent` | the selection depends on the role (a reader offering `logs` gets `["default"]`); the client accepts `result.profiles` unequal to its offer (*2026-12-22:* `[]` for `["default"]`, as the pass 1 probe saw; the package rows are 0044's G38 and G39) |
+| A16 | CS2 | `TestHelloRoleFit`, `TestCSSAHandshakeVectors` | a producer hello with only `instanceId` usable; the interval encoded as `10.0`, and the vectors do not change (*2026-12-22:* the recomputed vectors, in X's member 3) |
 | A17 | CS2 | `TestLogsAllowedInUsable` | `logsAllowed` left out of `usable` |
 | A18 | CS2 | `TestUnknownGrantSameCodePath` (CSSA cases) | an early return for an unknown credential before the proof is computed |
 | A19 | CS2 | `TestPreAuthQueueEvictOldest` (*record pass 7, 2026-12-18:* on CSSA's settings over PS's queue, 0044 G10, which PS tests with its own `TestPreAuthQueue`) | the newest connection refused when the queue is full; A.6's timers started at accept instead of the slot; no 10 s queue limit (*record pass 7:* each planted in a scratch copy of CSSA's settings or of PS's queue, never in the tree) |
 | A20 | CS2 (native Windows for the DACL) | `TestRunFilesCreatedPrivate` | the file written and then `chmod`ed; an existing file overwritten (`O_EXCL` dropped) |
 | A21 | CS2 | `TestControlSessionCap` | a third control session admitted; `busy` sent before the proof is verified |
 | A22 | CS2 | `TestDiscoveryPointerContents` | the pointer written in place, with no rename; `controlCredentialPath` omitted |
+| A24 | CS2 (*2026-12-22, MADR record pass 22*) | `TestCSSAHelloDecodeCloses` | `DecodeHello` without `RejectUnknownMembers`; the interval decoded as a float |
+| A25 | CS2 (*2026-12-22*) | `TestBusyOnlyAfterProof` | the cap checked before the proof |
+| A26 | CS2 (*2026-12-22*) | `TestSchemaHashMismatch` (extended) | the connection kept open after the 3002 reply |
+| A27 | CS2 (*2026-12-22*) | open: no test until ruled | — |
 | D1 | CS2 | `TestDedupIdentical` | a duplicate stored twice |
 | D2 | CS2 | `TestDedupConflict` | the second content replaces the first |
 | D3 | CS2 | `TestDedupLowWatermark` | a record below the low watermark accepted as new |
@@ -802,7 +808,8 @@ S8's golden DTO test green and its generator plant pending only if the owner acc
 ### Phase CS2: exporter and collector on the shared primitives
 
 Rows: S9, W1 to W17, A1 to A14, A16 to A22, D1 to D15, P2, P3, P5, P7 (58); the CS2 halves of S18 to S21, L2, P1, P4,
-X2, A7 and A9; L1, X1, X3, K4 at exit.
+X2, A7 and A9; L1, X1, X3, K4 at exit. *Deviation 2026-12-22 (MADR record pass 22):* and A24 to A26 (61); 0044's G34
+to G42, under 0044's PS amendment; A27 is open, and CS2 does not resume until it is ruled.
 
 Starts after 0044's PS has landed (PR4).
 
@@ -812,6 +819,10 @@ Steps:
    that PS did not provide stops the phase ([Stop rules](#stop-rules)). *Record pass 7, 2026-12-18:* the admission
    queue is one PS provides (0044 row G10: a queue length and a queue wait in the listener's admission setting), so
    this step records it and the stop does not fire on it unless PS as committed lacks it.
+   *Deviation 2026-12-22 (see the execution record):* step 1 found that PS's handshake cannot run A.9. Before any
+   CSSA handshake code, CS2 builds 0044's Appendix A.6.1 in `fleet/internal/handshake` under 0044's PS amendment.
+   That means rows G34 to G42, tests red first, their plants in `scripts/plants/0046-cs2.json`, and the A.6.1 list of
+   HFSC's tests run unchanged and green. That work is part (a)'s, and part (b) starts on it.
 2. Write each package's tests from the map, red, then:
    - `cssa/internal/export`: the outbox with its record and byte caps, deadlines and jittered backoff, immutable sent
      batches with `sentAt` re-stamped, coalescing before sending only, producer gap reports, the default and log
@@ -827,13 +838,38 @@ Steps:
 
 Files: `fleet/cssa/internal/export/**`; `fleet/cssa/collect/**`, including `*_windows.go` for the run files' DACL and
 the pipe endpoint; `fleet/cssa/*.go` (the credential and exporter options); `fleet/cssa/wire/**` (the handshake DTOs);
-`fleet/cssa/boundary_test.go` (scope extended); `scripts/plants/0046-cs2.json`. No file under `fleet/internal/`.
+`fleet/cssa/boundary_test.go` (scope extended); `scripts/plants/0046-cs2.json`. ~~No file under `fleet/internal/`.~~
+*Deviation 2026-12-22 (owner rulings "CS2 extends it additively (Recommended)" and "One contract; CSSA's A.9 conforms
+(Recommended)"):* in `fleet/internal/handshake`, `types.go`, `machine.go`, `client.go`, `transcript.go` (`AppendLP`
+and `AppendList` only) and `doc.go` change; `schema.json`, `extension_test.go` and `schema_test.go` are added;
+`proof.go`, `handshake_test.go` and `fuzz_test.go` do not change (0044 A.6.1). No other file under `fleet/internal/`,
+and no file under `fleet/hfsc/`, changes.
 
 Hosts: the three hosts; `_windows.go` added, so the Windows laptop runs `./cssa/...` natively before any push (K4),
 including A20's DACL and D5's pipe name; race on Linux for `./cssa/...`; `FuzzCSSAFrame` on this macOS machine; the
 timer tests at `-race -count=50`.
 
 Exit and stop rule: as above.
+
+*Row split for the two delegated parts, 2026-12-22 (written before any CS2 code; see [Delegation](#delegation)).* Part
+(a) is `fleet/cssa/internal/export` with the shared `fleet/cssa/*.go` and `fleet/cssa/wire/**` changes the exporter
+needs; part (b) is `fleet/cssa/collect/**` and its `*_windows.go`. A row with a producer half and a collector half is
+split by its plants: each plant goes to the part whose code it breaks, and the row's test gets one case in each part's
+package. The phase's exit is still checked once, over both parts.
+
+| Part | Rows (whole) | Row halves (the plant named) |
+| :--- | :--- | :--- |
+| (a) exporter | W7, W8, W9, W11, W16, A1, A2, A8, A12, D4, D9, D10, P2 (`TestAdaptivePressurePolicy`); Q1, Q12 (via A2, A8); follow-up 7 (`Emit` hands every sink the same `Record`; `engine.go:662-664` at `c43562c`) | W5 "the exporter closes batches at 256 records only"; W6 "log records multiplexed on the default session"; W13 the producer's `gaps` content ("a coalesced `seq` not reported", "a range reported twice"); W14 "the exporter heartbeats on it"; W15 "no gaps-only append sent after a trailing shed"; A9 "the secret formatted raw into an error message"; A14 "the client accepts `result.profiles` unequal to its offer"; A16 "the interval encoded as `10.0`, and the vectors do not change"; D11 "the idle heartbeat sent at a fixed 30 s"; P1 "control and catalog traffic share the log budget"; X2 "an exporter's drain diagnostic refused at the closed gate"; X1, X3 and L1 over `export` at exit |
+| (b) collector | S9, S11, W1 (with `FuzzCSSAFrame`), W2, W3, W4, W10, W12, W17, A3 to A7, A10, A11, A13, A17 to A22, D1 to D3, D5 to D8, D12 to D15, P3, P5, P7; S18 to S22, L2 and P4 (their collector and ingress cases); Q5, Q7, Q11, Q14 (via W3, A5, W1, A19); Q22 (via W15, whose halves are in both parts, so it closes at the phase exit); follow-up 4 (the ring's eviction run list, `ring.go:132-134` and `:264-272`, pruned at `:276`, at `c43562c`: many instances in one gateway ring is the collector's load) | W5 "the collector accepts a 257-record batch"; W6 "the older log session kept when a second opens"; W13 the collector storing each reason; W14 "a log session's `heartbeatSeconds` set to the interval"; W15 "an append with both `records` and `gaps` empty accepted"; A9 "a frame tap that logs before redaction"; A14 "the selection depends on the role"; A16 "a producer hello with only `instanceId` usable"; D11 "an interval of 1 accepted at hello"; X1, X3, L1 over `collect` and K4 at exit |
+
+A1's vectors and A12's transcript are the client's and the collector's alike; part (a) builds the shared A.9
+transcript and its test, and part (b) reuses them. Follow-up 9 stays out of CS2 (owner ruling "Follow-up, not now
+(Recommended)").
+
+*Row split, deviation 2026-12-22 (MADR record pass 22; 0044 record pass 18).* Part (a) also builds 0044's A.6.1
+additions in `fleet/internal/handshake` (0044 rows G34 to G42) first, and part (b) starts on them. A24, A25 and A26
+go to part (b): the collector decodes the hello, answers 3002 (as W3 does) and refuses after the proof. A27 is open
+and goes to neither part.
 
 ### Phase CS3: adapters, the version 2 signal, and the tag
 
@@ -2300,3 +2336,119 @@ staged or committed.
 
 The plant file holds 282 cases. `docs/README.md` is patched by `<scratch>/mt-cssa-gopsutil3/readme_patch.py REPO
 README` (the 0046 and 0010 rows only, rebuilt from HEAD's rows), not edited here.
+
+### Phase CS2, part (a), pass 1 (2026-12-22)
+
+**Verdict: stopped at step 1.** PS's `fleet/internal/handshake`, as committed, cannot run Appendix A.9 for either
+side, so the exporter cannot authenticate and rows A1, A12, A14 and A16 cannot pass. That is step 1's stop ("a
+parameter CSSA needs that PS did not provide stops the phase") and the Stop rules' "a change CSSA needs in 0044's
+`fleet/internal/{ipc,frame,handshake}` stops the phase". No code, test or plant was written; no heavy run was started.
+Evidence: `<scratch>/cssa-cs2a/`. Nothing is staged or committed.
+
+**Owner ruling, 2026-12-22, verbatim.** Asked which of "HFSC P3", "CSSA CS2" and "0047 LV0" should start now, the
+owner answered "HFSC P3, CSSA CS2, 0047 LV0". This is the `do phase CS2`. The front matter moves from `proposed` to
+`in-progress` (accepted 2026-12-15, line 33; re-approved 2026-12-19). CS2 runs as two delegated parts
+([Delegation](#delegation)); the row split is the dated note at the end of [Phase CS2](#phase-cs2-exporter-and-collector-on-the-shared-primitives),
+written before any code. PR4 is met by `83b75e4` (PS landed).
+
+**Cited lines re-grounded at `c43562c`.**
+
+| Citation | At `c43562c` |
+| :--- | :--- |
+| Follow-up 3, `catalog.go:267` under the lock at `:166` | moved; closed by row X6: the validator runs at `:333`, between the locks at `:322` and `:337` |
+| Follow-up 7, `engine.go:641-643` | moved to `:662-664` (`for _, s := range e.sinks { s.enqueue(r, errClass) }`); `:676` is `Health`'s loop, not the hand-off |
+| Follow-up 4, `ring.go:245-254` | moved: the run type at `:132-134`, the run appended in `evictOldest` at `:264-272`, `prune` at `:276` |
+
+**Step 1: PS's API, re-grounded at `c43562c`.** `frame.Codec` (`New`, `Read`, `Write`, `SetAuthenticated`) and
+`ipc.Dial(ctx, endpoint)` give the exporter its transport, and `ipc.Admission{Slots, Queue, QueueWait}` is the queue of
+0044 G10. `handshake` does not fit A.9. Each point below was checked in a scratch copy of `fleet/` from `git archive
+c43562c`, with a scratch test in `fleet/internal/handshake` that was never in the tree
+(`<scratch>/cssa-cs2a/probe/`, output `probe.out`):
+
+1. **Transcript order.** A.9 puts `schemaHash`, `instanceId` and `dec(expectedIntervalSeconds)` after
+   `clientNonce` and before the result's members. `handshake.Transcript` (`transcript.go:47-97`, the hook at `:90-96`) appends
+   `Protocol.Extend` after `serverNonce`, and `Client.OnResult` and `Machine` build T only through it. The same 389
+   bytes in that order give another TH: `FAIL C1 TH through Transcript+Extend: got 4843afe8…db942, want
+   f3786f25…ca66d`, and `FAIL C1 serverProof … got 19a538dd…03552, want bf608167…bfdec`. A Python derivation
+   (`vectors.py`) reproduces C1 only in A.9's order. So C1 to C3 (A1), A12 and A16's vector case cannot pass through
+   the package as built. 0044's PLAN promised "a transcript extension" (0044-PLAN:766), which this is, but in a place
+   A.9 does not use.
+2. **The client's profile check.** A.9 step 3 needs `result.profiles` equal to the offer (A14's client half).
+   `Client.verify` (`client.go:40`) checks a subset: `FAIL A.9 step 3: Client accepted result.profiles [] for an offer
+   of [default] and sent auth`.
+3. **The broker's hello (part (b), recorded here because it is the same package).** `Machine.onHello`
+   (`machine.go:111-117`) decodes `handshake.Hello` (`grantId`) with unknown members refused, so every A.4
+   `HelloParams` (`credentialId`, `schemaHash`, `instanceId`, `expectedIntervalSeconds`) is closed: `FAIL A.4
+   HelloParams through Machine: closed=true err=handshake: closed`; control: the same call with an HFSC-shaped hello
+   gets a reply (`PASS`). Also, `Protocol.Usable` takes `(Grant, time.Time)` with no hello or profile, so A.9's
+   `fits(role, hello)` and `allowed(role, profile)` cannot be expressed; `selectOffer` (`machine.go:285-297`)
+   intersects instead of echoing the offer; there is no 3002 step before the lookup; and `authResult`
+   (`machine.go:267-270`) has no `generation`.
+
+**For the owner** (one prompt, three options; the coordinator puts it):
+
+1. *Recommended:* CS2 extends `fleet/internal/handshake` additively, under a dated amendment of 0044's PS and a
+   deviation here: a hook for protocol members between the hello's and the result's, the hello decoded by the protocol,
+   a `usable` that sees the hello and the selected profile, an exact-echo selection, a pre-lookup check that can
+   answer 3002, exact profile equality on the client, an auth result the protocol shapes, and busy replies after the
+   proof. HFSC's V1, V2 and tests stay unchanged (row S9 pins them). Cost: a change to a reviewed shared package, with
+   0044's review over it; the "No file under `fleet/internal/`" line of CS2's Files is amended; it waits for HFSC P3,
+   which is using the package now, to land.
+2. 0044's stream makes the same change as a PS follow-up pass under its own record, and CS2 part (a) resumes on it.
+   Cost: CS2 waits for that pass and its review; one more cross-record hand-off.
+3. CSSA builds A.9 itself on `handshake.MAC`, `Verify` and `DecodeSecret` only, with its own transcript, client and
+   broker state machine. Cost: amends the MADR's section 7 ("run by `fleet/internal/handshake`") and this PLAN's Goal
+   ("never rebuilding them"); about 300 lines of A.6 logic (timers, dummy key, close rules) duplicated and reviewed a
+   second time.
+
+Doing nothing leaves every CS2 row that needs a session unbuildable: all of part (a)'s exporter rows and most of part
+(b)'s.
+
+**Not done.** Steps 2 and 3, the tests, `scripts/plants/0046-cs2.json`, and every gate. `docs/README.md` is patched
+by `<scratch>/cssa-cs2a/readme_patch.py` (the 0046 rows only, rebuilt from HEAD's rows), not edited here.
+
+### Deviation 1 of Phase CS2 (2026-12-22): one handshake contract with HFSC
+
+**Found.** Part (a) pass 1 (above) stopped at step 1. 0044's PS-built `fleet/internal/handshake` cannot run A.9 for
+either side. At HEAD `c5d832d` (HFSC P3 landed, the package unchanged since `83b75e4`), the cited lines hold:
+`transcript.go:47-97` (the hook at `:90-96`), `client.go:40`, `machine.go:111-117`, `:267-270` and `:285-297`, and
+`types.go:61`.
+
+**Owner rulings, 2026-12-22, verbatim.** "CS2 extends it additively (Recommended)": CS2 extends
+`fleet/internal/handshake` additively, and HFSC's V1, V2 and tests stay unchanged. Then, asked "for the handshake, why
+are we not using a schema and contract shared by both cssa and hfsc for that compatibility?": "One contract; CSSA's
+A.9 conforms (Recommended)".
+
+**Decided, in the records.**
+[0044-MADR-build-hfsc-into-fleet-as-the-large-content-engine.md](0044-MADR-build-hfsc-into-fleet-as-the-large-content-engine.md)
+record pass 18 adds Appendix A.6.1, the one home of the shared contract, and rows G34 to G42. Its PLAN's Phase PS
+gains a dated PS amendment. The MADR's record pass 22 amends A.9 to conform: its members go to A.6.1's extension
+point after `result.serverNonce`, and C1 to C3 are recomputed. It amends rows A1, A12, A14 and A16, annotates W3, A18
+and S9, adds A24 to A26 (decided) and adds A27 (open).
+
+**Changed in this PLAN.** Phase CS2's Rows (A24 to A26; 0044's G34 to G42), step 1 (the A.6.1 additions come first),
+Files (the "No file under `fleet/internal/`" line struck; the `fleet/internal/handshake` files named), the Stop rules
+(the A.6.1 change is in scope, and nothing beyond it is), the map (A1, A12, A14 and A16 amended; A24 to A27 added) and
+the row split (a dated addendum).
+
+**Hosts added for CS2.** `fleet/internal/handshake` is now in CS2's scope. Its tests run on CS2's fleet test line.
+`FuzzHello` and `FuzzAuth` run their full 10 minutes on the Linux machine (`run-on-host --need linux --no-wsl`), as in
+0044's PS. The A.6.1 list of HFSC's tests runs unchanged and must pass.
+
+**Evidence (2026-12-22, `<scratch>/cssa-contract/`; scratch copies only, never the tree).**
+
+| Check | Result |
+| :--- | :--- |
+| `vectors.py` (Python 3.12, standard library) | exit 0, 0 failures. V1 (`len(T)` 297, TH, both proofs) and V2 equal the committed values. Old C1 to C3 equal A.9's committed values. New C1 to C3 as in the MADR's A.9. Eight member plants each change TH and both proofs |
+| Scratch Go test `TestScratchSharedContractVectors` in a copy of `fleet/` from `git archive c5d832d`, through the committed `Transcript`, `Extend`, `MAC`, `TH` and `AttachProof` | exit 0 |
+| `compare.py` over both outputs | exit 0: 21 values compared (T, `len`, TH and both proofs for V1 and C1 to C3, and V2's attach proof), 0 failures |
+| `plants.py` | exit 0: 4 of 4 caught. A wrong committed V1 TH and a wrong old C1 serverProof each give exit 1 and a `FAIL` line; a flipped Go serverProof and an old-order TH in the Go output each give exit 1 |
+| The A.6.1 list of HFSC's tests, at `c5d832d` in the scratch copy (`go test -count=1 -run …` over `internal/handshake`, `hfsc/broker`, `hfsc/remote` and `hfsc/wire`) | exit 0; every named test `--- PASS` |
+| `schema_conform.py` (both protocols' committed handshake schemas against the A.6.1 draft `shared-schema.json`) | exit 0: 24 checks, 0 failures |
+| `schema_plants.py` | exit 0: 4 of 4 caught (a CSSA `clientNonce` pattern widened; HFSC's `profiles` `maxItems` 9; CSSA's `sessionId` not required; CSSA's `HelloResult` left open) |
+| `encoding/json/v2` probe, an int member decoded from `10`, `10.0`, `1e1`, `1.0e1`, `-0`, `10.5`, `"10"` and `010` | only `10` and `-0` (as 0) decode; the rest are refused (row A24) |
+
+**Not done.** No code, test or plant in the tree; `scripts/plants/0046-cs2.json` not written; no gate beyond the
+records gates. CS2 part (a) resumes only after the owner rules A27, re-approves this PLAN and approves the PS
+amendment, and gives a new `do phase CS2`. `docs/README.md` is not edited: its rows for 0044 and 0046 are given as a
+patch against HEAD in `<scratch>/cssa-contract/readme-rows.patch`.

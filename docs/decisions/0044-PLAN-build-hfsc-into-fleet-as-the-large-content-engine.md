@@ -639,6 +639,15 @@ fail against the tree as it is (red), then made to pass, and then seen to fail o
 | G31 | P3 (*record pass 16; P3 pass 5*) | `TestStatusReconnectsAfterBrokerClose` (`remote`) | `Status` without the retry |
 | G32 | P3 (*record pass 17, 2026-12-22; P3 pass 6*; race) | `TestUncertainSpoolCommitKeepsCharge` (`broker`, the session ended from the Store's `Validator`) | `dropLocked` restored on `ErrUncertain` |
 | G33 | P3 (*record pass 17; P3 pass 6*; race) | `TestConcurrentStatusReconnectsOnce` (`remote`, the `Status` seam between the lost request and the reconnect) | `reconnect` without the re-check |
+| G34 | PS amendment, built in 0046's CS2 (*record pass 18, 2026-12-22*) | the MADR's A.6.1 list of HFSC tests, unchanged; `TestProtocolDefaultsAreHFSC` (`fleet/internal/handshake`) | `HFSCProtocol()` sets `SelectEcho`; `Hello.Ext` given a JSON name |
+| G35 | PS amendment (0046 CS2) | `TestExtensionAppendedAfterServerNonce`, `TestExtensionElementBound` | `Extend` spliced in before the result's members; `AppendLP` without its bound |
+| G36 | PS amendment (0046 CS2) | `TestProtocolDecodesHello` | `onHello` decoding `Hello` whatever `DecodeHello` holds |
+| G37 | PS amendment (0046 CS2) | `TestUsableSeesHelloAndProfile` | the call skipped when the lookup finds nothing; the profiles passed before selection |
+| G38 | PS amendment (0046 CS2) | `TestSelectEchoesOffer` | echo mode intersecting with the settings |
+| G39 | PS amendment (0046 CS2) | `TestClientRequiresEchoedProfiles`; `TestProofCompareConstantTime` unchanged | the subset check kept under echo; the loop replaced by `slices.Equal` |
+| G40 | PS amendment (0046 CS2) | `TestPreLookupRefusalBeforeLookup` | `PreLookup` after the lookup; the reply dropped |
+| G41 | PS amendment (0046 CS2) | `TestAuthorizeShapesResultAfterProof`, `TestRefusalOnlyAfterProof` | `Authorize` called before `Verify`; called when `usable` is false |
+| G42 | PS amendment (0046 CS2) | `TestProtocolSchemasConform` (`schema_test.go`) | CSSA's `clientNonce` pattern widened; HFSC's `profiles` `maxItems` 9; CSSA's `sessionId` not required; CSSA's `HelloResult` left open |
 | X1 | P4 | `TestAllowlist` | the allowlist checked after `begin` allocates |
 | X2 | P4 | `TestSniffCompatibilityTable`, `FuzzSniffTable` | `audio/mpeg` accepted on any 11-bit frame sync without the version, layer and bitrate checks; `audio/ogg` accepted on an `audio/ogg` sniff, which the sniffer never returns |
 | X4 | P4 | `TestPixelBomb` | the limit checked after decode |
@@ -851,6 +860,23 @@ machine in pass 1.
 
 Exit: as above. Stop rule: as in [Stop rules](#stop-rules); if `TestNamedPipeRejectsRemote` cannot run because the
 laptop lacks the SMB loopback path, that is a deviation for the owner, not a skip.
+
+*PS amendment, 2026-12-22 (MADR record pass 18; rows G34 to G42).* Owner rulings, verbatim: "CS2 extends it
+additively (Recommended)" and "One contract; CSSA's A.9 conforms (Recommended)". PS's exit stands (committed
+`83b75e4`). Its `fleet/internal/handshake` gains the MADR's Appendix A.6.1 additions. 0046's Phase CS2 builds them
+before any CSSA handshake code, under
+[0046-PLAN-build-cssa-into-fleet-as-the-telemetry-and-logging-engine.md](0046-PLAN-build-cssa-into-fleet-as-the-telemetry-and-logging-engine.md)
+(its deviation of 2026-12-22). This record's rows and review cover them:
+
+- Files: `types.go`, `machine.go`, `client.go`, `transcript.go` (`AppendLP` and `AppendList` only) and `doc.go`
+  changed; `schema.json`, `extension_test.go` and `schema_test.go` added; `proof.go`, `handshake_test.go` and
+  `fuzz_test.go` unchanged. No file under `fleet/hfsc/`, `fleet/internal/ipc` or `fleet/internal/frame` changes.
+- Tests: G34 to G42 as mapped. Every test in the MADR's A.6.1 list runs unchanged and passes, on the hosts of this
+  phase's fleet test line; `FuzzHello` and `FuzzAuth` run their full 10 minutes on the Linux machine, as in PS.
+- Plants: the map's G34 to G42 plants go in 0046's `scripts/plants/0046-cs2.json` and are caught there. The PS
+  plants of `scripts/plants/0044-ps.json` that touch `fleet/internal/handshake` are re-run and stay caught.
+- Review: a `code-reviewer` agent reviews the `fleet/internal/handshake` diff against these rows, from the diff,
+  before the owner's commit, as part of CS2's review.
 
 ### Phase P1: the `hfsc` engine
 
