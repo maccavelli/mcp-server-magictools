@@ -1,6 +1,6 @@
 ---
 status: in-progress
-date: 2026-12-15
+date: 2026-12-21
 associated-madr: "0045-MADR-automate-the-configure-smokes-and-scan-release-assets-in-ci.md"
 ---
 
@@ -700,6 +700,60 @@ CC15 is out of scope and has no test; its four items go to the execution record 
 Exit: no blocker; every row CC1 to CC14 and CC16 to CC20 checked as the table says; every new workflow plant seen to FAIL its
 case, and every checker plant CAUGHT; the checker exit 0 on the unchanged `ci.yml`.
 
+### Phase 16 (pass 7, 2026-12-21; approved): the v1.7.0 tag run's defects
+
+Rows O6, F1a, P7, H2f, R4c, W3, W4, DW1, WF1, RC1, DV1 and PT1 of the MADR's pass-7 table, evidence E26 to E31; none is
+open (DV1 and PT1 ruled 2026-12-21, the PLAN's execution record). The owner's ruling, 2026-12-21: "Fix smokes, re-cut as v1.7.1 (Recommended)" (O6). No binary of this module runs
+on an owner machine in steps 1 to 6, and no step stops or touches a live service.
+
+**Files.** `scripts/magictools_smoke/ci_smokes.py`, `scripts/magictools_smoke/tests/test_ci_smokes.py`,
+`scripts/magictools_smoke/tests/live_fakes.py`, `scripts/plants/0045-pass7.json` (new), this pair,
+`0058-MADR-keep-configure-saves-byte-for-byte-outside-the-changed-keys.md` and its PLAN (new, proposed),
+`0052-PLAN-retry-windows-ci-once-on-the-go-runtime-stack-fatal.md` (an execution note, WF1), `docs/README.md` (the rows).
+
+1. **Re-ground (read only).** The tag run's jobs, its failed-job log and the darwin leg's annotations (E26 to E28);
+   `internal/config/store.go:57-79` and a scratch round trip of the rendered fixture (E29); pterm v0.12.83 and
+   fuzzysearch v1.1.8 (E30); go-llmprovider-sdk v1.35.0 `wizard/configure.go:1180-1225` (E31).
+2. **Tests first.** `TagRunFixTests` in `tests/test_ci_smokes.py`: `select-filter-unique`, `no-endpoint-notice`,
+   `notice-sdk-pinned`, `no-escape-native-paths`, and `reap-serve-windows` (Windows only). The two dialogues
+   become module-level functions, `backplane_steps` and `no_endpoint_steps`, unchanged in content, so a recording
+   session can read them. Run on the harness at HEAD: each FAILs (the Windows case on the laptop).
+3. **The fixes (H2f, R4c, W3, W4)** until the five pass, and the whole harness suite passes.
+4. **Plants.** `scripts/plants/0045-pass7.json`, run by `plant.py` on a POSIX host and on a Windows host, through
+   `run-on-host`; every case CAUGHT in the union.
+5. **Three hosts, fakes only.** `python -m unittest discover -s scripts/magictools_smoke/tests` on this macOS
+   machine, the Linux machine (`run-on-host --need linux --no-wsl`) and a Windows laptop (`run-on-host --need
+   windows`): exit 0 each.
+6. **P7.** Draft `0058-MADR-keep-configure-saves-byte-for-byte-outside-the-changed-keys.md` and its PLAN, `proposed`;
+   nothing of it is built in this phase (Phase 12 step 5).
+6a. **PT1's trigger (ruled 2026-12-21).** `ci.yml`'s `smoke` `if:` gains `|| github.event_name == 'workflow_dispatch'`;
+   `scripts/ci_contract_check.py` pins it (`smoke-tag-only`) and adds `dispatch-trigger`; tests and plants first in
+   `scripts/ci_contract_check_test.py` and `scripts/plants/0045-ci-contract.json`. Red first, then green, plants CAUGHT.
+7. **PT1's route, then RC1** (0058 built): the smokes green at one commit by
+   PT1's route, the sixteen cases on Linux and macOS and W1's list on Windows; then the owner tags `v1.7.1`.
+
+**PT1, the options put to the owner** (recommended first; the owner chose option 1 on 2026-12-21, "workflow_dispatch
+run (Recommended)", without a dispatch input):
+
+1. **A dispatched smoke run before the tag (recommended).** T1 gains a second clause, `smoke` also runs on a
+   `workflow_dispatch` whose input asks for it; `smoke-tag-only` pins the new exact `if:`, with plants; `release`'s
+   T2 `if:` and `publish` are unchanged, so a dispatch never publishes. The owner dispatches CI on the commit to be
+   tagged and tags only after the three legs are green. Cost: T1 and O1's "ONLY on a tag push" relaxed to "on a tag
+   push or on request"; three runner jobs per dispatch; a darwin leg can still find no runner (DW1). No owner machine
+   runs a built binary.
+2. **The gate as recorded (G1), on the three hosts, before the tag.** Cost: each run stops the live service on its host
+   (O2), which agents in the current program may not do, so the owner or a stream with that leave runs it; on this
+   macOS machine every deterministic wizard case stays `blocked` (L20f) until Phase 13, which waits for
+   go-llmprovider-sdk `v1.36.0` and a magictools record not yet written; the Windows gate waits for the pipe-name
+   record (Phase 12 step 3a). No green run of the wizard cases is possible here before those land.
+3. **The CI-mode harness in a container on the Linux machine (dotfiles 0047's sandbox).** The harness's CI mode needs
+   the live paths absent and the smoke ports free, which a rootless container gives without stopping the service.
+   Cost: a route this pair has not decided (a new row, and `CLAUDE.md`'s rule on a built binary beside the live
+   service amended for a container); Linux only, so macOS and Windows still rely on the tag run.
+
+Exit: no blocker; the five tests seen failing first and passing; every plant CAUGHT; the harness green on three hosts;
+0058 proposed. RC1's green smoke runs wait for PT1 and 0058.
+
 ## Rollback
 
 Before a commit the owner reverts the named files (the agent does not). After a commit, a revert commit; reverting the
@@ -743,6 +797,9 @@ only the gate's marker, locks, logs and result files, which the owner may delete
 | pass 5, record pass 3: the pipe-name record built; W2 tests first, plants caught; the Windows-only cases green on the laptop with `break-then-taskkill` seen failing there; then the Windows gate run (O4, W2, L11a) | Phase 12 step 3a | waits for the pipe-name record |
 | pass 5, record pass 3: no plant left `not-judged` (P1c) | Phase 14 step 2 | proposed |
 | pass 6: the contract reads `continue-on-error:`, `if:`, `shell:`, `defaults:` and its layout on every step and job, and pins `make race` and the three-GOOS Lint body; every workflow plant FAILs, every checker plant CAUGHT, 0048's plant file still CAUGHT; `ci.yml` unchanged; the four layout bypasses of the review (M1 to M4) FAIL `layout` (CC1 to CC20) | Phase 15 | built (Phase 15, pass 3, 2026-12-15, after the delta review of pass 2; deviation D14); awaiting the delta check and the owner's commit |
+| pass 7: the tag run's harness defects fixed tests first, plants caught, the harness green on three hosts; 0058 proposed (H2f, R4c, W3, W4, P7) | Phase 16 steps 1 to 6 | built 2026-12-21, unstaged; DV1 ratified |
+| pass 7: the dispatch trigger (PT1) built tests first; every workflow plant FAIL, every checker plant CAUGHT | Phase 16 step 6a | built 2026-12-21, unstaged |
+| pass 7: the smokes green at one commit by PT1's route; `v1.7.1` tagged (RC1) | Phase 16 step 7 | waits for 0058's review and build |
 
 ## Pass history
 
@@ -2345,3 +2402,86 @@ the MADR exit 0. No Go file changed, so no `go test`, `make race` or fuzz ran.
 
 **Status.** Built; awaiting the delta check and the owner's commit. The staged set is the three script files, this PLAN
 and the MADR.
+
+### Phase 16, pass 1 (2026-12-21): the v1.7.0 tag run's defects, steps 1 to 6
+
+The owner's ruling, quoted in the brief: "Fix smokes, re-cut as v1.7.1 (Recommended)" (MADR O6). Run at HEAD
+`12cb783` with the tree holding other streams' uncommitted work (CSSA's and records 0056 and 0057), not read and not
+touched. No binary of this module ran on an owner machine; no service was stopped or touched.
+
+**Step 1, re-ground.** `gh run view 50961565408 --log-failed` (exit 0) and the jobs and annotations read with `gh api`
+(MADR E26 to E28). Smoke (darwin/arm64): no steps, no runner, "The job was not acquired by Runner of type hosted even
+after multiple attempts". Smoke (linux/amd64): the six `FAIL` lines of E12, word for word as in run 49149837542 (Linux
+and darwin, 2026-12-13). The scratch round trip (E29), outside the tree, printed `input lines 48, output lines 44,
+identical false`, then line 5 `kept-by-every-writer  # …` against `kept-by-every-writer # …`, and lines 7 to 12
+re-indented from two spaces to four. E30 and E31 read as the MADR cites them.
+
+**Deviation D15 (2026-12-21): classed from CI evidence, not from Phase 12's gate runs.** F1 and Phase 12 step 4 class
+the six from the gate's kept case directories. Phase 12 never ran, and this stream may not stop a live service, so the
+six were classed from two CI runs on the release assets and the sources (MADR F1a). Every candidate cause held. Open for
+the owner as MADR row DV1; the harness fixes below stay unstaged until it is ruled.
+
+**Step 2, tests first.** `TagRunFixTests` added; `backplane_steps` and `no_endpoint_steps` lifted out of their cases
+unchanged. On this macOS machine, before the fixes: `FAIL: test_backplane_filter_unique` with `Lists differ: ['Keep
+current (disabled)', 'Enable shared LLM backplane'] != ['Enable shared LLM backplane']` (the tag run's fault
+reproduced); `FAIL: test_no_escape_native_paths` (`"[PosixPath('…'), …] exist" != '…, … exist'`);
+`test_no_endpoint_notice` and `test_notice_sdk_pinned` ERROR (no `STATIC_CATALOG_NOTICE`, no `NOTICE_SDK_VERSION`);
+`test_reap_serve_windows` skipped. On a Windows laptop, the unchanged harness suite: `Ran 84 tests`, `FAILED
+(failures=1, errors=12, skipped=15)`, the twelve `AttributeError: module 'os' has no attribute 'killpg'` and the one
+`test_no_escape_ci_unchanged` failure, as in the tag run (E27).
+
+**Step 3, the fixes.** `ci_smokes.py`: the backplane filter "Enable shared" (H2f); `STATIC_CATALOG_NOTICE` and
+`NOTICE_SDK_VERSION` (R4c); the refusal joins `str(path)` (W4). `tests/live_fakes.py`: `reap_serve` gains
+`_reap_windows` (W3). `python3 -m unittest discover -s scripts/magictools_smoke/tests` on this macOS machine: `Ran 89
+tests`, `OK (skipped=1)`, exit 0.
+
+**Step 4, plants.** `scripts/plants/0045-pass7.json`, five cases. The Linux machine (`run-on-host --need linux
+--no-wsl --with-git -- python3 scripts/plant.py scripts/plants/0045-pass7.json`): exit 0, four CAUGHT, the Windows case
+`SKIP (goos)`. A Windows laptop (`run-on-host --need windows --with-git -- python scripts/plant.py …`): exit 0, five
+CAUGHT, `reap-serve-windows` by `ERROR: test_reap_serve_windows`. The union: every case CAUGHT.
+
+**Step 5, three hosts, fakes only.** This macOS machine: `Ran 89 tests`, `OK (skipped=1)`. The Linux machine
+(`run-on-host --need linux --no-wsl --with-git`): `Ran 89 tests`, `OK (skipped=1)`, exit 0. A Windows laptop
+(`run-on-host --need windows --with-git`): `Ran 89 tests`, `OK (skipped=15)`, exit 0, `reap-serve-windows` run.
+
+**Step 6.** `0058-MADR-keep-configure-saves-byte-for-byte-outside-the-changed-keys.md` and its PLAN drafted, `proposed`;
+nothing built.
+
+**Not done, and why.** The smokes themselves (the sixteen cases, W1's list) ran on no host: the only local route is
+the gate, which stops the live service (PT1, open), and on this macOS machine the wizard cases are `blocked` by L20f
+until Phase 13. So H2f's and R4c's fixes are proven against the tag run's transcript and the sources, not yet against a
+release binary, and the steps after R4c's notice (the Claude model's select) and R3's line check after 0058 have never
+run. Step 7 waits for DV1, PT1 and 0058.
+
+**Follow-ups (outside the pass-7 rows).** (1) `common.stop_process` sends `signal.SIGKILL` after its grace, and Windows
+has no `signal.SIGKILL`; Windows reaches it only if `TerminateProcess` leaves the child alive past 5 s. (2) A
+`run-on-host` copy of this working tree carries CSSA's untracked `fleet/cssa/`, which fails `internal/testsafety`'s
+`TestModuleSafety` rule B (`boundary_test.go:415` "test-exec-nonliteral", `runtimemetrics/runtime_linux.go:20`
+"procfs"); a clean clone of `12cb783` passes it. That is the CSSA stream's.
+
+### Phase 16, pass 2 (2026-12-21): the owner's rulings recorded; PT1's trigger built
+
+Owner rulings, 2026-12-21, quoted: DV1 "Ratify it (Recommended)"; PT1 "workflow_dispatch run (Recommended)"; 0052
+"Re-run failed jobs by hand (Recommended)" (a dated note in its PLAN; 0052 stays unbuilt); 0058 "Review and build 0058
+first (Recommended)" (noted only; 0058 not edited). Pass 7's rows are accepted (MADR, "Acceptance of pass 7") and Phase 16
+is approved. D15 (CI evidence in place of Phase 12) is ratified by DV1.
+
+**Step 6a, tests first.** `ci_contract_check_test.py` gained `dispatch-trigger` in `REQUIRED_CASES`, the new `smoke`
+`if:` in its four smoke anchors, and four plants (the dispatch half removed; widened to `github.event_name !=
+'schedule'`; `workflow_dispatch:` removed; renamed `workflow_call:`). Before the change to `ci.yml` and the checker: exit
+1, nine FAIL lines (`case-present dispatch-trigger`, the smoke anchors absent from `ci.yml`, both trigger plants with
+no `FAIL dispatch-trigger` line); log `contract-red.log` in the session's scratch. After: exit 0, 134 `ok` lines, no
+FAIL; `python3 scripts/ci_contract_check.py` exit 0 on the real workflow. `ci.yml`: the one `if:` line and its comment.
+`ci_contract_check.py`: `SMOKE_IF`, `check_smoke_tag_only` against it, `check_dispatch_trigger` (a text case).
+Two checker plants added to `scripts/plants/0045-ci-contract.json` (the trigger never read; the `if:` compared as the tag
+test only). `run-heavy -- python3 scripts/plant.py scripts/plants/0045-ci-contract.json` on this macOS machine: exit 0,
+`27/27 plants caught`, including both new ones (each weakened checker let its workflow plant pass, so
+`ci_contract_check_test.py` printed the FAIL).
+
+**Gates (this macOS machine, once each, 2026-12-21).** `ci_contract_check_test.py` exit 0; `ci_contract_check.py` on
+`ci.yml` exit 0; `actionlint .github/workflows/ci.yml` exit 0; `python3 -m unittest discover -s
+scripts/magictools_smoke/tests` exit 0 (`Ran 89 tests`, `OK (skipped=1)`); `scripts/check_records.py --check-all` exit
+0; markdownlint-cli2@0.23.2 on the three edited records, 0 issues. Logs in the session's scratch (`mt-smoke2/`).
+
+**Not done, and why.** No dispatch was run: the owner's word is needed for a run, and `v1.7.1` also waits for 0058.
+Darwin runner capacity (DW1) is a risk to a dispatch as to a tag.

@@ -9,7 +9,8 @@ checked, and a job block is every line from `  <job>:` under `jobs:` to the next
   smoke-no-secrets          the smoke job references no `secrets.` (I2)
   smoke-no-live             no smoke step passes --live-snapshot or --live-endpoint (L20c)
   publish-tag-only          publish's `if:` starts with the v* tag test as a conjunction, with no `||` (C3, T3)
-  smoke-tag-only            smoke's `if:` is exactly the tag expression (T1)
+  smoke-tag-only            smoke's `if:` is exactly the tag expression or a manual dispatch (T1, PT1)
+  dispatch-trigger          on: holds a workflow_dispatch key, so a dispatch can start the smokes (PT1)
   release-needs-smoke       release needs smoke (C3, C4)
   release-tag-needs-smoke   release needs go, go-native, smoke and race and carries T2's `if:` exactly
   installer-needs-release   installer-check needs release (C3) and carries T2's result-checking `if:` exactly
@@ -89,6 +90,8 @@ COMMIT = re.compile(r"[0-9a-f]{40}")
 ANY_SETUP_PYTHON = re.compile(r"uses:\s*actions/setup-python@(\S+)")
 GOVULNCHECK_PIN = "go install golang.org/x/vuln/cmd/govulncheck@v1.11.0"
 TAG_IF = "startsWith(github.ref, 'refs/tags/v')"
+# T1 as amended 2026-12-21 (PT1): smoke also runs on a manual dispatch of any ref.
+SMOKE_IF = f"{TAG_IF} || github.event_name == 'workflow_dispatch'"
 # T1 and T2 of 0045-MADR, pinned as exact strings (T3); a folded `>-` value is compared joined by single spaces.
 RELEASE_IF = (
     "!cancelled() && needs.go.result == 'success' && needs.go-native.result == 'success' && "
@@ -272,7 +275,7 @@ def check_smoke_tag_only(all_jobs: dict[str, list[str]]) -> list[str]:
     if block is None:
         return ["no smoke job"]
     condition = if_value(block)
-    return [] if condition == TAG_IF else [f"smoke's if is {condition!r}, want {TAG_IF!r}"]
+    return [] if condition == SMOKE_IF else [f"smoke's if is {condition!r}, want {SMOKE_IF!r}"]
 
 
 def check_vulncheck_pinned(all_jobs: dict[str, list[str]]) -> list[str]:
@@ -607,6 +610,17 @@ def push_tags(text: str) -> list[str] | None:
         elif tags is not None and re.match(r"^    \S", line):
             break
     return tags
+
+
+def check_dispatch_trigger(text: str) -> list[str]:
+    in_on = False
+    for line in text.splitlines():
+        if TOP.match(line):
+            in_on = line.split(":", 1)[0] == "on"
+            continue
+        if in_on and line.rstrip() == "  workflow_dispatch:":
+            return []
+    return ["on: has no workflow_dispatch key (PT1)"]
 
 
 def check_tags_v_only(text: str) -> list[str]:
@@ -1068,6 +1082,7 @@ CASES: dict[str, Check] = {
 # Cases that read the workflow's text outside jobs:.
 TEXT_CASES: dict[str, Callable[[str], list[str]]] = {
     "tags-v-only": check_tags_v_only,
+    "dispatch-trigger": check_dispatch_trigger,
     "defaults-pinned": check_defaults_pinned,
     "layout": check_layout,
 }

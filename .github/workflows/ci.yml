@@ -324,13 +324,16 @@ jobs:
         if: runner.os == 'Windows'
         run: python scripts/install_ps1_test.py --shell powershell
 
-  # The nine configure smokes against the release asset of each runner's platform, on every run
+  # The nine configure smokes against the release asset of each runner's platform, on a tag push and on a manual
+  # dispatch of any ref (0045 pass 7, PT1; T1 as amended), so a commit can be smoked before it is tagged. A dispatch
+  # stages the rehearsal and publishes nothing: publish is tag-only. Three hosted runners per dispatch, darwin
+  # capacity being the risk.
   # (docs/decisions/0045-MADR-automate-the-configure-smokes-and-scan-release-assets-in-ci.md, C1, C2, C4, W1). The
   # harness's first case is the asset's --version. No secret is referenced: every credential is a sentinel (I2).
   smoke:
     name: Smoke (${{ matrix.label }})
     needs: [go]
-    if: startsWith(github.ref, 'refs/tags/v')
+    if: startsWith(github.ref, 'refs/tags/v') || github.event_name == 'workflow_dispatch'
     strategy:
       fail-fast: false
       matrix:

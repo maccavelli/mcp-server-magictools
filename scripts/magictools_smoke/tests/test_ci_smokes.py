@@ -1011,5 +1011,122 @@ class LiveFamilyTests(unittest.TestCase):
         self.assertLessEqual(set(ollama.requests), ALLOWED_LIVE_REQUESTS, ollama.requests)
 
 
+# 0045-MADR pass 7 (2026-12-21), rows H2f, R4c, W3 and W4: the defects the v1.7.0 tag run (CI run 50961565408) found.
+
+# The backplane select's options as `configureBackplane` builds them (cmd/mcp-server-magictools/config.go:527-531),
+# with either current state.
+BACKPLANE_OPTIONS = {
+    state: [f"Keep current ({state})", "Enable shared LLM backplane", "Disable shared LLM backplane"]
+    for state in ("disabled", "enabled")
+}
+
+# The line the release binary printed in smoke4-no-endpoint on the tag run (Smoke (linux/amd64), CI run 50961565408),
+# after the WARNING prefix: go-llmprovider-sdk v1.35.0's notice for a failed listing beside a static catalog with
+# recommendations (wizard/configure.go:1218-1220).
+TAG_RUN_CLAUDE_NOTICE = ("live model listing for Claude (Anthropic) is unavailable (the request failed); search covers "
+                         "the built-in catalog only")
+
+
+def pterm_filter_matches(filter_text: str, options: list[str]) -> list[str]:
+    """The options pterm v0.12.83's select keeps for filter_text: fuzzysearch v1.1.8's RankFindFold, which keeps an
+    option when the filter's characters occur in it in order, case folded (interactive_select_printer.go:281).
+    pterm then sorts the kept options by edit distance to the filter, so only a filter that keeps one option
+    decides the highlighted item whatever the distances are."""
+
+    def matches(option: str) -> bool:
+        rest = iter(option.casefold())
+        return all(char in rest for char in filter_text.casefold())
+
+    return [option for option in options if matches(option)]
+
+
+class RecordingSession:
+    """A wizard session that records every select and every awaited text; each answer succeeds."""
+
+    def __init__(self, staged: str) -> None:
+        self.staged = staged
+        self.selects: list[tuple[str, str, str]] = []
+        self.expected: list[object] = []
+
+    def select(self, prompt: str, filter_text: str, label: str, timeout: float | None = None) -> None:
+        self.selects.append((prompt, filter_text, label))
+
+    def expect(self, needle: object, timeout: float | None = None) -> str:
+        self.expected.append(needle)
+        return needle if isinstance(needle, str) else self.staged
+
+    def prompt(self, text: str, timeout: float | None = None) -> None:
+        return
+
+    def type_text(self, prompt: str, value: str, timeout: float | None = None) -> None:
+        return
+
+    def accept_default(self, prompt: str, timeout: float | None = None) -> None:
+        return
+
+    def confirm(self, question: str, answer: bool, timeout: float | None = None) -> None:
+        return
+
+    def send(self, keys: str) -> None:
+        return
+
+    def wait_raw(self, timeout: float | None = None) -> None:
+        return
+
+    def wait(self, timeout: float | None = None) -> int:
+        return 0
+
+
+class TagRunFixTests(unittest.TestCase):
+    """The pass-7 rows: each case here failed on the harness as the v1.7.0 tag run met it."""
+
+    def test_backplane_filter_unique(self) -> None:
+        """select-filter-unique (H2f): smoke3-backplane's filter keeps the Enable option alone, in either state."""
+        session = RecordingSession("Shared LLM Backplane staged!")
+        ci_smokes.backplane_steps(session)
+        chosen = [(f, label) for prompt, f, label in session.selects if prompt == "Shared LLM backplane"]
+        self.assertEqual(len(chosen), 1, session.selects)
+        filter_text, label = chosen[0]
+        self.assertEqual(label, "Enable shared LLM backplane")
+        for state, options in BACKPLANE_OPTIONS.items():
+            self.assertEqual(pterm_filter_matches(filter_text, options), [label],
+                             f"filter {filter_text!r} with the backplane {state}: pterm keeps more than the label, and "
+                             "ranks a shorter option first")
+
+    def test_no_endpoint_notice(self) -> None:
+        """no-endpoint-notice (R4c): smoke4-no-endpoint waits for text the release binary prints on that path."""
+        session = RecordingSession("Fast Tier staged!")
+        ci_smokes.no_endpoint_steps(session)
+        awaited = [needle for needle in session.expected if isinstance(needle, str)]
+        self.assertIn(ci_smokes.STATIC_CATALOG_NOTICE, awaited)
+        self.assertIn(ci_smokes.STATIC_CATALOG_NOTICE, TAG_RUN_CLAUDE_NOTICE,
+                      "the awaited notice is not the line the release binary printed")
+        self.assertNotIn("using the built-in catalog", awaited)
+
+    def test_notice_sdk_pinned(self) -> None:
+        """notice-sdk-pinned (R4c): the notice was read from the go-llmprovider-sdk version go.mod requires; a bump
+        fails here until the notice is read again from the new version."""
+        go_mod = (SCRIPTS.parent / "go.mod").read_text(encoding="utf-8")
+        self.assertIn(f"\tgithub.com/maccavelli/go-llmprovider-sdk {ci_smokes.NOTICE_SDK_VERSION}\n", go_mod)
+
+    def test_no_escape_native_paths(self) -> None:
+        """no-escape-native-paths (W4): the CI refusal names each existing path in the OS's own form."""
+        with TemporaryDirectory() as directory:
+            paths = live_tree(Path(directory))
+            self.assertEqual(ci_smokes.escape_problem(paths, None), f"{paths[0]}, {paths[1]} exist")
+
+    @unittest.skipUnless(os.name == "nt", "the Windows path of the fake serve's reaping (W3)")
+    def test_reap_serve_windows(self) -> None:
+        """reap-serve-windows (W3): on Windows the cleanup stops a fake serve left running, with no process group."""
+        with TemporaryDirectory() as directory:
+            ctx = fake_serve_ctx(Path(directory))
+            ctx.install_fixtures()
+            served = ci_smokes.Served(ctx).__enter__()
+            self.assertIsNone(served.process.poll(), "the fake serve is not running")
+            reap_serve(ctx.root)
+            served.process.wait(timeout=5)
+            served.stop()
+
+
 if __name__ == "__main__":
     unittest.main()

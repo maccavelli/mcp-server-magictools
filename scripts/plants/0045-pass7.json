@@ -1,0 +1,56 @@
+{
+  "record": "docs/decisions/0045-PLAN-automate-the-configure-smokes-and-scan-release-assets-in-ci.md, Phase 16 (pass 7, 2026-12-21); rows H2f, R4c, W3 and W4 of docs/decisions/0045-MADR-automate-the-configure-smokes-and-scan-release-assets-in-ci.md. Each case puts back the defect the v1.7.0 tag run (CI run 50961565408) met, in a scratch copy, and the named harness test must then fail. Run with python3 scripts/plant.py scripts/plants/0045-pass7.json through run-heavy or run-on-host on a POSIX host, and on a Windows host for the windows case; every case must be CAUGHT in the union.",
+  "cases": [
+    {
+      "name": "H2f backplane filter back to Enable",
+      "test": "select-filter-unique",
+      "command": ["{python}", "-m", "unittest", "test_ci_smokes.TagRunFixTests.test_backplane_filter_unique"],
+      "cwd": "scripts/magictools_smoke/tests",
+      "expect": {"exit": "nonzero", "line": "^FAIL: test_backplane_filter_unique"},
+      "file": "scripts/magictools_smoke/ci_smokes.py",
+      "anchor": "    s.select(\"Shared LLM backplane\", \"Enable shared\", \"Enable shared LLM backplane\")\n",
+      "replacement": "    s.select(\"Shared LLM backplane\", \"Enable\", \"Enable shared LLM backplane\")\n"
+    },
+    {
+      "name": "R4c notice back to the wording Claude's path does not print",
+      "test": "no-endpoint-notice",
+      "command": ["{python}", "-m", "unittest", "test_ci_smokes.TagRunFixTests.test_no_endpoint_notice"],
+      "cwd": "scripts/magictools_smoke/tests",
+      "expect": {"exit": "nonzero", "line": "^FAIL: test_no_endpoint_notice"},
+      "file": "scripts/magictools_smoke/ci_smokes.py",
+      "anchor": "STATIC_CATALOG_NOTICE = (\"live model listing for Claude (Anthropic) is unavailable (the request failed); search covers \"\n                         \"the built-in catalog only\")\n",
+      "replacement": "STATIC_CATALOG_NOTICE = \"using the built-in catalog\"\n"
+    },
+    {
+      "name": "R4c notice read from another SDK version than go.mod requires",
+      "test": "notice-sdk-pinned",
+      "command": ["{python}", "-m", "unittest", "test_ci_smokes.TagRunFixTests.test_notice_sdk_pinned"],
+      "cwd": "scripts/magictools_smoke/tests",
+      "expect": {"exit": "nonzero", "line": "^FAIL: test_notice_sdk_pinned"},
+      "file": "scripts/magictools_smoke/ci_smokes.py",
+      "anchor": "NOTICE_SDK_VERSION = \"v1.35.0\"\n",
+      "replacement": "NOTICE_SDK_VERSION = \"v1.34.0\"\n"
+    },
+    {
+      "name": "W4 refusal back to a list repr",
+      "test": "no-escape-native-paths",
+      "command": ["{python}", "-m", "unittest", "test_ci_smokes.TagRunFixTests.test_no_escape_native_paths"],
+      "cwd": "scripts/magictools_smoke/tests",
+      "expect": {"exit": "nonzero", "line": "^FAIL: test_no_escape_native_paths"},
+      "file": "scripts/magictools_smoke/ci_smokes.py",
+      "anchor": "        return f\"{', '.join(str(path) for path in found)} exist\" if found else None\n",
+      "replacement": "        return f\"{found} exist\" if found else None\n"
+    },
+    {
+      "name": "W3 Windows reaping removed",
+      "test": "reap-serve-windows",
+      "goos": "windows",
+      "command": ["{python}", "-m", "unittest", "test_ci_smokes.TagRunFixTests.test_reap_serve_windows"],
+      "cwd": "scripts/magictools_smoke/tests",
+      "expect": {"exit": "nonzero", "line": "^ERROR: test_reap_serve_windows"},
+      "file": "scripts/magictools_smoke/tests/live_fakes.py",
+      "anchor": "    if os.name == \"nt\":\n        _reap_windows(pid, recorded, wait)\n        return\n",
+      "replacement": ""
+    }
+  ]
+}

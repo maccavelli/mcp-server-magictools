@@ -50,6 +50,10 @@
     {"name": "CC19 check weakened: the quoted-key test skipped", "test": "CC19 quoted if key on the race job", "command": ["{python}", "scripts/ci_contract_check_test.py"],
      "file": "scripts/ci_contract_check.py", "anchor": "        if QUOTED_KEY.match(head) and (indent in (4, 8) or (item and indent == 6)):\n", "replacement": "        if False:\n"},
     {"name": "CC20 check weakened: the one-line row test skipped", "test": "CC20 go-native Windows row in block form", "command": ["{python}", "scripts/ci_contract_check_test.py"],
-     "file": "scripts/ci_contract_check.py", "anchor": "        if item and indent == 10 and region == \"strategy\" and not ONE_LINE_ROW.match(text):\n", "replacement": "        if False:\n"}
+     "file": "scripts/ci_contract_check.py", "anchor": "        if item and indent == 10 and region == \"strategy\" and not ONE_LINE_ROW.match(text):\n", "replacement": "        if False:\n"},
+    {"name": "PT1 check weakened: the workflow_dispatch trigger never read", "test": "workflow_dispatch trigger removed", "command": ["{python}", "scripts/ci_contract_check_test.py"],
+     "file": "scripts/ci_contract_check.py", "anchor": "        if in_on and line.rstrip() == \"  workflow_dispatch:\":\n", "replacement": "        if in_on:\n"},
+    {"name": "PT1 check weakened: smoke if compared as the tag test only", "test": "smoke dispatch half widened to every event", "command": ["{python}", "scripts/ci_contract_check_test.py"],
+     "file": "scripts/ci_contract_check.py", "anchor": "    return [] if condition == SMOKE_IF else", "replacement": "    return [] if (condition or \"\").startswith(TAG_IF) else"}
   ]
 }

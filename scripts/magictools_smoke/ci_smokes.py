@@ -316,7 +316,8 @@ def escape_problem(real_paths: list[Path], manifest: dict[str, object] | None) -
 
     if manifest is None:
         found = escaped(real_paths)
-        return f"{found} exist" if found else None
+        # Each path in the OS's own form (0045-MADR W4): a list's repr prints WindowsPath('C:/...') on Windows.
+        return f"{', '.join(str(path) for path in found)} exist" if found else None
     problems = []
     for root in manifest["roots"]:  # type: ignore[union-attr]
         before = {e["path"]: _compare_key(e) for e in root["entries"]}
@@ -858,22 +859,28 @@ def case_smoke3_embedding(ctx: Context) -> None:
         raise CaseFailure("the stub's endpoint check was never asked for")
 
 
+def backplane_steps(s: PtySession) -> None:
+    """smoke3-backplane's dialogue: enable the backplane, Max RPM 0, the other defaults kept, then Save.
+
+    The filter keeps the Enable option alone (0045-MADR H2f): pterm sorts the options a filter keeps by edit
+    distance, and "Enable" also kept "Keep current (disabled)", which it ranked first."""
+
+    menu(s, "Shared LLM Backplane", "4) Shared LLM Backplane")
+    s.select("Shared LLM backplane", "Enable shared", "Enable shared LLM backplane")
+    s.accept_default("LLM Port (default: 48081)")
+    s.accept_default("Max Concurrent Requests (default: 4)")
+    s.type_text("Max RPM (default: 30)", "0")
+    s.accept_default("Max Burst/sec (default: 5)")
+    s.accept_default("Sub-Server Token Threshold (default: 500000)")
+    s.accept_default("Orphan Stream TTL (minutes) (default: 5)")
+    s.expect("Shared LLM Backplane staged!")
+    save(s)
+
+
 def case_smoke3_backplane(ctx: Context) -> None:
     """R3: Backplane enabled with Max RPM 0; only backplane keys change."""
 
-    def steps(s: PtySession) -> None:
-        menu(s, "Shared LLM Backplane", "4) Shared LLM Backplane")
-        s.select("Shared LLM backplane", "Enable", "Enable shared LLM backplane")
-        s.accept_default("LLM Port (default: 48081)")
-        s.accept_default("Max Concurrent Requests (default: 4)")
-        s.type_text("Max RPM (default: 30)", "0")
-        s.accept_default("Max Burst/sec (default: 5)")
-        s.accept_default("Sub-Server Token Threshold (default: 500000)")
-        s.accept_default("Orphan Stream TTL (minutes) (default: 5)")
-        s.expect("Shared LLM Backplane staged!")
-        save(s)
-
-    editor = tier_case(ctx, steps, BACKPLANE_KEYS)
+    editor = tier_case(ctx, backplane_steps, BACKPLANE_KEYS)
     assert_value(editor, "shared_llm_enabled", "true")
     assert_value(editor, "max_rpm", "0")
 
@@ -893,26 +900,37 @@ def case_smoke4(ctx: Context) -> None:
             raise CaseFailure(f"{key} survived the switch: {intel(editor, key)!r}")
 
 
+# go-llmprovider-sdk's notice when a listing fails beside a static catalog that has recommendations, the path Claude's
+# listing takes when the egress sink refuses it (0045-MADR R4c): read from NOTICE_SDK_VERSION's
+# wizard/configure.go:1218-1220. Its "using the built-in catalog" wording is printed only on paths Claude does not take
+# (:1196, :1212). A go.mod bump of the SDK fails notice-sdk-pinned until the notice is read again.
+STATIC_CATALOG_NOTICE = ("live model listing for Claude (Anthropic) is unavailable (the request failed); search covers "
+                         "the built-in catalog only")
+NOTICE_SDK_VERSION = "v1.35.0"
+
+
+def no_endpoint_steps(s: PtySession) -> None:
+    """smoke4-no-endpoint's dialogue: Fast tier to Claude with its environment key, a static model, then Save."""
+
+    menu(s, "Fast Tier", "1) Fast Tier LLM")
+    choose_provider(s, "Claude", "Claude (Anthropic)")
+    s.confirm("Use ANTHROPIC_API_KEY from the environment", True)
+    s.expect(STATIC_CATALOG_NOTICE)
+    s.type_text("Search models: a name, a family, or a feature such as vision, tools, 128k (blank for the "
+                "recommended)", "claude-sonnet-5-5")
+    s.select("Choose a Claude (Anthropic) model", "Sonnet 5.5", "Claude Sonnet 5.5")
+    finish_tier(s, "Fast Tier staged!")
+    save(s)
+
+
 def case_smoke4_no_endpoint(ctx: Context) -> None:
     """R4b: a switch to Claude, which takes no endpoint, drops the stale api_url; its listing reaches only the
     sink, as one CONNECT to Claude's listing host, and the static catalog is offered."""
 
     extra = {"ANTHROPIC_API_KEY": "smoke-sentinel-claude-key"}
-
-    def steps(s: PtySession) -> None:
-        menu(s, "Fast Tier", "1) Fast Tier LLM")
-        choose_provider(s, "Claude", "Claude (Anthropic)")
-        s.confirm("Use ANTHROPIC_API_KEY from the environment", True)
-        s.expect("using the built-in catalog")
-        s.type_text("Search models: a name, a family, or a feature such as vision, tools, 128k (blank for the "
-                    "recommended)", "claude-sonnet-5-5")
-        s.select("Choose a Claude (Anthropic) model", "Sonnet 5.5", "Claude Sonnet 5.5")
-        finish_tier(s, "Fast Tier staged!")
-        save(s)
-
     ctx.install_fixtures()
     before_text = ctx.testbed.config.read_text(encoding="utf-8")
-    wizard(ctx, steps, extra=extra)
+    wizard(ctx, no_endpoint_steps, extra=extra)
     assert_focused(before_text, ctx.testbed.config, FAST_KEYS)
     editor = ConfigEditor(ctx.testbed.config)
     assert_value(editor, "provider", "claude")

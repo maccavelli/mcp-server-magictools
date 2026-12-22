@@ -245,11 +245,16 @@ def serve_record(case_root: Path) -> dict[str, object]:
 
 def reap_serve(case_root: Path, wait: float = 5.0) -> None:
     """Kill the fake serve's process group (it runs in its own session, so its pid is its group's) and assert that
-    no process of it survives. Safe on every path: no record, or an already stopped fake, is fine."""
+    no process of it survives; on Windows, which has no process groups, the fake's own process (W3). Safe on every
+    path: no record, or an already stopped fake, is fine."""
 
     try:
         pid = int(serve_record(case_root)["pid"])
+        recorded = (case_root / "fake-serve.json").stat().st_mtime
     except (OSError, ValueError, KeyError):
+        return
+    if os.name == "nt":
+        _reap_windows(pid, recorded, wait)
         return
     try:
         os.killpg(pid, signal.SIGKILL)
@@ -268,6 +273,51 @@ def reap_serve(case_root: Path, wait: float = 5.0) -> None:
         if time.monotonic() > deadline:
             raise AssertionError(f"the fake serve (pid {pid}) survived its test")
         time.sleep(0.05)
+
+
+# Windows: 1601-01-01 to 1970-01-01 in seconds, for a FILETIME.
+_FILETIME_EPOCH_S = 11644473600
+
+
+def _reap_windows(pid: int, recorded: float, wait: float) -> None:
+    """Windows has no process group, no os.killpg and no signal 0: os.kill(pid, 0) there terminates the process
+    (0045-MADR W3). Open the fake by pid, and only when it was created no later than its record was last written (a
+    process that reused the pid is younger, and is not ours) terminate it and wait on the handle, which pid reuse
+    cannot fool."""
+
+    import ctypes
+    from ctypes import wintypes
+
+    kernel32 = ctypes.WinDLL("kernel32", use_last_error=True)
+    kernel32.OpenProcess.restype = wintypes.HANDLE
+    kernel32.OpenProcess.argtypes = (wintypes.DWORD, wintypes.BOOL, wintypes.DWORD)
+    kernel32.GetProcessTimes.restype = wintypes.BOOL
+    kernel32.GetProcessTimes.argtypes = (wintypes.HANDLE,) + (ctypes.POINTER(wintypes.FILETIME),) * 4
+    kernel32.TerminateProcess.restype = wintypes.BOOL
+    kernel32.TerminateProcess.argtypes = (wintypes.HANDLE, wintypes.UINT)
+    kernel32.WaitForSingleObject.restype = wintypes.DWORD
+    kernel32.WaitForSingleObject.argtypes = (wintypes.HANDLE, wintypes.DWORD)
+    kernel32.CloseHandle.argtypes = (wintypes.HANDLE,)
+    access = 0x0001 | 0x00100000 | 0x1000  # PROCESS_TERMINATE | SYNCHRONIZE | PROCESS_QUERY_LIMITED_INFORMATION
+    handle = kernel32.OpenProcess(access, False, pid)
+    if not handle:
+        error = ctypes.get_last_error()
+        if error == 87:  # ERROR_INVALID_PARAMETER: no process has the pid, so the fake is gone
+            return
+        raise AssertionError(f"cannot open the fake serve (pid {pid}): Windows error {error}")
+    try:
+        times = [wintypes.FILETIME() for _ in range(4)]
+        if not kernel32.GetProcessTimes(handle, *(ctypes.byref(t) for t in times)):
+            raise AssertionError(f"cannot read the fake serve's start (pid {pid}): Windows error "
+                                 f"{ctypes.get_last_error()}")
+        created = ((times[0].dwHighDateTime << 32) | times[0].dwLowDateTime) / 1e7 - _FILETIME_EPOCH_S
+        if created > recorded + 1.0:
+            return
+        kernel32.TerminateProcess(handle, 1)  # fails only on a process that already ended; the wait decides
+        if kernel32.WaitForSingleObject(handle, int(wait * 1000)) != 0:  # WAIT_OBJECT_0
+            raise AssertionError(f"the fake serve (pid {pid}) survived its test")
+    finally:
+        kernel32.CloseHandle(handle)
 
 
 ENDPOINT_PROMPT = "Ollama (local) endpoint"

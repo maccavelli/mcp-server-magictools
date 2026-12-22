@@ -358,3 +358,20 @@ entry for every deviation.
 - **2026-12-15, record pass 3 (records only).** The owner ruled T7 ("Throwaway branch (Recommended)") and accepted the
   pair ("Accept; I commit (Recommended)"). Phase 0 step 1 and Phase 3 step 2 follow the throwaway-branch proof; the
   dispatch-on-49569239014 text is dropped, and run 49569239014 stays T6's read-only dry run. Status `accepted`.
+- **2026-12-21, a note (records only; nothing of this plan ran).** The `v1.7.0` tag's CI run 50961565408 on `12cb783`
+  failed in Go (windows/amd64), step "Test", in D1's shape: the blocks of `internal/client`, `internal/db` and
+  `internal/handler` each hold `fatal error: exception dispatched below goroutine stack bottom`, then `fatal error:
+  unsafe.Slice: len out of range`, `panic during panic` (with `runtime.panicunsafeslicelen` in the runtime stack) and
+  `stack trace unavailable`, under Go 1.27.5. No retry ran because none exists: Phases 1 to 3 never ran, so there is no
+  `scripts/windows_runtime_fatal.py` and no rerun workflow (`.github/workflows/` holds `ci.yml` only; `git log` finds
+  only this pair's records commit, `f7aa23c`). Had it been built, D8 would still have refused this run: Smoke
+  (linux/amd64) and Smoke (windows/amd64) failed too (0045's pass 7, E26). Locally, `go test -count=1 ./...` passed
+  natively on both Windows laptops (at a clean clone of `12cb783` on the laptop of report 0051's section 4, exit 0,
+  every package `ok`; on the other laptop over the working tree, `internal/client`, `internal/db` and
+  `internal/handler` `ok`), consistent with F3: the fatal needs an AMX host, and neither laptop is inferred to be one
+  (the other laptop's CPU was not read). This plan's
+  rows and phases are unchanged; whether to build it before the next tag is the owner's.
+- **2026-12-21, owner ruling (records only).** Asked how a recurrence of the go1.27.5 Windows runtime fatal should be
+  handled for `v1.7.1`, the owner ruled "Re-run failed jobs by hand (Recommended)". If the fatal recurs on the
+  `v1.7.1` tag run, the coordinator re-runs just the failed Windows job once, on the owner's word that turn. This plan
+  stays unbuilt: Phases 1 to 3 are not started, and no retry workflow is added for `v1.7.1`.

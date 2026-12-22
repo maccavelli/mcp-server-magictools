@@ -52,11 +52,22 @@ PLANTS: list[tuple[str, str, str, str]] = [
      "      needs.installer-check.result == 'success'\n", ""),
     # T1 (0045-MADR): smoke runs on a tag push only.
     ("smoke without its tag if", "smoke-tag-only",
-     "    needs: [go]\n    if: startsWith(github.ref, 'refs/tags/v')\n    strategy:",
+     "    needs: [go]\n    if: startsWith(github.ref, 'refs/tags/v') || github.event_name == 'workflow_dispatch'\n    strategy:",
      "    needs: [go]\n    strategy:"),
     ("smoke widened to every push event", "smoke-tag-only",
-     "    needs: [go]\n    if: startsWith(github.ref, 'refs/tags/v')\n    strategy:",
+     "    needs: [go]\n    if: startsWith(github.ref, 'refs/tags/v') || github.event_name == 'workflow_dispatch'\n    strategy:",
      "    needs: [go]\n    if: github.event_name == 'push'\n    strategy:"),
+    # PT1 (0045-MADR pass 7): smoke also runs on a manual dispatch; both halves of the `if:` and the trigger are pinned.
+    ("smoke without its dispatch half", "smoke-tag-only",
+     "    needs: [go]\n    if: startsWith(github.ref, 'refs/tags/v') || github.event_name == 'workflow_dispatch'\n    strategy:",
+     "    needs: [go]\n    if: startsWith(github.ref, 'refs/tags/v')\n    strategy:",),
+    ("smoke dispatch half widened to every event", "smoke-tag-only",
+     "    needs: [go]\n    if: startsWith(github.ref, 'refs/tags/v') || github.event_name == 'workflow_dispatch'\n    strategy:",
+     "    needs: [go]\n    if: startsWith(github.ref, 'refs/tags/v') || github.event_name != 'schedule'\n    strategy:",),
+    ("workflow_dispatch trigger removed", "dispatch-trigger",
+     "  pull_request:\n  workflow_dispatch:\n", "  pull_request:\n"),
+    ("workflow_dispatch trigger renamed", "dispatch-trigger",
+     "  pull_request:\n  workflow_dispatch:\n", "  pull_request:\n  workflow_call:\n"),
     # T2: release admits a skipped smoke off a tag only; installer-check and publish check results.
     ("release admits a skipped smoke on a tag", "release-tag-needs-smoke",
      "      (needs.smoke.result == 'skipped' && !startsWith(github.ref, 'refs/tags/v')))\n",
@@ -92,8 +103,8 @@ PLANTS: list[tuple[str, str, str, str]] = [
      "make build-all VERSION=v0.0.0 BUILD_KIND=release", "make build-all VERSION=v0.0.0"),
     # T3 as amended (owner ruling 2026-12-13): a plain one-line if: continued on a more-indented line.
     ("smoke-if-plain-continuation", "smoke-tag-only",
-     "    needs: [go]\n    if: startsWith(github.ref, 'refs/tags/v')\n    strategy:",
-     "    needs: [go]\n    if: startsWith(github.ref, 'refs/tags/v')\n      || true\n    strategy:"),
+     "    needs: [go]\n    if: startsWith(github.ref, 'refs/tags/v') || github.event_name == 'workflow_dispatch'\n    strategy:",
+     "    needs: [go]\n    if: startsWith(github.ref, 'refs/tags/v') || github.event_name == 'workflow_dispatch'\n      || true\n    strategy:"),
     ("publish-if-plain-continuation", "publish-tag-only",
      "    if: >-\n      startsWith(github.ref, 'refs/tags/v') && !cancelled() && needs.release.result == 'success' &&\n"
      "      needs.installer-check.result == 'success'\n",
@@ -449,8 +460,8 @@ def with_fleet_legs(original: str) -> tuple[str | None, str]:
 # Valid YAML rewrites of an `if:` the checker must still accept: (name, case that must stay ok, anchor, replacement).
 EQUIVALENTS: list[tuple[str, str, str, str]] = [
     ("smoke-if-next-line", "smoke-tag-only",
-     "    needs: [go]\n    if: startsWith(github.ref, 'refs/tags/v')\n    strategy:",
-     "    needs: [go]\n    if:\n      startsWith(github.ref, 'refs/tags/v')\n    strategy:"),
+     "    needs: [go]\n    if: startsWith(github.ref, 'refs/tags/v') || github.event_name == 'workflow_dispatch'\n    strategy:",
+     "    needs: [go]\n    if:\n      startsWith(github.ref, 'refs/tags/v') || github.event_name == 'workflow_dispatch'\n    strategy:"),
     # The fleet tidy body is compared after trailing whitespace is dropped, and only that (pass 2 delta).
     ("fleet-tidy-trailing-whitespace", "fleet-tidy",
      "          go mod tidy\n          if ! diff -q go.mod /tmp/fleet-go.mod.bak",
@@ -491,7 +502,7 @@ def run_equivalents(original: str, equivalents: list[tuple[str, str, str, str]])
 
 
 # Cases the checker must print `ok` for on the base workflow (T1, T2, L20c; 0048-MADR G11; 0045-MADR CC10).
-REQUIRED_CASES = ["smoke-tag-only", "release-tag-needs-smoke", "smoke-no-live", "fleet-gofmt", "fleet-tidy",
+REQUIRED_CASES = ["smoke-tag-only", "dispatch-trigger", "release-tag-needs-smoke", "smoke-no-live", "fleet-gofmt", "fleet-tidy",
                   "fleet-vet-test", "fleet-native", "fleet-consumer-smoke", "fleet-boundary-step", "tags-v-only",
                   "fleet-vulncheck", "fleet-gowork-off", "no-continue-on-error", "step-if-pinned", "job-if-pinned",
                   "step-shell-pinned", "defaults-pinned", "race-make-race", "lint-three-goos", "layout"]
