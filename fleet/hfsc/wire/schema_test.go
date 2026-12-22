@@ -173,10 +173,38 @@ func postRules() map[string]func(*jsonschema.Schema) {
 // declaration (a pointer in the DTO).
 func zeroAllowed() map[string]bool { return map[string]bool{"BeginParams.size": true} }
 
+func constOf(v any) func(*jsonschema.Schema) {
+	return func(s *jsonschema.Schema) { s.Const = &v }
+}
+
+// ownerRules override postRules for one DTO's member, as "<Type>.<member>"
+// (record pass 12, row G17: a read result's length may be 0, and its eof is
+// present only as true).
+func ownerRules() map[string]func(*jsonschema.Schema) {
+	return map[string]func(*jsonschema.Schema){
+		"ReadResult.length": intRange(0, maxInt53),
+		"ReadResult.eof":    constOf(true),
+	}
+}
+
+// objectRules add a DTO's object-level conditions (record pass 12, row G17:
+// a read result of length 0 must carry eof).
+func objectRules() map[string]func(*jsonschema.Schema) {
+	return map[string]func(*jsonschema.Schema){
+		"ReadResult": func(s *jsonschema.Schema) {
+			s.If = &jsonschema.Schema{Properties: map[string]*jsonschema.Schema{"length": {Const: new(any(0))}}}
+			s.Then = &jsonschema.Schema{Required: []string{"eof"}}
+		},
+	}
+}
+
 func postProcess(name string, s *jsonschema.Schema) {
 	s.Schema = draft202012
 	s.ID = SchemaIDBase + name + ".json"
 	walk(name, s, postRules(), zeroAllowed())
+	if f, ok := objectRules()[name]; ok {
+		f(s)
+	}
 }
 
 // walk applies the rules to an object schema's members, recursing into
@@ -194,6 +222,9 @@ func walk(owner string, s *jsonschema.Schema, rules map[string]func(*jsonschema.
 			walk(owner+"."+name, p, rules, zero)
 		}
 		if f, ok := rules[name]; ok {
+			f(p)
+		}
+		if f, ok := ownerRules()[owner+"."+name]; ok {
 			f(p)
 		}
 		if !slices.Contains(s.Required, name) && !zero[owner+"."+name] {
@@ -289,8 +320,9 @@ func appendixA() map[string][]member {
 		"ReleaseParams": {{"publication", true, "hex32"}},
 		"StatResult":    {{"descriptor", true, "WireDescriptor"}},
 		"ReadParams":    {{"publication", true, "hex32"}, {"offset", true, "uint53"}, {"length", true, "length"}},
-		"ReadResult": {{"offset", true, "uint53"}, {"length", true, "length"}, {"partSha256", true, "hex64"},
-			{"data", true, "base64"}},
+		// Record pass 12 (row G17): length may be 0, but only with eof.
+		"ReadResult": {{"offset", true, "uint53"}, {"length", true, "readLength"}, {"partSha256", true, "hex64"},
+			{"data", true, "base64"}, {"eof", false, "eof"}},
 		"ReleaseResult": {},
 		"WireDescriptor": {{"mediaType", true, "mediaType"}, {"digest", true, "digest"}, {"size", true, "uint53"},
 			{"name", true, "name"}, {"class", true, "class"}, {"createdAt", true, "timestamp"},
@@ -317,6 +349,8 @@ func expected() map[string]string {
 		"uint53":      `{"type":"integer","minimum":0,"maximum":9007199254740991}`,
 		"opt-uint53":  `{"type":"integer","minimum":1,"maximum":9007199254740991}`,
 		"length":      `{"type":"integer","minimum":1,"maximum":9007199254740991}`,
+		"readLength":  `{"type":"integer","minimum":0,"maximum":9007199254740991}`,
+		"eof":         `{"type":"boolean","const":true}`,
 		"window":      `{"type":"integer","minimum":1,"maximum":4}`,
 		"ttl":         `{"type":"integer","minimum":60,"maximum":86400}`,
 		"name":        `{"type":"string","minLength":1,"maxLength":255,"pattern":"^[^\\x00-\\x1F\\x7F-\\x9F/\\\\:]+$","not":{"enum":[".",".."]}}`,
@@ -339,6 +373,36 @@ func expected() map[string]string {
 	}
 }
 
+// conditions holds the object-level if/then of the types that have one, as
+// literal schema fragments (record pass 12, row G17); every other type has
+// none.
+func conditions() map[string]string {
+	return map[string]string{
+		"ReadResult": `{"if":{"properties":{"length":{"const":0}}},"then":{"required":["eof"]}}`,
+	}
+}
+
+// matchConditions holds a generated object schema's if and then to
+// conditions().
+func matchConditions(t *testing.T, path string, got map[string]any, typ string) {
+	t.Helper()
+	gotCond := map[string]any{}
+	for _, k := range []string{"if", "then", "else"} {
+		if v, ok := got[k]; ok {
+			gotCond[k] = v
+		}
+	}
+	want := map[string]any{}
+	if frag, ok := conditions()[typ]; ok {
+		want = decodeAny(t, typ+" conditions", []byte(frag))
+	}
+	if !reflect.DeepEqual(gotCond, want) {
+		gb, _ := json.Marshal(gotCond)
+		wb, _ := json.Marshal(want)
+		t.Errorf("%s: conditions %s, want %s (Appendix A.3)", path, gb, wb)
+	}
+}
+
 func decodeAny(t *testing.T, what string, b []byte) map[string]any {
 	t.Helper()
 	var m map[string]any
@@ -354,6 +418,7 @@ func matchObject(t *testing.T, path string, got map[string]any, typ string, tabl
 	if got["type"] != "object" || got["additionalProperties"] != false {
 		t.Errorf("%s: type %v, additionalProperties %v; want an object with additionalProperties false", path, got["type"], got["additionalProperties"])
 	}
+	matchConditions(t, path, got, typ)
 	props, _ := got["properties"].(map[string]any)
 	var names, reqWant []string
 	for _, m := range table[typ] {

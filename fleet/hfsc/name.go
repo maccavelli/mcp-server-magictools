@@ -11,7 +11,13 @@ import (
 
 const maxName = 255
 
-var errInvalid = errors.New("hfsc: invalid argument")
+// ErrInvalid is an invalid argument: a host-supplied name that is not NFC or
+// breaks Appendix A.1, an operation key, size, digest, annotation or audience
+// that breaks A.1, a SourceKey given to Ingest, a nil Source, an unusable root
+// or part size. Every such refusal wraps it, so callers match it with
+// errors.Is. It has no catalog code; a broker answers it with JSON-RPC -32602
+// (row G15).
+var ErrInvalid = errors.New("hfsc: invalid argument")
 
 // forbiddenRune reports the runes Appendix A.1 refuses in a display name: C0
 // and C1 controls (NUL included), '/', '\' and ':'.
@@ -46,17 +52,17 @@ func reservedDevice(name string) bool {
 func checkName(name string) error {
 	switch {
 	case name == "" || len(name) > maxName:
-		return fmt.Errorf("%w: name length %d outside 1-%d bytes", errInvalid, len(name), maxName)
+		return fmt.Errorf("%w: name length %d outside 1-%d bytes", ErrInvalid, len(name), maxName)
 	case !utf8.ValidString(name):
-		return fmt.Errorf("%w: name is not UTF-8", errInvalid)
+		return fmt.Errorf("%w: name is not UTF-8", ErrInvalid)
 	case name == "." || name == "..":
-		return fmt.Errorf("%w: name is a dot segment", errInvalid)
+		return fmt.Errorf("%w: name is a dot segment", ErrInvalid)
 	case strings.ContainsFunc(name, forbiddenRune):
-		return fmt.Errorf("%w: name holds a control character or separator", errInvalid)
+		return fmt.Errorf("%w: name holds a control character or separator", ErrInvalid)
 	case reservedDevice(name):
-		return fmt.Errorf("%w: name is a Windows reserved device name", errInvalid)
+		return fmt.Errorf("%w: name is a Windows reserved device name", ErrInvalid)
 	case !norm.NFC.IsNormalString(name):
-		return fmt.Errorf("%w: name is not NFC", errInvalid)
+		return fmt.Errorf("%w: name is not NFC", ErrInvalid)
 	}
 	return nil
 }

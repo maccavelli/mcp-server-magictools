@@ -29,6 +29,7 @@ type upload struct {
 	created time.Time
 	reserve int64
 	noPub   bool
+	sp      *spool // the spool file of a CreateSpool upload (row G19), or nil
 
 	mu      sync.Mutex
 	state   State
@@ -47,19 +48,19 @@ type upload struct {
 // name. A host-supplied name is checked and refused, never rewritten (G1).
 func (s *Store) resolve(spec IngestSpec) (Policy, error) {
 	if !isHexID(string(spec.OperationKey)) {
-		return Policy{}, fmt.Errorf("%w: operation key", errInvalid)
+		return Policy{}, fmt.Errorf("%w: operation key", ErrInvalid)
 	}
 	if err := checkName(spec.Name); err != nil {
 		return Policy{}, err
 	}
 	if len(spec.Audience) > maxAudience {
-		return Policy{}, fmt.Errorf("%w: audience over %d bytes", errInvalid, maxAudience)
+		return Policy{}, fmt.Errorf("%w: audience over %d bytes", ErrInvalid, maxAudience)
 	}
 	if spec.Size < 0 {
-		return Policy{}, fmt.Errorf("%w: negative size", errInvalid)
+		return Policy{}, fmt.Errorf("%w: negative size", ErrInvalid)
 	}
 	if spec.Digest != "" && !validDigest(spec.Digest) {
-		return Policy{}, fmt.Errorf("%w: digest", errInvalid)
+		return Policy{}, fmt.Errorf("%w: digest", ErrInvalid)
 	}
 	if err := checkAnnotations(spec.Annotations); err != nil {
 		return Policy{}, err
@@ -85,17 +86,17 @@ func validDigest(d Digest) bool {
 
 func checkAnnotations(a map[string]string) error {
 	if len(a) > 16 {
-		return fmt.Errorf("%w: more than 16 annotations", errInvalid)
+		return fmt.Errorf("%w: more than 16 annotations", ErrInvalid)
 	}
 	total := 0
 	for k, v := range a {
 		total += len(k) + len(v)
 		if len(k) > 128 || !validAnnotationKey(k) {
-			return fmt.Errorf("%w: annotation key", errInvalid)
+			return fmt.Errorf("%w: annotation key", ErrInvalid)
 		}
 	}
 	if total > 4096 {
-		return fmt.Errorf("%w: annotations over 4 KiB", errInvalid)
+		return fmt.Errorf("%w: annotations over 4 KiB", ErrInvalid)
 	}
 	return nil
 }
@@ -159,10 +160,18 @@ func (s *Store) refuse(err error, class MediaClass) error {
 }
 
 func (s *Store) admit(spec IngestSpec, pol Policy) (*upload, error) {
+	return s.admitTimes(spec, pol, 1)
+}
+
+// admitTimes admits an upload whose staging reservation is times its size
+// (the declared size, or the class MaxSize when unknown): 1 for an upload, 2
+// for a spool, whose file and copy coexist (row T14).
+func (s *Store) admitTimes(spec IngestSpec, pol Policy, times int64) (*upload, error) {
 	reserve := spec.Size
 	if reserve == 0 {
 		reserve = pol.MaxSize
 	}
+	reserve *= times
 	free, total, err := s.h.diskFree(s.instDir)
 	if err != nil {
 		return nil, err
@@ -241,7 +250,7 @@ func (s *Store) Ingest(ctx context.Context, r io.Reader, spec IngestSpec) (*Rece
 		return nil, s.refuse(err, pol.Class)
 	}
 	if spec.SourceKey != "" {
-		return nil, s.refuse(fmt.Errorf("%w: a SourceKey needs IngestFrom", errInvalid), pol.Class)
+		return nil, s.refuse(fmt.Errorf("%w: a SourceKey needs IngestFrom", ErrInvalid), pol.Class)
 	}
 	return s.transfer(ctx, func(context.Context) (io.ReadCloser, error) { return io.NopCloser(r), nil }, spec, pol, false)
 }
@@ -256,7 +265,7 @@ func (s *Store) IngestFrom(ctx context.Context, open Source, spec IngestSpec) (*
 	}
 	s.sweep(lazyBatch)
 	if open == nil {
-		return nil, fmt.Errorf("%w: nil source", errInvalid)
+		return nil, fmt.Errorf("%w: nil source", ErrInvalid)
 	}
 	pol, err := s.resolve(spec)
 	if err != nil {
@@ -407,6 +416,11 @@ func (u *upload) stateErr(op string) error {
 func (u *upload) Write(p []byte) (int, error) {
 	u.mu.Lock()
 	defer u.mu.Unlock()
+	return u.writeLocked(p)
+}
+
+// writeLocked is Write with u.mu held.
+func (u *upload) writeLocked(p []byte) (int, error) {
 	if u.state != StateReceiving {
 		return 0, u.stateErr("write")
 	}
@@ -514,6 +528,7 @@ func (u *upload) abortLocked(err error) {
 		discard(u.f.Close())
 		u.f = nil
 	}
+	u.sp.drop()
 	discard(u.s.r.Remove(filepath.FromSlash(stagingRel(u.id))))
 	u.s.forget(u)
 	u.state = StateAborted
@@ -691,11 +706,52 @@ func (s *Store) reserveCommit(u *upload, p *pubRec) error {
 	return nil
 }
 
+// placeLock serializes step 4 for one digest (row S18). holders counts the
+// committers holding or waiting for it, under Store.placeMu.
+type placeLock struct {
+	mu      sync.Mutex
+	holders int
+}
+
+// lockPlace takes d's place lock and returns its release. Commits of other
+// digests never wait on it.
+func (s *Store) lockPlace(d Digest) func() {
+	s.placeMu.Lock()
+	if s.placing == nil {
+		s.placing = map[Digest]*placeLock{}
+	}
+	l := s.placing[d]
+	if l == nil {
+		l = &placeLock{}
+		s.placing[d] = l
+	}
+	l.holders++
+	waits := l.holders > 1
+	s.placeMu.Unlock()
+	if waits && s.h.placeWait != nil {
+		s.h.placeWait()
+	}
+	l.mu.Lock()
+	return func() {
+		l.mu.Unlock()
+		s.placeMu.Lock()
+		l.holders--
+		if l.holders == 0 {
+			delete(s.placing, d)
+		}
+		s.placeMu.Unlock()
+	}
+}
+
 // place is step 4: a hard link that fails on an existing target, so the
 // existing object is compared and reported deduplicated; Rename, serialized,
 // where hard links are unsupported. Then .parts, the read-only object, and
-// the staging file removed.
+// the staging file removed. The whole step holds the digest's place lock, so
+// a second committer of the same digest meets either no object or one whose
+// .parts is written (row S18).
 func (s *Store) place(u *upload, d Digest) (bool, error) {
+	unlock := s.lockPlace(d)
+	defer unlock()
 	obj := filepath.FromSlash(objectRel(d))
 	staged := filepath.FromSlash(stagingRel(u.id))
 	if err := s.r.MkdirAll(filepath.Dir(obj), 0o700); err != nil {
@@ -718,6 +774,9 @@ func (s *Store) place(u *upload, d Digest) (bool, error) {
 		s.renameMu.Unlock()
 	default:
 		return false, err
+	}
+	if s.h.placeLinked != nil {
+		s.h.placeLinked(dedup)
 	}
 	if dedup {
 		if err := s.sameObject(d, u.n, u.parts); err != nil {
@@ -764,6 +823,7 @@ func (s *Store) rollback(u *upload, d Digest, journaled bool, cause error) error
 		discard(u.f.Close())
 		u.f = nil
 	}
+	u.sp.drop()
 	discard(s.r.Remove(filepath.FromSlash(stagingRel(u.id))))
 	if journaled {
 		discard(writeJSON(s.r, journalRel(u.op), &journalRec{Op: u.op, State: StateAborted, At: s.clock(), Upload: u.id, PartSize: s.partSize}))
@@ -797,6 +857,7 @@ func (u *upload) fail(err error) error {
 		discard(u.f.Close())
 		u.f = nil
 	}
+	u.sp.drop()
 	discard(u.s.r.Remove(filepath.FromSlash(stagingRel(u.id))))
 	u.s.forget(u)
 	u.state = StateAborted

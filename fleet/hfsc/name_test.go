@@ -51,8 +51,8 @@ func TestNameSanitized(t *testing.T) {
 	if u, err := s.Create(context.Background(), spec); err == nil {
 		u.Close()
 		t.Error("Create accepted a host-supplied NFD name")
-	} else if !errors.Is(err, errInvalid) {
-		t.Errorf("NFD refusal = %v, want errInvalid", err)
+	} else if !errors.Is(err, ErrInvalid) {
+		t.Errorf("NFD refusal = %v, want ErrInvalid", err)
 	}
 	spec = textSpec(t)
 	spec.Name = "\u00e9.txt"

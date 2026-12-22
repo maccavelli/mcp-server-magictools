@@ -40,7 +40,7 @@ func checkRootDir(root string, _ int) error {
 		return err
 	}
 	if fi.Mode()&(fs.ModeSymlink|fs.ModeIrregular) != 0 || !fi.IsDir() {
-		return fmt.Errorf("%w: root is not a directory", errInvalid)
+		return fmt.Errorf("%w: root is not a directory", ErrInvalid)
 	}
 	return nil
 }

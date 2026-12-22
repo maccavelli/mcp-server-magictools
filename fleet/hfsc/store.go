@@ -36,6 +36,8 @@ type hooks struct {
 	lockPlaced   func()                  // a new instance's LOCK exists under its final name
 	pubWrite     func()                  // Revoke or Extend is about to write a publication record
 	afterUnindex func()                  // removeObject released the store lock after unindexing (row S15)
+	placeLinked  func(dedup bool)        // place linked or met the object, before .parts (row S18)
+	placeWait    func()                  // a committer is about to wait for its digest's place lock (row S18)
 }
 
 // defaultHooks also holds the janitor's os.TempDir, which row S14 compares
@@ -85,9 +87,16 @@ type Store struct {
 	pools     map[string]int64
 	poolAud   map[string]map[string]int64
 	staging   int64
-	flights   map[string]*flight
-	flightSeq uint64
-	renameMu  sync.Mutex
+	// spoolsLeft are dropped spool files a remove could not delete, by their
+	// path relative to the instance, with the bytes each adds to staging
+	// until a sweep removes it (row G29).
+	spoolsLeft map[string]int64
+	flights    map[string]*flight
+	flightSeq  uint64
+	renameMu   sync.Mutex
+
+	placeMu sync.Mutex
+	placing map[Digest]*placeLock // step 4's lock per digest (row S18)
 }
 
 type objRec struct {
@@ -172,7 +181,7 @@ func (s *Store) configure(opts Options) error {
 		s.partSize = defaultPart
 	}
 	if s.partSize < minPart || s.partSize > maxPart || s.partSize&(s.partSize-1) != 0 {
-		return fmt.Errorf("%w: part size %d", errInvalid, s.partSize)
+		return fmt.Errorf("%w: part size %d", ErrInvalid, s.partSize)
 	}
 	s.root = opts.Root
 	if s.root == "" {
@@ -202,6 +211,7 @@ func (s *Store) configure(opts Options) error {
 	s.pools = map[string]int64{}
 	s.poolAud = map[string]map[string]int64{}
 	s.flights = map[string]*flight{}
+	s.spoolsLeft = map[string]int64{}
 	return nil
 }
 
@@ -494,6 +504,25 @@ func (s *Store) closedErr(op string) error {
 	return &Error{Op: op, Code: CodeStateConflict, Err: ErrClosed}
 }
 
+// RunDir returns the absolute path of this instance's run/ directory, created
+// 0700 by New, where a broker puts broker.sock and endpoint and the janitor
+// reads them (MADR section 3, row G18). It is the only path of the instance
+// directory the engine exports.
+func (s *Store) RunDir() string { return filepath.Join(s.instDir, "run") }
+
+// Policies returns the policy set this Store enforces: DefaultPolicies()
+// with Options.Policies laid over it, one entry per class, in the class order
+// of DefaultPolicies(). The slice and each AllowTypes are copies (MADR section
+// 3, row G23).
+func (s *Store) Policies() []Policy {
+	out := make([]Policy, 0, len(s.policyList))
+	for _, p := range s.policyList {
+		p.AllowTypes = slices.Clone(p.AllowTypes)
+		out = append(out, p)
+	}
+	return out
+}
+
 // Usage returns a snapshot of the instance's consumption.
 func (s *Store) Usage() Usage {
 	s.mu.Lock()
@@ -562,7 +591,7 @@ func (s *Store) Publish(ctx context.Context, d Digest, spec PublishSpec) (Public
 		return Publication{}, err
 	}
 	if len(spec.Audience) > maxAudience {
-		return Publication{}, fmt.Errorf("%w: audience over %d bytes", errInvalid, maxAudience)
+		return Publication{}, fmt.Errorf("%w: audience over %d bytes", ErrInvalid, maxAudience)
 	}
 	if spec.Name != "" {
 		if err := checkName(spec.Name); err != nil {

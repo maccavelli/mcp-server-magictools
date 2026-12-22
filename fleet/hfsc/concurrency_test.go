@@ -246,7 +246,7 @@ func TestSharedSourceOwnedByFlight(t *testing.T) {
 	if n, m := leadOpens.Load(), otherOpens.Load(); n != 1 || m != 0 {
 		t.Errorf("Source calls: leader %d, others %d; want 1 and 0", n, m)
 	}
-	if _, err := s.Ingest(context.Background(), strings.NewReader("x"), spec()); !errors.Is(err, errInvalid) {
+	if _, err := s.Ingest(context.Background(), strings.NewReader("x"), spec()); !errors.Is(err, ErrInvalid) {
 		t.Errorf("Ingest with a SourceKey: %v, want the invalid-argument refusal", err)
 	}
 }

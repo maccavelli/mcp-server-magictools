@@ -1,0 +1,1808 @@
+{
+  "record": "docs/decisions/0044-PLAN-build-hfsc-into-fleet-as-the-large-content-engine.md phase P3. Go tests run in fleet/ with GOWORK=off. Pass 1 (2026-12-22): one case per plant of rows G15, G16 and G17 (MADR record pass 12). Pass 2 (2026-12-22): the broker and remote rows, G15's broker half and rows G18 to G21 (MADR record pass 13), one case per plant in the PLAN's rows-to-tests map, with the dated deviations of the PLAN's \"Phase P3, pass 2\" entry; S14 and T3 run on Linux and macOS only. Pass 4 (2026-12-22, MADR record pass 15): row S18 through broker and remote, and the plants of rows G22 to G25's pinning tests. Pass 5 (2026-12-22, MADR record pass 16): rows G26 to G31, and T3's Windows plant; G29's and T3's Windows cases run on Windows only. Pass 6 (2026-12-22, MADR record pass 17): rows G32 and G33; G31's anchor widened over G33's seam call.",
+  "cases": [
+    {
+      "name": "G15 the NFC refusal built with errors.New instead of wrapping ErrInvalid",
+      "test": "TestErrInvalidExported",
+      "command": [
+        "go",
+        "test",
+        "./hfsc",
+        "-run",
+        "^TestErrInvalidExported$",
+        "-count=1",
+        "-v"
+      ],
+      "cwd": "fleet",
+      "env": {
+        "GOWORK": "off"
+      },
+      "expect": {
+        "exit": "nonzero",
+        "line": "--- FAIL: TestErrInvalidExported"
+      },
+      "edits": [
+        {
+          "file": "fleet/hfsc/name.go",
+          "anchor": "return fmt.Errorf(\"%w: name is not NFC\", ErrInvalid)",
+          "replacement": "return errors.New(\"hfsc: invalid argument: name is not NFC\")"
+        }
+      ]
+    },
+    {
+      "name": "G15 the operation-key refusal returned as a catalog *hfsc.Error",
+      "test": "TestErrInvalidExported",
+      "command": [
+        "go",
+        "test",
+        "./hfsc",
+        "-run",
+        "^TestErrInvalidExported$",
+        "-count=1",
+        "-v"
+      ],
+      "cwd": "fleet",
+      "env": {
+        "GOWORK": "off"
+      },
+      "expect": {
+        "exit": "nonzero",
+        "line": "--- FAIL: TestErrInvalidExported"
+      },
+      "edits": [
+        {
+          "file": "fleet/hfsc/upload.go",
+          "anchor": "return Policy{}, fmt.Errorf(\"%w: operation key\", ErrInvalid)",
+          "replacement": "return Policy{}, opErr(\"create\", CodeMediaType, fmt.Errorf(\"%w: operation key\", ErrInvalid))"
+        }
+      ]
+    },
+    {
+      "name": "G16 the zeroing removed from Decode",
+      "test": "TestDecodeReplacesTarget",
+      "command": [
+        "go",
+        "test",
+        "./hfsc/wire",
+        "-run",
+        "^TestDecodeReplacesTarget$",
+        "-count=1",
+        "-v"
+      ],
+      "cwd": "fleet",
+      "env": {
+        "GOWORK": "off"
+      },
+      "expect": {
+        "exit": "nonzero",
+        "line": "--- FAIL: TestDecodeReplacesTarget"
+      },
+      "edits": [
+        {
+          "file": "fleet/hfsc/wire/decode.go",
+          "anchor": "\ttarget.SetZero()\n\tif err := decodeInto(data, m); err != nil {\n\t\ttarget.SetZero()\n",
+          "replacement": "\t_ = target\n\tif err := decodeInto(data, m); err != nil {\n"
+        }
+      ]
+    },
+    {
+      "name": "G17 length 0 accepted without eof",
+      "test": "TestReadResultZeroLengthOnlyAtEOF",
+      "command": [
+        "go",
+        "test",
+        "./hfsc/wire",
+        "-run",
+        "^TestReadResultZeroLengthOnlyAtEOF$",
+        "-count=1",
+        "-v"
+      ],
+      "cwd": "fleet",
+      "env": {
+        "GOWORK": "off"
+      },
+      "expect": {
+        "exit": "nonzero",
+        "line": "--- FAIL: TestReadResultZeroLengthOnlyAtEOF"
+      },
+      "edits": [
+        {
+          "file": "fleet/hfsc/wire/validate.go",
+          "anchor": "\tif length == 0 && !zeroOK {\n",
+          "replacement": "\tif false && length == 0 && !zeroOK {\n"
+        }
+      ]
+    },
+    {
+      "name": "G17 ReadResult kept at a lower bound of 1",
+      "test": "TestReadResultZeroLengthOnlyAtEOF",
+      "command": [
+        "go",
+        "test",
+        "./hfsc/wire",
+        "-run",
+        "^TestReadResultZeroLengthOnlyAtEOF$",
+        "-count=1",
+        "-v"
+      ],
+      "cwd": "fleet",
+      "env": {
+        "GOWORK": "off"
+      },
+      "expect": {
+        "exit": "nonzero",
+        "line": "--- FAIL: TestReadResultZeroLengthOnlyAtEOF"
+      },
+      "edits": [
+        {
+          "file": "fleet/hfsc/wire/validate.go",
+          "anchor": "r.payload = c.partData(r.Length, r.Data, r.EOF)",
+          "replacement": "r.payload = c.partData(r.Length, r.Data, false)"
+        }
+      ]
+    },
+    {
+      "name": "G17 WriteParams given the read rule (length 0 accepted)",
+      "test": "TestReadResultZeroLengthOnlyAtEOF",
+      "command": [
+        "go",
+        "test",
+        "./hfsc/wire",
+        "-run",
+        "^TestReadResultZeroLengthOnlyAtEOF$",
+        "-count=1",
+        "-v"
+      ],
+      "cwd": "fleet",
+      "env": {
+        "GOWORK": "off"
+      },
+      "expect": {
+        "exit": "nonzero",
+        "line": "--- FAIL: TestReadResultZeroLengthOnlyAtEOF"
+      },
+      "edits": [
+        {
+          "file": "fleet/hfsc/wire/validate.go",
+          "anchor": "p.payload = c.partData(p.Length, p.Data, false)",
+          "replacement": "p.payload = c.partData(p.Length, p.Data, true)"
+        }
+      ]
+    },
+    {
+      "name": "G17 the if/then dropped from the generator's post-processing",
+      "test": "TestSchemasMatchAppendixA",
+      "command": [
+        "go",
+        "test",
+        "./hfsc/wire",
+        "-run",
+        "^TestSchemasMatchAppendixA$",
+        "-count=1",
+        "-v"
+      ],
+      "cwd": "fleet",
+      "env": {
+        "GOWORK": "off"
+      },
+      "expect": {
+        "exit": "nonzero",
+        "line": "--- FAIL: TestSchemasMatchAppendixA"
+      },
+      "edits": [
+        {
+          "file": "fleet/hfsc/wire/schema_test.go",
+          "anchor": "\tif f, ok := objectRules()[name]; ok {\n\t\tf(s)\n\t}\n",
+          "replacement": ""
+        }
+      ]
+    },
+    {
+      "name": "T1 rows 2 and 3 of the frame plan evaluated in the other order",
+      "test": "TestFramePlanTable",
+      "command": [
+        "go",
+        "test",
+        "./hfsc/broker",
+        "-run",
+        "^TestFramePlanTable$",
+        "-count=1",
+        "-v"
+      ],
+      "cwd": "fleet",
+      "env": {
+        "GOWORK": "off"
+      },
+      "expect": {
+        "exit": "nonzero",
+        "line": "--- FAIL: TestFramePlanTable"
+      },
+      "edits": [
+        {
+          "file": "fleet/hfsc/broker/plan.go",
+          "anchor": "\tcase size > 0 && size <= singleMax:\n\t\tp = plan{profile: profileRPC, part: size, window: 1}\n\tcase eff > largeOver || pol.Class == hfsc.ClassVideo || pol.Class == hfsc.ClassAudio || pol.Class == hfsc.ClassBinary:\n\t\tp = plan{profile: profileRPC, part: largePart, window: maxWindow}\n",
+          "replacement": "\tcase eff > largeOver || pol.Class == hfsc.ClassVideo || pol.Class == hfsc.ClassAudio || pol.Class == hfsc.ClassBinary:\n\t\tp = plan{profile: profileRPC, part: largePart, window: maxWindow}\n\tcase size > 0 && size <= singleMax:\n\t\tp = plan{profile: profileRPC, part: size, window: 1}\n"
+        }
+      ]
+    },
+    {
+      "name": "T4 a replayed part is appended",
+      "test": "TestPartReplayNoop",
+      "command": [
+        "go",
+        "test",
+        "./hfsc/broker",
+        "-run",
+        "^TestPartReplayNoop$",
+        "-count=1",
+        "-v"
+      ],
+      "cwd": "fleet",
+      "env": {
+        "GOWORK": "off"
+      },
+      "expect": {
+        "exit": "nonzero",
+        "line": "--- FAIL: TestPartReplayNoop"
+      },
+      "edits": [
+        {
+          "file": "fleet/hfsc/broker/methods.go",
+          "anchor": "\t\t\treturn &wire.WriteResult{NextOffset: a.next}, nil // a replay: no I/O, no quota change (row T4)",
+          "replacement": "\t\t\tif _, err := a.up.Write(data); err != nil {\n\t\t\t\treturn nil, err\n\t\t\t}\n\t\t\ta.next += p.Length\n\t\t\treturn &wire.WriteResult{NextOffset: a.next}, nil"
+        }
+      ]
+    },
+    {
+      "name": "T5 different bytes at an accepted offset accepted in place of integrity_failure",
+      "test": "TestPartConflict",
+      "command": [
+        "go",
+        "test",
+        "./hfsc/broker",
+        "-run",
+        "^TestPartConflict$",
+        "-count=1",
+        "-v"
+      ],
+      "cwd": "fleet",
+      "env": {
+        "GOWORK": "off"
+      },
+      "expect": {
+        "exit": "nonzero",
+        "line": "--- FAIL: TestPartConflict"
+      },
+      "edits": [
+        {
+          "file": "fleet/hfsc/broker/methods.go",
+          "anchor": "\t\t\treturn nil, catalog(hfsc.CodeIntegrityFailure, hfsc.ErrIntegrity) // changed bytes (row T5)",
+          "replacement": "\t\t\treturn &wire.WriteResult{NextOffset: a.next}, nil"
+        }
+      ]
+    },
+    {
+      "name": "T6 the epoch not compared on write",
+      "test": "TestOffsetAndEpochFencing",
+      "command": [
+        "go",
+        "test",
+        "./hfsc/broker",
+        "-run",
+        "^TestOffsetAndEpochFencing$",
+        "-count=1",
+        "-v"
+      ],
+      "cwd": "fleet",
+      "env": {
+        "GOWORK": "off"
+      },
+      "expect": {
+        "exit": "nonzero",
+        "line": "--- FAIL: TestOffsetAndEpochFencing"
+      },
+      "edits": [
+        {
+          "file": "fleet/hfsc/broker/methods.go",
+          "anchor": "\tif a.epoch != epoch || a.session != c {",
+          "replacement": "\tif a.session != c {"
+        }
+      ]
+    },
+    {
+      "name": "T7 the retained receipt dropped, so a retry conflicts",
+      "test": "TestCommitRetrySameReceipt",
+      "command": [
+        "go",
+        "test",
+        "./hfsc/broker",
+        "-run",
+        "^TestCommitRetrySameReceipt$",
+        "-count=1",
+        "-v"
+      ],
+      "cwd": "fleet",
+      "env": {
+        "GOWORK": "off"
+      },
+      "expect": {
+        "exit": "nonzero",
+        "line": "--- FAIL: TestCommitRetrySameReceipt"
+      },
+      "edits": [
+        {
+          "file": "fleet/hfsc/broker/methods.go",
+          "anchor": "\t\t\treturn &wire.CommitResult{Receipt: *a.receipt}, nil",
+          "replacement": "\t\t\treturn nil, catalog(hfsc.CodeStateConflict, hfsc.ErrConflict)"
+        }
+      ]
+    },
+    {
+      "name": "T9 the oldest session wins",
+      "test": "TestNewestSessionWins",
+      "command": [
+        "go",
+        "test",
+        "./hfsc/broker",
+        "-run",
+        "^TestNewestSessionWins$",
+        "-count=1",
+        "-v"
+      ],
+      "cwd": "fleet",
+      "env": {
+        "GOWORK": "off"
+      },
+      "expect": {
+        "exit": "nonzero",
+        "line": "--- FAIL: TestNewestSessionWins"
+      },
+      "edits": [
+        {
+          "file": "fleet/hfsc/broker/grant.go",
+          "anchor": "\told := g.live\n\tg.live = c\n\tg.sessions++\n\ts.mu.Unlock()\n\tif old != nil {\n\t\told.close()\n\t}\n\treturn g",
+          "replacement": "\tif g.live != nil {\n\t\ts.mu.Unlock()\n\t\treturn nil\n\t}\n\tg.live = c\n\tg.sessions++\n\ts.mu.Unlock()\n\treturn g"
+        }
+      ]
+    },
+    {
+      "name": "T9 ErrUnavailable returned after a commit was sent",
+      "test": "TestUncertainBrokerAliveAndRestarted",
+      "command": [
+        "go",
+        "test",
+        "./hfsc/remote",
+        "-run",
+        "^TestUncertainBrokerAliveAndRestarted$",
+        "-count=1",
+        "-v"
+      ],
+      "cwd": "fleet",
+      "env": {
+        "GOWORK": "off"
+      },
+      "expect": {
+        "exit": "nonzero",
+        "line": "--- FAIL: TestUncertainBrokerAliveAndRestarted"
+      },
+      "edits": [
+        {
+          "file": "fleet/hfsc/remote/client.go",
+          "anchor": "func refused(op string, commitSent bool) error {\n\tif commitSent {",
+          "replacement": "func refused(op string, commitSent bool) error {\n\tif commitSent && op == \"\" {"
+        }
+      ]
+    },
+    {
+      "name": "T10 the video deadline set to 6 minutes",
+      "test": "TestClassDeadlines",
+      "command": [
+        "go",
+        "test",
+        "./hfsc/remote",
+        "-run",
+        "^TestClassDeadlines$",
+        "-count=1",
+        "-v"
+      ],
+      "cwd": "fleet",
+      "env": {
+        "GOWORK": "off"
+      },
+      "expect": {
+        "exit": "nonzero",
+        "line": "--- FAIL: TestClassDeadlines"
+      },
+      "edits": [
+        {
+          "file": "fleet/hfsc/policy.go",
+          "anchor": "{ClassVideo, []string{\"video/mp4\", \"video/webm\"}, 2_000_000_000, time.Hour, day, 30 * time.Minute, 0, 0}",
+          "replacement": "{ClassVideo, []string{\"video/mp4\", \"video/webm\"}, 2_000_000_000, time.Hour, day, 6 * time.Minute, 0, 0}"
+        }
+      ]
+    },
+    {
+      "name": "T13 the fallback to jsonrpc made under a new operation key",
+      "test": "TestSpoolFallbackBeforeFirstByte",
+      "command": [
+        "go",
+        "test",
+        "./hfsc/remote",
+        "-run",
+        "^TestSpoolFallbackBeforeFirstByte$",
+        "-count=1",
+        "-v"
+      ],
+      "cwd": "fleet",
+      "env": {
+        "GOWORK": "off"
+      },
+      "expect": {
+        "exit": "nonzero",
+        "line": "--- FAIL: TestSpoolFallbackBeforeFirstByte"
+      },
+      "edits": [
+        {
+          "file": "fleet/hfsc/remote/upload.go",
+          "anchor": "\tif err := c.call(ctx, \"hfsc.begin\", beginParams(spec, profileRPC), &br); err != nil {",
+          "replacement": "\tif err := c.call(ctx, \"hfsc.begin\", beginParams(func() hfsc.IngestSpec { s := spec; s.OperationKey = \"00000000000000000000000000000000\"; return s }(), profileRPC), &br); err != nil {"
+        }
+      ]
+    },
+    {
+      "name": "T16 the begin idempotency map read without its lock, giving two allocations",
+      "test": "TestConcurrentBegin",
+      "command": [
+        "go",
+        "test",
+        "./hfsc/broker",
+        "-run",
+        "^TestConcurrentBegin$",
+        "-count=1",
+        "-v"
+      ],
+      "cwd": "fleet",
+      "env": {
+        "GOWORK": "off"
+      },
+      "expect": {
+        "exit": "nonzero",
+        "line": "--- FAIL: TestConcurrentBegin"
+      },
+      "edits": [
+        {
+          "file": "fleet/hfsc/broker/methods.go",
+          "anchor": "\tg.mu.Lock() // the begin idempotency map is read and written under this lock (row T16)\n\tdefer g.mu.Unlock()\n\tif a := g.allocs[p.OperationKey]; a != nil {",
+          "replacement": "\tg.mu.Lock()\n\tseen := g.allocs[p.OperationKey]\n\tg.mu.Unlock()\n\ttime.Sleep(50 * time.Millisecond)\n\tg.mu.Lock()\n\tdefer g.mu.Unlock()\n\tif a := seen; a != nil {"
+        }
+      ]
+    },
+    {
+      "name": "W5 a batch dispatched element by element",
+      "test": "TestBatchRejected",
+      "command": [
+        "go",
+        "test",
+        "./hfsc/broker",
+        "-run",
+        "^TestBatchRejected$",
+        "-count=1",
+        "-v"
+      ],
+      "cwd": "fleet",
+      "env": {
+        "GOWORK": "off"
+      },
+      "expect": {
+        "exit": "nonzero",
+        "line": "--- FAIL: TestBatchRejected"
+      },
+      "edits": [
+        {
+          "file": "fleet/hfsc/broker/methods.go",
+          "anchor": "\t\treturn c.reply(nil, nil, &wire.Error{Code: wire.CodeInvalidRequest, Message: \"batches are not supported\"})",
+          "replacement": "\t\tbody = bytes.TrimSuffix(bytes.TrimPrefix(bytes.TrimSpace(t), []byte(\"[\")), []byte(\"]\"))"
+        }
+      ]
+    },
+    {
+      "name": "W6 a notification ignored and the connection kept",
+      "test": "TestNotificationClosesConnection",
+      "command": [
+        "go",
+        "test",
+        "./hfsc/broker",
+        "-run",
+        "^TestNotificationClosesConnection$",
+        "-count=1",
+        "-v"
+      ],
+      "cwd": "fleet",
+      "env": {
+        "GOWORK": "off"
+      },
+      "expect": {
+        "exit": "nonzero",
+        "line": "--- FAIL: TestNotificationClosesConnection"
+      },
+      "edits": [
+        {
+          "file": "fleet/hfsc/broker/methods.go",
+          "anchor": "\tif !ok || note {\n\t\treturn false // malformed, or a notification (W6)\n\t}",
+          "replacement": "\tif note {\n\t\treturn true\n\t}\n\tif !ok {\n\t\treturn false\n\t}"
+        }
+      ]
+    },
+    {
+      "name": "A3 an unknown grant answered early without a serverProof",
+      "test": "TestGrantUnknownIndistinguishable",
+      "command": [
+        "go",
+        "test",
+        "./hfsc/broker",
+        "-run",
+        "^TestGrantUnknownIndistinguishable$",
+        "-count=1",
+        "-v"
+      ],
+      "cwd": "fleet",
+      "env": {
+        "GOWORK": "off"
+      },
+      "expect": {
+        "exit": "nonzero",
+        "line": "--- FAIL: TestGrantUnknownIndistinguishable"
+      },
+      "edits": [
+        {
+          "file": "fleet/hfsc/broker/conn.go",
+          "anchor": "\t\t\tp.Limits = c.s.limitsFor(c.grantID)\n",
+          "replacement": "\t\t\tp.Limits = c.s.limitsFor(c.grantID)\n\t\t\tif _, known := c.s.lookup(c.grantID); !known {\n\t\t\t\tc.reply(jsontext.Value(`\"1\"`), nil, &wire.Error{Code: wire.CodeInvalidParams, Message: \"unknown grant\"})\n\t\t\t\treturn false\n\t\t\t}\n"
+        }
+      ]
+    },
+    {
+      "name": "A3 profile selection made to depend on the grant",
+      "test": "TestUnknownGrantSameCodePath",
+      "command": [
+        "go",
+        "test",
+        "./hfsc/broker",
+        "-run",
+        "^TestUnknownGrantSameCodePath$",
+        "-count=1",
+        "-v"
+      ],
+      "cwd": "fleet",
+      "env": {
+        "GOWORK": "off"
+      },
+      "expect": {
+        "exit": "nonzero",
+        "line": "--- FAIL: TestUnknownGrantSameCodePath"
+      },
+      "edits": [
+        {
+          "file": "fleet/hfsc/broker/conn.go",
+          "anchor": "\t\t\tp.Limits = c.s.limitsFor(c.grantID)\n",
+          "replacement": "\t\t\tp.Limits = c.s.limitsFor(c.grantID)\n\t\t\tif _, known := c.s.lookup(c.grantID); !known {\n\t\t\t\tp.Profiles = []string{\"jsonrpc\"}\n\t\t\t}\n"
+        }
+      ]
+    },
+    {
+      "name": "A4 the grant ceiling checked only at commit",
+      "test": "TestGrantCeiling",
+      "command": [
+        "go",
+        "test",
+        "./hfsc/broker",
+        "-run",
+        "^TestGrantCeiling$",
+        "-count=1",
+        "-v"
+      ],
+      "cwd": "fleet",
+      "env": {
+        "GOWORK": "off"
+      },
+      "expect": {
+        "exit": "nonzero",
+        "line": "--- FAIL: TestGrantCeiling"
+      },
+      "edits": [
+        {
+          "file": "fleet/hfsc/broker/methods.go",
+          "anchor": "\tif g.maxBytes > 0 && g.used+size > g.maxBytes {\n\t\treturn nil, catalog(hfsc.CodeTooLarge, hfsc.ErrTooLarge) // the grant ceiling at begin (row A4)\n\t}\n",
+          "replacement": ""
+        },
+        {
+          "file": "fleet/hfsc/broker/methods.go",
+          "anchor": "\t\tif g.maxBytes > 0 && g.used+extra > g.maxBytes {\n\t\t\tg.dropLocked(a)\n\t\t\treturn nil, catalog(hfsc.CodeTooLarge, hfsc.ErrTooLarge) // the first excess byte (row A4)\n\t\t}\n",
+          "replacement": ""
+        },
+        {
+          "file": "fleet/hfsc/broker/methods.go",
+          "anchor": "\tvar r *hfsc.Receipt\n\tif a.sp != nil {",
+          "replacement": "\tif g.maxBytes > 0 && g.used > g.maxBytes {\n\t\treturn nil, catalog(hfsc.CodeTooLarge, hfsc.ErrTooLarge)\n\t}\n\tvar r *hfsc.Receipt\n\tif a.sp != nil {"
+        }
+      ]
+    },
+    {
+      "name": "A12 stat serves a publication of another grant",
+      "test": "TestSessionGrantScope",
+      "command": [
+        "go",
+        "test",
+        "./hfsc/broker",
+        "-run",
+        "^TestSessionGrantScope$",
+        "-count=1",
+        "-v"
+      ],
+      "cwd": "fleet",
+      "env": {
+        "GOWORK": "off"
+      },
+      "expect": {
+        "exit": "nonzero",
+        "line": "--- FAIL: TestSessionGrantScope"
+      },
+      "edits": [
+        {
+          "file": "fleet/hfsc/broker/methods.go",
+          "anchor": "func (s *Server) stat(c *conn, p *wire.StatParams) (wire.Message, error) {\n\tif !c.grant.owned(p.Publication) {",
+          "replacement": "func (s *Server) stat(c *conn, p *wire.StatParams) (wire.Message, error) {\n\tif p == nil && !c.grant.owned(p.Publication) {"
+        }
+      ]
+    },
+    {
+      "name": "A12 hfsc.attach answered with -32602",
+      "test": "TestSessionGrantScope",
+      "command": [
+        "go",
+        "test",
+        "./hfsc/broker",
+        "-run",
+        "^TestSessionGrantScope$",
+        "-count=1",
+        "-v"
+      ],
+      "cwd": "fleet",
+      "env": {
+        "GOWORK": "off"
+      },
+      "expect": {
+        "exit": "nonzero",
+        "line": "--- FAIL: TestSessionGrantScope"
+      },
+      "edits": [
+        {
+          "file": "fleet/hfsc/broker/methods.go",
+          "anchor": "\tcase \"hfsc.attach\", \"hfsc.route\":\n\t\treturn c.reply(req.id, nil, errNotFound)",
+          "replacement": "\tcase \"hfsc.attach\":\n\t\treturn c.reply(req.id, nil, fmt.Errorf(\"%w: attach\", hfsc.ErrInvalid))\n\tcase \"hfsc.route\":\n\t\treturn c.reply(req.id, nil, errNotFound)"
+        }
+      ]
+    },
+    {
+      "name": "G2 hfsc.route dispatched to a handler",
+      "test": "TestSessionGrantScope",
+      "command": [
+        "go",
+        "test",
+        "./hfsc/broker",
+        "-run",
+        "^TestSessionGrantScope$",
+        "-count=1",
+        "-v"
+      ],
+      "cwd": "fleet",
+      "env": {
+        "GOWORK": "off"
+      },
+      "expect": {
+        "exit": "nonzero",
+        "line": "--- FAIL: TestSessionGrantScope"
+      },
+      "edits": [
+        {
+          "file": "fleet/hfsc/broker/methods.go",
+          "anchor": "\tcase \"hfsc.attach\", \"hfsc.route\":\n\t\treturn c.reply(req.id, nil, errNotFound)",
+          "replacement": "\tcase \"hfsc.attach\":\n\t\treturn c.reply(req.id, nil, errNotFound)\n\tcase \"hfsc.route\":\n\t\treturn c.reply(req.id, &wire.ReleaseResult{}, nil)"
+        }
+      ]
+    },
+    {
+      "name": "A13 revocation leaves sessions open",
+      "test": "TestGrantRevokedAtCallEnd",
+      "command": [
+        "go",
+        "test",
+        "./hfsc/broker",
+        "-run",
+        "^TestGrantRevokedAtCallEnd$",
+        "-count=1",
+        "-v"
+      ],
+      "cwd": "fleet",
+      "env": {
+        "GOWORK": "off"
+      },
+      "expect": {
+        "exit": "nonzero",
+        "line": "--- FAIL: TestGrantRevokedAtCallEnd"
+      },
+      "edits": [
+        {
+          "file": "fleet/hfsc/broker/grant.go",
+          "anchor": "\tif live != nil {\n\t\tlive.close()\n\t}\n\tg.abortAll()",
+          "replacement": "\t_ = live\n\tg.abortAll()"
+        }
+      ]
+    },
+    {
+      "name": "A14 expiresAt = mint + the call's timeout, ignoring the class deadline",
+      "test": "TestGrantExpiryBound",
+      "command": [
+        "go",
+        "test",
+        "./hfsc/broker",
+        "-run",
+        "^TestGrantExpiryBound$",
+        "-count=1",
+        "-v"
+      ],
+      "cwd": "fleet",
+      "env": {
+        "GOWORK": "off"
+      },
+      "expect": {
+        "exit": "nonzero",
+        "line": "--- FAIL: TestGrantExpiryBound"
+      },
+      "edits": [
+        {
+          "file": "fleet/hfsc/broker/grant.go",
+          "anchor": "\tttl := min(spec.CallTimeout, longest)",
+          "replacement": "\tttl := spec.CallTimeout\n\t_ = longest"
+        }
+      ]
+    },
+    {
+      "name": "A16 the session count moved at hello",
+      "test": "TestAttachCountAfterVerifiedProof",
+      "command": [
+        "go",
+        "test",
+        "./hfsc/broker",
+        "-run",
+        "^TestAttachCountAfterVerifiedProof$",
+        "-count=1",
+        "-v"
+      ],
+      "cwd": "fleet",
+      "env": {
+        "GOWORK": "off"
+      },
+      "expect": {
+        "exit": "nonzero",
+        "line": "--- FAIL: TestAttachCountAfterVerifiedProof"
+      },
+      "edits": [
+        {
+          "file": "fleet/hfsc/broker/grant.go",
+          "anchor": "\treturn handshake.Grant{ID: g.id, Secret: g.secret, Expires: g.expires, Revoked: g.revoked, Sessions: g.sessions}, true",
+          "replacement": "\tg.sessions++\n\treturn handshake.Grant{ID: g.id, Secret: g.secret, Expires: g.expires, Revoked: g.revoked, Sessions: g.sessions - 1}, true"
+        }
+      ]
+    },
+    {
+      "name": "G15 broker half: an ErrInvalid refusal answered -32603",
+      "test": "TestInvalidArgumentIsInvalidParams",
+      "command": [
+        "go",
+        "test",
+        "./hfsc/broker",
+        "-run",
+        "^TestInvalidArgumentIsInvalidParams$",
+        "-count=1",
+        "-v"
+      ],
+      "cwd": "fleet",
+      "env": {
+        "GOWORK": "off"
+      },
+      "expect": {
+        "exit": "nonzero",
+        "line": "--- FAIL: TestInvalidArgumentIsInvalidParams"
+      },
+      "edits": [
+        {
+          "file": "fleet/hfsc/broker/methods.go",
+          "anchor": "\tcase errors.Is(err, hfsc.ErrInvalid):\n\t\treturn &wire.Error{Code: wire.CodeInvalidParams,",
+          "replacement": "\tcase errors.Is(err, hfsc.ErrInvalid):\n\t\treturn &wire.Error{Code: wire.CodeInternalError,"
+        }
+      ]
+    },
+    {
+      "name": "G20 the broker keeping its begin entry after an abort",
+      "test": "TestAbortedAllocationFreesKey",
+      "command": [
+        "go",
+        "test",
+        "./hfsc/broker",
+        "-run",
+        "^TestAbortedAllocationFreesKey$",
+        "-count=1",
+        "-v"
+      ],
+      "cwd": "fleet",
+      "env": {
+        "GOWORK": "off"
+      },
+      "expect": {
+        "exit": "nonzero",
+        "line": "--- FAIL: TestAbortedAllocationFreesKey"
+      },
+      "edits": [
+        {
+          "file": "fleet/hfsc/broker/methods.go",
+          "anchor": "\tg.dropLocked(a) // frees the operation key (row G20)\n",
+          "replacement": "\ta.abortEngine()\n\ta.state = hfsc.StateAborted\n"
+        }
+      ]
+    },
+    {
+      "name": "G21 the frame-memory reservation taken after the body is read",
+      "test": "TestFrameMemoryReservation",
+      "command": [
+        "go",
+        "test",
+        "./hfsc/broker",
+        "-run",
+        "^TestFrameMemoryReservation$",
+        "-count=1",
+        "-v"
+      ],
+      "cwd": "fleet",
+      "env": {
+        "GOWORK": "off"
+      },
+      "expect": {
+        "exit": "nonzero",
+        "line": "--- FAIL: TestFrameMemoryReservation"
+      },
+      "edits": [
+        {
+          "file": "fleet/hfsc/broker/conn.go",
+          "anchor": "\tif !c.s.mem.fits(n) || !c.s.mem.acquire(n, c.done, c.s.memWaiting) {\n\t\treturn nil, nil, frame.ErrCeiling\n\t}\n\trelease := func() { c.s.mem.release(n) }\n\tif err := c.nc.SetReadDeadline(time.Now().Add(c.s.noProgress)); err != nil {\n\t\trelease()\n\t\treturn nil, nil, err\n\t}\n\tbody, err := c.codec.Read(io.MultiReader(bytes.NewReader(prefix[:]), c.nc))\n\tif err == nil {\n\t\terr = c.nc.SetReadDeadline(time.Time{})\n\t}\n\tif err != nil {\n\t\trelease()\n\t\treturn nil, nil, err\n\t}\n",
+          "replacement": "\tbody, err := c.codec.Read(io.MultiReader(bytes.NewReader(prefix[:]), c.nc))\n\tif err != nil {\n\t\treturn nil, nil, err\n\t}\n\tif !c.s.mem.fits(n) || !c.s.mem.acquire(n, c.done, c.s.memWaiting) {\n\t\treturn nil, nil, frame.ErrCeiling\n\t}\n\trelease := func() { c.s.mem.release(n) }\n"
+        }
+      ]
+    },
+    {
+      "name": "G21 FrameMemory ignored",
+      "test": "TestFrameMemoryReservation",
+      "command": [
+        "go",
+        "test",
+        "./hfsc/broker",
+        "-run",
+        "^TestFrameMemoryReservation$",
+        "-count=1",
+        "-v"
+      ],
+      "cwd": "fleet",
+      "env": {
+        "GOWORK": "off"
+      },
+      "expect": {
+        "exit": "nonzero",
+        "line": "--- FAIL: TestFrameMemoryReservation"
+      },
+      "edits": [
+        {
+          "file": "fleet/hfsc/broker/server.go",
+          "anchor": "mem: newFramePool(opts.FrameMemory),",
+          "replacement": "mem: newFramePool(0),"
+        }
+      ]
+    },
+    {
+      "name": "S14 broker shutdown skips removing its own temp-fallback directory",
+      "test": "TestDeadInstanceTempSocketReclaimed",
+      "command": [
+        "go",
+        "test",
+        "./hfsc/broker",
+        "-run",
+        "^TestDeadInstanceTempSocketReclaimed$",
+        "-count=1",
+        "-v"
+      ],
+      "cwd": "fleet",
+      "env": {
+        "GOWORK": "off"
+      },
+      "expect": {
+        "exit": "nonzero",
+        "line": "--- FAIL: TestDeadInstanceTempSocketReclaimed"
+      },
+      "edits": [
+        {
+          "file": "fleet/hfsc/broker/server.go",
+          "anchor": "\tremoveFallback(bound)\n",
+          "replacement": "\t_ = bound\n"
+        }
+      ],
+      "goos": [
+        "linux",
+        "darwin"
+      ]
+    },
+    {
+      "name": "G18 RunDir returning <root>/run",
+      "test": "TestRunDir",
+      "command": [
+        "go",
+        "test",
+        "./hfsc",
+        "-run",
+        "^TestRunDir$",
+        "-count=1",
+        "-v"
+      ],
+      "cwd": "fleet",
+      "env": {
+        "GOWORK": "off"
+      },
+      "expect": {
+        "exit": "nonzero",
+        "line": "--- FAIL: TestRunDir"
+      },
+      "edits": [
+        {
+          "file": "fleet/hfsc/store.go",
+          "anchor": "func (s *Store) RunDir() string { return filepath.Join(s.instDir, \"run\") }",
+          "replacement": "func (s *Store) RunDir() string { return filepath.Join(s.root, \"run\") }"
+        }
+      ]
+    },
+    {
+      "name": "G19 the spool file opened O_WRONLY, so Commit cannot read its own descriptor",
+      "test": "TestSpoolCopyVerifies",
+      "command": [
+        "go",
+        "test",
+        "./hfsc",
+        "-run",
+        "^TestSpoolCopyVerifies$",
+        "-count=1",
+        "-v"
+      ],
+      "cwd": "fleet",
+      "env": {
+        "GOWORK": "off"
+      },
+      "expect": {
+        "exit": "nonzero",
+        "line": "--- FAIL: TestSpoolCopyVerifies"
+      },
+      "edits": [
+        {
+          "file": "fleet/hfsc/spool.go",
+          "anchor": "f, err := s.r.OpenFile(rel, os.O_CREATE|os.O_EXCL|os.O_RDWR, 0o600)",
+          "replacement": "f, err := s.r.OpenFile(rel, os.O_CREATE|os.O_EXCL|os.O_WRONLY, 0o600)"
+        }
+      ]
+    },
+    {
+      "name": "T2 .parts not written for the spool copy",
+      "test": "TestSpoolCopyVerifies",
+      "command": [
+        "go",
+        "test",
+        "./hfsc",
+        "-run",
+        "^TestSpoolCopyVerifies$",
+        "-count=1",
+        "-v"
+      ],
+      "cwd": "fleet",
+      "env": {
+        "GOWORK": "off"
+      },
+      "expect": {
+        "exit": "nonzero",
+        "line": "--- FAIL: TestSpoolCopyVerifies"
+      },
+      "edits": [
+        {
+          "file": "fleet/hfsc/upload.go",
+          "anchor": "\t\tif err := writeJSON(s.r, partsRel(d), partsRec{PartSize: s.partSize, Parts: u.parts}); err != nil {",
+          "replacement": "\t\tif err := error(nil); err != nil {"
+        }
+      ]
+    },
+    {
+      "name": "T3 the copy skipped: the object is the spool file's own inode",
+      "test": "TestSpoolLateWriteIgnored",
+      "command": [
+        "go",
+        "test",
+        "./hfsc",
+        "-run",
+        "^TestSpoolLateWriteIgnored$",
+        "-count=1",
+        "-v"
+      ],
+      "cwd": "fleet",
+      "env": {
+        "GOWORK": "off"
+      },
+      "expect": {
+        "exit": "nonzero",
+        "line": "--- FAIL: TestSpoolLateWriteIgnored"
+      },
+      "edits": [
+        {
+          "file": "fleet/hfsc/spool.go",
+          "anchor": "\tsp.drop()\n\tif u.n != size {",
+          "replacement": "\tif u.n != size {"
+        },
+        {
+          "file": "fleet/hfsc/upload.go",
+          "anchor": "\tstaged := filepath.FromSlash(stagingRel(u.id))\n",
+          "replacement": "\tstaged := filepath.FromSlash(stagingRel(u.id))\n\tif u.sp != nil {\n\t\tstaged = u.sp.rel\n\t}\n"
+        }
+      ],
+      "goos": [
+        "linux",
+        "darwin"
+      ]
+    },
+    {
+      "name": "T14 one reservation of the size, not two",
+      "test": "TestSpoolDoubleReservation",
+      "command": [
+        "go",
+        "test",
+        "./hfsc",
+        "-run",
+        "^TestSpoolDoubleReservation$",
+        "-count=1",
+        "-v"
+      ],
+      "cwd": "fleet",
+      "env": {
+        "GOWORK": "off"
+      },
+      "expect": {
+        "exit": "nonzero",
+        "line": "--- FAIL: TestSpoolDoubleReservation"
+      },
+      "edits": [
+        {
+          "file": "fleet/hfsc/spool.go",
+          "anchor": "\tu, err := s.admitTimes(spec, pol, 2)",
+          "replacement": "\tu, err := s.admitTimes(spec, pol, 1)"
+        }
+      ]
+    },
+    {
+      "name": "T18 the commit copies from the path",
+      "test": "TestSpoolPathSwapIgnored",
+      "command": [
+        "go",
+        "test",
+        "./hfsc",
+        "-run",
+        "^TestSpoolPathSwapIgnored$",
+        "-count=1",
+        "-v"
+      ],
+      "cwd": "fleet",
+      "env": {
+        "GOWORK": "off"
+      },
+      "expect": {
+        "exit": "nonzero",
+        "line": "--- FAIL: TestSpoolPathSwapIgnored"
+      },
+      "edits": [
+        {
+          "file": "fleet/hfsc/spool.go",
+          "anchor": "\tbuf := make([]byte, 32<<10)\n\tvar off int64\n",
+          "replacement": "\tpf, perr := os.Open(sp.path)\n\tif perr != nil {\n\t\treturn perr\n\t}\n\tdefer pf.Close()\n\tbuf := make([]byte, 32<<10)\n\tvar off int64\n"
+        },
+        {
+          "file": "fleet/hfsc/spool.go",
+          "anchor": "\t\tn, rerr := sp.f.ReadAt(buf, off)",
+          "replacement": "\t\tn, rerr := pf.ReadAt(buf, off)"
+        }
+      ]
+    },
+    {
+      "name": "S18 the per-digest place lock removed from place (through broker and remote)",
+      "test": "TestConcurrentSameBytesOverBroker",
+      "command": [
+        "go",
+        "test",
+        "./hfsc/remote",
+        "-run",
+        "^TestConcurrentSameBytesOverBroker$",
+        "-count=1",
+        "-v"
+      ],
+      "cwd": "fleet",
+      "env": {
+        "GOWORK": "off"
+      },
+      "expect": {
+        "exit": "nonzero",
+        "line": "--- FAIL: TestConcurrentSameBytesOverBroker"
+      },
+      "edits": [
+        {
+          "file": "fleet/hfsc/upload.go",
+          "anchor": "\tunlock := s.lockPlace(d)\n\tdefer unlock()\n",
+          "replacement": ""
+        }
+      ]
+    },
+    {
+      "name": "G22 the grant's class check removed",
+      "test": "TestGrantClassAndObjectLimits",
+      "command": [
+        "go",
+        "test",
+        "./hfsc/broker",
+        "-run",
+        "^TestGrantClassAndObjectLimits$",
+        "-count=1",
+        "-v"
+      ],
+      "cwd": "fleet",
+      "env": {
+        "GOWORK": "off"
+      },
+      "expect": {
+        "exit": "nonzero",
+        "line": "--- FAIL: TestGrantClassAndObjectLimits"
+      },
+      "edits": [
+        {
+          "file": "fleet/hfsc/broker/methods.go",
+          "anchor": "if !ok || !classAllowed(g.classes, class) {",
+          "replacement": "if !ok {"
+        }
+      ]
+    },
+    {
+      "name": "G22 the grant's object count not checked",
+      "test": "TestGrantClassAndObjectLimits",
+      "command": [
+        "go",
+        "test",
+        "./hfsc/broker",
+        "-run",
+        "^TestGrantClassAndObjectLimits$",
+        "-count=1",
+        "-v"
+      ],
+      "cwd": "fleet",
+      "env": {
+        "GOWORK": "off"
+      },
+      "expect": {
+        "exit": "nonzero",
+        "line": "--- FAIL: TestGrantClassAndObjectLimits"
+      },
+      "edits": [
+        {
+          "file": "fleet/hfsc/broker/methods.go",
+          "anchor": "if g.maxObjects > 0 && g.begun >= g.maxObjects {",
+          "replacement": "if g.maxObjects < 0 {"
+        }
+      ]
+    },
+    {
+      "name": "G22 an aborted allocation keeps its charge",
+      "test": "TestAbortReturnsCharge",
+      "command": [
+        "go",
+        "test",
+        "./hfsc/broker",
+        "-run",
+        "^TestAbortReturnsCharge$",
+        "-count=1",
+        "-v"
+      ],
+      "cwd": "fleet",
+      "env": {
+        "GOWORK": "off"
+      },
+      "expect": {
+        "exit": "nonzero",
+        "line": "--- FAIL: TestAbortReturnsCharge"
+      },
+      "edits": [
+        {
+          "file": "fleet/hfsc/broker/grant.go",
+          "anchor": "\tg.used -= a.charged\n",
+          "replacement": ""
+        }
+      ]
+    },
+    {
+      "name": "G23 Store.Policies returns only the overridden classes (the pre-ruling whole set)",
+      "test": "TestDefaultPolicies",
+      "command": [
+        "go",
+        "test",
+        "./hfsc/broker",
+        "-run",
+        "^TestDefaultPolicies$",
+        "-count=1",
+        "-v"
+      ],
+      "cwd": "fleet",
+      "env": {
+        "GOWORK": "off"
+      },
+      "expect": {
+        "exit": "nonzero",
+        "line": "--- FAIL: TestDefaultPolicies"
+      },
+      "edits": [
+        {
+          "file": "fleet/hfsc/store.go",
+          "anchor": "\t\tp.AllowTypes = slices.Clone(p.AllowTypes)\n\t\tout = append(out, p)\n\t}\n\treturn out\n",
+          "replacement": "\t\tp.AllowTypes = slices.Clone(p.AllowTypes)\n\t\tif def, _ := mergePolicies(nil); def[p.Class].Deadline != p.Deadline || def[p.Class].MaxSize != p.MaxSize ||\n\t\t\tdef[p.Class].TTL != p.TTL || def[p.Class].MaxTTL != p.MaxTTL || len(def[p.Class].AllowTypes) != len(p.AllowTypes) ||\n\t\t\tdef[p.Class].InlineMax != p.InlineMax || def[p.Class].InlineMaxEdge != p.InlineMaxEdge {\n\t\t\tout = append(out, p)\n\t\t}\n\t}\n\tif len(out) == 0 {\n\t\treturn DefaultPolicies()\n\t}\n\treturn out\n"
+        }
+      ]
+    },
+    {
+      "name": "G23 the broker reads DefaultPolicies in place of the Store's set",
+      "test": "TestDefaultPolicies",
+      "command": [
+        "go",
+        "test",
+        "./hfsc/broker",
+        "-run",
+        "^TestDefaultPolicies$",
+        "-count=1",
+        "-v"
+      ],
+      "cwd": "fleet",
+      "env": {
+        "GOWORK": "off"
+      },
+      "expect": {
+        "exit": "nonzero",
+        "line": "--- FAIL: TestDefaultPolicies"
+      },
+      "edits": [
+        {
+          "file": "fleet/hfsc/broker/server.go",
+          "anchor": "\tfor _, p := range store.Policies() {",
+          "replacement": "\tfor _, p := range hfsc.DefaultPolicies() {"
+        }
+      ]
+    },
+    {
+      "name": "G23 Link not applied to the receipt",
+      "test": "TestLinkSetsReceipt",
+      "command": [
+        "go",
+        "test",
+        "./hfsc/broker",
+        "-run",
+        "^TestLinkSetsReceipt$",
+        "-count=1",
+        "-v"
+      ],
+      "cwd": "fleet",
+      "env": {
+        "GOWORK": "off"
+      },
+      "expect": {
+        "exit": "nonzero",
+        "line": "--- FAIL: TestLinkSetsReceipt"
+      },
+      "edits": [
+        {
+          "file": "fleet/hfsc/broker/methods.go",
+          "anchor": "\tif s.opts.Link != nil {\n\t\ts.opts.Link(r)\n\t}\n",
+          "replacement": ""
+        }
+      ]
+    },
+    {
+      "name": "G23 Endpoint returns empty",
+      "test": "TestEndpointReportsBinding",
+      "command": [
+        "go",
+        "test",
+        "./hfsc/broker",
+        "-run",
+        "^TestEndpointReportsBinding$",
+        "-count=1",
+        "-v"
+      ],
+      "cwd": "fleet",
+      "env": {
+        "GOWORK": "off"
+      },
+      "expect": {
+        "exit": "nonzero",
+        "line": "--- FAIL: TestEndpointReportsBinding"
+      },
+      "edits": [
+        {
+          "file": "fleet/hfsc/broker/server.go",
+          "anchor": "\treturn s.endpoint\n",
+          "replacement": "\treturn \"\"\n"
+        }
+      ]
+    },
+    {
+      "name": "G24 the engine's upload ID put in the receipt",
+      "test": "TestReceiptCarriesBrokerUploadID",
+      "command": [
+        "go",
+        "test",
+        "./hfsc/broker",
+        "-run",
+        "^TestReceiptCarriesBrokerUploadID$",
+        "-count=1",
+        "-v"
+      ],
+      "cwd": "fleet",
+      "env": {
+        "GOWORK": "off"
+      },
+      "expect": {
+        "exit": "nonzero",
+        "line": "--- FAIL: TestReceiptCarriesBrokerUploadID"
+      },
+      "edits": [
+        {
+          "file": "fleet/hfsc/broker/methods.go",
+          "anchor": "wr := wireReceipt(r, a.uploadID)",
+          "replacement": "wr := wireReceipt(r, string(r.UploadID))"
+        }
+      ]
+    },
+    {
+      "name": "G24 a malformed envelope answered -32700",
+      "test": "TestMalformedEnvelopeCloses",
+      "command": [
+        "go",
+        "test",
+        "./hfsc/broker",
+        "-run",
+        "^TestMalformedEnvelopeCloses$",
+        "-count=1",
+        "-v"
+      ],
+      "cwd": "fleet",
+      "env": {
+        "GOWORK": "off"
+      },
+      "expect": {
+        "exit": "nonzero",
+        "line": "--- FAIL: TestMalformedEnvelopeCloses"
+      },
+      "edits": [
+        {
+          "file": "fleet/hfsc/broker/methods.go",
+          "anchor": "\tif !ok || note {\n\t\treturn false // malformed, or a notification (W6)\n\t}\n",
+          "replacement": "\tif note {\n\t\treturn false\n\t}\n\tif !ok {\n\t\treturn c.reply(nil, nil, &wire.Error{Code: -32700, Message: \"parse error\"})\n\t}\n"
+        }
+      ]
+    },
+    {
+      "name": "G25 Client.call without the session lock",
+      "test": "TestOneRequestAtATime",
+      "command": [
+        "go",
+        "test",
+        "./hfsc/remote",
+        "-run",
+        "^TestOneRequestAtATime$",
+        "-count=1",
+        "-v"
+      ],
+      "cwd": "fleet",
+      "env": {
+        "GOWORK": "off"
+      },
+      "expect": {
+        "exit": "nonzero",
+        "line": "--- FAIL: TestOneRequestAtATime"
+      },
+      "edits": [
+        {
+          "file": "fleet/hfsc/remote/client.go",
+          "anchor": "\tc.mu.Lock()\n\tdefer c.mu.Unlock()\n\tif c.closed {\n\t\treturn &hfsc.Error{Op: method,",
+          "replacement": "\tif c.closed {\n\t\treturn &hfsc.Error{Op: method,"
+        }
+      ]
+    },
+    {
+      "name": "G25 IngestFrom refuses a SourceKey",
+      "test": "TestIngestFromSourceKeyOwnTransfer",
+      "command": [
+        "go",
+        "test",
+        "./hfsc/remote",
+        "-run",
+        "^TestIngestFromSourceKeyOwnTransfer$",
+        "-count=1",
+        "-v"
+      ],
+      "cwd": "fleet",
+      "env": {
+        "GOWORK": "off"
+      },
+      "expect": {
+        "exit": "nonzero",
+        "line": "--- FAIL: TestIngestFromSourceKeyOwnTransfer"
+      },
+      "edits": [
+        {
+          "file": "fleet/hfsc/remote/upload.go",
+          "anchor": "\tif open == nil {\n\t\treturn nil, fmt.Errorf(\"%w: nil source\", hfsc.ErrInvalid)\n\t}\n",
+          "replacement": "\tif open == nil {\n\t\treturn nil, fmt.Errorf(\"%w: nil source\", hfsc.ErrInvalid)\n\t}\n\tif spec.SourceKey != \"\" {\n\t\treturn nil, fmt.Errorf(\"%w: a SourceKey\", hfsc.ErrInvalid)\n\t}\n"
+        }
+      ]
+    },
+    {
+      "name": "G26 the spool commit's charge removed",
+      "test": "TestGrantCeiling",
+      "command": [
+        "go",
+        "test",
+        "./hfsc/broker",
+        "-run",
+        "^TestGrantCeiling$",
+        "-count=1",
+        "-v"
+      ],
+      "cwd": "fleet",
+      "env": {
+        "GOWORK": "off"
+      },
+      "expect": {
+        "exit": "nonzero",
+        "line": "--- FAIL: TestGrantCeiling"
+      },
+      "edits": [
+        {
+          "file": "fleet/hfsc/broker/methods.go",
+          "anchor": "\t\tif extra := p.Size - a.charged; extra > 0 {\n\t\t\tif g.maxBytes > 0 && g.used+extra > g.maxBytes {\n\t\t\t\tg.dropLocked(a)\n\t\t\t\treturn nil, catalog(hfsc.CodeTooLarge, hfsc.ErrTooLarge)\n\t\t\t}\n\t\t\tg.used += extra\n\t\t\ta.charged += extra\n\t\t}\n",
+          "replacement": ""
+        }
+      ]
+    },
+    {
+      "name": "G27 Abort returning before hfsc.abort once the upload failed locally",
+      "test": "TestFailedIngestAbortsAtBroker",
+      "command": [
+        "go",
+        "test",
+        "./hfsc/remote",
+        "-run",
+        "^TestFailedIngestAbortsAtBroker$",
+        "-count=1",
+        "-v"
+      ],
+      "cwd": "fleet",
+      "env": {
+        "GOWORK": "off"
+      },
+      "expect": {
+        "exit": "nonzero",
+        "line": "--- FAIL: TestFailedIngestAbortsAtBroker"
+      },
+      "edits": [
+        {
+          "file": "fleet/hfsc/remote/upload.go",
+          "anchor": "func (u *upload) Abort(ctx context.Context) error {\n\tif u.state == hfsc.StateReceiving {\n",
+          "replacement": "func (u *upload) Abort(ctx context.Context) error {\n\tif u.state != hfsc.StateReceiving {\n\t\treturn nil\n\t}\n\tif u.state == hfsc.StateReceiving {\n"
+        }
+      ]
+    },
+    {
+      "name": "G28 the body deadline not set",
+      "test": "TestStalledBodyClosed",
+      "command": [
+        "go",
+        "test",
+        "./hfsc/broker",
+        "-run",
+        "^TestStalledBodyClosed$",
+        "-count=1",
+        "-v"
+      ],
+      "cwd": "fleet",
+      "env": {
+        "GOWORK": "off"
+      },
+      "expect": {
+        "exit": "nonzero",
+        "line": "--- FAIL: TestStalledBodyClosed"
+      },
+      "edits": [
+        {
+          "file": "fleet/hfsc/broker/conn.go",
+          "anchor": "\tif err := c.nc.SetReadDeadline(time.Now().Add(c.s.noProgress)); err != nil {\n\t\trelease()\n",
+          "replacement": "\tif err := c.nc.SetReadDeadline(time.Time{}); err != nil {\n\t\trelease()\n"
+        }
+      ]
+    },
+    {
+      "name": "G28 the deadline set before the length read and never cleared",
+      "test": "TestStalledBodyClosed",
+      "command": [
+        "go",
+        "test",
+        "./hfsc/broker",
+        "-run",
+        "^TestStalledBodyClosed$",
+        "-count=1",
+        "-v"
+      ],
+      "cwd": "fleet",
+      "env": {
+        "GOWORK": "off"
+      },
+      "expect": {
+        "exit": "nonzero",
+        "line": "--- FAIL: TestStalledBodyClosed"
+      },
+      "edits": [
+        {
+          "file": "fleet/hfsc/broker/conn.go",
+          "anchor": "\tvar prefix [4]byte\n\tif _, err := io.ReadFull(c.nc, prefix[:]); err != nil {\n",
+          "replacement": "\tvar prefix [4]byte\n\tif err := c.nc.SetReadDeadline(time.Now().Add(c.s.noProgress)); err != nil {\n\t\treturn nil, nil, err\n\t}\n\tif _, err := io.ReadFull(c.nc, prefix[:]); err != nil {\n"
+        },
+        {
+          "file": "fleet/hfsc/broker/conn.go",
+          "anchor": "\tif err == nil {\n\t\terr = c.nc.SetReadDeadline(time.Time{})\n\t}\n",
+          "replacement": ""
+        }
+      ]
+    },
+    {
+      "name": "G29 drop discarding the spool file's remove error",
+      "test": "TestSpoolHeldByProducerCounted",
+      "command": [
+        "go",
+        "test",
+        "./hfsc",
+        "-run",
+        "^TestSpoolHeldByProducerCounted$",
+        "-count=1",
+        "-v"
+      ],
+      "cwd": "fleet",
+      "env": {
+        "GOWORK": "off"
+      },
+      "expect": {
+        "exit": "nonzero",
+        "line": "--- FAIL: TestSpoolHeldByProducerCounted"
+      },
+      "edits": [
+        {
+          "file": "fleet/hfsc/spool.go",
+          "anchor": "\tsp.u.s.removeSpool(sp.rel, size, sp.u.pol.Class)\n",
+          "replacement": "\tdiscard(sp.u.s.r.Remove(sp.rel))\n\t_ = size\n"
+        }
+      ],
+      "goos": [
+        "windows"
+      ]
+    },
+    {
+      "name": "G30 the spool copy ignoring its context (engine)",
+      "test": "TestSpoolCommitHonoursContext",
+      "command": [
+        "go",
+        "test",
+        "./hfsc",
+        "-run",
+        "^TestSpoolCommitHonoursContext$",
+        "-count=1",
+        "-v"
+      ],
+      "cwd": "fleet",
+      "env": {
+        "GOWORK": "off"
+      },
+      "expect": {
+        "exit": "nonzero",
+        "line": "--- FAIL: TestSpoolCommitHonoursContext"
+      },
+      "edits": [
+        {
+          "file": "fleet/hfsc/spool.go",
+          "anchor": "\t\tif err := ctx.Err(); err != nil {\n\t\t\treturn fmt.Errorf(\"hfsc: spool: %w\", err)\n\t\t}\n",
+          "replacement": ""
+        }
+      ]
+    },
+    {
+      "name": "G30 the spool copy ignoring its context (broker)",
+      "test": "TestRevokeDuringSpoolCommit",
+      "command": [
+        "go",
+        "test",
+        "./hfsc/broker",
+        "-run",
+        "^TestRevokeDuringSpoolCommit$",
+        "-count=1",
+        "-v"
+      ],
+      "cwd": "fleet",
+      "env": {
+        "GOWORK": "off"
+      },
+      "expect": {
+        "exit": "nonzero",
+        "line": "--- FAIL: TestRevokeDuringSpoolCommit"
+      },
+      "edits": [
+        {
+          "file": "fleet/hfsc/spool.go",
+          "anchor": "\t\tif err := ctx.Err(); err != nil {\n\t\t\treturn fmt.Errorf(\"hfsc: spool: %w\", err)\n\t\t}\n",
+          "replacement": ""
+        }
+      ]
+    },
+    {
+      "name": "G30 the broker passing context.Background() to Spool.Commit",
+      "test": "TestRevokeDuringSpoolCommit",
+      "command": [
+        "go",
+        "test",
+        "./hfsc/broker",
+        "-run",
+        "^TestRevokeDuringSpoolCommit$",
+        "-count=1",
+        "-v"
+      ],
+      "cwd": "fleet",
+      "env": {
+        "GOWORK": "off"
+      },
+      "expect": {
+        "exit": "nonzero",
+        "line": "--- FAIL: TestRevokeDuringSpoolCommit"
+      },
+      "edits": [
+        {
+          "file": "fleet/hfsc/broker/methods.go",
+          "anchor": "\t\tr, err = a.sp.Commit(c.ctx, p.Size, hfsc.Digest(p.Digest))\n",
+          "replacement": "\t\tr, err = a.sp.Commit(context.Background(), p.Size, hfsc.Digest(p.Digest))\n"
+        }
+      ]
+    },
+    {
+      "name": "G31 Status without the reconnect retry",
+      "test": "TestStatusReconnectsAfterBrokerClose",
+      "command": [
+        "go",
+        "test",
+        "./hfsc/remote",
+        "-run",
+        "^TestStatusReconnectsAfterBrokerClose$",
+        "-count=1",
+        "-v"
+      ],
+      "cwd": "fleet",
+      "env": {
+        "GOWORK": "off"
+      },
+      "expect": {
+        "exit": "nonzero",
+        "line": "--- FAIL: TestStatusReconnectsAfterBrokerClose"
+      },
+      "edits": [
+        {
+          "file": "fleet/hfsc/remote/client.go",
+          "anchor": "\tif errors.Is(err, errTransport) && !lost && ctx.Err() == nil {\n\t\tif c.reconnecting != nil {\n\t\t\tc.reconnecting()\n\t\t}\n\t\tif rerr := c.reconnect(ctx, op); rerr != nil {\n\t\t\treturn nil, rerr\n\t\t}\n\t\tsr = wire.StatusResult{}\n\t\terr = c.call(ctx, \"hfsc.status\", &wire.StatusParams{OperationKey: string(op)}, &sr)\n\t}\n",
+          "replacement": ""
+        }
+      ]
+    },
+    {
+      "name": "T3 the spool file left at its path after the copy (Windows leg)",
+      "test": "TestSpoolLateWriteIgnored",
+      "command": [
+        "go",
+        "test",
+        "./hfsc",
+        "-run",
+        "^TestSpoolLateWriteIgnored$",
+        "-count=1",
+        "-v"
+      ],
+      "cwd": "fleet",
+      "env": {
+        "GOWORK": "off"
+      },
+      "expect": {
+        "exit": "nonzero",
+        "line": "--- FAIL: TestSpoolLateWriteIgnored"
+      },
+      "edits": [
+        {
+          "file": "fleet/hfsc/spool.go",
+          "anchor": "\tsp.u.s.removeSpool(sp.rel, size, sp.u.pol.Class)\n",
+          "replacement": "\t_ = size\n"
+        }
+      ],
+      "goos": [
+        "windows"
+      ]
+    },
+    {
+      "name": "G32 dropLocked restored on ErrUncertain",
+      "test": "TestUncertainSpoolCommitKeepsCharge",
+      "command": [
+        "go",
+        "test",
+        "./hfsc/broker",
+        "-run",
+        "^TestUncertainSpoolCommitKeepsCharge$",
+        "-count=1",
+        "-v"
+      ],
+      "cwd": "fleet",
+      "env": {
+        "GOWORK": "off"
+      },
+      "expect": {
+        "exit": "nonzero",
+        "line": "--- FAIL: TestUncertainSpoolCommitKeepsCharge"
+      },
+      "edits": [
+        {
+          "file": "fleet/hfsc/broker/methods.go",
+          "anchor": "\tif errors.Is(err, hfsc.ErrUncertain) {\n",
+          "replacement": "\tif errors.Is(err, hfsc.ErrUncertain) {\n\t\tg.dropLocked(a)\n\t\treturn nil, err\n\t}\n\tif false {\n"
+        }
+      ]
+    },
+    {
+      "name": "G33 reconnect without the re-check",
+      "test": "TestConcurrentStatusReconnectsOnce",
+      "command": [
+        "go",
+        "test",
+        "./hfsc/remote",
+        "-run",
+        "^TestConcurrentStatusReconnectsOnce$",
+        "-count=1",
+        "-v"
+      ],
+      "cwd": "fleet",
+      "env": {
+        "GOWORK": "off"
+      },
+      "expect": {
+        "exit": "nonzero",
+        "line": "--- FAIL: TestConcurrentStatusReconnectsOnce"
+      },
+      "edits": [
+        {
+          "file": "fleet/hfsc/remote/client.go",
+          "anchor": "\tif c.nc != nil {\n\t\treturn nil\n\t}\n\treturn c.connectLocked(ctx, c.commitSent[op])\n",
+          "replacement": "\treturn c.connectLocked(ctx, c.commitSent[op])\n"
+        }
+      ]
+    }
+  ]
+}

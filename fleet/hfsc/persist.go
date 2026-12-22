@@ -329,7 +329,8 @@ func (s *Store) uncharge(o *objRec) {
 // sweep removes expired and revoked publications (at most limit of them),
 // then every object no unexpired publication, commit or live lease
 // references; it also aborts orphaned uploads and forgets journal records past
-// their 24 hours (section 5).
+// their 24 hours (section 5), and retries the spool files a remove could not
+// delete (row G29).
 func (s *Store) sweep(limit int) {
 	now := s.clock()
 	s.mu.Lock()
@@ -387,6 +388,7 @@ func (s *Store) sweep(limit int) {
 	for _, m := range remove {
 		s.removeObject(m.d, m.o)
 	}
+	s.retrySpools()
 	if len(gone)+len(remove) > 0 {
 		s.log.Debug("hfsc: swept", "publications", len(gone), "objects", len(remove))
 	}

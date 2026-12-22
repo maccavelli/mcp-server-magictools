@@ -32,7 +32,23 @@ const maxDepth = 32
 //
 // A refusal is an *Error with code -32602 whose message names a member of the
 // DTO and never quotes the input.
+//
+// Decode first sets m to its zero value, so a reused target gets replace
+// semantics: json/v2 alone merges into a non-zero value and would keep a
+// member the new message omits. After a refusal m holds the zero value (row
+// G16).
 func Decode(data []byte, m Message) error {
+	target := reflect.ValueOf(m).Elem()
+	target.SetZero()
+	if err := decodeInto(data, m); err != nil {
+		target.SetZero()
+		return err
+	}
+	return nil
+}
+
+// decodeInto is Decode's body, run on a zeroed target.
+func decodeInto(data []byte, m Message) error {
 	if e := prescan(data); e != nil {
 		return e
 	}

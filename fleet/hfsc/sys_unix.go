@@ -38,11 +38,11 @@ func checkRootDir(root string, uid int) error {
 	}
 	switch {
 	case fi.Mode()&fs.ModeSymlink != 0 || !fi.IsDir():
-		return fmt.Errorf("%w: root is not a directory", errInvalid)
+		return fmt.Errorf("%w: root is not a directory", ErrInvalid)
 	case fi.Mode().Perm()&0o077 != 0:
-		return fmt.Errorf("%w: root mode %o grants other users access", errInvalid, fi.Mode().Perm())
+		return fmt.Errorf("%w: root mode %o grants other users access", ErrInvalid, fi.Mode().Perm())
 	case fileUID(fi) != uid:
-		return fmt.Errorf("%w: root has another owner", errInvalid)
+		return fmt.Errorf("%w: root has another owner", ErrInvalid)
 	}
 	return nil
 }

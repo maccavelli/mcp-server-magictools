@@ -225,9 +225,15 @@ func (c *checker) annotations(member string, a map[string]string) {
 
 // partData checks length and data together (row W2): standard base64 decoded
 // with Strict, whose encoded length equals EncodedLen(length). Strict alone
-// still ignores CR and LF; the exact-length check refuses them.
-func (c *checker) partData(length int64, data string) []byte {
-	if length < 1 || length > maxInt53 {
+// still ignores CR and LF; the exact-length check refuses them. A length of
+// 0 is accepted only when zeroOK, which is a read result's eof (row G17); a
+// write's length is always at least 1.
+func (c *checker) partData(length int64, data string, zeroOK bool) []byte {
+	if length == 0 && !zeroOK {
+		c.fail(ReasonInvalidValue, "length", "0 is allowed only for a read result with eof")
+		return nil
+	}
+	if length < 0 || length > maxInt53 {
 		c.fail(ReasonInvalidValue, "length", "outside 1-9007199254740991")
 		return nil
 	}
@@ -312,7 +318,7 @@ func (p *WriteParams) validate(c *checker) {
 	c.id("epoch", p.Epoch)
 	c.size("offset", p.Offset)
 	c.hash("partSha256", p.PartSha256)
-	p.payload = c.partData(p.Length, p.Data)
+	p.payload = c.partData(p.Length, p.Data, false)
 }
 
 func (r *WriteResult) validate(c *checker) { c.size("nextOffset", r.NextOffset) }
@@ -366,7 +372,7 @@ func (p *ReadParams) validate(c *checker) {
 func (r *ReadResult) validate(c *checker) {
 	c.size("offset", r.Offset)
 	c.hash("partSha256", r.PartSha256)
-	r.payload = c.partData(r.Length, r.Data)
+	r.payload = c.partData(r.Length, r.Data, r.EOF)
 }
 
 func (*ReleaseResult) validate(*checker) {}

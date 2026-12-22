@@ -1,5 +1,5 @@
 {
-  "record": "docs/decisions/0044-PLAN-build-hfsc-into-fleet-as-the-large-content-engine.md phase P1. Go tests run in fleet/ with GOWORK=off. Each case is one row's plant from the PLAN's rows-to-tests map. TestWindowsNative (L5) compiles only on Windows; TestDeadInstanceTempSocketReclaimed (S14) only on Linux and macOS; TestNewExplicitRoot's mode and owner cases (S1) run only on Linux and macOS. The last case is Phase P2's step 0 (2026-12-20, owner ruling \"Commit now, fix in P2\").",
+  "record": "docs/decisions/0044-PLAN-build-hfsc-into-fleet-as-the-large-content-engine.md phase P1. Go tests run in fleet/ with GOWORK=off. Each case is one row's plant from the PLAN's rows-to-tests map. TestWindowsNative (L5) compiles only on Windows; TestDeadInstanceTempSocketReclaimed (S14) only on Linux and macOS; TestNewExplicitRoot's mode and owner cases (S1) run only on Linux and macOS. The last case is Phase P2's step 0 (2026-12-20, owner ruling \"Commit now, fix in P2\"). P3 pass 4 (2026-12-22, owner ruling \"Fix in the engine (Recommended)\", MADR record pass 15): row S18's plant, the per-digest place lock removed.",
   "cases": [
     {
       "name": "S1 ownership and permission check skipped",
@@ -1678,6 +1678,34 @@
           "file": "fleet/hfsc/persist.go",
           "anchor": "\tif s.h.afterUnindex != nil {\n\t\ts.h.afterUnindex()\n\t}\n",
           "replacement": "\tif s.h.afterUnindex != nil {\n\t\ts.h.afterUnindex()\n\t}\n\tif current {\n\t\tdiscard(s.r.Remove(filepath.FromSlash(partsRel(d))))\n\t}\n"
+        }
+      ]
+    },
+    {
+      "name": "S18 the per-digest place lock removed from place (P3 pass 4)",
+      "test": "TestDedupConcurrentCommits",
+      "command": [
+        "go",
+        "test",
+        "./hfsc",
+        "-run",
+        "^TestDedupConcurrentCommits$",
+        "-count=1",
+        "-v"
+      ],
+      "cwd": "fleet",
+      "env": {
+        "GOWORK": "off"
+      },
+      "expect": {
+        "exit": "nonzero",
+        "line": "--- FAIL: TestDedupConcurrentCommits"
+      },
+      "edits": [
+        {
+          "file": "fleet/hfsc/upload.go",
+          "anchor": "\tunlock := s.lockPlace(d)\n\tdefer unlock()\n",
+          "replacement": ""
         }
       ]
     }

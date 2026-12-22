@@ -164,12 +164,15 @@ type ReadParams struct {
 }
 
 // ReadResult carries part bytes, standard base64 of exactly Length bytes;
-// after Decode, Payload returns those bytes.
+// after Decode, Payload returns those bytes. EOF marks that Offset+Length is
+// the end of the object; it is present only when true. Length is at least 1,
+// or 0 only with EOF, for a read at the very end of an object (row G17).
 type ReadResult struct {
 	Offset     int64  `json:"offset"`
 	Length     int64  `json:"length"`
 	PartSha256 string `json:"partSha256"`
 	Data       string `json:"data"`
+	EOF        bool   `json:"eof,omitzero"`
 
 	payload []byte
 }

@@ -56,7 +56,7 @@ func DefaultRoot(namespace string) (root string, d Durability, err error) {
 
 func resolveRoot(namespace string, env rootEnv) (string, Durability, error) {
 	if !validNamespace(namespace) {
-		return "", "", fmt.Errorf("%w: namespace %q", errInvalid, namespace)
+		return "", "", fmt.Errorf("%w: namespace %q", ErrInvalid, namespace)
 	}
 	type candidate struct {
 		dir string

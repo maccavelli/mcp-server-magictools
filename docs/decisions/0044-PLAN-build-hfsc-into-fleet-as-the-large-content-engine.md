@@ -1,6 +1,6 @@
 ---
 status: accepted
-date: 2026-12-20
+date: 2026-12-22
 associated-madr: "0044-MADR-build-hfsc-into-fleet-as-the-large-content-engine.md"
 ---
 
@@ -116,6 +116,39 @@ pass 7 (row G10 added; rows W7, P9 and L6 annotated).
 - **Stale lines fixed.** Pass 6's Q5/Q9 line (`mcp.ResourceError` now exists on go-mcp-lib `main` `ee7a367`,
   untagged) and its "S4 record is still unwritten" line, above; `docs/README.md`'s "PS not started".
 - **State table:** 159 rows, 155 decided (G10 added), 4 out of scope, none open.
+
+**Amendment, 2026-12-22 (record pass 12).** The owner's rulings of 2026-12-22 on Phase P3's "Follow-ups P3 must
+decide", verbatim: "Export ErrInvalid (Recommended)", "Decode zeroes the target (Recommended)" and "Allow 0 only with eof
+(Recommended)"; with them, "do phase P3". The MADR carries the matching record pass 12 (rows G15, G16 and G17 added,
+decided; section 3, section 8 and Appendix A.3 amended). G15 to G17 are added to the map under P3 and to P3's rows; the
+files each ruling needs are added to P3's file list by a dated note there. The status stays `accepted`.
+
+**Amendment, 2026-12-22 (record pass 13).** The owner's rulings of 2026-12-22 on Phase P3 pass 1's four open cases,
+verbatim: "Export Store.RunDir() (Recommended)", "Engine spool API (Recommended)", "Abort, then begin again
+(Recommended)" and "Configurable, no default". The MADR carries the matching record pass 13 (rows G18 to G21 added,
+decided; sections 3, 6 and 7 amended; row T13 annotated). G18 to G21 are added to the map under P3 and to P3's rows;
+T2, T3, T14 and T18 are annotated, since their tests now exercise the engine's spool API in `fleet/hfsc`; the engine
+files the rulings need join P3's file list by a dated note there. The status stays `accepted`.
+
+**Amendment, 2026-12-22 (record pass 15).** The owner's rulings of 2026-12-22 on Phase P3 pass 3, verbatim: "Pass 3:
+add the tests (Recommended)", "Broker reads the Store's policies (Recommended)" and "Fix in the engine (Recommended)".
+The MADR carries the matching record pass 15 (section 3 gains `(*Store).Policies()`; G23 amended; G22 to G25's test
+cells filled; row S18 added, decided; S6 annotated). G22 to G25 (record pass 14) and S18 are added to the map; S18
+joins P1's rows by a dated P1 amendment in Phase P1, and its fix and tests are built in P3 pass 4; G22 to G25 join P3's
+rows. The status stays `accepted`.
+
+**Amendment, 2026-12-22 (record pass 16).** The owner's rulings of 2026-12-22 on the P3 code review, verbatim: "Pass
+5: all five (Recommended)" and "Windows plant + reconnect (Recommended)". The MADR carries the matching record pass 16
+(rows G26 to G31 added, decided; rows A4, T3 and T9 annotated; dated notes in sections 3 and 7). G26 to G31 are added
+to the map and to P3's rows; A4's, T3's and T9's map rows are annotated; the files the rulings need join P3's file list
+by a dated note there. The pass that builds them is Phase P3 pass 5, a deviation recorded in the execution record. The
+status stays `accepted`.
+
+**Amendment, 2026-12-22 (record pass 17).** The owner's ruling of 2026-12-22 on the pass 5 delta review, verbatim:
+"Pass 6: fix it (Recommended)". The MADR carries the matching record pass 17 (rows G32 and G33 added, decided; rows T17
+and G30 annotated). G32 and G33 are added to the map and to P3's rows; T17's and G30's map rows are annotated; the
+files are pass 5's, named by a dated note in P3's file list. The pass that builds them is Phase P3 pass 6, a deviation
+recorded in the execution record. The status stays `accepted`.
 
 ## Goal
 
@@ -536,6 +569,7 @@ fail against the tree as it is (red), then made to pass, and then seen to fail o
 | S15 | P1 (pass 3, 2026-12-20; race) | `TestSweepVersusDedupCommit`, `TestHeldReservationVersusRemove`, `TestRemoveKeepsAReplacedRecord` | `reserveCommit` replacing a record that is being removed (the pre-fix condition), for each of the first two tests (the second is caught by its panic); `removeObject` dropping whatever record holds the digest; *added 2026-12-20 (P2 step 0):* `TestRetriedIngestAfterSweepUnlock`, plant "S15 the swept record's parts removed after the unlock (P2 step 0)" in `scripts/plants/0044-p1.json` |
 | S16 | P1 (pass 3) | `TestJanitorSparesAStartingInstance` | a new instance's `LOCK` created unlocked under its final name, with the janitor run between creation and lock (the pre-fix order) |
 | S17 | P5 (*added 2026-12-20, MADR record pass 11*); P6 for the four tool descriptions and the dashboard text | `TestDurabilityDocumentedMeaning` | a doc comment or tool description that promises a `process` object survives a restart |
+| S18 | P1 (*added 2026-12-22, MADR record pass 15; a P1 amendment built in P3 pass 4*; race) | `TestDedupConcurrentCommits` (`fleet/hfsc`, through the `placeLinked` and `placeWait` seams); `TestConcurrentSameBytesOverBroker` (`remote`, ten rounds through `broker`) | the per-digest place lock removed from `place` (in `scripts/plants/0044-p1.json` for `TestDedupConcurrentCommits`, and in `scripts/plants/0044-p3.json` for `TestConcurrentSameBytesOverBroker`) |
 | R1 | P1 | `TestExpiredUnavailable` (synctest) | `Stat` ignores `ExpiresAt` |
 | R2 | P1 | `TestLeaseOutlivesExpiryAndRevoke` | `Revoke` closes live leases |
 | R3 | P1 | `TestLazySweepWithoutRun` | the lazy batch removed from `Open` and `Create` |
@@ -549,7 +583,7 @@ fail against the tree as it is (red), then made to pass, and then seen to fail o
 | T11 | P1 | `TestFourthUploadBusy` | the fourth upload waits on a semaphore |
 | T12 | P1 | `TestZeroByteObject` (no writes; the receipt's digest is SHA-256 of the empty input; a valid publication) | ~~a zero declared size treated as "declared zero" and the digest taken over nothing written, giving a wrong digest~~ *(corrected 2026-12-15: that plant is not real, because size 0 means unknown, the counted length decides, and the digest over nothing written is the correct empty digest, MADR:566, 1827 at `36010d3`)* two plants: `Commit` refuses a zero counted length with an error, so no receipt and no publication; the zero-byte upload issues a staging write (a zero-length `Write` through the test's write-counting FS seam), which the "no writes" assertion sees |
 | T15 | P1 | `TestBlockedSourceCancels` | `ContextReader` does not close `rc` when `ctx` ends |
-| T17 | P1 | `TestCancelDuringCommit` | commit returns on `ctx.Done()` between steps 4 and 5 with no journal state, so `Status` cannot resolve |
+| T17 | P1 (*record pass 17, 2026-12-22:* and P3, G32) | `TestCancelDuringCommit`; *record pass 17:* `TestUncertainSpoolCommitKeepsCharge` (`broker`, G32) | commit returns on `ctx.Done()` between steps 4 and 5 with no journal state, so `Status` cannot resolve; *record pass 17:* G32's |
 | X3 | P1 | `TestClassCap` | the abort at byte `MaxSize+2` |
 | X10 | P1 ~~(after Q4)~~ (Q4 met: G1) | `TestNameSanitized`, with G1's NFC cases | a Windows reserved device name (`CON`) accepted; the final-segment reduction removed; *(G1)* the NFC normalization removed, so an origin-derived `e` + U+0301 name passes through as NFD |
 | N5 | P1 | `TestSingleflightIngest` (*pass 3:* through `IngestFrom`) | the shared transfer bound to the leader's context, so one waiter's cancellation cancels the rest |
@@ -565,27 +599,46 @@ fail against the tree as it is (red), then made to pass, and then seen to fail o
 | W2 | P2 | `TestStrictBase64CRLF` | the `EncodedLen` exact-length check removed, so embedded CR or LF pass |
 | W4 | P2 | `TestSchemasMatchAppendixA` | `uploadId` renamed `uploadID` in a DTO; one A.1 pattern dropped from the post-processing step |
 | T1 | P3 | `TestFramePlanTable` | rows 2 and 3 of the frame plan evaluated in the other order |
-| T2 | P3 | `TestSpoolCopyVerifies` | `.parts` not written during the spool copy |
-| T3 | P3 | `TestSpoolLateWriteIgnored` | the broker copies from the path after commit, not from its own descriptor |
+| T2 | P3 | `TestSpoolCopyVerifies`. *Record pass 13, 2026-12-22 (G19):* in `fleet/hfsc`, through `CreateSpool` and `Spool.Commit` | `.parts` not written during the spool copy |
+| T3 | P3 | `TestSpoolLateWriteIgnored`. *Record pass 13, 2026-12-22 (G19):* in `fleet/hfsc`, through `CreateSpool` and `Spool.Commit` | the broker copies from the path after commit, not from its own descriptor. *Record pass 16, 2026-12-22 (P3 pass 5):* and, `goos` windows, the spool file left at its path after the copy |
 | T4 | P3 | `TestPartReplayNoop` | a replayed part is appended |
 | T5 | P3 | `TestPartConflict` | different bytes at an accepted offset overwrite it |
 | T6 | P3 | `TestOffsetAndEpochFencing` | the epoch not compared on `write` |
 | T7 | P3 | `TestCommitRetrySameReceipt` | the retained receipt dropped, so a retry conflicts |
-| T9 | P3 | `TestUncertainBrokerAliveAndRestarted`, `TestClientFailureMapping`, `TestNewestSessionWins` | the oldest session wins; `ErrUnavailable` returned after a `commit` was sent |
+| T9 | P3 | `TestUncertainBrokerAliveAndRestarted`, `TestClientFailureMapping`, `TestNewestSessionWins`; *record pass 16 (G31):* `TestStatusReconnectsAfterBrokerClose` | the oldest session wins; `ErrUnavailable` returned after a `commit` was sent; *record pass 16:* G31's |
 | T10 | P3 | `TestClassDeadlines` (injected clock and `net.Pipe`) | the video deadline set to 6 minutes |
-| T13 | P3 (native ×3) | `TestSpoolFallbackBeforeFirstByte` | the fallback to `jsonrpc` made after the first byte, under a new operation key |
-| T14 | P3 | `TestSpoolDoubleReservation` | one reservation of the size, not two |
+| T13 | P3 (native ×3) | `TestSpoolFallbackBeforeFirstByte` (*record pass 13 (G20):* the producer aborts with `cancelled`, then begins again with the same key and `jsonrpc`) | the fallback to `jsonrpc` made after the first byte, under a new operation key |
+| T14 | P3 | `TestSpoolDoubleReservation`. *Record pass 13, 2026-12-22 (G19):* in `fleet/hfsc`, through `CreateSpool` and `Spool.Commit` | one reservation of the size, not two |
 | T16 | P3 | `TestConcurrentBegin` | the `begin` idempotency map read and written without its lock, giving two allocations |
-| T18 | P3 | `TestSpoolPathSwapIgnored` | the commit copies from the path |
+| T18 | P3 | `TestSpoolPathSwapIgnored`. *Record pass 13, 2026-12-22 (G19):* in `fleet/hfsc`, through `CreateSpool` and `Spool.Commit` | the commit copies from the path |
 | W5 | P3 | `TestBatchRejected` | a batch dispatched element by element |
 | W6 | P3 | `TestNotificationClosesConnection` | a notification ignored and the connection kept |
 | A3 | P3 | `TestGrantUnknownIndistinguishable`, `TestUnknownGrantSameCodePath` | an unknown grant answered early without a `serverProof`; profile selection made to depend on the grant |
-| A4 | P3 | `TestGrantCeiling` | the ceiling checked only at commit |
+| A4 | P3 | `TestGrantCeiling` (*record pass 16:* with G26's spool leg) | the ceiling checked only at commit; *record pass 16:* G26's |
 | A12 | P3 | `TestSessionGrantScope`, with a `route` case (G2): after authentication `hfsc.route` returns `-32601` and the session and its uploads are unchanged | `stat` serves a publication of another grant; `hfsc.attach` answered with `-32602`; `hfsc.route` dispatched to a handler (a result, or `-32602`) |
 | A13 | P3 (broker); P6 (call end) | `TestGrantRevokedAtCallEnd` (P3: the broker's revocation closes sessions, aborts uncommitted uploads, keeps committed publications, and `hello` then behaves as for an unknown grant; P6: each completion kind through MagicTools' proxy, red first) | P3: revocation leaves sessions open. P6: revocation skipped on the child-exit path; skipped on cancellation |
 | A14 | P3 | `TestGrantExpiryBound` | `expiresAt` = mint + the call's timeout, ignoring the class deadline |
 | A16 | P3 | `TestAttachCountAfterVerifiedProof` | the session count moved at `hello` |
 | G2 | P3 (with A12) | `TestSessionGrantScope`'s `route` case: after authentication `hfsc.route` returns `-32601`, and the session and its uploads are unchanged | a scratch broker that dispatches `hfsc.route` to a handler (a result, or `-32602`) |
+| G15 | P3 (*record pass 12, 2026-12-22*) | `TestErrInvalidExported` (`fleet/hfsc`, package `hfsc_test`): every public invalid-argument refusal `errors.Is` `hfsc.ErrInvalid` and is not an `*hfsc.Error`; the broker half, `TestInvalidArgumentIsInvalidParams` (`broker`): a `begin` with an NFD name is answered `-32602`, reason `invalid_value` | the NFC refusal built with `errors.New` instead of wrapping `ErrInvalid`; the operation-key refusal returned as a catalog `*hfsc.Error`; broker half: an `ErrInvalid` refusal answered `-32603` |
+| G16 | P3 (*record pass 12, 2026-12-22*) | `TestDecodeReplacesTarget` (`fleet/hfsc/wire`) | the zeroing removed from `Decode` |
+| G17 | P3 (*record pass 12, 2026-12-22*) | `TestReadResultZeroLengthOnlyAtEOF` (`fleet/hfsc/wire`); `TestSchemasMatchAppendixA` (W4) and `TestWireFixtures` with the amended `ReadResult` | length 0 accepted without `eof`; `ReadResult` kept at a lower bound of 1; `WriteParams` given the read rule; the `if`/`then` dropped from the post-processing (`TestSchemasMatchAppendixA`) |
+| G18 | P3 (*record pass 13, 2026-12-22*) | `TestRunDir` (`fleet/hfsc`, package `hfsc_test`); the live case of `TestDeadInstanceTempSocketReclaimed` (S14, `broker`) binds through `RunDir` | `RunDir` returning `<root>/run` (the namespace root's) |
+| G19 | P3 (*record pass 13, 2026-12-22*) | `TestSpoolCopyVerifies`, `TestSpoolLateWriteIgnored`, `TestSpoolDoubleReservation`, `TestSpoolPathSwapIgnored` and `TestCreateSpoolConfined` (`fleet/hfsc`) | T2's, T3's, T14's and T18's plants; the spool file opened `O_WRONLY`, so `Commit` cannot read its own descriptor (`TestSpoolCopyVerifies`) |
+| G20 | P3 (*record pass 13, 2026-12-22*) | `TestAbortedAllocationFreesKey` (`broker`); T13's `TestSpoolFallbackBeforeFirstByte` | the broker keeping its `begin` entry after an abort; T13's |
+| G21 | P3 (*record pass 13, 2026-12-22*) | `TestFrameMemoryReservation` (`broker`) | the reservation taken after the body is read; `FrameMemory` ignored |
+| G22 | P3 (*record pass 14, 2026-12-22; tests by record pass 15, P3 pass 4*) | `TestGrantCeiling` (A4's byte ceiling); `TestGrantClassAndObjectLimits`, `TestAbortReturnsCharge` (`broker`) | the grant's class check removed; the object count not checked; the charge kept on abort |
+| G23 | P3 (*record pass 14; amended and tested by record pass 15, P3 pass 4*) | `TestDefaultPolicies` (a Store with no overrides, and a Store with one image override), `TestLinkSetsReceipt`, `TestEndpointReportsBinding` (`broker`) | `(*Store).Policies()` returning only the overridden classes (the pre-ruling whole-set behaviour); the broker reading `hfsc.DefaultPolicies()` in place of the Store's set; `Link` not applied; `Endpoint()` returning `""` |
+| G24 | P3 (*record pass 14; tests by record pass 15, P3 pass 4*) | `TestAbortedAllocationFreesKey` (no `spoolPath` on `jsonrpc`); `TestReceiptCarriesBrokerUploadID`, `TestMalformedEnvelopeCloses` (`broker`) | the engine's upload ID put in the receipt; a malformed envelope answered `-32700` |
+| G25 | P3 (*record pass 14; tests by record pass 15, P3 pass 4*) | `TestSharedSourceOwnedByFlight`, `TestErrInvalidExported` (`Ingest` refusing a `SourceKey`); `TestOneRequestAtATime`, `TestIngestFromSourceKeyOwnTransfer` (`remote`) | `Client.call` without the session lock; `IngestFrom` refusing a `SourceKey` |
+| G26 | P3 (*record pass 16, 2026-12-22; P3 pass 5*) | `TestGrantCeiling`'s spool leg (`broker`) | the spool commit's charge removed |
+| G27 | P3 (*record pass 16; P3 pass 5*) | `TestFailedIngestAbortsAtBroker` (`remote`) | `Abort` returning before `hfsc.abort` once the upload has failed locally |
+| G28 | P3 (*record pass 16; P3 pass 5*; race) | `TestStalledBodyClosed` (`broker`, the bound shortened through the seam) | the body deadline not set; the deadline set before the length read and never cleared |
+| G29 | P3 (*record pass 16; P3 pass 5*; native Windows) | `TestSpoolHeldByProducerCounted` (`fleet/hfsc`, `spool_windows_test.go`) | `drop` discarding the remove's error (`goos` windows) |
+| G30 | P3 (*record pass 16; P3 pass 5*; race) | `TestSpoolCommitHonoursContext` (`fleet/hfsc`); `TestRevokeDuringSpoolCommit` (`broker`); *record pass 17:* a context ended after the copy is G32's | the copy ignoring its context (one case per test); the broker passing `context.Background()` |
+| G31 | P3 (*record pass 16; P3 pass 5*) | `TestStatusReconnectsAfterBrokerClose` (`remote`) | `Status` without the retry |
+| G32 | P3 (*record pass 17, 2026-12-22; P3 pass 6*; race) | `TestUncertainSpoolCommitKeepsCharge` (`broker`, the session ended from the Store's `Validator`) | `dropLocked` restored on `ErrUncertain` |
+| G33 | P3 (*record pass 17; P3 pass 6*; race) | `TestConcurrentStatusReconnectsOnce` (`remote`, the `Status` seam between the lost request and the reconnect) | `reconnect` without the re-check |
 | X1 | P4 | `TestAllowlist` | the allowlist checked after `begin` allocates |
 | X2 | P4 | `TestSniffCompatibilityTable`, `FuzzSniffTable` | `audio/mpeg` accepted on any 11-bit frame sync without the version, layer and bitrate checks; `audio/ogg` accepted on an `audio/ogg` sniff, which the sniffer never returns |
 | X4 | P4 | `TestPixelBomb` | the limit checked after decode |
@@ -674,7 +727,8 @@ rows mapped (record pass 4 added G1 to G5, and G7 on 2026-12-15; record pass 5 a
 2026-12-15; record pass 7 added G10 on 2026-12-18; record pass 8 added G11, G12 and G13 on 2026-12-19). One row (L8) is verified wholly by another record; five (F5, P12, I4, K1, U8)
 are verified in part by another record and in part here. Confirmation's fuzz targets are placed as above
 (`FuzzFrameDecode` PS, `FuzzHello` and `FuzzAuth` PS, `FuzzWireParams` P2, `FuzzSniffTable` P4, `FuzzManifestParse`
-P5); `fstest.TestFS` over `Store.FS()` runs in P1.
+P5); `fstest.TestFS` over `Store.FS()` runs in P1. *Record pass 12, 2026-12-22:* G15, G16 and G17 are added and mapped
+under P3; the count above is not recomputed (the MADR's record pass 11 note).
 
 ## Phases
 
@@ -826,6 +880,13 @@ Hosts: the three hosts; S2, S5 and `TestWindowsNative` natively on each; race on
 
 Exit and stop rule: as above. ~~X10 stops at Q4 if the owner has not ruled.~~ (Q4 ruled 2026-12-15, G1.)
 
+*P1 amendment, 2026-12-22 (MADR record pass 15; owner ruling, verbatim: "Fix in the engine (Recommended)"):* P1's
+rows gain S18, two commits of one digest at once, found by P3 pass 3 in P1's committed `place`. The fix is built in P3
+pass 4, not by reopening P1: `place` takes a per-digest lock across step 4 (link, `.parts`, chmod, staging removal,
+directory sync), with two test seams in `hooks` (`placeLinked` after the link decision, `placeWait` when a committer
+finds its digest's lock taken). Files: `fleet/hfsc/upload.go`, `fleet/hfsc/store.go`, a new engine test file, and
+`scripts/plants/0044-p1.json` (one case). The race repeat for the new test runs on the Linux machine.
+
 ### Phase P2: `wire`
 
 Rows: W1, W2, W4; F2 (`jsonschema-go`); L1, L3, P12, F5, K4 at exit.
@@ -854,7 +915,10 @@ Hosts: the three hosts; `FuzzWireParams` on this macOS machine. Exit and stop ru
 ### Phase P3: `broker` and `remote`
 
 Rows: T1 to T7, T9, T10, T13, T14, T16, T18, W5, W6, A3, A4, A12, A14, A16, G2; the P3 halves of A13 and S14; L1, L3,
-P12, F5, K4 at exit.
+P12, F5, K4 at exit. *Record pass 12, 2026-12-22:* and G15, G16, G17. *Record pass 13, 2026-12-22:* and G18, G19,
+G20, G21. *Record passes 14 and 15, 2026-12-22:* and G22, G23, G24, G25; S18 (P1's row, see the P1 amendment) is built
+in this phase's pass 4. *Record pass 16, 2026-12-22:* and G26 to G31, built in this phase's pass 5. *Record pass 17,
+2026-12-22:* and G32, G33 (and T17's broker half), built in this phase's pass 6.
 
 Steps: `broker.New`, `Serve`, `ListenAndServe`, `Shutdown`, `Close`, `ErrServerClosed` on the PS packages with HFSC's
 settings; the grant table and mint, revoke and expiry API that P6 will call; one grant per session; the method table
@@ -869,10 +933,38 @@ section 3 amendment for the owner before P3 builds the mapping. `wire.Decode` in
 replaces (`fleet/hfsc/wire/decode.go:39`): zero the target first, or have `Decode` do it. `ReadResult.length` is
 validated as at least 1 (~~`fleet/hfsc/wire/validate.go:369`~~ the `length < 1` bound at `validate.go:230`, reached
 through the `partData` call at `:369`; *corrected 2026-12-21, P2 delta review*) while a read at the end of an object
-returns 0 bytes (the engine's read path; P3 cites it): P3 decides which side moves.
+returns 0 bytes (the engine's read path; P3 cites it): P3 decides which side moves. *Decided 2026-12-22 by the owner
+(MADR record pass 12):* "Export ErrInvalid (Recommended)" (row G15), "Decode zeroes the target (Recommended)" (row G16),
+"Allow 0 only with eof (Recommended)" (row G17).
 
 Files: `fleet/hfsc/broker/**`, `fleet/hfsc/remote/**`, any `*_windows.go` for spool deletion order;
 `fleet/boundary_test.go` (L3's scope extended to the new packages); `scripts/plants/0044-p3.json`.
+*Note, 2026-12-22 (record pass 12), files the three rulings need:* G15: `fleet/hfsc/name.go` (the sentinel) and every
+file that uses it (`upload.go`, `store.go`, `root.go`, `sys_unix.go`, `sys_windows.go`, and the tests
+`concurrency_test.go` and `name_test.go`), with the new `fleet/hfsc/errinvalid_test.go`; G16: `fleet/hfsc/wire/decode.go`;
+G17: `fleet/hfsc/wire/dto.go`, `validate.go`, the generator's post-processing and transcription in `schema_test.go`,
+`fleet/hfsc/wire/schema/ReadResult.json`, and three fixtures under `fleet/hfsc/hfsctest/testdata/wire/`; G16 and G17's
+tests in the new `fleet/hfsc/wire/p3_rulings_test.go`.
+*Note, 2026-12-22 (record pass 13), files the four rulings need:* G18 and G19: `fleet/hfsc/store.go` (`RunDir`),
+`fleet/hfsc/upload.go` (the admission shared with `CreateSpool`) and the new `fleet/hfsc/spool.go`, with the new tests
+`fleet/hfsc/rundir_test.go` (package `hfsc_test`) and `fleet/hfsc/spool_test.go` (T2, T3, T14, T18 and G19's
+`TestCreateSpoolConfined`); G20 and G21 are `broker` code and tests, inside `fleet/hfsc/broker/**`. ~~`fleet/boundary_test.go`
+(L3's scope extended to the new packages)~~ *(pass 2: L3's scope is already `fleet/hfsc/...` by prefix,
+`fleet/boundary_test.go:232-239`, so the new packages are covered without an edit; the file is not touched.)*
+*Note, 2026-12-22 (record pass 15, P3 pass 4), files the three rulings need:* G22 to G25's tests: the new
+`fleet/hfsc/broker/confirmed_test.go` and `fleet/hfsc/remote/confirmed_test.go`, and `fleet/hfsc/broker/helpers_test.go`
+(a Store-options helper); G23: `fleet/hfsc/store.go` (`Policies`) and `fleet/hfsc/broker/server.go`; S18:
+`fleet/hfsc/upload.go`, `fleet/hfsc/store.go`, the new `fleet/hfsc/place_test.go` and `fleet/hfsc/remote/dedup_test.go`,
+and `scripts/plants/0044-p1.json`.
+*Note, 2026-12-22 (record pass 16, P3 pass 5), files the two rulings need:* G26 and G30: `fleet/hfsc/broker/methods.go`;
+G28: `fleet/hfsc/broker/conn.go`; G28 and G30's seams: `fleet/hfsc/broker/server.go`; G26: `fleet/hfsc/broker/broker_test.go`;
+G28 and G30: the new `fleet/hfsc/broker/review_test.go`; G27: `fleet/hfsc/remote/upload.go`; G31:
+`fleet/hfsc/remote/client.go`; G27 and G31: the new `fleet/hfsc/remote/review_test.go`; G29 and G30:
+`fleet/hfsc/spool.go`, `fleet/hfsc/spool_test.go` (G30), and, P1's files, `fleet/hfsc/store.go` and
+`fleet/hfsc/persist.go` (G29's count and its sweep retry), with the new `fleet/hfsc/spool_windows_test.go`.
+*Note, 2026-12-22 (record pass 17, P3 pass 6), files the ruling needs:* G32: `fleet/hfsc/broker/methods.go` and
+`fleet/hfsc/broker/review_test.go`; G33: `fleet/hfsc/remote/client.go` and `fleet/hfsc/remote/review_test.go`; both:
+`scripts/plants/0044-p3.json`. No new file.
 
 Hosts: the three hosts; T13 natively on each; race on Linux for `./hfsc/...`. Exit and stop rule: as above.
 
@@ -2594,5 +2686,577 @@ optional member for any DTO, and its output is always accepted by Decode.*
   10m`: exit 0, PASS, no failing input.
 - Not fixed here (P3 decides, noted in Phase P3): the reused-struct merge in `Decode`, and `ReadResult.length` against
   a read at end of object.
+
+Nothing staged or committed; no push.
+
+### Phase P3, pass 1 (2026-12-22)
+
+Owner rulings this pass executes, 2026-12-22, verbatim: "Export ErrInvalid (Recommended)", "Decode zeroes the target
+(Recommended)", "Allow 0 only with eof (Recommended)", and "do phase P3" (the owner selected HFSC P3 to start). Tree at
+start: `main` at `c43562c`, with other streams' uncommitted work beside it (the 0046 PLAN, `docs/README.md`, the
+untracked 0056 and 0057 records); none of it was edited here. **The pass stopped after the rulings, before `broker` and
+`remote`, on four open cases (below).**
+
+#### Step 1: re-ground
+
+At `c43562c`: `fleet/hfsc/name.go:14` is `var errInvalid = errors.New("hfsc: invalid argument")`;
+`fleet/hfsc/wire/decode.go:39` is `jsonv2.Unmarshal(data, m, jsonv2.RejectUnknownMembers(true))`, which merges into a
+non-zero target; `fleet/hfsc/wire/validate.go:230` is the `length < 1` bound in `partData`, reached for `ReadResult`
+through `:369`. Each holds as P3's follow-ups cite it. `fleet/hfsc/broker` and `fleet/hfsc/remote` do not exist.
+
+#### Step 2: the rulings, records first
+
+MADR record pass 12 adds rows G15, G16 and G17 (decided), amends section 3 (`ErrInvalid`), section 8's Parsing list and
+Appendix A.3's `ReadResult`; this PLAN's map and P3's rows and files carry them (the amendment at the top, the dated
+note in P3's Files). Then tests, each seen red at `c43562c`'s code before the change:
+
+| Row | Test | Red (code at `c43562c`) | Change |
+| :--- | :--- | :--- | :--- |
+| G15 | `TestErrInvalidExported` (`fleet/hfsc/errinvalid_test.go`, package `hfsc_test`, nine refusal paths) | build failure: `hfsc/errinvalid_test.go:89:28: undefined: hfsc.ErrInvalid` | `errInvalid` renamed `ErrInvalid` with a doc comment (26 uses in `name.go`, `upload.go`, `store.go`, `root.go`, `sys_unix.go`, `sys_windows.go`, `concurrency_test.go`, `name_test.go`); none left |
+| G16 | `TestDecodeReplacesTarget` (`fleet/hfsc/wire/p3_rulings_test.go`) | FAIL, three subtests: `reused BeginParams kept a stale member: … digest "sha256:0123…", ttlSeconds 3600, partBytes 1048576, window 4`; `reused StatusResult kept the old receipt`; `a refused Decode left {… Epoch:XYZ … Length:6 …} (payload 6 bytes), want the zero value` | `Decode` zeroes the target first and again on any refusal; the old body is the unexported `decodeInto` (every P2 plant anchor unchanged; first named `decode`, renamed after revive's `confusing-naming`, below) |
+| G17 | `TestReadResultZeroLengthOnlyAtEOF` (same file); `TestSchemasMatchAppendixA` with the amended transcription and a check of object-level `if`/`then`; `TestWireFixtures` with `valid/ReadResult.eof-empty`, `invalid/ReadResult.zero-length-no-eof`, `invalid/ReadResult.eof-false` | FAIL: `length 0 with eof true` and `length 5 with eof true` (`invalid params: unknown member`); W4: `ReadResult: conditions {}, want {"if":…,"then":{"required":["eof"]}}`, `members … want [data eof length offset partSha256]`, `ReadResult.length: … minimum 1 … want … minimum 0`; fixtures: `valid/ReadResult.eof-empty` refused | `ReadResult.EOF` (`eof,omitzero`); `partData` takes `zeroOK` (a read result's `EOF`; a write passes false); the generator's `ownerRules` (`ReadResult.length` 0…2^53−1, `ReadResult.eof` const true) and `objectRules` (the `if`/`then`); `go test ./hfsc/wire -run TestSchemasMatchAppendixA -update` changed only `schema/ReadResult.json` |
+
+Green on this macOS machine: `go test -count=1 ./hfsc ./hfsc/wire`, exit 0.
+
+#### Plants (`scripts/plants/0044-p3.json`, 7 cases)
+
+G15 ×2 (the NFC refusal built with `errors.New`; the operation-key refusal returned as a catalog `*hfsc.Error`); G16
+(the zeroing removed); G17 ×4 (length 0 accepted without `eof`; `ReadResult` kept at a lower bound of 1; `WriteParams`
+given the read rule; the `if`/`then` dropped from the post-processing). G15's broker half is P3's broker work and has
+no case yet. `run-on-host --host <the second Windows laptop> -- python scripts/plant.py scripts/plants/0044-p3.json`:
+exit 0, `7/7 plants caught`; each case printed `CAUGHT … --- FAIL: <its test>`. None of the seven is OS-specific (no
+`goos` key). A first plant run on the Linux machine and one on the other Windows laptop were stopped while still
+queued, before they ran, when the lint finding below changed `decode.go`; their tickets were released.
+
+#### Runs by host
+
+Every line runs in `fleet/` with `GOWORK=off`, on the final tree unless it says otherwise. The packages changed are
+`hfsc` and `hfsc/wire`; the fleet root package carries `TestImportBoundaries` (L3) and `TestNoImportSideEffects` (L1).
+
+| Gate | Host | Result |
+| :--- | :--- | :--- |
+| `gofmt -l hfsc`; `go vet ./hfsc/... .` (darwin), `GOOS=windows go vet ./hfsc/...`, `GOOS=linux CGO_ENABLED=0 go vet ./hfsc/...` | this macOS machine | empty; exit 0 each (a first linux vet without `CGO_ENABLED=0` failed in `runtime/cgo` on the host C toolchain, as in P2) |
+| `GOFLAGS=-mod=readonly go test -count=1 ./hfsc ./hfsc/wire` | this macOS machine | exit 0 (before and after the rename below) |
+| `run-on-host --host <the second Windows laptop> -- env -C fleet GOOS=<os> CGO_ENABLED=0 GOWORK=off golangci-lint run -c ../.golangci.yml ./hfsc/... .`, darwin, linux, windows | the second Windows laptop (the shared macOS queue was held by other streams' long jobs) | first darwin run: exit 1, `hfsc/wire/decode.go:50:6: confusing-naming: Method 'decode' differs only by capitalization to function 'Decode' in the same source file (revive)`; fixed by renaming the helper `decodeInto` (no behaviour change; the G16 plant's anchor follows it). Then darwin, linux, windows: exit 0 each |
+| `run-on-host --need linux --no-wsl --race -- env GOWORK=off CGO_ENABLED=1 go -C fleet test -race -count=1 . ./hfsc/...` | the Linux machine | exit 0: the root package, `hfsc`, `hfsc/wire` ok |
+| `run-on-host --need windows -- env GOWORK=off GOFLAGS=-mod=readonly CGO_ENABLED=0 go -C fleet test -count=1 . ./hfsc/...` | the second Windows laptop, native | exit 0 (before the rename), and exit 0 again on the final tree |
+| the plants, above | the second Windows laptop, native | exit 0, 7/7 caught |
+| `python3 scripts/fleet_boundary_check.py` | this macOS machine | exit 0, 12 ok |
+| `python3 scripts/check_records.py --check-all`; `npx --yes markdownlint-cli2@0.23.2` on both 0044 records | this macOS machine | exit 0; no issue in either 0044 record (the run exits 1 on two issues in the untracked 0056 PLAN, another stream's file) |
+
+Not run, and why: T13 natively on each host (its test belongs to the spool work, open case 2); the race repeat (this
+pass adds no goroutine or timer test); K4 (no `_windows.go` file added; the native Windows run above covers the changed
+packages).
+
+#### Open cases (the pass stopped here; for the owner)
+
+The PLAN's P3 steps rest on four things neither record decides and P3's file list cannot supply. Building around them
+would redraw section 4 or section 7, so the pass stopped before writing `broker` or `remote`.
+
+1. **The broker cannot reach its instance directory.** Section 7 puts the socket at `<instance>/run/broker.sock` and the
+   fallback record at `<instance>/run/endpoint`, which the janitor reads (row S14, `fleet/hfsc/janitor.go:107`), and
+   `ipc.Listen` takes that directory as `Config.Dir` (`fleet/internal/ipc/listen_unix.go:52`). `hfsc.Store` keeps it in
+   the unexported `instDir` (`fleet/hfsc/store.go:63,316`) and section 3 exports no accessor, so `broker.ListenAndServe`
+   cannot bind where the janitor looks, and S14's live-shutdown case cannot be built.
+2. **The engine has no spool upload.** Section 7's spool profile needs a staging file created `O_CREATE|O_EXCL|O_RDWR`
+   with the broker keeping the descriptor, a copy into the store while hashing from that descriptor (T2, T3, T18), and
+   twice the size reserved until staging is released (T14). The engine's staging file is opened write-only inside its
+   `os.Root` (`fleet/hfsc/upload.go:185`), the staging reservation is internal (`upload.go:181`), and section 4 confines
+   every file operation to that `os.Root`. Neither package of P3 can create, reserve or copy the spool file within
+   section 4's rules.
+3. **How the producer reports an unusable spool path (T13) is unspecified.** Section 6 says the producer "says so before
+   writing any byte" and the upload falls back under the same operation key, but no method or `AbortParams.reason`
+   carries it, and section 8's `begin` row makes a retry with a changed `profile` an `operation_conflict`.
+4. **Section 7's aggregate memory reservation has no number.** Post-auth frames are "checked against an aggregate
+   memory reservation before the body is allocated"; neither record gives the bound, nor what a frame over it gets
+   (wait, close, or `busy`), and `frame.Codec.Read` allocates right after the ceiling check
+   (`fleet/internal/frame/frame.go:93`).
+
+Nothing staged or committed; no push.
+
+### Phase P3, pass 2 (2026-12-22)
+
+Owner rulings this pass executes, 2026-12-22, verbatim: "Export Store.RunDir() (Recommended)", "Engine spool API
+(Recommended)", "Abort, then begin again (Recommended)" and "Configurable, no default", on pass 1's open cases 1 to 4.
+Tree at start: `main` at `4893ba3` with pass 1's uncommitted work (fleet/hfsc, the 0044 records, the P3 plants file and
+the `hfsctest` fixtures) and other streams' work beside it (the 0046 PLAN, `docs/README.md`, the untracked 0056 and
+0057 records); none of the other streams' files was edited. `fleet/internal/handshake` was not changed (CSSA CS2 will
+extend it).
+
+#### Step 1: re-ground
+
+At `4893ba3` with pass 1's tree: `fleet/hfsc/store.go:63,316` keep the instance directory in the unexported `instDir`;
+`fleet/internal/ipc/listen_unix.go:52` joins `Config.Dir` with `run`; `fleet/hfsc/upload.go:185` opens the staging file
+`O_WRONLY` and `:181` keeps the staging reservation internal; `fleet/internal/frame/frame.go:93` allocates the body right
+after the ceiling check. Each holds as pass 1's open cases cite it. `fleet/hfsc/broker` and `fleet/hfsc/remote` do not
+exist.
+
+#### Step 2: the rulings, records first
+
+MADR record pass 13 adds rows G18 to G21 (decided), amends section 3 (`RunDir`, `CreateSpool`, `Spool`), section 6's
+fallback sentence, section 7 (where `ListenAndServe` binds, `FrameMemory`, the spool profile on the engine API) and
+annotates T13; this PLAN's map, P3's rows and P3's files carry them (the amendment at the top, the dated note in P3's
+Files). Then tests, each seen red before its code:
+
+| Rows | Tests | Red |
+| :--- | :--- | :--- |
+| G18, G19, T2, T3, T14, T18 | `TestRunDir` (`fleet/hfsc/rundir_test.go`); `TestCreateSpoolConfined`, `TestSpoolCopyVerifies`, `TestSpoolLateWriteIgnored`, `TestSpoolDoubleReservation`, `TestSpoolPathSwapIgnored` (`fleet/hfsc/spool_test.go`) | build failure on the pass-1 tree: `hfsc/spool_test.go:80:15: s.CreateSpool undefined (type *Store has no field or method CreateSpool)`, `hfsc/spool_test.go:85:42: s.RunDir undefined` |
+| T1, T4 to T7, T9 (`TestNewestSessionWins`), T16, W5, W6, A3, A4, A12, G2, A13, A14, A16, G15 (broker half), G20, G21, S14 (live) | `fleet/hfsc/broker/broker_test.go`, `grant_state_test.go`, `listen_unix_test.go` | build failure on a scratch copy without pass 2's broker sources: `hfsc/broker/helpers_test.go:84:9: undefined: Server`, `hfsc/broker/broker_test.go:26:22: undefined: plan` |
+| T9 (`TestUncertainBrokerAliveAndRestarted`, `TestClientFailureMapping`), T10, T13 | `fleet/hfsc/remote/remote_test.go`, `spool_test.go` | build failure on the same scratch copy: `no non-test Go files in …/fleet/hfsc/broker` |
+
+Built: `(*Store).RunDir` (`store.go`); `CreateSpool` and `Spool` (new `spool.go`; `upload.go` gains `admitTimes`,
+`writeLocked` and the spool's clean-up on every abort path); `broker` (`New`, `Serve`, `ListenAndServe`, `Shutdown`,
+`Close`, `ErrServerClosed`, `Endpoint`; `Mint`, `RevokeGrant`, `GrantSpec`, `Grant`; the A.6 handshake on
+`fleet/internal/handshake`'s `Machine`, the session count moved only in `authenticate` after a verified proof, newest
+session wins; section 8's method table with `attach` and `route` `-32601`; the frame plan; the five idempotency scopes;
+`FrameMemory`); `remote` (`Dial`, `Client` implementing `hfsc.Ingester`, `hfsc.Opener` and `io.Closer`, T13's fallback in
+`Create`). Green on this macOS machine: `GOWORK=off go test -count=1 . ./hfsc/...`, exit 0.
+
+#### Builder's calls (no row decides them; for the owner to confirm or overrule)
+
+1. **G21, a frame that does not fit** (marked in G21's cell): longer than `FrameMemory` itself, the connection closes
+   before any body byte is read; fitting but short of free memory, it waits for a release, bounded by section 7's
+   30-second no-progress deadline and by shutdown, then the connection closes.
+2. **A4's other grant limits:** a `begin` whose class is not among the grant's classes is `media_type`; one past the
+   grant's `MaxObjects` is `quota_exceeded`; the byte ceiling counts the declared size at `begin` and counted bytes past
+   it at `write`, and an aborted allocation gives its charge back.
+3. **Broker API beyond section 7's names:** `Options` holds `Namespace`, `Policies` (nil means `hfsc.DefaultPolicies()`;
+   the host passes the overrides it gave the Store), `FrameMemory`, `Link` (sets the receipt's URI and `ReadMax`, P5's
+   job), `OnListen`, `Logger` and `Clock`; `Endpoint()` returns the bound address for `MCP_HFSC_ENDPOINT`.
+4. **Wire details:** a receipt's `uploadId` is the broker's (the one `begin` returned), not the engine's; a malformed
+   post-authentication envelope closes the connection (no `-32700`); a `spool` profile request the plan does not send
+   to spool gets `jsonrpc` with no `spoolPath`.
+5. **`remote`:** one request at a time per session (no pipelining under `window`); `IngestFrom` with a `SourceKey` makes
+   its own transfer (single-flight is the engine's); `Ingest` refuses a `SourceKey` as the engine does.
+
+*Owner rulings, 2026-12-22 (record pass 14), verbatim: calls 1 "Confirm as built (Recommended)"; calls 2 to 5 "Confirm all
+(Recommended)". Recorded in the MADR as G21 (confirmed in its cell) and G22 to G25. Pinning tests, as the MADR's rows
+state: calls 1 and 2's byte ceiling are pinned; `media_type`, `quota_exceeded`, the receipt's `uploadId`, the malformed
+envelope, `Policies`, `Link`, `Endpoint()` and `remote`'s ordering have no pinning test yet (open for the owner).*
+
+#### Deviations (2026-12-22)
+
+1. **T3's plant.** The map's plant, "the broker copies from the path after commit, not from its own descriptor",
+   cannot change a committed byte: any copy made at commit precedes a late write. The plant built breaks T3's outcome
+   directly: the copy skipped, so the object is the spool file's own inode (commit links the spool file); a late write
+   through the producer's kept handle then changes the object. It runs on Linux and macOS (Windows has no kept-handle
+   leg; the path is gone after commit). T18's plant covers "copies from the path".
+2. **T5's plant.** "Different bytes at an accepted offset overwrite it" cannot be planted against an append-only
+   staging file; the plant accepts the changed part in place of `integrity_failure`.
+3. **T13's plant.** Built as its "under a new operation key" half; "after the first byte" cannot happen when the
+   producer cannot open the path, which is the case T13 is.
+4. **`fleet/boundary_test.go` not edited.** L3's scope is `fleet/hfsc/...` by prefix (`fleet/boundary_test.go:232-239`),
+   so `broker` and `remote` are covered as they stand; P3's Files line is annotated.
+5. **`TestSpoolPathSwapIgnored` on Windows.** The first native run failed at the test's own swap step:
+   `rename … .spool: Access is denied` (Windows refuses a rename over a file the engine holds open). The Windows leg now
+   swaps by removing the path and creating a new file there; it fails, never skips, if either step is refused. Rerun
+   natively: PASS.
+
+6. **`TestUncertainBrokerAliveAndRestarted` under the race repeat.** One of 50 runs failed: `Status &{State:receiving … NextOffset:5000 …}, want the committed receipt`. The test's connection wrapper closed the connection once the commit frame had been read, not handled; when the reconnect's `status` won, the new session fenced the old one and the late commit was refused as stale, which is section 7's rule, not a fault. The wrapper now reads and discards the broker's reply before closing, so the row's case, a commit done and its reply lost, holds every time. No product code changed. The race repeat and the three `remote` plants were rerun on it (above).
+
+#### Plants (`scripts/plants/0044-p3.json`, 39 cases)
+
+Pass 1's 7 and 32 new: one per plant of T1, T2, T3, T4, T5, T6, T7, T9 (two), T10, T13, T14, T16, T18, W5, W6, A3 (two),
+A4, A12 (two), G2, A13, A14, A16, G15's broker half, G18, G19, G20, G21 (two) and S14's live case. S14's and T3's carry
+`goos` Linux and macOS. `run-on-host --need linux --no-wsl -- python3 scripts/plant.py scripts/plants/0044-p3.json` on
+the Linux machine: exit 0, `39/39 plants caught`, each case printing `CAUGHT … --- FAIL: <its test>`.
+
+#### Runs by host
+
+Every line runs in `fleet/` with `GOWORK=off`. Packages changed: `hfsc`, `hfsc/broker`, `hfsc/remote`; the fleet root
+package carries L1's and L3's gates.
+
+| Gate | Host | Result |
+| :--- | :--- | :--- |
+| `gofmt -l hfsc`; `go vet ./hfsc/... .` for darwin, `GOOS=windows`, `GOOS=linux CGO_ENABLED=0` | this macOS machine | empty; exit 0 each |
+| `golangci-lint run -c ../.golangci.yml ./hfsc/... .` for darwin, linux, windows | this macOS machine | first run: 25 findings (errcheck on `_ =` clean-ups, one errorlint, two goconst, one revive confusing-naming, two unused test helpers, one staticcheck); fixed with a `discard` helper per package as `hfsc` has, `errors.Is`, constants, `transfer` for `ingest`; final tree: exit 0, `0 issues.` each |
+| `go test -count=1 . ./hfsc/...` | this macOS machine | exit 0 (T13 native here) |
+| `run-on-host --need windows -- env GOWORK=off GOFLAGS=-mod=readonly CGO_ENABLED=0 go -C fleet test -count=1 -v . ./hfsc/...` (K4) | the second Windows laptop, native | fleet, `broker`, `remote` (T13 PASS), `wire` ok; `hfsc` FAIL on `TestSpoolPathSwapIgnored`'s swap step (deviation 5); after the test fix, `go -C fleet test -count=1 -v ./hfsc` there: exit 0 |
+| the plants, above | the Linux machine | exit 0, 39/39 caught |
+| `run-on-host --need linux --no-wsl --race -- env GOWORK=off CGO_ENABLED=1 go -C fleet test -race -count=1 . ./hfsc/...` | the Linux machine | exit 0: the root package, `hfsc`, `broker`, `remote` (T13 native here), `wire` ok; no race reported |
+| the race repeat for new concurrency: `run-on-host --need linux --no-wsl --race -- env GOWORK=off CGO_ENABLED=1 GOMAXPROCS=2 go -C fleet test -race -count=50 ./hfsc/broker ./hfsc/remote` | the Linux machine | `broker` ok; `remote` FAIL 1 of 50, `TestUncertainBrokerAliveAndRestarted` (deviation 6); after the test fix, `-race -count=50 ./hfsc/remote` with `GOMAXPROCS=2`: exit 0 |
+| the three `remote` plants again, on the fixed test (`python3 scripts/plant.py` on a subset file) | this macOS machine | exit 0, 3/3 caught |
+| `python3 scripts/fleet_boundary_check.py` | this macOS machine | exit 0, 12 ok |
+| `python3 scripts/check_records.py --check-all`; `npx --yes markdownlint-cli2@0.23.2` on both 0044 records | this macOS machine | exit 0 each; markdownlint: no issue in either 0044 record (the run exits 1 on the untracked 0056 PLAN only, another stream's file) |
+
+Not run, and why: a full-module suite on every host (the coordinator's pre-push run). Not built (follow-ups): section
+7's 30-second no-progress read deadline on an idle post-authentication session (no P3 row tests it; G21's wait uses the
+same bound); per-grant `Limits.maxPartBytes` below 1 MiB.
+
+Nothing staged or committed; no push.
+
+### Phase P3, pass 3 (2026-12-22): stopped at a mismatch, no code edits
+
+#### Deviation entry: a third pass on P3 (2026-12-22)
+
+Found: after record pass 14, several of rows G22 to G25's confirmed behaviours have no pinning test (the rows' cells say
+so). A third build pass on one phase is a deviation. Owner ruling, 2026-12-22, verbatim: "Pass 3: add the tests
+(Recommended)": one test, and one plant on a scratch copy, for each untested behaviour: G22's `media_type` refusal,
+`quota_exceeded` refusal and charge given back on abort; G23's `Policies` nil default, `Link` and `Endpoint()`; G24's
+receipt `uploadId` and malformed envelope; G25's one request at a time and `IngestFrom` with a `SourceKey`. Each test is
+written against the behaviour as built and confirmed; a test that shows the built behaviour differs from its confirmed
+row stops the pass. No product code is in this pass's scope. No file is added to P3's Files by the ruling beyond new
+`_test.go` files in `fleet/hfsc/broker` and `fleet/hfsc/remote`.
+
+#### What ran
+
+The tests were drafted and run first in a scratch copy of `fleet/` (the pass 3 scratch directory `hfsc-p3c/`), `GOWORK=off
+go test` on this macOS machine; the tree was not written. Drafted, and passing against the built code: G22
+`TestGrantClassAndObjectLimits`, `TestAbortReturnsCharge`; G23 `TestDefaultPolicies` (nil `Policies` gives each default
+class's deadline to `Mint` and `begin`; a given list is used), `TestLinkSetsReceipt`, `TestEndpointReportsBinding`; G24
+`TestReceiptCarriesBrokerUploadID` (both profiles), `TestMalformedEnvelopeCloses` (nine malformed envelopes); G25
+`TestOneRequestAtATime`. No plant was run and nothing went to another host: the pass stopped first.
+
+#### Stopped: two results for the owner
+
+1. **G23, the policies the host passes (mismatch with the confirmed row).** The confirmed call reads "`Policies` (nil
+   means `hfsc.DefaultPolicies()`; the host passes the overrides it gave the Store)". `hfsc.Options.Policies` are
+   overrides that `mergePolicies` lays over the defaults (`fleet/hfsc/policy.go:61`, `fleet/hfsc/types.go:225-226`), but
+   `broker.New` uses a non-nil list as the whole set (`fleet/hfsc/broker/server.go:83-92`), and the Store exposes no
+   merged list. A scratch probe gave the Store and the broker the same one override (image, deadline 3 minutes): the
+   image grant's expiry was 3 minutes, and `Mint` for `ClassText`, a class the override leaves at its default, failed
+   `hfsc: invalid argument: grant class`; `text/plain` is not in the broker's type map, so its `begin` would be
+   `media_type`. Not pre-existing in any committed code (the broker is P3 pass 2's, uncommitted).
+2. **Row S6 under concurrency (an engine finding, outside P3's rows).** Two uploads of the same bytes committed at once
+   on one Store: one commit fails `integrity_failure`, 20 of 20 rounds straight on the engine and 10 of 10 through the
+   broker and `remote`. `place` links the staging file to the object path, then writes the digest's `.parts` record
+   (`fleet/hfsc/upload.go:720-746`); a second committer whose link meets the existing object goes to `sameObject`
+   (`:757-771`), which reads a `.parts` record not yet written and refuses. S6 ("same digest committed twice in one
+   instance: one object file, two publications") is pinned by `TestDedupTwoPublications`, which commits one after the
+   other. It surfaced in G25's `IngestFrom` test, where two calls with one `SourceKey` read the same bytes at once.
+   Pre-existing: `place` and `sameObject` are P1's, unchanged at HEAD (line numbers above are the working tree's).
+
+Nothing staged or committed; no push.
+
+### Phase P3, pass 4 (2026-12-22)
+
+#### Deviation entry: a fourth pass on P3 (2026-12-22)
+
+Found: pass 3 stopped on two results (above): G23's confirmed `Policies` call does not match the code, and row S6
+fails under concurrency in P1's engine. A fourth build pass on one phase is a deviation; the owner ruled it one.
+Owner rulings, 2026-12-22, verbatim:
+
+1. On G23: "Broker reads the Store's policies (Recommended)". The engine gains `(*Store).Policies()`, the merged policy
+   set; the broker reads it, and `broker.Options.Policies` is dropped. G23 and MADR section 3 are amended (MADR record
+   pass 15).
+2. On S6 under concurrency: "Fix in the engine (Recommended)". The fix is in P1's code, so it is recorded as a dated P1
+   amendment (MADR row S18, added; the P1 note in Phase P1), with a concurrent test directly on the engine and one
+   through `broker` and `remote`, a plant that restores the race, and the race repeat (`GOMAXPROCS=2 -race -count=50`)
+   on the Linux machine.
+
+Then pass 3's drafted tests land in the tree with their plants: G22 `TestGrantClassAndObjectLimits`,
+`TestAbortReturnsCharge`; G23 `TestDefaultPolicies` (as amended for ruling 1), `TestLinkSetsReceipt`,
+`TestEndpointReportsBinding`; G24 `TestReceiptCarriesBrokerUploadID`, `TestMalformedEnvelopeCloses`; G25
+`TestOneRequestAtATime`, `TestIngestFromSourceKeyOwnTransfer` (same bytes, now that the engine is fixed). Files added
+to the phase's scope by the rulings: `fleet/hfsc/store.go` (`Policies`, the per-digest place lock and its seams),
+`fleet/hfsc/upload.go` (`place`), a new engine test file, `fleet/hfsc/broker/server.go`, and
+`scripts/plants/0044-p1.json` (the engine plant).
+
+#### Step 1: records
+
+MADR record pass 15 (section 3's `Policies`; G23's outcome amended; G22 to G25's test cells; S6 annotated; S18 added;
+the dated amendment with its P1 amendment); this PLAN's record pass 15 amendment, the map rows S18 and G22 to G25,
+Phase P1's dated amendment, and P3's rows and file note. Written before any code.
+
+#### Step 2: S18, the engine fix
+
+Choice: **serialize `place` per digest**, not "`.parts` readable before the link". Writing `.parts` first would rewrite
+the `.parts` of an object that already exists and may be under read (a deduplicating commit), and a crash between the
+two writes would leave a `.parts` with no object, a state row S7's recovery does not name; the lock keeps step 4's
+order and every on-disk state S7 and S15 pin, and commits of other digests never wait on it (the reasons are in S18's
+cell). Built: `placeLock` and `(*Store).lockPlace` in `fleet/hfsc/upload.go`, taken at the top of `place` and released
+after the directory sync; `Store.placeMu` and `placing` in `fleet/hfsc/store.go`; seams `hooks.placeLinked` (after the
+link decision, before `.parts`) and `hooks.placeWait` (a committer about to wait for its digest's lock).
+
+| Test | Red (scratch copy, the lock removed: the pre-fix `place`) | Green (tree) |
+| :--- | :--- | :--- |
+| `TestDedupConcurrentCommits` (`fleet/hfsc/place_test.go`) | exit 1: `place_test.go:66: second Commit of the same bytes, made while the first was placing: hfsc: commit: code 2005: hfsc: integrity failure` | PASS |
+| `TestConcurrentSameBytesOverBroker` (`fleet/hfsc/remote/dedup_test.go`) | exit 1: `dedup_test.go:56: round 0: commit 1 of the same bytes at once: hfsc: hfsc.commit: code 2005: hfsc wire: code 2005: integrity_failure` | PASS, 10 rounds |
+
+`TestDedupTwoPublications` (S6) still passes. Pass 3's probes are the same red on the unmodified engine: 20 of 20
+rounds directly, 10 of 10 through the broker (`hfsc-p3c/probe-engine-same.log`, `probe-ingestfrom-x10.log`).
+
+#### Step 3: G23, the Store's policies
+
+`(*Store).Policies()` (`fleet/hfsc/store.go`) returns copies of the merged set in `DefaultPolicies()`'s class order;
+`broker.New` ranges over `store.Policies()`; `broker.Options.Policies` is deleted (no other caller in `fleet/`).
+`TestDefaultPolicies` is pass 3's draft amended per the ruling: a Store with no overrides, every default class and
+type at its default deadline; a Store given one image override (deadline 3 minutes), the image class at 3 minutes and
+every other class, text included, accepted at its default. A helper `newEnvWith` (`broker/helpers_test.go`) passes
+Store options. Red: the plant restoring the whole-set behaviour (the broker sees only the overridden classes), below.
+
+#### Step 4: pass 3's tests landed
+
+`fleet/hfsc/broker/confirmed_test.go` (G22 `TestGrantClassAndObjectLimits`, `TestAbortReturnsCharge`; G23
+`TestDefaultPolicies` as amended, `TestLinkSetsReceipt`, `TestEndpointReportsBinding`; G24
+`TestReceiptCarriesBrokerUploadID`, `TestMalformedEnvelopeCloses`) and `fleet/hfsc/remote/confirmed_test.go` (G25
+`TestOneRequestAtATime`, `TestIngestFromSourceKeyOwnTransfer`, same bytes in both calls), copied from pass 3's scratch;
+only `TestDefaultPolicies` changed. Green on this macOS machine: `GOWORK=off go test -count=1 ./hfsc/...`, exit 0, each
+new test `--- PASS`.
+
+#### Plants
+
+13 new cases: `scripts/plants/0044-p1.json` gains one (S18 direct; 60 cases), `scripts/plants/0044-p3.json` twelve (S18
+through broker and remote; G22 ×3; G23 ×4; G24 ×2; G25 ×2; 51 cases), as the map lists. Each was first run alone on
+the Linux machine (`run-on-host --need linux --no-wsl --extra <subset> -- sh -c 'python3 scripts/plant.py
+"$DEV_HOST_EXTRAS/p3d-new.json"'`): exit 0, `13/13 plants caught`, each `CAUGHT … --- FAIL: <its test>`.
+
+#### Runs by host
+
+Every line runs in `fleet/` with `GOWORK=off` on the final tree. Packages changed: `hfsc`, `hfsc/broker`, `hfsc/remote`.
+
+| Gate | Host | Result |
+| :--- | :--- | :--- |
+| `gofmt -l hfsc boundary_test.go`; `go vet ./hfsc/... .` for darwin, `GOOS=windows`, `GOOS=linux CGO_ENABLED=0` | this macOS machine | empty; exit 0 each |
+| `CGO_ENABLED=0 golangci-lint run -c ../.golangci.yml ./hfsc/... .` for darwin, linux, windows | this macOS machine | exit 0, `0 issues.` each |
+| `go test -count=1 ./hfsc/...` | this macOS machine | exit 0 |
+| `run-on-host --need windows -- env GOWORK=off GOFLAGS=-mod=readonly CGO_ENABLED=0 go -C fleet test -count=1 -v . ./hfsc/...` | the first Windows laptop, native | exit 0: fleet, `hfsc`, `broker`, `remote`, `wire` ok; the eleven new tests `--- PASS` |
+| `run-on-host --need linux --no-wsl --race -- env GOWORK=off CGO_ENABLED=1 go -C fleet test -race -count=1 . ./hfsc/...` | the Linux machine | exit 0: all five packages ok; no race reported |
+| race repeat: `run-on-host --need linux --no-wsl --race -- env GOWORK=off CGO_ENABLED=1 GOMAXPROCS=2 go -C fleet test -race -count=50 -run '^(TestDedupConcurrentCommits\|TestDedupTwoPublications\|TestConcurrentSameBytesOverBroker\|TestIngestFromSourceKeyOwnTransfer\|TestOneRequestAtATime\|TestEndpointReportsBinding\|TestMalformedEnvelopeCloses)$' ./hfsc ./hfsc/broker ./hfsc/remote` | the Linux machine | exit 0, 51 s: `hfsc`, `broker`, `remote` ok |
+| `run-on-host --need linux --no-wsl -- python3 scripts/plant.py scripts/plants/0044-p1.json` | the Linux machine | exit 0, `57/57 plants caught, 3 skipped (goos)` (the three L5 Windows cases) |
+| the three L5 cases (`goos` windows) of `0044-p1.json`, as a subset: `run-on-host --need windows --extra <subset> -- sh -c 'python scripts/plant.py …'` | the second Windows laptop, native | exit 0, `3/3 plants caught` (`--- FAIL: TestWindowsNative`) |
+| `run-on-host --need linux --no-wsl -- python3 scripts/plant.py scripts/plants/0044-p3.json` | the Linux machine | exit 0, `51/51 plants caught` (S14's and T3's `goos` Linux and macOS run here) |
+| `python3 scripts/fleet_boundary_check.py` | this macOS machine | exit 0, 12 ok |
+| `python3 scripts/check_records.py --check-all`; `npx --yes markdownlint-cli2@0.23.2` on both 0044 records | this macOS machine | exit 0; no issue in either 0044 record (the run exits 1 on two issues in the untracked 0056 PLAN, another stream's file) |
+
+A first P1 plant run queued on this macOS machine behind another stream's long job was stopped while still queued,
+before it ran (its ticket left the queue), and the run went to the Linux machine instead.
+
+Not run, and why: a full-module suite on every host (the coordinator's pre-push run); the Mac half of the repeat-race
+rule (the brief put the race repeat on the Linux machine). `docs/README.md`: its two 0044 rows are given as a patch
+against `HEAD` in the pass 4 scratch directory, not applied to the working-tree file.
+
+Nothing staged or committed; no push.
+
+### Phase P3, pass 5 (2026-12-22)
+
+#### Deviation entry: a fifth pass on P3 (2026-12-22)
+
+Found: the full code review of P3 passes 1 to 4 returned FIX REQUIRED. Three bugs against decided rows, each shown by a
+scratch probe (the review's scratch directory, `probe1.log` to `probe3.log`): (1) critical, row A4: a spool upload of
+unknown size is never charged against the grant's `MaxBytes`; 5,000 bytes committed under a 1,000-byte grant
+(`fleet/hfsc/broker/methods.go:210,218,366-367`); (2) a `remote` upload that fails on the producer's side never sends
+`hfsc.abort`, so the broker keeps its staging reservation (200,000,000 bytes per unknown-size upload in the probe), its
+upload slot and its operation key until the grant is revoked (`fleet/hfsc/remote/upload.go:104-115,236,270`); (3)
+after authentication the broker clears the read deadline and never re-arms it, so a peer stalled mid-body holds frame
+memory and, with `FrameMemory` set, starves every other session (`fleet/hfsc/broker/conn.go:95,198-202`; section 7's
+"No progress: 30 seconds"). Two minor issues against rows: (4) on Windows, `drop` ignores the spool file's remove
+error, so a file a producer still holds without `FILE_SHARE_DELETE` stays in `staging/`, uncounted
+(`fleet/hfsc/spool.go:77-84`); (5) the spool copy ignores its context and runs under the grant's mutex, so
+`RevokeGrant` and `Shutdown` wait behind it (`fleet/hfsc/spool.go:125-145`, `fleet/hfsc/broker/methods.go:366`). And two
+open questions: (6) T3's Windows leg has no plant (its plant is `goos` Linux and macOS); (7) `remote`'s `Status`
+reconnects only when its connection is already known lost (`fleet/hfsc/remote/client.go:264-285`). None is
+pre-existing in committed code: every cited file is P3's, uncommitted, except `spool.go`'s callers in P1's engine. A
+fifth build pass on one phase is a deviation; the owner ruled it one. Owner rulings, 2026-12-22, verbatim:
+
+1. On (1) to (5): "Pass 5: all five (Recommended)".
+2. On (6) and (7): "Windows plant + reconnect (Recommended)".
+
+Recorded as MADR record pass 16: rows G26 (1), G27 (2), G28 (3), G29 (4), G30 (5) and G31 (7) added, decided; rows A4,
+T3 (6) and T9 annotated; section 3 and section 7 notes. Each row names its test and plant. Files added to the phase's
+scope by the rulings: `fleet/hfsc/store.go` and `fleet/hfsc/persist.go` (G29's count and its sweep retry, P1's
+files), `fleet/hfsc/spool.go` (G29, G30), the new `fleet/hfsc/spool_windows_test.go` (G29), `fleet/hfsc/spool_test.go`
+(G30), `fleet/hfsc/broker/{conn,methods,server}.go`, `fleet/hfsc/broker/broker_test.go` (G26's leg of
+`TestGrantCeiling`), the new `fleet/hfsc/broker/review_test.go` (G28, G30),
+`fleet/hfsc/remote/{upload,client}.go`, the new `fleet/hfsc/remote/review_test.go` (G27, G31), and
+`scripts/plants/0044-p3.json`.
+
+#### Step 1: records
+
+MADR record pass 16 (rows G26 to G31; A4, T3 and T9 annotated; notes in sections 3 and 7; the dated amendment;
+`consulted`); this PLAN's record pass 16 amendment, the map rows G26 to G31 with A4, T3 and T9 annotated, P3's rows
+and its file note, and the deviation entry above. Written before any code. The cited lines were re-grounded first in
+P3's working tree: `broker/methods.go:210` (the ceiling at `begin`), `:218` (`charged: size`), `:366-367` (the spool
+commit with `context.Background()`); `broker/conn.go:95` (the deadline cleared) and `:198-202` (the body read);
+`remote/upload.go:104-115` (`fail`), `:236` (`Abort` returning when not receiving), `:270` (`transfer`'s abort);
+`remote/client.go:264-285` (`Status`); `spool.go:77-84` (`drop`) and `:125-145` (`copyLocked`). Each matched the review.
+
+#### Step 2: the fixes, each test seen red first
+
+The tests were written first and run against the unfixed tree on this macOS machine (`GOWORK=off go test -count=1 -v`;
+the seams `noProgress` and `spoolCommitting` were added first, with no behaviour, so the tests compiled); G29's test
+is Windows-only, so its red is its plant on the Windows laptop.
+
+| Row | Test | Red | Fix | Green |
+| :--- | :--- | :--- | :--- | :--- |
+| G26 | `TestGrantCeiling`, spool leg | `broker_test.go:300: spool: 5,000 bytes under a 1,000-byte grant: error <nil>, want code 2010` | `commit` charges `size` past the allocation's charge before `Spool.Commit`; over the ceiling, `dropLocked` and `too_large` (`broker/methods.go`) | PASS |
+| G27 | `TestFailedIngestAbortsAtBroker` | `review_test.go:44: application/octet-stream: after the failed Ingest the broker still holds staging 200000000, uploads 1` (and `text/plain`: 400000000, 2) | `upload.open`, true from `begin` until a commit succeeds or `hfsc.abort` is sent; `Abort` sends it once whatever the local state; after a local failure its reply is not returned (`remote/upload.go`) | PASS |
+| G28 | `TestStalledBodyClosed` | `review_test.go:33: a request behind the stalled frame: error hfsc wire: code -1: connection closed, want code 2003` (10.02 s) | `readFrame` sets a `noProgress` read deadline after the reservation and clears it after the body (`broker/conn.go`); `Server.noProgress` set to the 30 s constant by `New` (`broker/server.go`) | PASS, 0.84 s |
+| G29 | `TestSpoolHeldByProducerCounted` (Windows) | its plant (the pre-fix `drop`), native Windows: `spool_windows_test.go:56: after Abort: staging = 0, want the held file's 5000 bytes counted`; the file was still present, so the producer's handle did block the remove | `drop` reads the size through the engine's descriptor and calls `removeSpool`, which counts a file it cannot delete in `staging` under `Store.spoolsLeft`; `sweep` calls `retrySpools` (`spool.go`, `store.go`, `persist.go`) | PASS, native Windows |
+| G30 | `TestSpoolCommitHonoursContext` | `spool_test.go:226: Commit with its context cancelled during the copy = hfsc: commit: code 2008: hfsc: outcome uncertain, want context.Canceled` (the copy ran to the end and committed) | `copyLocked(ctx)` checks the context before each read (`spool.go`) | PASS |
+| G30 | `TestRevokeDuringSpoolCommit` | `review_test.go:76: RevokeGrant did not return while a spool commit was in progress`; `review_test.go:58: the spool commit's context was not cancelled by RevokeGrant` | `conn.ctx`, cancelled by `close`; `commit` passes it to `Spool.Commit` (`broker/conn.go`, `broker/methods.go`) | PASS |
+| G31 | `TestStatusReconnectsAfterBrokerClose` | `review_test.go:81: Status after the broker closed the session = hfsc: status: code 2003: hfsc: unavailable, want it resolved after one reconnect` | `Status` reconnects once (`Client.reconnect`, T9's `commitSent` rule) and resends when `status` meets a lost connection it did not reconnect for, unless the context has ended (`remote/client.go`) | PASS |
+
+T3's Windows plant (ruling 2) needed no code: the case is in `scripts/plants/0044-p3.json`, below.
+
+#### Builder's calls inside the rulings (each recorded in its row, with the reason)
+
+1. G26: the charge is the commit's `size`, taken before `Spool.Commit` is called. `Spool.Commit` refuses unless the
+   bytes it counts (`u.n`) equal `size`, so whenever a receipt can result the charge is `u.n`; charging first means a
+   commit over the ceiling copies nothing. No engine API change.
+2. G28: one deadline per body, set after the reservation and cleared after the body, rather than re-armed on each
+   read; the wait for a frame's first byte stays unbounded.
+3. G29: of the ruling's two choices, count and leave, with the remove retried by every sweep (reason in the row).
+4. G30: of the ruling's two choices, the copy honours its context (reason in the row).
+5. G31: the retry is skipped when the context has already ended, so a cancelled `Status` is not turned into a
+   reconnect.
+
+#### Deviations inside the pass (2026-12-22)
+
+1. **G21's existing plant re-anchored.** The full P3 plant run reported `FAIL G21 the frame-memory reservation taken
+   after the body is read: anchor occurs 0 times in fleet/hfsc/broker/conn.go`: G28's deadline lines now sit between
+   the reservation and the body read. The case's anchor was widened to cover them; its replacement, and so its defect,
+   is unchanged. Replayed in a scratch copy it FAILs as before (`broker_test.go:542: the broker read 65537 body bytes
+   of a frame over the reservation`), and the rerun caught it.
+2. **`TestStatusReconnectsAfterBrokerClose` failed its cleanup on native Windows** (first run): its assertions passed,
+   then `TempDir RemoveAll cleanup: unlinkat …\staging\<id>.spool: The process cannot access the file because it is
+   being used by another process`. A `text/plain` upload of unknown size takes the spool profile, and the test never
+   closed it, so the client's own spool handle kept the file (row G29's case, in the test). The test now closes the
+   upload before its temporary directory is removed; it asserts nothing less. Rerun green on Windows.
+3. **`nilerr` on G27's branch.** `golangci-lint` flagged `return nil` under `if u.err != nil` in `Abort`; the branch
+   now discards the abort's reply and returns `err` set to nil, with the reason in a comment, the outcome G27 decides.
+
+#### Plants
+
+Ten new cases in `scripts/plants/0044-p3.json` (61 cases): G26; G27; G28 ×2 (the body deadline not set; the deadline
+set before the length read and never cleared); G29 (`goos` windows); G30 ×3 (the copy ignoring its context, once per
+test; the broker passing `context.Background()`); G31; T3's Windows leg (`goos` windows: the spool file left at its
+path). Each was replayed in a scratch copy to see its failure (`hfsc-p3e/plants-shape-mac.log`,
+`plants-shape-windows.log`), every one on its own assertion: G28's second plant fails `a request after an idle wait`,
+G30's broker plants fail on `Objects:1 Publications:1`, T3's Windows plant on `the spool path still opened after
+Commit`. The new subset alone on the Linux machine: exit 0, `8/8 plants caught, 2 skipped (goos)`.
+
+#### Runs by host
+
+Every line runs in `fleet/` with `GOWORK=off` on the final tree. Packages changed: `hfsc`, `hfsc/broker`, `hfsc/remote`.
+
+| Gate | Host | Result |
+| :--- | :--- | :--- |
+| `gofmt -l hfsc boundary_test.go`; `go vet ./hfsc/... .` for `GOOS` darwin, linux, windows (`CGO_ENABLED=0`) | this macOS machine | empty; exit 0 each |
+| `CGO_ENABLED=0 golangci-lint run -c ../.golangci.yml ./hfsc/... .` for darwin, linux, windows | this macOS machine | exit 0, `0 issues.` each |
+| `go test -count=1 ./hfsc/...` | this macOS machine | exit 0: `hfsc`, `broker`, `remote`, `wire` ok |
+| `run-on-host --need windows -- env GOWORK=off GOFLAGS=-mod=readonly CGO_ENABLED=0 go -C fleet test -count=1 -v . ./hfsc/...` | the first Windows laptop, native | exit 0: fleet, `hfsc`, `broker`, `remote`, `wire` ok; the seven pass 5 tests and `TestSpoolLateWriteIgnored` `--- PASS` (first run: exit 1, deviation 2) |
+| `run-on-host --need linux --no-wsl --race -- env GOWORK=off CGO_ENABLED=1 go -C fleet test -race -count=1 . ./hfsc/...` | the Linux machine | exit 0: all five packages ok; no race reported |
+| race repeat: `run-on-host --need linux --no-wsl --race -- env GOWORK=off CGO_ENABLED=1 GOMAXPROCS=2 go -C fleet test -race -count=50 -run '^(TestStalledBodyClosed\|TestRevokeDuringSpoolCommit\|TestStatusReconnectsAfterBrokerClose\|TestFailedIngestAbortsAtBroker\|TestSpoolCommitHonoursContext\|TestGrantCeiling\|TestFrameMemoryReservation\|TestNewestSessionWins\|TestGrantRevokedAtCallEnd\|TestUncertainBrokerAliveAndRestarted)$' ./hfsc ./hfsc/broker ./hfsc/remote` | the Linux machine | exit 0, 80 s: `hfsc`, `broker`, `remote` ok; after deviation 2's test edit, `TestStatusReconnectsAfterBrokerClose` and `TestFailedIngestAbortsAtBroker` repeated again at `-count=50`: exit 0 |
+| `run-on-host --need linux --no-wsl -- python3 scripts/plant.py scripts/plants/0044-p1.json` | the Linux machine | exit 0, `57/57 plants caught, 3 skipped (goos)` |
+| `run-on-host --need linux --no-wsl -- python3 scripts/plant.py scripts/plants/0044-p3.json` | the Linux machine | exit 0, `59/59 plants caught, 2 skipped (goos)` (first run: `58/59`, deviation 1) |
+| the `goos` windows cases of both files (P1's three L5, P3's G29 and T3), as one subset: `run-on-host --need windows --extra <subset> -- sh -c 'python scripts/plant.py …'` | the first Windows laptop, native | exit 0, `5/5 plants caught` |
+| `python3 scripts/plant.py <file> --union <Linux log> <Windows log>` for each file | this macOS machine | exit 0: `60/60 plants caught across 2 logs` (P1), `61/61 plants caught across 2 logs` (P3) |
+| `python3 scripts/fleet_boundary_check.py` | this macOS machine | exit 0, 12 ok |
+| `python3 scripts/check_records.py --check-all`; `npx --yes markdownlint-cli2@0.23.2` on both 0044 records | this macOS machine | exit 0; no issue in either 0044 record (the run exits 1 on two issues in the untracked 0056 PLAN, another stream's file) |
+
+Not run, and why: a full-module suite on every host (the coordinator's pre-push run); the macOS half of the
+repeat-race rule (the brief put the race repeat on the Linux machine); T13's native run on every host (no T13 code
+changed; `TestSpoolFallbackBeforeFirstByte` passed in the Windows and macOS package runs above). `docs/README.md`: its
+two 0044 rows are given as a patch against `HEAD` in the pass 5 scratch directory, not applied to the working-tree
+file.
+
+Nothing staged or committed; no push.
+
+### Phase P3, pass 6 (2026-12-22)
+
+#### Deviation entry: a sixth pass on P3 (2026-12-22)
+
+Found: the delta review of pass 5 returned FIX REQUIRED on a critical bug that pass 5 itself introduced. To make the
+spool copy stop on cancellation (row G30), pass 5 passes the session's context through the whole of `Spool.Commit`
+(`fleet/hfsc/broker/methods.go:383`). When that context ends after the copy, the engine still runs the commit as one
+unit and, the context having ended, returns `ErrUncertain` (row T17) with the object published. The broker's error
+branch (`fleet/hfsc/broker/methods.go:394-399`, `if !errors.Is(err, hfsc.ErrInvalid) { g.dropLocked(a) }`) treats that
+as an abort: `dropLocked` (`fleet/hfsc/broker/grant.go:201-210`) refunds the charge and frees the key, and the
+publication never joins the grant's publications. The review's scratch probe, which ended the session at the engine's
+`linked` step by authenticating a second session of the grant: two objects, 2,000 bytes, committed under a 1,000-byte
+grant, and `status` of the first key answered `unavailable`. One minor finding with it: `Client.reconnect`
+(`fleet/hfsc/remote/client.go:300-307`, pass 5's) does not check whether another caller has already restored `c.nc`, so a
+concurrent caller's fresh session can be replaced. Neither is pre-existing in committed code: both cited files are P3's,
+uncommitted. A sixth build pass on one phase is a deviation; the owner ruled it one. Owner ruling, 2026-12-22,
+verbatim: "Pass 6: fix it (Recommended)".
+
+Recorded as MADR record pass 17: rows G32 (the uncertain spool commit) and G33 (`reconnect`'s re-check) added, decided;
+rows T17 and G30 annotated. Each row names its test and plant. Files added to the phase's scope by the ruling: none
+new; `fleet/hfsc/broker/methods.go`, `fleet/hfsc/broker/review_test.go`, `fleet/hfsc/remote/client.go`,
+`fleet/hfsc/remote/review_test.go` and `scripts/plants/0044-p3.json` are pass 5's files, edited again.
+
+#### Step 1: records
+
+MADR record pass 17 (rows G32 and G33; T17 and G30 annotated; the state table's dated note; the dated amendment;
+`consulted`); this PLAN's record pass 17 amendment, the map rows G32 and G33 with T17 and G30 annotated, P3's rows and
+its file note, and the deviation entry above. Written before any code. The cited lines were re-grounded first in P3's
+working tree: `broker/methods.go:383` (`a.sp.Commit(c.ctx, …)`), `:394-399` (the error branch's `dropLocked`);
+`broker/grant.go:201-210` (`dropLocked`: `g.used -= a.charged`, the key deleted); `remote/client.go:300-307`
+(`reconnect`); `spool.go:158-165` (`Spool.Commit` returning `ErrUncertain` once `commit` succeeded with its context
+ended). Each matched the review.
+
+#### Step 2: the fixes, each test seen red first
+
+The tests were written first and run against the unfixed tree on this macOS machine (`GOWORK=off go test -count=1 -v`;
+G33's seam, `Client.reconnecting`, was added first with no behaviour, so the test compiled).
+
+| Row | Test | Red | Fix | Green |
+| :--- | :--- | :--- | :--- | :--- |
+| G32 | `TestUncertainSpoolCommitKeepsCharge` | `review_test.go:170: after the uncertain commit the grant is charged 0 bytes, want 1000`; `review_test.go:172: status of the first key: hfsc wire: code 2003: unavailable` (the probe's finding) | on `ErrUncertain` from the commit, no `dropLocked`: `Store.Status` under the operation key with `context.Background()`; when `committed` with a receipt, `committedLocked` records it as a returned receipt would be (`Link`, the broker's upload ID, the publication made the grant's); the call returns the engine's error (`broker/methods.go`) | PASS |
+| G33 | `TestConcurrentStatusReconnectsOnce` | `review_test.go:153: the client dialled 2 times after the broker closed its session, want 1` | `reconnect` returns at once when `c.nc` is no longer nil under the lock (`remote/client.go`) | PASS |
+
+The test's first draft read `Usage` as soon as the first session's commit returned and failed on
+`Objects:0 … Uploads:1`: the client saw its connection close at once, before the broker's commit had finished. The
+test now asks `status` first, which takes the grant's lock and so is answered only after the broker's commit has
+returned; the assertions are unchanged. The red above is that version's.
+
+#### Builder's calls inside the ruling (each recorded in its row, with the reason)
+
+1. G32: how the `commit` call answers. T17's text, "the caller gets `ErrUncertain`, and `Status` resolves it": the
+   broker returns the engine's `ErrUncertain` (`state_conflict` on the wire) even when it has resolved the receipt,
+   and `status` and a retried `commit` return the receipt. The session has ended in every case that reaches this
+   branch, so no client reads the answer; it resolves through T9.
+2. G32: a resolution that is not `committed` with a receipt keeps the allocation unchanged (charge and key held)
+   rather than dropping it; a retried commit then meets the engine's own state. The ceiling never counts low.
+3. G32's seam: the engine's public `Options.Validator`, called inside the commit after the copy, not the `linked`
+   step the brief and the review's probe named. The engine's step seam (`hooks.step`) is unexported, and exporting it
+   for a broker test adds production API. Both end the session after the copy and reach the same branch: the engine's
+   commit done, its context ended.
+4. G33: the seam is an unexported `Client` field, nil in production, as `openSpool` is.
+
+#### Deviations inside the pass (2026-12-22)
+
+1. **G31's plant re-anchored.** G33's seam call sits inside the block G31's plant removes, so its anchor occurred 0
+   times (`add_plants.py check`: `FAIL 0044-p3.json: G31 Status without the reconnect retry: anchor occurs 0 times in
+   fleet/hfsc/remote/client.go`). The anchor now covers the seam's three lines; the replacement, and so the defect
+   (no retry), is unchanged. Replayed in a scratch copy it FAILs as before (`review_test.go:88: Status after the
+   broker closed the session = hfsc: status: code 2003: hfsc: unavailable, want it resolved after one reconnect`).
+
+#### Plants
+
+Two new cases in `scripts/plants/0044-p3.json` (63 cases): G32 (`dropLocked` restored on `ErrUncertain`, the pre-fix
+code) and G33 (`reconnect` without the re-check, the pre-fix code); G31's anchor widened (deviation 1). Every anchor of
+`0044-p1.json` and `0044-p3.json` was checked to occur exactly once in the final tree. Each new or changed case was
+replayed in a scratch copy of `fleet/` to see its failure (`hfsc-p3f/plants-shape-mac.log`), each on its own
+assertion: G32 on `review_test.go:170: after the uncertain commit the grant is charged 0 bytes, want 1000` and
+`review_test.go:172: status of the first key: hfsc wire: code 2003: unavailable`; G33 on `review_test.go:153: the
+client dialled 2 times after the broker closed its session, want 1`; G31 as in deviation 1. The three alone through
+`plant.py` on this macOS machine: exit 0, `3/3 plants caught`.
+
+#### Runs by host
+
+Every line runs in `fleet/` with `GOWORK=off` on the final tree. Packages changed: `hfsc/broker`, `hfsc/remote`.
+
+| Gate | Host | Result |
+| :--- | :--- | :--- |
+| `gofmt -l hfsc boundary_test.go`; `go vet ./hfsc/... .` for `GOOS` darwin, linux, windows (`CGO_ENABLED=0`) | this macOS machine | empty; exit 0 each |
+| `CGO_ENABLED=0 golangci-lint run -c ../.golangci.yml ./hfsc/... .` for darwin, linux, windows | this macOS machine | exit 0, `0 issues.` each |
+| `run-heavy -- go test -count=1 . ./hfsc/...` | this macOS machine | exit 0: fleet, `hfsc`, `broker`, `remote`, `wire` ok |
+| `run-on-host --need windows -- env GOWORK=off GOFLAGS=-mod=readonly CGO_ENABLED=0 go -C fleet test -count=1 -v . ./hfsc/...` | the first Windows laptop, native | exit 0: fleet, `hfsc`, `broker`, `remote`, `wire` ok; `TestUncertainSpoolCommitKeepsCharge`, `TestConcurrentStatusReconnectsOnce`, `TestStatusReconnectsAfterBrokerClose`, `TestSpoolHeldByProducerCounted` and `TestSpoolLateWriteIgnored` `--- PASS` |
+| `run-on-host --need linux --no-wsl --race -- env GOWORK=off CGO_ENABLED=1 go -C fleet test -race -count=1 . ./hfsc/...` | the Linux machine | exit 0: all five packages ok; no race reported |
+| race repeat: `run-on-host --need linux --no-wsl --race -- env GOWORK=off CGO_ENABLED=1 GOMAXPROCS=2 go -C fleet test -race -count=50 -run '^(TestUncertainSpoolCommitKeepsCharge\|TestConcurrentStatusReconnectsOnce\|TestStatusReconnectsAfterBrokerClose\|TestRevokeDuringSpoolCommit\|TestGrantCeiling)$' ./hfsc/broker ./hfsc/remote` | the Linux machine | exit 0: `broker`, `remote` ok |
+| race repeat: `run-heavy -- env GOWORK=off CGO_ENABLED=1 GOMAXPROCS=2 go test -race -count=50 -run '^(TestUncertainSpoolCommitKeepsCharge\|TestConcurrentStatusReconnectsOnce)$' ./hfsc/broker ./hfsc/remote` | this macOS machine | exit 0: `broker`, `remote` ok |
+| `run-on-host --need linux --no-wsl -- python3 scripts/plant.py scripts/plants/0044-p3.json` | the Linux machine | exit 0, `61/61 plants caught, 2 skipped (goos)` |
+| the `goos` windows cases of both files (P1's three L5, P3's G29 and T3), as one subset: `run-on-host --need windows --extra <subset> -- sh -c 'python scripts/plant.py …'` | the second Windows laptop, native | exit 0, `5/5 plants caught` |
+| `python3 scripts/plant.py scripts/plants/0044-p3.json --union <Linux log> <Windows log>` | this macOS machine | exit 0: `63/63 plants caught across 2 logs` |
+| `python3 scripts/fleet_boundary_check.py` | this macOS machine | exit 0, 12 ok |
+| `python3 scripts/check_records.py --check-all`; `npx --yes markdownlint-cli2@0.23.2` on both 0044 records | this macOS machine | exit 0; no issue in either 0044 record (the run exits 1 on two issues in the untracked 0056 PLAN, another stream's file) |
+
+Not run, and why: `0044-p1.json`'s full plant run (pass 6 changes no file its cases plant, and every one of its anchors
+still occurs once; pass 5's Linux run, `57/57 plants caught, 3 skipped (goos)`, and this pass's Windows subset, which
+holds its three `goos` windows cases, stand); a full-module suite on every host (the coordinator's pre-push run).
+`docs/README.md`: its two 0044 rows are given as a patch against `HEAD` in the pass 6 scratch directory, not applied
+to the working-tree file.
 
 Nothing staged or committed; no push.
