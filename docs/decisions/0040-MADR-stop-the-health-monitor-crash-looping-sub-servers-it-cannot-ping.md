@@ -1,8 +1,8 @@
 ---
 status: proposed
-date: 2026-12-18
+date: 2026-12-21
 decision-makers: repository owner
-consulted: "this repository at HEAD on 2026-12-10 and 2026-12-11 (re-grounding); live service ring-buffer logs of both dates via read-only MCP tools; go-mcp-lib at commit 53010eb; mcp-server-duckduckgo v1.4.1-0.20261210002841-4d5e189b45c8; record pass 4 (2026-12-18): the owner's rulings of 2026-12-18 on the gateway's rejected-request log lines and on disabling ddg-search (quoted in More Information), the coordinator's count of those lines in the gateway's debug log on 2026-12-18, this repository at 753abd4 (internal/client/health_monitor.go:153-159), and go-mcp-lib at ee7a367 (53010eb is its ancestor; no tag contains ee7a367)"
+consulted: "this repository at HEAD on 2026-12-10 and 2026-12-11 (re-grounding); live service ring-buffer logs of both dates via read-only MCP tools; go-mcp-lib at commit 53010eb; mcp-server-duckduckgo v1.4.1-0.20261210002841-4d5e189b45c8; record pass 4 (2026-12-18): the owner's rulings of 2026-12-18 on the gateway's rejected-request log lines and on disabling ddg-search (quoted in More Information), the coordinator's count of those lines in the gateway's debug log on 2026-12-18, this repository at 753abd4 (internal/client/health_monitor.go:153-159), and go-mcp-lib at ee7a367 (53010eb is its ancestor; no tag contains ee7a367); record pass 5 (2026-12-21): the owner's rulings of 2026-12-21 on the stdio-transport goroutine leak and on parking a server that cannot answer pings (quoted in More Information), the coordinator's goroutine probe against ed4d34b (the installed build), the live gateway's goroutine count, and this repository at 3435ed2"
 informed: "operators of the live magictools service"
 ---
 
@@ -51,6 +51,11 @@ The mechanism, pinned at HEAD:
 * Side cost: some cycles stall 5 s in `closeSubServerSnapshot`
   (`internal/client/connector.go:113-153`) waiting on `sess.Close()` for a
   session whose child is already gone (`lifecycle: session close timed out`).
+  *Amendment 2026-12-21 (record pass 5): "whose child is already gone" is not
+  the cause. The close never finishes, child or no child, because the
+  transport's read loop drops its final error about half the time; the 5 s
+  cap only stops the wait, and the hung close leaks two goroutines each time.
+  See state rows S10 and S12.*
 * Each respawn re-runs the handshake and tool indexing; the loop is a
   continuous CPU/IO churn against BadgerDB that achieves nothing.
 
@@ -93,6 +98,13 @@ still `proposed`. The struck words stay as the drafting-time reason.
 Record pass 4, 2026-12-18: row S11 (the gateway names the sub-server on
 every rejected-request log line) is added, decided by owner ruling; S10 is
 still open, so the status stays `proposed`.
+Record pass 5, 2026-12-21: two owner rulings. "Amend 0040 and build the fix
+(Recommended)" corrects S10's root cause to a select race in the transport's
+read loop and adds the leak row S12. "Park after K capped restarts
+(Recommended)", with K = 3, amends S3 and adds rows S13 (park) and S14
+(wake). S10 is now `decided`, so no row is open. The status stays `proposed`
+all the same: the PLAN makes `accepted` wait on Phase 6's live cadence
+evidence and operator guide, which are not done.
 
 ### Confirmation
 
@@ -128,15 +140,39 @@ still open, so the status stays `proposed`.
 | :--- | :--- | :--- | :--- | :--- |
 | S1 | ping fails | decided — error, counter, and latency logged; restart at >= 3 failures logs the decision and reason | `TestPingFailureLogsAndCounts` (failing session; captured slog) | increment without logging |
 | S2 | sub-server (re)connects successfully | ~~decided — `ConsecutivePingFailures` and the ping-restart backoff state reset~~ **amended 2026-12-10:** decided — only `ConsecutivePingFailures` resets; `PingRestartCount` and `LastPingRestartAt` survive the reconnect, because a reconnect that clears the backoff defeats S3 (observed live: `ping_restart_count` was 1 on every cycle and restarts landed 30 s apart) | `TestConnectResetsPingFailureState`, `TestPingBackoffSurvivesReconnect` | clear the backoff on connect |
-| S3 | ping failures persist across restarts | decided — ping-triggered restarts back off exponentially (30 s start, 5 min cap); while backing off, the tick logs `ping-restart suppressed` at Debug and does not restart (`internal/client/health_monitor.go:220-233`) | `TestPingRestartBackoffSuppresses` (fake clock) | restart every tick |
+| S3 | ping failures persist across restarts | decided — ping-triggered restarts back off exponentially (30 s start, 5 min cap); while backing off, the tick logs `ping-restart suppressed` at Debug and does not restart (`internal/client/health_monitor.go:220-233`). **Amended 2026-12-21 (record pass 5, owner ruling "Park after K capped restarts (Recommended)", K = 3):** the backoff no longer runs at the cap forever. At `3435ed2` the backoff survives reconnects (S2), but nothing ends it, so a server that never answers pings restarts about 12 times an hour without end, against the driver "a persistent condition must park". After three restarts at the cap the server is parked (S13) | `TestPingRestartBackoffSuppresses` (fake clock); the park is S13's test | restart every tick |
 | S4 | ping failure with in-flight calls | decided — failure counted, restart deferred while `ActiveCalls > 0` | `TestPingRestartDefersToActiveCalls` | kill mid-call |
 | S5 | ping succeeds after failures | decided — counter and backoff reset; `ping_latency` recorded | `TestPingSuccessResetsBackoff` | reset only the counter |
 | S6 | why a reachable stdio sub-server fails pings | ~~open~~ **decided 2026-12-10:** the sub-server's `go-mcp-lib` (v0.1.0) rejects `ping` in `checkIngress` (`canonical request rejected`, 2-6 ms). The defect is in that library, not in this gateway; its fix is the separate record 0019-MADR-accept-a-legacy-ping-that-carries-no-params.md in the go-mcp-lib repository. This gateway's bounded backoff stays as the defence for any sub-server that cannot answer pings | live log of 2026-12-10 22:52-22:53 (`ping failed` lines naming the error) | — |
 | S7 | disconnect when the child already exited | ~~decided — the session-close wait is shortened (proposed 500 ms) instead of the full 5 s~~ **amended 2026-12-11:** decided only for the timeout *selector*: `sessionCloseTimeoutFor` returns 500 ms when a closed `childExits` channel is registered (`internal/client/connector.go:59-72`); end-to-end teardown remains open as S10 | ~~`TestCloseSkipsLongWaitWhenChildExited`~~ **amended 2026-12-11:** `TestSessionCloseTimeoutFor` (`internal/client/ping_restart_test.go:287-311`; PLAN deviation 2). It pins the selector, not the live path | always wait 5 s |
 | S8 | operator `reload_servers` during backoff | decided — a selective reload clears the counter and backoff for each named server through `ResetPingBackoff` (operator intent). A full reload deletes the registry entries, so its state is fresh by construction. **Amended 2026-12-10:** before this, S8 was assumed to ride on S2's reset; with S2 amended it needs its own call | `TestReloadClearsPingBackoff` (handler) | keep backing off |
 | S9 | pinned server fails pings | decided — ping restart still applies (pinning exempts eviction, not health recovery), with the same backoff. **Amendment 2026-12-11:** the S3 fixture sets `PinnedServers` at `internal/client/ping_restart_test.go:247`, but pass 1's plant list records no S9-specific plant; Phase 6 step 3 adds one | `TestPingRestartBackoffSuppresses` (same fixture) | treat pinned as exempt |
-| S10 | ping-triggered teardown where the child exits while `sess.Close()` is in flight, before the 5 s deadline | **open (2026-12-11)** — `closeSubServerSnapshot` selects `closeTimeout` once, before closing the session (`internal/client/connector.go:128-157`), while `spawnProcess`'s Wait goroutine closes and then deletes its `childExits` entry (`internal/client/lifecycle.go:577-580`); the live ring buffer still shows 5.00 s stalls at 22:26:04, 22:26:34 and 22:27:04 on 2026-12-11. Owner approval for Phase 6 is pending | red-first integration test in Phase 6, not yet written | keep a 5 s deadline without reacting to child exit |
+| S10 | ping-triggered teardown where the child exits while `sess.Close()` is in flight, before the 5 s deadline | ~~**open (2026-12-11)** — `closeSubServerSnapshot` selects `closeTimeout` once, before closing the session (`internal/client/connector.go:128-157`), while `spawnProcess`'s Wait goroutine closes and then deletes its `childExits` entry (`internal/client/lifecycle.go:577-580`); the live ring buffer still shows 5.00 s stalls at 22:26:04, 22:26:34 and 22:27:04 on 2026-12-11. Owner approval for Phase 6 is pending~~ **Amended 2026-12-21 (record pass 5, owner ruling "Amend 0040 and build the fix (Recommended)"): decided.** The 2026-12-11 diagnosis was wrong: the timeout selector does not cause the stall. `DecoderConnection.readLoop` hands its last read error to the reader with `select { case c.resChan <- readResult{err: err}: case <-c.stop: }` (`internal/client/transport.go:115-118`). At close, `stop` is closed and the transport's reader fails at the same moment, so both cases are ready and Go picks one at random. About half the time the error is never delivered, go-sdk's jsonrpc2 `readIncoming` blocks forever in `DecoderConnection.Read` (`transport.go:154-164`), and `sess.Close()`, waiting for that reader, never returns (`connector.go:145-151`). The 5 s cap then logs `lifecycle: session close timed out`, whether or not the child has exited. The outcome, fix and test are row S12. The S7 500 ms selector stays, but it is not the remedy | ~~red-first integration test in Phase 6, not yet written~~ `TestTeardownDoesNotLeakTransportGoroutines` (S12, PLAN Phase 8) | ~~keep a 5 s deadline without reacting to child exit~~ S12's plant |
 | S11 | the gateway writes a log line carrying a sub-server's rejected request (`canonical request rejected`, raised by the sub-server's go-mcp-lib, S6), from any path: the ping path, a proxied tool call, a tool-list refresh, the handshake, or a line written through a library's logger the gateway configures | **decided (owner ruling, 2026-12-18, verbatim: "Amend 0040 (Recommended)")** — every such line carries a `server` attribute naming the sub-server as registered (for example `ddg-search`); level and message are unchanged. The `ping failed` line already does (`internal/client/health_monitor.go:153-159`). On 2026-12-18 the coordinator counted 6,888 of 20,666 `canonical request rejected` lines in the gateway's debug log with no server name; record pass 4 did not re-read the log. mcp-server-duckduckgo's 0019 Phase 2 restart-loop check counts these lines per server and depends on the name. A line whose source cannot carry the name stops Phase 7 for the owner | `TestRejectedRequestLogNamesServer` (Phase 7): one case per call site Phase 7 step 1 finds; each drives an in-memory or injected session whose call returns an error carrying `canonical request rejected`, and a captured slog handler sees `server` equal to the sub-server's name on every record holding that text | the `server` attribute removed from one call site; that site's case fails, naming it |
+| S12 | a sub-server session is closed (`closeSubServerSnapshot`) while the transport's `readLoop` holds a read error it has not yet delivered. This is the normal case at teardown: closing the session closes the transport's reader, so the decoder fails | **decided (owner ruling, 2026-12-21, verbatim: "Amend 0040 and build the fix (Recommended)")**: the close completes, no close hangs or times out, and goroutines return to baseline. Fix: `defer close(c.resChan)` as `readLoop`'s first statement. `readLoop` is the only sender on `resChan` (`internal/client/transport.go:116`, `:136`, `:141`, and `internal/client/internal_processor.go:101`, which runs inside it), so closing the channel when the loop returns cannot race a send. `Read` already maps a closed channel to `io.EOF` (`transport.go:158-160`), so the SDK's reader always wakes | `TestTeardownDoesNotLeakTransportGoroutines` (PLAN Phase 8). It opens 200 sessions over in-process pipes through the production filter → firewall → `DecoderTransport` → `mcp.Client` stack to an in-process go-sdk server, and tears them down at once through `closeSubServerSnapshot`. It asserts that no `lifecycle: session close timed out` line is logged, that the goroutine count is back at its baseline after a wait bounded by the same 5 s, and that no goroutine stack holds `readIncoming`. It does not depend on a real child process or on OS pipe behaviour. It runs under `-race` and is repeated 50 times with `GOMAXPROCS=2` on one host. No wall-clock deadline decides pass or fail, except the existing 5 s close cap, which is the thing that must not fire | remove the `defer`: about half of the 200 closes hang, so every run fails |
+| S13 | ping failures persist after 3 consecutive ping-triggered restarts made at the 5-minute cap. With the windows 30 s, 60 s, 120 s, 240 s and then 5 min, those are restarts 6, 7 and 8 of an unbroken failure run | **decided (owner ruling, 2026-12-21, verbatim: "Park after K capped restarts (Recommended)", K = 3)**: when the window after the third capped restart has passed and the failures persist, the server is parked instead of restarted. The gateway logs `ping-restart parked` at Warn, with `server`, `reason=ping_failures`, `ping_restart_count` and `capped_restarts`. It sets the server's desired state to disconnected and stops its session and child through `DisconnectServer(name, false)`, which keeps the registry entry and its counts. No trigger restarts a parked server: not the health monitor, not the control loop, and not the memory or config-change triggers, because HARDEN-3 already suppresses `orchestrateRestart` when the desired state is disconnected (`internal/client/lifecycle.go:637-641`). **What the user sees:** `get_health_report` lists the server with `running: false`, `parked: true` and `park_reason: "ping_failures"`. The gateway's HTTP health status lists it under `failed_servers` and reports `degraded`, through the existing `GetFailedServers`, which needs no change (`internal/client/manager.go:411-423`). In-flight calls defer a park as they defer a restart (S4). A pinned server parks too (S9: pinning exempts eviction, not health recovery). A successful ping clears the count (S5) | `TestPingRestartParksAfterCappedRestarts` (PLAN Phase 8; fake clock, no real sleeps) | no park: restarts continue at the cap forever. Park after the wrong count: K = 2 and K = 4 |
+| S14 | a parked server is woken | **decided (2026-12-21, derived from the S13 ruling's wake list and from S2, S5 and S8)**: the ruling's two wakes both work. A selective `reload_servers` clears the counts and the park through `ResetPingBackoff` (S8), then reconnects; a full reload deletes the entry, so its state starts fresh. An explicit tool call that needs the server (`EnsureServerReady`, JIT) and `wake_servers` both reconnect it through `Connect`, which sets the desired state back to healthy. A successful connect clears `parked` and `park_reason`. Like the backoff (S2), it keeps the restart and capped counts, so a server woken by a call that still fails pings is parked again at its next restart decision instead of restarted. A successful ping clears everything (S5) | `TestParkedServerWakes` (PLAN Phase 8) | the connect clears the capped count, so a woken server restarts instead of parking again; the reload keeps the park |
+
+### 2026-12-21, Phase 8 pass 2: notes on S12 and S13 (review follow-ups)
+
+Dated notes from the review of Phase 8 pass 1 (verdict READY, two minors). No
+owner ruling changes; both are fixes inside rows already decided.
+
+* **S13, stale-entry guard.** The park decision in `maybePingRestart` has no
+  guard for a stale or stopped entry, where the restart path has HARDEN-3
+  (`orchestrateRestart`). If a full reload runs while a ping is in flight,
+  `DisconnectServer(name, true)` marks the old entry disconnected and drops it,
+  a fresh entry is registered under the same name, and the park then stops that
+  fresh entry by name. The park now returns early, under the registry lock,
+  when `srv.DesiredState == StatusDisconnected` or `m.Servers[srv.Name] != srv`,
+  and stops nothing. Test: `TestParkSkipsStaleOrStoppedEntry`; plant: the guard
+  removed.
+* **S12, test oracle.** The test compared the whole-process goroutine count
+  with its baseline, which other tests' goroutines can raise in a full-package
+  run (for example `TestOrchestrateRestartNoRace` schedules a connect 3 s
+  later). The decision now rests on the session-close timeout count and on the
+  transport, `jsonrpc2` and `mcp` frame counts, each against its own baseline
+  taken before the sessions open. The whole-process count no longer decides.
 
 ## Consequences
 
@@ -153,6 +189,17 @@ still open, so the status stays `proposed`.
 * Bad, because at HEAD the 500 ms selector is evaluated before the child
   normally exits, and the live pass-1 build still incurs 5.00 s teardown stalls
   (S10). The intended S7 benefit is not yet an observed end-to-end benefit.
+  *Amendment 2026-12-21: the stall comes from the read-loop race (S10, S12),
+  not from the selector. The fix in S12 stops it, and also stops the
+  goroutine leak each hung close caused.*
+* Good, because (record pass 5) a server that can never answer a ping costs
+  eight restarts and is parked about half an hour after its first restart
+  (the windows alone sum to 27.5 minutes, before the three failed ticks each
+  reconnect needs), instead of about 12 restarts an hour forever (S13).
+* Bad, because a parked server stays down until a reload or a tool call wakes
+  it. The first call after the park pays a cold start, and a server that
+  answers tool calls but not pings (the `ddg-search` case, S6) is parked again
+  after each wake (S14).
 
 ## Pros and Cons of the Options
 
@@ -272,3 +319,58 @@ or read by this pass, and no built binary of this module was run.
   step waits on a redeploy and on `ddg-search` running, which it will not
   be until it is re-enabled. The PLAN's structure is one phase per row
   group, so S11 has its own Phase 7, which the owner can approve alone.
+
+### 2026-12-21, record pass 5: owner rulings (transport leak; park)
+
+Two owner rulings of 2026-12-21, relayed by the coordinator, verbatim:
+
+* **"Amend 0040 and build the fix (Recommended)".** S10's root cause is
+  corrected and the leak row S12 is added, decided. PLAN Phase 8 builds it.
+* **"Park after K capped restarts (Recommended)", K = 3.** S3 is amended and
+  rows S13 (park) and S14 (wake) are added, decided. PLAN Phase 8 builds them.
+
+Evidence for the leak. These are the coordinator's findings; this pass
+re-read the cited lines at `3435ed2`, where `internal/client/transport.go` is
+unchanged from `ed4d34b`.
+
+* The live gateway reached 8,829 goroutines after about 8,700 restarts of one
+  sub-server (`reason=ping_failures`, every 30 s for days, on the installed
+  pass-1 build, which predates the S2 fix `5280404`). After a service restart
+  it had 97.
+* A probe test reproduced the leak against `ed4d34b`. It ran 200 sessions
+  through the gateway's real client stack (`jsonFilterReader` →
+  `jsonrpcFirewall` → `DecoderTransport` → `mcp.Client`) over OS pipes to an
+  in-process go-sdk server, and tore each one down with
+  `closeSubServerSnapshot` and then closed the server's ends. In three
+  unfixed runs, 102, 115 and 97 of the 200 closes hung. The first run logged
+  102 `session close timed out` lines and leaked 204 goroutines (6 before,
+  210 after), with 102 stacks parked in jsonrpc2's `readIncoming`. In the
+  third run, in-use heap rose from 3,416 KB to 15,448 KB after teardown for
+  97 hung closes, about 124 KB each.
+* The same probe with `defer close(c.resChan)` as `readLoop`'s first line
+  had no hung closes, leaked no goroutines (6 before, 6 after), and tore all
+  200 sessions down in 3 ms instead of 5.006 s.
+* The hang does not depend on the child: in the probe the "child" ends are
+  closed only after `closeSubServerSnapshot` returns, so a 500 ms or 5 s cap
+  only bounds the wait and never ends the hang. That is why S10's selector
+  diagnosis of 2026-12-11 was wrong.
+
+The park, as the S13 and S14 rows settle it:
+
+* **The count.** A restart is *capped* when the window it waited out was the
+  5-minute cap. Restarts 6, 7 and 8 of an unbroken failure run are capped.
+  When the window after restart 8 has passed and the failures persist, the
+  server is parked instead of being restarted a ninth time. A park is not a
+  restart: it does not raise `ping_restart_count`.
+* **What the user sees.** The log line `ping-restart parked` (Warn) carries
+  `reason=ping_failures`. The `get_health_report` entry gains `parked: true`
+  and `park_reason: "ping_failures"` next to `running: false`. The gateway's
+  HTTP health status shows the server in `failed_servers`, with status
+  `degraded`. The two report fields are the only new surface. No dashboard
+  panel or tool is added.
+* **Two choices this pass derived from existing rows, not from the ruling's
+  words.** A pinned server parks like any other (S9). A wake by a tool call
+  keeps the counts (S2), so a server that still fails pings parks again at
+  its next restart decision. Only a successful ping (S5) or an operator
+  reload (S8) clears them. The owner may overrule either; each is a row
+  amendment.

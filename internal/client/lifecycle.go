@@ -493,6 +493,11 @@ func (m *WarmRegistry) updateSubServerFields(srv *SubServer, command string, arg
 	// it at the first window forever (observed live, 2026-12-10). Only a
 	// successful ping (S5) or an operator reload (S8, ResetPingBackoff) does.
 	srv.ConsecutivePingFailures = 0
+	// 0040-MADR, S14: a server that connects is no longer parked. Like the
+	// backoff, PingCappedRestarts survives, so a woken server that still fails
+	// pings is parked again at its next restart decision instead of restarted.
+	srv.Parked = false
+	srv.ParkReason = ""
 	m.mu.Unlock()
 
 	m.resetFailure(srv.Name)

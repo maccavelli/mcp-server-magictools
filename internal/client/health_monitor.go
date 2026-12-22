@@ -33,7 +33,21 @@ type ServerStatus struct {
 	LastUsed          string `json:"last_used"`
 	MemoryRSS         string `json:"memory_rss,omitempty,omitzero"`
 	CPUUsage          string `json:"cpu_usage,omitempty,omitzero"`
+	// Parked and ParkReason report a server the ping path parked (0040-MADR, S13).
+	Parked     bool   `json:"parked,omitempty,omitzero"`
+	ParkReason string `json:"park_reason,omitempty,omitzero"`
 }
+
+// pingParkAfterCappedRestarts is K in the owner's ruling "Park after K capped
+// restarts" (0040-MADR, S13): after this many ping-triggered restarts at the
+// backoff cap, the next restart decision parks the server instead.
+const pingParkAfterCappedRestarts = 3
+
+// parkReasonPingFailures is the park_reason a ping-parked server reports.
+const parkReasonPingFailures = "ping_failures"
+
+// pingRestartBackoffCap is the longest suppression window between ping-triggered restarts (0040-MADR, S3).
+const pingRestartBackoffCap = 5 * time.Minute
 
 // StartHealthMonitor runs a background check loop
 func (m *WarmRegistry) StartHealthMonitor(ctx context.Context, interval time.Duration) {
@@ -168,14 +182,15 @@ func (m *WarmRegistry) executePingWithSession(ctx context.Context, srv *SubServe
 	srv.ConsecutivePingFailures = 0
 	srv.PingRestartCount = 0
 	srv.LastPingRestartAt = time.Time{}
+	srv.PingCappedRestarts = 0
 	m.mu.Unlock()
 	// Don't update LastUsed on pings — only real tool calls should count.
 	// Otherwise idle eviction (EvictInactive) never fires.
 }
 
 // ResetPingBackoff clears the ping failure counter and the restart backoff of one server. An operator's
-// selective reload calls it: an explicit reload is intent, so the server gets a fresh start (0040-MADR, S8).
-// An unknown name is a no-op.
+// selective reload calls it: an explicit reload is intent, so the server gets a fresh start (0040-MADR, S8),
+// which also ends a park (S14). An unknown name is a no-op.
 func (m *WarmRegistry) ResetPingBackoff(name string) {
 	m.mu.Lock()
 	defer m.mu.Unlock()
@@ -183,27 +198,30 @@ func (m *WarmRegistry) ResetPingBackoff(name string) {
 		s.ConsecutivePingFailures = 0
 		s.PingRestartCount = 0
 		s.LastPingRestartAt = time.Time{}
+		s.PingCappedRestarts = 0
+		s.Parked = false
+		s.ParkReason = ""
 	}
 }
 
 // pingRestartBackoff returns the suppression window after count ping-triggered
 // restarts: 30 s, doubling, capped at 5 minutes (0040-MADR, S3).
 func pingRestartBackoff(count int) time.Duration {
-	const capBackoff = 5 * time.Minute
 	shift := uint(count - 1)
 	if shift > 10 {
 		shift = 10
 	}
 	d := 30 * time.Second << shift
-	if d > capBackoff {
-		return capBackoff
+	if d > pingRestartBackoffCap {
+		return pingRestartBackoffCap
 	}
 	return d
 }
 
 // maybePingRestart applies the guards around a ping-triggered restart:
-// in-flight calls defer it (S4), and a restart inside the backoff window is
-// suppressed (S3). The decision is logged either way.
+// in-flight calls defer it (S4), a restart inside the backoff window is
+// suppressed (S3), and after pingParkAfterCappedRestarts restarts at the cap
+// the server is parked instead (S13). The decision is logged either way.
 func (m *WarmRegistry) maybePingRestart(srv *SubServer, failures int) {
 	// 🛡️ S4: a server with in-flight proxy calls is counted but not killed;
 	// the ACTIVE-CALL GUARDs elsewhere make the same trade.
@@ -231,6 +249,46 @@ func (m *WarmRegistry) maybePingRestart(srv *SubServer, failures int) {
 			)
 			return
 		}
+	}
+	// 🛡️ S13: a persistent condition parks rather than churns. After K restarts
+	// at the cap, the restart that would follow is replaced by a park: the
+	// server is stopped and nothing restarts it until a reload or a call wakes
+	// it (S14). Desired and current state turn disconnected in one critical
+	// section, so neither the control loop nor HARDEN-3's callers restart it,
+	// and the registry entry keeps its counts. A park is not a restart and does
+	// not raise PingRestartCount.
+	if srv.PingCappedRestarts >= pingParkAfterCappedRestarts {
+		// Stale or stopped entry: a full reload (DisconnectServer(name, true)) or an eviction
+		// landed while the ping was in flight. DisconnectServer works by name and would stop
+		// whatever entry now holds it, so park nothing (the restart path's HARDEN-3 guard).
+		if srv.DesiredState == StatusDisconnected || m.Servers[srv.Name] != srv {
+			m.mu.Unlock()
+			slog.Debug("ping-restart park skipped: entry stale or stopped",
+				"component", "watchdog",
+				"server", srv.Name,
+			)
+			return
+		}
+		srv.Parked = true
+		srv.ParkReason = parkReasonPingFailures
+		srv.DesiredState = StatusDisconnected
+		srv.Status = StatusDisconnected
+		restarts, capped := srv.PingRestartCount, srv.PingCappedRestarts
+		m.mu.Unlock()
+		slog.Warn("ping-restart parked",
+			"component", "watchdog",
+			"server", srv.Name,
+			"reason", parkReasonPingFailures,
+			"consecutive_failures", failures,
+			"ping_restart_count", restarts,
+			"capped_restarts", capped,
+			"wake", "reload_servers or a tool call",
+		)
+		m.DisconnectServer(srv.Name, false)
+		return
+	}
+	if srv.PingRestartCount > 0 && pingRestartBackoff(srv.PingRestartCount) >= pingRestartBackoffCap {
+		srv.PingCappedRestarts++
 	}
 	srv.PingRestartCount++
 	srv.LastPingRestartAt = now
@@ -393,6 +451,11 @@ func (m *WarmRegistry) GetStatusReport(managed []string) []ServerStatus {
 			}
 		} else {
 			status.LastUsed = "Disconnected"
+		}
+		// 0040-MADR, S13: a parked server says so, with its reason.
+		if running && s.Parked {
+			status.Parked = true
+			status.ParkReason = s.ParkReason
 		}
 		report = append(report, status)
 	}

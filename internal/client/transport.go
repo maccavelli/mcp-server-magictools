@@ -92,6 +92,12 @@ func (c *DecoderConnection) SessionID() string {
 }
 
 func (c *DecoderConnection) readLoop(ctx context.Context) {
+	// 🛡️ 0040-MADR, S12: readLoop is resChan's only sender, so it closes the channel when it returns. At
+	// close, both cases of the final error's select below are ready (the reader failed and stop is closed),
+	// so the error is dropped about half the time. Without this close, the SDK's reader then blocks in Read
+	// forever, sess.Close() never returns, and each such close leaks its goroutines. Read maps the closed
+	// channel to io.EOF.
+	defer close(c.resChan)
 	for {
 		var raw json.RawMessage
 		if err := c.dec.Decode(&raw); err != nil {

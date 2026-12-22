@@ -50,10 +50,21 @@ type SubServer struct {
 	LastPing                time.Time
 	ConsecutivePingFailures int
 	// PingRestartCount and LastPingRestartAt drive the exponential backoff on
-	// ping-triggered restarts (0040-MADR, phase 3). Both are cleared by a
-	// successful ping and by a successful (re)connect.
+	// ping-triggered restarts (0040-MADR, S3). Both are cleared by a successful
+	// ping (S5) and by an operator's selective reload (S8, ResetPingBackoff). A
+	// successful (re)connect keeps them (S2), or the backoff never grows.
 	PingRestartCount  int
 	LastPingRestartAt time.Time
+	// PingCappedRestarts counts the ping-triggered restarts made at the backoff
+	// cap. At pingParkAfterCappedRestarts the next restart decision parks the
+	// server instead (0040-MADR, S13). Cleared like the backoff; a reconnect
+	// keeps it (S14).
+	PingCappedRestarts int
+	// Parked and ParkReason mark a server the ping path stopped and will not
+	// restart until a reload or a call wakes it (0040-MADR, S13, S14). A
+	// successful (re)connect clears both.
+	Parked            bool
+	ParkReason        string
 	StartTime         time.Time
 	TotalCalls        int64
 	LastLatency       time.Duration
