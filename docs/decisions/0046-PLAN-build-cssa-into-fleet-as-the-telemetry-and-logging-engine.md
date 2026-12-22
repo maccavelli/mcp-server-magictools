@@ -547,7 +547,7 @@ rulings follow the phase rows; out-of-scope rows close the table.
 | W15 | CS2 | `TestLogGapsOnlyAppend` | no gaps-only append sent after a trailing shed; an append with both `records` and `gaps` empty accepted |
 | W16 | CS2 | `TestLogEntryCorrelationMembers` | `sessionId` dropped on the log channel |
 | W17 | CS2 | `TestProducerGapEdges` | a range including a `seq` of the same batch accepted; a gaps-only range reaching `firstSeq` accepted; a later report removes records already accepted |
-| A1 | CS2 | `TestCSSAHandshakeVectors` (C1 to C3, with 0044's V1 reproduced as the control); *2026-12-22 (MADR record pass 22):* the vectors of record pass 22, through the committed `handshake.Transcript`, CSSA's `Protocol.Extend` and `handshake.MAC` | one byte of `"cssa/1 server proof"` changed, so C1 differs; `expectedIntervalSeconds` left out of `T`; *2026-12-22:* X spliced in before the result's members (the superseded order), so C1's TH is `f3786f25…` |
+| A1 | CS2 | `TestCSSAHandshakeVectors` (C1 to C3, with 0044's V1 reproduced as the control); *2026-12-22 (MADR record pass 22):* the vectors of record pass 22, through the committed `handshake.Transcript`, CSSA's `Protocol.Extend` and `handshake.MAC` | one byte of `"cssa/1 server proof"` changed, so C1 differs; `expectedIntervalSeconds` left out of `T`; *2026-12-22:* X spliced in before the result's members (the superseded order), so C1's TH is `f3786f25…`; *record pass 23, 2026-12-22:* `TestHandshakeLabelsDistinct` (`fleet/cssa/wire`; 0044 G35): a CSSA label set to `"hfsc/1 server proof"`; a CSSA label left empty |
 | A2 | CS2 | `TestCredentialFromEnvUnsets` | `os.Unsetenv` removed; a malformed value echoed in the error |
 | A3 | CS2 | `TestSourceBindingStamp` | records stamped with the claimed `serviceName` |
 | A4 | CS2 | `TestInstanceIdBoundAtHello` | a record's `instanceId` not compared with the bound one |
@@ -568,10 +568,12 @@ rulings follow the phase rows; out-of-scope rows close the table.
 | A20 | CS2 (native Windows for the DACL) | `TestRunFilesCreatedPrivate` | the file written and then `chmod`ed; an existing file overwritten (`O_EXCL` dropped) |
 | A21 | CS2 | `TestControlSessionCap` | a third control session admitted; `busy` sent before the proof is verified |
 | A22 | CS2 | `TestDiscoveryPointerContents` | the pointer written in place, with no rename; `controlCredentialPath` omitted |
-| A24 | CS2 (*2026-12-22, MADR record pass 22*) | `TestCSSAHelloDecodeCloses` | `DecodeHello` without `RejectUnknownMembers`; the interval decoded as a float |
+| A24 | CS2 (*2026-12-22, MADR record pass 22*) | `TestCSSAHelloDecodeCloses`; *record pass 23, 2026-12-22:* with a `null` case per member and list element, and `TestCSSAHelloSchemaDecoderAgree` (`fleet/cssa/internal/schema`, external test package) | `DecodeHello` without `RejectUnknownMembers`; the interval decoded as a float; *record pass 23:* `null` read as absent; the decoder's interval range narrowed to 2–29 |
 | A25 | CS2 (*2026-12-22*) | `TestBusyOnlyAfterProof` | the cap checked before the proof |
 | A26 | CS2 (*2026-12-22*) | `TestSchemaHashMismatch` (extended) | the connection kept open after the 3002 reply |
-| A27 | CS2 (*2026-12-22*) | open: no test until ruled | — |
+| A27 | ~~CS2 (*2026-12-22*)~~ — (*record pass 23, 2026-12-22: decided, independently re-derived*) | ~~open: no test until ruled~~ none of its own: the review's evidence (`<scratch>/a27-review/`); the vectors stay A1's | — |
+| A28 | CS2 (*record pass 23, 2026-12-22*) | `TestCSSAProtocolComplete` (`fleet/cssa/collect`) | `PreLookup` left unset in `CSSAProtocol()`; the start check returning nil |
+| A29 | CS2 (*record pass 23*; race, a new goroutine test) | `TestRevokedBetweenHelloAndAuth`, `TestConcurrentAuthsAtCap` (`fleet/cssa/collect`) | `Authorize` deciding from the `Grant` in `AuthContext`; the cap check and the increment in two critical sections with a barrier between them |
 | D1 | CS2 | `TestDedupIdentical` | a duplicate stored twice |
 | D2 | CS2 | `TestDedupConflict` | the second content replaces the first |
 | D3 | CS2 | `TestDedupLowWatermark` | a record below the low watermark accepted as new |
@@ -666,7 +668,7 @@ rulings follow the phase rows; out-of-scope rows close the table.
 | Y8 | — | out of scope (the DuckDuckGo pilot, held by the owner on 2026-12-15) | — |
 
 Coverage: ~~184 of 184~~ 185 of 185 decided rows mapped (*record pass 5, 2026-12-15:* L21 added; *record pass 9:*
-191 of 191, with S22, S23, S24, Q30, Q31 and Q32; *record pass 13, 2026-12-20:* 193 of 193, with P8 (record pass 11) and C5). Three rows (O2, J2, Y5) are verified wholly by another record; five (Y2,
+191 of 191, with S22, S23, S24, Q30, Q31 and Q32; *record pass 13, 2026-12-20:* 193 of 193, with P8 (record pass 11) and C5; *record pass 23, 2026-12-22:* A28 and A29 added under CS2, and A27 decided with no test of its own). Three rows (O2, J2, Y5) are verified wholly by another record; five (Y2,
 J1, K1, K2, K3) are verified in part by another record and in part here. Confirmation's fuzz targets are placed as
 above (`FuzzRecord`, `FuzzManifest` and `FuzzCatalog` in CS1, `FuzzCSSAFrame` in CS2); `testing/slogtest` runs over
 `logs.Handler` in CS1; the race detector runs on `cssa`, `query` and `ring` from CS1 and on `collect` and `export`
@@ -809,9 +811,14 @@ S8's golden DTO test green and its generator plant pending only if the owner acc
 
 Rows: S9, W1 to W17, A1 to A14, A16 to A22, D1 to D15, P2, P3, P5, P7 (58); the CS2 halves of S18 to S21, L2, P1, P4,
 X2, A7 and A9; L1, X1, X3, K4 at exit. *Deviation 2026-12-22 (MADR record pass 22):* and A24 to A26 (61); 0044's G34
-to G42, under 0044's PS amendment; A27 is open, and CS2 does not resume until it is ruled.
+to G42, under 0044's PS amendment; ~~A27 is open, and CS2 does not resume until it is ruled.~~ *Record pass 23,
+2026-12-22 (owner ruling, verbatim: "Accept all seven (Recommended)"):* A27 is decided, and CS2 also builds A28 and
+A29 (63), A24's `null` case and agreement test, A1's label test, and 0044's G44 with G35's, G37's and G38's new tests
+(0044 record pass 21), under the PS amendment.
 
-Starts after 0044's PS has landed (PR4).
+Starts after 0044's PS has landed (PR4). *2026-12-22:* the owner's word "start HFSC P4 alongside CS2" is CS2's go,
+read by the coordinator as such once record pass 23 is recorded and the records check passes (see the execution
+record, "Record pass 23 and CS2's go").
 
 Steps:
 
@@ -843,7 +850,18 @@ the pipe endpoint; `fleet/cssa/*.go` (the credential and exporter options); `fle
 (Recommended)"):* in `fleet/internal/handshake`, `types.go`, `machine.go`, `client.go`, `transcript.go` (`AppendLP`
 and `AppendList` only) and `doc.go` change; `schema.json`, `extension_test.go` and `schema_test.go` are added;
 `proof.go`, `handshake_test.go` and `fuzz_test.go` do not change (0044 A.6.1). No other file under `fleet/internal/`,
-and no file under `fleet/hfsc/`, changes.
+and no file under `fleet/hfsc/`, changes. *Record pass 23, 2026-12-22:* the new
+`fleet/cssa/internal/schema/hello_agree_test.go` (A24's agreement test, package `schema_test`, where X3 allows
+`jsonschema-go`); `CSSAProtocol()` and `TestHandshakeLabelsDistinct` (A28, A1) in `fleet/cssa/wire/**`; A28's and
+A29's tests in `fleet/cssa/collect/**`; G44's test in `fleet/internal/handshake/extension_test.go`. No other file is
+added. `fleet/go.mod` and `fleet/go.sum` change only by a re-tidy after a rebase (Y2).
+
+*Merge order with 0044's P4, 2026-12-22 (owner: "start HFSC P4 alongside CS2").* P4 builds beside CS2. The two phases
+share `fleet/go.mod` and `fleet/go.sum` and no other file: P4's are `fleet/hfsc/media/**`, `fleet/hfsc/httpsrc/**`,
+named engine files under `fleet/hfsc/`, `fleet/hfsc/broker/review_test.go`, `fleet/boundary_test.go` and
+`scripts/plants/0044-p4.json` (0044's PLAN, Phase P4, its amendment of 2026-12-22). Whichever lands second rebases onto
+the first, re-runs `go mod tidy` in `fleet/` with `GOWORK=off`, and re-runs `TestRequirementsNotAboveRoot` before its
+commit.
 
 Hosts: the three hosts; `_windows.go` added, so the Windows laptop runs `./cssa/...` natively before any push (K4),
 including A20's DACL and D5's pipe name; race on Linux for `./cssa/...`; `FuzzCSSAFrame` on this macOS machine; the
@@ -869,7 +887,9 @@ transcript and its test, and part (b) reuses them. Follow-up 9 stays out of CS2 
 *Row split, deviation 2026-12-22 (MADR record pass 22; 0044 record pass 18).* Part (a) also builds 0044's A.6.1
 additions in `fleet/internal/handshake` (0044 rows G34 to G42) first, and part (b) starts on them. A24, A25 and A26
 go to part (b): the collector decodes the hello, answers 3002 (as W3 does) and refuses after the proof. A27 is open
-and goes to neither part.
+and goes to neither part. *Record pass 23, 2026-12-22:* A27 is decided and needs no build. Part (a) builds 0044's
+G44 and G37's and G38's new tests with the rest of A.6.1, `CSSAProtocol()` in `fleet/cssa/wire` without `Authorize`,
+and A1's label test. Part (b) builds A28's start check and test, A29, and A24's `null` case and agreement test.
 
 ### Phase CS3: adapters, the version 2 signal, and the tag
 
@@ -2452,3 +2472,30 @@ the row split (a dated addendum).
 records gates. CS2 part (a) resumes only after the owner rules A27, re-approves this PLAN and approves the PS
 amendment, and gives a new `do phase CS2`. `docs/README.md` is not edited: its rows for 0044 and 0046 are given as a
 patch against HEAD in `<scratch>/cssa-contract/readme-rows.patch`.
+
+### Record pass 23 and CS2's go (2026-12-22)
+
+**Found.** An independent review of the shared handshake contract, which row A27 asked for, re-derived the 29
+recorded vector values from the record text alone (each matched), rebuilt 200,000 random transcripts exactly, and
+found no proof replayable across HFSC and CSSA (`<scratch>/a27-review/rederive.out`, `injectivity.out`, `probe.out`).
+It found seven missing cases in the hooks and the decoder, each with a recommended fix.
+
+**Owner rulings, 2026-12-22, verbatim.** "Accept all seven (Recommended)". Then, on the next phases: "start HFSC P4
+alongside CS2".
+
+**Decided, in the records.** The MADR's record pass 23 decides A27 ("independently re-derived") and adds A28 and A29;
+A1 and A24 are amended. 0044's record pass 21 adds G44 and amends G35, G37, G38, G41 and G42, and clarifies that A.6's
+`LP(TH₁)` is over the raw digest.
+
+**Changed in this PLAN.** Phase CS2's Rows (A28, A29; 0044's G44 and the new G35, G37 and G38 tests), Files (A24's
+agreement test file), the merge order with 0044's P4, the row split (a dated addendum) and the map (A1, A24 amended;
+A27 decided; A28 and A29 added).
+
+**CS2's go.** This deviation's condition was: the owner rules A27, re-approves this PLAN and approves the PS amendment,
+and gives a new `do phase CS2`. The owner ruled A27 with "Accept all seven (Recommended)" and said "start HFSC P4
+alongside CS2". The coordinator reads the second as the re-approval and the `do phase CS2`, effective once these rows
+are recorded and the records check passes. That reading is the coordinator's, recorded here as such. CS2 part (a)
+resumes at step 1's deviation: 0044's A.6.1 additions with G34 to G42 and G44, tests red first.
+
+**Hosts.** A29's `TestConcurrentAuthsAtCap` is a new goroutine test: `-race -count=50` with `GOMAXPROCS=2` on this
+macOS machine before the owner's commit, and on the Linux machine in the pre-push run.

@@ -642,15 +642,19 @@ fail against the tree as it is (red), then made to pass, and then seen to fail o
 | G32 | P3 (*record pass 17, 2026-12-22; P3 pass 6*; race) | `TestUncertainSpoolCommitKeepsCharge` (`broker`, the session ended from the Store's `Validator`) | `dropLocked` restored on `ErrUncertain` |
 | G33 | P3 (*record pass 17; P3 pass 6*; race) | `TestConcurrentStatusReconnectsOnce` (`remote`, the `Status` seam between the lost request and the reconnect) | `reconnect` without the re-check |
 | G34 | PS amendment, built in 0046's CS2 (*record pass 18, 2026-12-22*) | the MADR's A.6.1 list of HFSC tests, unchanged; `TestProtocolDefaultsAreHFSC` (`fleet/internal/handshake`) | `HFSCProtocol()` sets `SelectEcho`; `Hello.Ext` given a JSON name |
-| G35 | PS amendment (0046 CS2) | `TestExtensionAppendedAfterServerNonce`, `TestExtensionElementBound` | `Extend` spliced in before the result's members; `AppendLP` without its bound |
+| G35 | PS amendment (0046 CS2) | `TestExtensionAppendedAfterServerNonce`, `TestExtensionElementBound`; *record pass 21, 2026-12-22:* `TestHandshakeLabelsDistinct` (`fleet/cssa/wire`) | `Extend` spliced in before the result's members; `AppendLP` without its bound; *record pass 21:* a CSSA label set to `"hfsc/1 server proof"`; a CSSA label left empty |
 | G36 | PS amendment (0046 CS2) | `TestProtocolDecodesHello` | `onHello` decoding `Hello` whatever `DecodeHello` holds |
-| G37 | PS amendment (0046 CS2) | `TestUsableSeesHelloAndProfile` | the call skipped when the lookup finds nothing; the profiles passed before selection |
-| G38 | PS amendment (0046 CS2) | `TestSelectEchoesOffer` | echo mode intersecting with the settings |
+| G37 | PS amendment (0046 CS2) | `TestUsableSeesHelloAndProfile`; *record pass 21, 2026-12-22:* `TestUnknownCredentialNeverUsable` | the call skipped when the lookup finds nothing; the profiles passed before selection; *record pass 21:* `found &&` removed |
+| G38 | PS amendment (0046 CS2) | `TestSelectEchoesOffer`; *record pass 21, 2026-12-22:* `TestSelectEchoRefusesUnlistedOrRepeated` | echo mode intersecting with the settings; *record pass 21:* the offer echoed without the listed check; the repeat check removed |
 | G39 | PS amendment (0046 CS2) | `TestClientRequiresEchoedProfiles`; `TestProofCompareConstantTime` unchanged | the subset check kept under echo; the loop replaced by `slices.Equal` |
 | G40 | PS amendment (0046 CS2) | `TestPreLookupRefusalBeforeLookup` | `PreLookup` after the lookup; the reply dropped |
 | G41 | PS amendment (0046 CS2) | `TestAuthorizeShapesResultAfterProof`, `TestRefusalOnlyAfterProof` | `Authorize` called before `Verify`; called when `usable` is false |
 | G42 | PS amendment (0046 CS2) | `TestProtocolSchemasConform` (`schema_test.go`) | CSSA's `clientNonce` pattern widened; HFSC's `profiles` `maxItems` 9; CSSA's `sessionId` not required; CSSA's `HelloResult` left open |
 | G43 | P3 (*record pass 19, 2026-12-22; P3 pass 7*; race) | `TestUncertainExpiryRechecksEngine` (`broker`; four cases through the unexported status seam; *record pass 20, P3 pass 8:* and `TestUncertainExpiryCommittedRetryHoldsT7` and `TestPlainExpiryNeverAsksEngine`) | the re-check removed; a failed `Status` dropping the allocation; a committed answer not recorded; *record pass 20, P3 pass 8:* the T7 block restored before the expiry check |
+| G44 | PS amendment (0046 CS2; *record pass 21, 2026-12-22*) | `TestHookPanicClosesSilently` (`extension_test.go`, five cases) | the `recover` removed; a recover that sends a JSON-RPC error reply |
+| G45 | P4 (*record pass 22, 2026-12-22*) | `TestValidatorSeesStagedObject`, `TestValidatorNotMediaCode` (`fleet/hfsc`, `validator_test.go`); the existing `fleet/hfsc` and `broker` tests re-run | `staged` limited to the first 4,096 bytes; `ErrNotMedia` mapped to `CodeMediaType` |
+| G46 | P4 (*record pass 22*; race) | `TestStoreDerive` (`fleet/hfsc`, `derive_test.go`) | the cache keyed by digest without the preset; the one-at-a-time limit removed; the view charged to the `image` pool |
+| G47 | P4 (*record pass 22*) | `TestNameSanitized` through `NameFromOrigin`; `TestFetchedNameSanitized` (`httpsrc`) | `httpsrc` returning the raw `Content-Disposition` file name |
 | X1 | P4 | `TestAllowlist` | the allowlist checked after `begin` allocates |
 | X2 | P4 | `TestSniffCompatibilityTable`, `FuzzSniffTable` | `audio/mpeg` accepted on any 11-bit frame sync without the version, layer and bitrate checks; `audio/ogg` accepted on an `audio/ogg` sniff, which the sniffer never returns |
 | X4 | P4 | `TestPixelBomb` | the limit checked after decode |
@@ -663,8 +667,18 @@ fail against the tree as it is (red), then made to pass, and then seen to fail o
 | N1 | P4 | `TestDialGuardPrefixes`, `TestRebinding` | `64:ff9b:1::/48` removed from the generated table; the guard applied to the resolved name rather than the dialed IP |
 | N2 | P4 | `TestRedirectPolicy` | an `https` to `http` redirect allowed |
 | N3 | P4 | `TestReprDigestMismatch` | `Repr-Digest` ignored |
-| N4 | P4 | `TestResumeRules` | a weak `ETag` accepted for resume |
+| N4 | P4 | `TestResumeRules` (*record pass 22, 2026-12-22:* its `200` case asserts `httpsrc.ErrRestart` and, through an `hfsc.Store`, no object, charge or publication left) | a weak `ETag` accepted for resume; *record pass 22:* the `200` body appended after the old prefix; `ErrRestart` replaced by an unwrapped error |
 | N6 | P4 | `TestWatchPageNotMedia` | a `text/html` response stored as `binary` |
+| N9 | P4 (*record pass 22, 2026-12-22*) | `TestURLRules` | the userinfo check removed; the port check removed; `MaxResponseHeaderBytes` left at Go's default |
+| N10 | P4 (*record pass 22*) | `TestRedirectTargetsRevalidated` | `CheckRedirect` checking only N2's count and downgrade |
+| N11 | P4 (*record pass 22*) | `TestNoProxyNoCookies` | `Transport.Proxy` set to `http.ProxyFromEnvironment`; a cookie jar on the client |
+| N12 | P4 (*record pass 22*; race) | `TestFetchTimeouts` | the no-progress timer not restarted on progress; `http.Client.Timeout` set to the headers bound |
+| N13 | P4 (*record pass 22*) | `TestContentLengthOverMax` | the length check removed |
+| N14 | P4 (*record pass 22*) | `TestContentEncodingRefused` | compression left on with no `Accept-Encoding` header; the `Content-Encoding` check removed |
+| N15 | P4 (*record pass 22*) | `TestTLSVerificationAlwaysOn` | `InsecureSkipVerify` set; `MinVersion` lowered to TLS 1.0 |
+| N16 | P4 (*record pass 22*) | `TestErrorsAndLogsCarryNoURL` | the `*url.Error` returned as `http.Client.Do` gives it |
+| N17 | P4 (*record pass 22*) | `TestNoPrivateRangeOverride` | an exported `Options.AllowPrivate` that the guard honours |
+| N18 | P4 (*record pass 22*) | `TestMisdeclaredMediaTypeRefused` | an image fetch falling back to the sniff when the type is `application/octet-stream` or absent |
 | P7 | P4 | `TestVideoDirectMediaOnly`, `TestVideoDeriverContract` | a watch-page URL accepted; the contract test accepts a deriver whose output is not an image |
 | F7 | P5 (entry) | `fleet/go.mod` requires `github.com/maccavelli/go-mcp-lib v0.2.0`; `fleet_boundary_check.py --case requires-core-tag` ok; `go list -m github.com/maccavelli/go-mcp-lib@v0.2.0` resolves through the proxy; `TestLinkShape` and `TestDeliverAutoThresholds` built on `mcp.ResourceLinkResult` and `mcp.ImageResult` | a scratch `fleet/go.mod` left at `v0.1.0` with `hfscmcp` calling `mcp.ResourceLinkResult` fails the fleet build; a scratch `fleet/go.mod` naming a go-mcp-lib pseudo-version, `FAIL requires-core-tag` |
 | A1 | P0 (scratch check); P5 | `TestGrantRoundTripParamsMeta` | the grant written into the tool arguments instead of `Meta.Additional` |
@@ -740,7 +754,9 @@ rows mapped (record pass 4 added G1 to G5, and G7 on 2026-12-15; record pass 5 a
 are verified in part by another record and in part here. Confirmation's fuzz targets are placed as above
 (`FuzzFrameDecode` PS, `FuzzHello` and `FuzzAuth` PS, `FuzzWireParams` P2, `FuzzSniffTable` P4, `FuzzManifestParse`
 P5); `fstest.TestFS` over `Store.FS()` runs in P1. *Record pass 12, 2026-12-22:* G15, G16 and G17 are added and mapped
-under P3; the count above is not recomputed (the MADR's record pass 11 note).
+under P3; the count above is not recomputed (the MADR's record pass 11 note). *Record passes 21 and 22, 2026-12-22:*
+G44 is mapped under the PS amendment (built in 0046's CS2), with G35's, G37's and G38's new tests; G45 to G47 and N9
+to N18 are mapped under P4, with N4's new case.
 
 ## Phases
 
@@ -880,6 +896,10 @@ before any CSSA handshake code, under
   plants of `scripts/plants/0044-ps.json` that touch `fleet/internal/handshake` are re-run and stay caught.
 - Review: a `code-reviewer` agent reviews the `fleet/internal/handshake` diff against these rows, from the diff,
   before the owner's commit, as part of CS2's review.
+- *Record pass 21, 2026-12-22 (owner ruling, verbatim: "Accept all seven (Recommended)"):* the amendment also covers
+  row G44 (a hook panic closes with no response) and the new tests of G35, G37 and G38 as mapped. G44's test, and
+  G37's and G38's new ones, go in `extension_test.go`; G35's label test is in `fleet/cssa/wire`, CS2's own file.
+  Their plants go in `scripts/plants/0046-cs2.json`. No file is added to the list above.
 
 ### Phase P1: the `hfsc` engine
 
@@ -1013,6 +1033,46 @@ Files: `fleet/hfsc/media/**`, `fleet/hfsc/httpsrc/**` (with the generator and it
 `scripts/plants/0044-p4.json`.
 
 Hosts: the three hosts; `FuzzSniffTable` on this macOS machine. Exit and stop rule: as above.
+
+*P4 amendment, 2026-12-22 (MADR record pass 22; owner rulings, verbatim: "Accept all eight (Recommended)" and "start
+HFSC P4 alongside CS2").* The owner's second ruling is the word to start P4 beside 0046's CS2, once these rows are
+recorded and the records check passes.
+
+- Rows added: G45, G46, G47 (the engine, section 3 as amended) and N9 to N18 (`httpsrc`); N4 amended. P4's rows are
+  now X1, X2, X4 to X9, X11, N1 to N4, N6, N9 to N18, P7, G45 to G47; F2 (`x/image`); L1, L3, P12, F5, K4 at exit.
+- Step 0: re-ground the MADR's cited lines at P4's HEAD: `fleet/hfsc/api.go:61-71`, `upload.go:453-458,659-673`,
+  `policy.go:24`, `store.go:134,643`, `name.go:69-74`, `types.go:229-232`, `broker/review_test.go:93` (as at
+  `8b7b590`). A moved line is recorded; a changed meaning stops the phase.
+- Step 1, the engine first, each test red before its code: G45 (`Validate` gets `staged io.ReaderAt`; `ErrNotMedia`
+  maps to `not_media`), G46 (`(*Store).Derive`, with `Options.Derivers` wired), G47 (`NameFromOrigin` exported, its
+  caller renamed). Every existing `fleet/hfsc` and `fleet/hfsc/broker` test re-runs green after the signature change.
+- Step 2, `media` as before, its validator on `staged` for the whole-object rows of section 11 and its image deriver
+  given to the engine through `Options.Derivers`.
+- Step 3, `httpsrc` as before, with N9 to N18 and N4's `ErrRestart`. The fetcher's four test seams are unexported
+  fields of `Fetcher`, set only from `_test.go` files of package `httpsrc`, nil in production (the MADR's section 12
+  table): `lookup` (the DNS resolver; `TestRebinding` and N10), `dialGuard` (the loopback exemption above; nil in
+  `TestDialGuardPrefixes`, `TestRebinding` and N17's test), `rootCAs` (N15) and `timeouts` (N12, as G28's broker
+  seam).
+- **Open, for the owner (MADR record pass 22):** whether the IANA table's generator reads a committed snapshot of the
+  two registries or fetches them. The record does not say. The generator and its generated table wait for that
+  ruling; P4's other steps do not. Until then N1's table is not written.
+- Files added: `fleet/hfsc/api.go` (the `Validator` signature), `fleet/hfsc/upload.go` (the staged reader and the
+  `not_media` mapping), `fleet/hfsc/policy.go` (`headBytes`, if the staged reader leaves it unused),
+  `fleet/hfsc/store.go` (`Options.Derivers` kept; `Derive`'s state; the caller at `:643`), `fleet/hfsc/types.go`
+  (the doc comments of `Options.Validator` and `Options.Derivers`), `fleet/hfsc/name.go` and `fleet/hfsc/name_test.go`
+  (the export), the new `fleet/hfsc/derive.go`, `fleet/hfsc/derive_test.go` and `fleet/hfsc/validator_test.go`, and
+  `fleet/hfsc/broker/review_test.go` (`pausingValidator`'s signature only). No other `fleet/hfsc/broker`,
+  `fleet/hfsc/remote` or `fleet/hfsc/wire` file, and no file under `fleet/internal/` or `fleet/cssa/`.
+- Timing tests: G46's `ErrBusy` case and N12's `TestFetchTimeouts` use goroutines and timers, so each repeats under
+  `-race -count=50` with `GOMAXPROCS=2` on this macOS machine before the owner's commit, and on the Linux machine in
+  the pre-push run.
+- Merge order with 0046's CS2: the two phases share `fleet/go.mod` and `fleet/go.sum` and no other file (CS2's files
+  are `fleet/internal/handshake`, `fleet/cssa/**` and `scripts/plants/0046-cs2.json`; 0046 Y2: CS2 adds no
+  requirement). Whichever lands second rebases onto the first, re-runs `go mod tidy` in `fleet/` with `GOWORK=off`,
+  and re-runs `TestRequirementsNotAboveRoot` and `TestImportBoundaries` before its commit ([Shared-file
+  ownership](#shared-file-ownership)).
+- `x/image`: the review found `v0.48.0` (2026-11-09) the newest in the module cache, requiring `x/sys v0.50.0` and
+  `x/text v0.44.0`, both equal to the root's. P4 still records the latest release at its build (F2).
 
 ### Gate R: go-mcp-lib `v0.2.0` (outside this PLAN)
 
