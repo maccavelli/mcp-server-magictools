@@ -2126,3 +2126,177 @@ existing plant "S13 ^[0-9a-f]{32} (no $) accepted" anchored the old suffix test;
 
 The pass 7 decision text above that admits classes "negated or not" is struck through and points to row S29.
 The README's 0046 rows are patched by `<scratch>/mt-cs1i/readme_patch.py`, not edited here.
+
+### CS1 follow-up 2: host CPU and memory through gopsutil and runtime/metrics (2026-12-22)
+
+0010's `TestModuleSafety` fails at `65e97c7` on CS1's committed code, which blocks the v1.7.1 push. Rule B, verbatim:
+`rule B: fleet/cssa/boundary_test.go:415: primitive "test-exec-nonliteral" is not on the allowlist` and `rule B:
+fleet/cssa/runtimemetrics/runtime_linux.go:20: primitive "procfs" is not on the allowlist`; a third site,
+`runtime_linux.go:60` (`/proc/self/statm`), is hidden behind the second. The owner's five rulings of 2026-12-22 are
+quoted in the MADR's record pass 20, which adds rows C6, C7, C8, X8 and O8 and notes on C3, X1, X3, Y2 and Y4; 0010
+gains a dated note. Evidence: `<scratch>/mt-cssa-gopsutil2/`. Nothing is staged or committed.
+
+#### Steps
+
+1. Re-ground at `65e97c7`: the guard's findings (above), `runtime_linux.go:20` and `:60`, `boundary_test.go:415`,
+   gopsutil v4.26.3's `cpu/cpu.go:62-67` and `:94-99`, `cpu/cpu_linux.go:93` and `:105-124`, `cpu/cpu_darwin.go:51`.
+2. Tests first, red at the base where behaviour changes: `TestRuntimeSamplerEveryOS` (renamed from
+   `TestRuntimeSamplerUnsupportedOS`), `TestGoMemoryUsed`, `TestHostCPURegister`, `TestHostCPUReading`,
+   `TestHostCPUFields`, `TestHostCPUUtilization`, `TestCSSAGopsutilOnlyInHostCPU`, `TestCSSAImportBoundaries`'s gopsutil rule, and
+   `TestTemplateCatalogDocumented` with the new ID.
+3. Code: `runtimemetrics` loses both `/proc` reads, `host.cpu.utilization` and its unavailable paths, and gains
+   `runtime.go.memory.used`; the template is renamed in `cssa/templates.go` and `cssa/metric/templates.go`; new package
+   `runtimemetrics/hostcpu` (a `linux || darwin || windows` reader over gopsutil, and an other-GOOS reader that
+   returns `unsupported_os`); `boundary_test.go` gains the gopsutil import rule and the X8 test; the allowlist gains the
+   one `boundary_test.go` entry.
+4. `fleet/go.mod` and `fleet/go.sum` by `go get github.com/shirou/gopsutil/v4@v4.26.3` and `go mod tidy`, `GOWORK=off`;
+   the root module's `go.mod`, `go.sum` and `go list -m all` compared before and after.
+5. Plants in `scripts/plants/0046-cs1.json`: the five C3 cases whose anchors are gone are replaced by the new rows'
+   plants; every plant is seen caught on a scratch copy.
+6. Gates, once each: fleet `go test ./...` and `go test -race ./cssa/...` on one Linux host (`run-on-host`); the root
+   module's `go test ./internal/testsafety/...`; the `hostcpu` and `runtimemetrics` tests natively on macOS (this Mac)
+   and Windows (`run-on-host --need windows`); the old and new Linux readings compared on one Linux host; gofmt, vet and
+   golangci-lint for darwin, linux and windows over the touched packages of both modules; the CS1 plant file once;
+   `check_records` and markdownlint.
+
+#### Rows to tests
+
+| Row | Test | Plants |
+| :--- | :--- | :--- |
+| C3 | `TestRuntimeSamplerEveryOS`; `TestHostCPUUtilization` (native, three OS) | `runtimemetrics` registering `host.cpu.utilization`; on darwin, and on windows, `hostcpu` reading a fixed zero; darwin, and windows, left out of the gopsutil build |
+| C6 | `TestRuntimeSamplerEveryOS`, `TestGoMemoryUsed`, `TestTemplateCatalogDocumented` (metric) | released not subtracted; the template left as `process.memory.resident`; a non-uint64 key read as 0 |
+| C7 | `TestHostCPURegister` | a second `hostcpu.Register` accepted; `runtimemetrics` still registering `host.cpu.utilization` (shared with C3) |
+| C8 | `TestHostCPUReading`, `TestHostCPUFields`, `TestHostCPUUtilization` | `Guest` added to the total; `Iowait` left out of idle; an empty slice taken as a zero reading; the first reading reported as a value |
+| C9 (pass 2) | `TestHostCPUReading`, case "idle going backwards while total grows is skipped (row C9)" | the backwards check removed; idle equal to the previous reading skipped; C3's `errUnsupported` mapping removed |
+| X1 | `TestCSSANoImportSideEffects` (unchanged; `hostcpu`'s own source holds no `init`); `TestCSSAGopsutilOnlyInHostCPU` | X8's |
+| X3 | `TestCSSAImportBoundaries` | a scratch `runtimemetrics` file importing `gopsutil/v4/cpu`; control: a scratch `hostcpu` test file importing it passes |
+| X8 | `TestCSSAGopsutilOnlyInHostCPU` | `runtimemetrics` importing `gopsutil/v4/cpu`; `hostcpu`'s other-GOOS file importing it |
+| Y2 | `TestRequirementsNotAboveRoot`; the root module's graph compared | a scratch root `go.mod` lowered to gopsutil `v4.26.2` |
+| Y4 | at the tag phase: `fleet_consumer_smoke.py`'s `PACKAGES` names `hostcpu` | at the tag phase |
+| O8 | at section 14 step 2: `TestMagicToolsMeasurementInventory` | at step 2: the `hostcpu.Register` call removed |
+| 0010 note | `TestModuleSafety` | the entry removed; a second non-literal exec in the file; a `/proc/stat` read restored |
+
+#### Execution record (2026-12-22, one pass)
+
+**Verdict: every record pass 20 row is green and every new plant is caught; `TestModuleSafety` passes.** One gate is
+red for a pre-existing reason outside this follow-up: fleet `go test ./...` on the Linux machine failed in
+`fleet/recall` `TestClose` (deviation 4).
+
+**Built.** `runtimemetrics` reads no `/proc` file and registers five templates; `runtime.go.memory.used` replaces
+`process.memory.resident` in `cssa/templates.go` and `cssa/metric/templates.go`. New package
+`runtimemetrics/hostcpu`: `Register(e *cssa.Engine) (metric.Registration, error)`, a `linux || darwin || windows` reader
+over gopsutil `cpu.Times(false)` (`times_gopsutil.go`) and an other-GOOS reader that returns `unsupported_os`
+(`times_other.go`). `boundary_test.go` gains the gopsutil import rule and `TestCSSAGopsutilOnlyInHostCPU`; `goList`
+gains a `goListEnv` form for the GOOS. The allowlist gains one entry. `fleet/go.mod` and `fleet/go.sum` changed by `go
+get github.com/shirou/gopsutil/v4@v4.26.3` and `go mod tidy` (`GOWORK=off`), exactly the requirements row Y2 lists.
+
+**Red at the base, quoted.**
+
+- `TestRuntimeSamplerEveryOS`: `FAIL host.cpu.utilization sampled by runtimemetrics.Register on darwin: {... Status:unavailable Reason:unsupported_os}`, the same for `process.memory.resident`, and `FAIL runtime.go.memory.used on darwin: {...} (sampled false), want a value`.
+- `TestTemplateCatalogDocumented`: `FAIL runtime.go.memory.used: not a template of the engine` and `FAIL process.memory.resident documented but not in A.3`.
+- `TestGoMemoryUsed`: build failure, `undefined: usedBytes`, `undefined: memoryUsed`.
+- `hostcpu` tests: `no required module provides package github.com/shirou/gopsutil/v4/cpu` (setup failed).
+- `TestCSSAGopsutilOnlyInHostCPU`: `FAIL GOOS=linux: .../runtimemetrics/hostcpu does not link github.com/shirou/gopsutil/v4/cpu, so the check cannot see gopsutil`, and the same for darwin and windows.
+- `TestModuleSafety`: the two rule B lines quoted above.
+
+**Side effects of importing `hostcpu` (row X1).** Read in gopsutil v4.26.3's source and listed per GOOS by `go list
+-deps` with a scan of every `init` and package-level initializer of the linked non-standard packages
+(`<scratch>/mt-cssa-gopsutil2/init-survey.txt`). The `init` functions linked are `cpu/cpu.go:62` (all three),
+`cpu/cpu_linux.go:93`, `cpu/cpu_darwin.go:51` and purego `dlfcn.go:21` (darwin); the rest are pure constructors (error
+values, lazy DLL handles, GUID parsing, a `log.Logger` on stdout that writes nothing at start). On macOS, `GODEBUG=inittrace=1`
+on a program that imports only gopsutil's `cpu` showed the package's `init` at 0.21 ms and 206 allocations, and no
+other gopsutil package initialising. ~~That is the whole of what row X1's amendment names.~~ *Pass 2, 2026-12-22:* it was not the whole. That survey was taken with `CGO_ENABLED=1`;
+gopsutil's `init` also reads the CPU times twice (`Times(false)`, `Times(true)`), not once; and on macOS a release
+build (`CGO_ENABLED=0`, `Makefile:54`) also links `purego/internal/fakecgo`, which sets `runtime.iscgo` and replaces
+the runtime's `_cgo_init`, `_cgo_thread_start` and `_cgo_setenv` hooks (with `CGO_ENABLED=1`, `runtime/cgo` is
+linked instead). See "Pass 2" below.
+
+**Linux, old against new.** A scratch test (never committed) read the replaced `/proc/stat` reader and the gopsutil
+reading at the same moments on the Linux machine, five rounds a second apart with one CPU kept busy: totals and idle
+times equal to 0.01 s, utilization equal to four decimals in rounds 1 to 4 and 0.0007 apart in round 5, where the two
+reads straddled a tick.
+
+| Check | Host | Exit | Result |
+| :--- | :--- | ---: | :--- |
+| Touched packages, `go test ./cssa ./cssa/metric ./cssa/runtimemetrics/...` | this Mac | 0 | 4 packages ok; `host.cpu.utilization` 0.5771 |
+| New tests, `-race -count=50`, `GOMAXPROCS=2` | this Mac (`run-heavy`) | 0 | third run; the first failed (deviation 3) |
+| Native tests (`hostcpu`, `runtimemetrics`, X3, X8) | a Windows laptop (`run-on-host --need windows`) | 0 | all pass; `host.cpu.utilization` 0.1795 |
+| Plants, record pass 20's 21 cases | this Mac | 0 | `19/19 plants caught, 2 skipped (goos)` (third run; deviation 2) |
+| Plants, the same 21 cases | a Windows laptop | 0 | `19/19 plants caught, 2 skipped (goos)` |
+| Plants, the whole CS1 file (279 cases) | the Linux machine | 0 | `275/275 plants caught, 4 skipped (goos)`; the 4 are the darwin and windows cases caught above |
+| Fleet suite, `go test ./...` | the Linux machine | 1 | every package ok but `fleet/recall` `TestClose` (deviation 4) |
+| Race, `go test -race ./cssa/...` | the Linux machine | 0 | 13 packages ok |
+| Root, `go test ./internal/testsafety/...` | this Mac | 0 | ok; red at the base with the two rule B lines |
+| Root module graph | this Mac | 0 | `go.mod`, `go.sum` and `go list -m all` (166 lines) identical before and after |
+| gofmt; vet and golangci-lint, darwin, linux, windows, both modules' touched packages | this Mac | 0 | `0 issues.` each |
+| check_records | this Mac | 0 | clean |
+| markdownlint | this Mac | 1 | 0056's 2 errors only |
+
+`govulncheck` is not part of this repository's pre-add checks and was not run. `GOOS=freebsd go build
+./cssa/runtimemetrics/hostcpu` exits 0; `go vet` for freebsd fails in `runtimemetrics`, which has had no freebsd
+`processCPUSeconds` since CS1 (not this follow-up's). The plant file holds 279 cases.
+
+#### Deviations
+
+1. *2026-12-22.* **The magictools host registers nothing yet.** The brief says MagicTools' own host registers
+   `hostcpu`; at `65e97c7` the root module does not import `fleet` (row Y5). Recorded as row O8: the registration
+   lands at section 14 step 2, with its test there.
+2. *2026-12-22.* **Three plants as first written were not caught**, on this Mac: re-registering `host.cpu.utilization`
+   with an integer callback produced no sample (the template is a double); the macOS build-exclusion plant did not
+   build, because `times_gopsutil_test.go` shares the build line; and the empty-slice plant left `errors` unused. Each
+   was corrected (an `unsupported_os` callback; the test file's build line edited too; `errors` kept referenced) and all
+   were then caught. The MADR's and the table's plant texts name the plants as built, including the Y2 plant, which
+   lowers the root's gopsutil to `v4.26.2` instead of raising fleet's to a version no `go.sum` holds.
+3. *2026-12-22.* **`TestHostCPUUtilization` failed 18 of 50 race repeats on this Mac** (`FAIL sample 2 on darwin:
+   {... Status:unavailable Reason:not_ready}`): it slept 200 ms between the readings, and macOS's aggregate counters
+   can stand still for over a second while CPUs idle (a probe read the total unchanged from 411 ms to 973 ms and from
+   1,179 ms past 2,000 ms). Row C8 makes such a reading `not_ready`, so the code was right and the test's wait was
+   wrong. The test now spins one CPU and waits, at most 30 s, until gopsutil's total has grown past its value after the
+   first sample; the wait never decides the test, the sample assertions do. 50 of 50 then passed, twice.
+4. *2026-12-22.* **Found, not fixed: `fleet/recall` `TestClose` is flaky on Linux at HEAD.** The fleet suite on the
+   Linux machine failed once in it (`recall_test.go:731: mcp: cancelled: connection terminated`). `recall` links no
+   CSSA or gopsutil package and its module set is identical at HEAD and in this tree. At HEAD, from a `git archive`
+   copy, `TestClose -count=300` failed 10 times on the Linux machine with the same line, and 0 times on this Mac. It
+   is a follow-up for the owner, outside this record.
+
+**Not done.** No commit and nothing staged. `docs/README.md` is patched by `<scratch>/mt-cssa-gopsutil2/readme_patch.py`
+(the 0046 and 0010 rows only), not edited here.
+
+#### Pass 2 (2026-12-22, the review of pass 1; record pass 21)
+
+Four review findings, fixed in the records, one row and its test. Evidence: `<scratch>/mt-cssa-gopsutil3/`. Nothing is
+staged or committed.
+
+1. **What `hostcpu` links on macOS (row X1).** The pass 1 init survey was taken with `CGO_ENABLED=1`. With
+   `CGO_ENABLED=0` (releases, `Makefile:54`) `hostcpu` links `purego/internal/fakecgo`: it sets `runtime.iscgo` through
+   `linkname` and replaces the runtime's `_cgo_init`, `_cgo_thread_start` and `_cgo_setenv` hooks, so threads start
+   through `pthread` and `setenv` goes through libc; with `CGO_ENABLED=1` it links `runtime/cgo` instead. The MADR's row
+   X1, its Consequences note, `hostcpu/doc.go` and the side-effects paragraph above now say so. Coordinator-verified,
+   2026-12-22: `CGO_ENABLED=0 go build ./cssa/runtimemetrics/hostcpu` exits 0 for darwin, linux and windows, so no cgo
+   toolchain is needed; and `CGO_ENABLED=0 GOOS=darwin go list -deps ./cmd/mcp-server-magictools` lists
+   `purego/internal/fakecgo`, `gopsutil/v4/cpu` and `gopsutil/v4/process`, so the release binary gains nothing new. The
+   survey re-taken with `CGO_ENABLED=0` (`init_survey.py`, `go list -deps` of `hostcpu` for the three GOOS,
+   `<scratch>/mt-cssa-gopsutil3/init-survey-cgo0.txt`): the same gopsutil and purego `init` functions (`cpu.go:62`,
+   `cpu_linux.go:93`, `cpu_darwin.go:51`, `dlfcn.go:21`); `fakecgo` has no `init`, only trampoline addresses as package
+   variables; the two extra `init`s (`jsonschema-go` `infer.go:385`, `schema.go:613`) are `cssa`'s own dependency.
+2. **`once` corrected.** gopsutil's `init` reads the CPU times twice (`Times(false)`, `Times(true)`;
+   `cpu/cpu.go:62-67`), in `doc.go` and the MADR.
+3. **C3's `errUnsupported` plant restored**, as a `hostcpu` plant (`hostcpu.go:67`'s case made `&& false`); caught by
+   `TestHostCPUReading`'s "unsupported OS" case.
+4. **Row C9 (owner ruling, 2026-12-22, "Skip that sample (Recommended)").** When idle plus iowait goes backwards while
+   the total grows, the sample is `not_ready` and the new reading is the baseline; it clamped to 1 before. Test first,
+   red at the base: `FAIL idle going backwards while total grows is skipped (row C9), step 2: reason "", want
+   "not_ready"`. The "clamped to [0, 1]" case's third step moved from idle backwards to idle equal (still 1), because
+   the ruling changes the old step's outcome. `hostcpu.go` adds `|| r.idle < s.prev.idle` to the not-ready condition.
+
+| Check | Host | Exit | Result |
+| :--- | :--- | ---: | :--- |
+| `go test ./cssa/runtimemetrics/...` | this Mac | 0 | both packages ok |
+| the same | the Linux machine (`run-on-host --need linux --no-wsl`) | 0 | both ok |
+| the same | a Windows laptop (`run-on-host --need windows`) | 0 | both ok |
+| `hostcpu` `-race -count=50`, `GOMAXPROCS=2` | the Linux machine (`--race`) | 0 | ok, 3.3 s |
+| Plants, the 3 new cases | this Mac | 0 | `3/3 plants caught`: all fail `TestHostCPUReading` |
+| gofmt; vet and golangci-lint, darwin, linux, windows, both modules' touched packages | this Mac | 0 | all ok |
+
+The plant file holds 282 cases. `docs/README.md` is patched by `<scratch>/mt-cssa-gopsutil3/readme_patch.py REPO
+README` (the 0046 and 0010 rows only, rebuilt from HEAD's rows), not edited here.

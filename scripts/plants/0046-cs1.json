@@ -1,5 +1,5 @@
 {
- "record": "docs/decisions/0046-PLAN-build-cssa-into-fleet-as-the-telemetry-and-logging-engine.md phase CS1, passes 1 to 7, the S29 ruling and the S30 follow-up (2026-12-22). Go tests run in fleet/ with GOWORK=off. One plant per row or review finding the passes built; the map names each row's plant.",
+ "record": "docs/decisions/0046-PLAN-build-cssa-into-fleet-as-the-telemetry-and-logging-engine.md phase CS1, passes 1 to 7, the S29 ruling, the S30 follow-up and CS1 follow-up 2 (record passes 20 and 21, 2026-12-22). Go tests run in fleet/ with GOWORK=off. One plant per row or review finding the passes built; the map names each row's plant.",
  "cases": [
   {
    "name": "S1 a record with two bodies accepted",
@@ -2614,164 +2614,6 @@
     "exit": "nonzero",
     "line": "--- FAIL: TestCollectorFailureReported|panic: test timed out|import cycle not allowed"
    }
-  },
-  {
-   "name": "C3 macOS process.memory.resident reported as 0",
-   "test": "TestRuntimeSamplerUnsupportedOS",
-   "edits": [
-    {
-     "file": "fleet/cssa/runtimemetrics/runtime_darwin.go",
-     "anchor": "func residentBytes() (int64, error) { return 0, errUnsupported }",
-     "replacement": "func residentBytes() (int64, error) { return 0, nil }"
-    }
-   ],
-   "command": [
-    "go",
-    "test",
-    "./cssa/runtimemetrics",
-    "-run",
-    "^TestRuntimeSamplerUnsupportedOS$",
-    "-count=1",
-    "-v",
-    "-timeout",
-    "300s"
-   ],
-   "cwd": "fleet",
-   "env": {
-    "GOWORK": "off"
-   },
-   "expect": {
-    "exit": "nonzero",
-    "line": "--- FAIL: TestRuntimeSamplerUnsupportedOS|panic: test timed out|import cycle not allowed"
-   },
-   "goos": "darwin"
-  },
-  {
-   "name": "C3 macOS host.cpu.utilization reported as 0",
-   "test": "TestRuntimeSamplerUnsupportedOS",
-   "edits": [
-    {
-     "file": "fleet/cssa/runtimemetrics/runtime_darwin.go",
-     "anchor": "func (*hostCPU) utilization() (float64, error) { return 0, errUnsupported }",
-     "replacement": "func (*hostCPU) utilization() (float64, error) { return 0, nil }"
-    }
-   ],
-   "command": [
-    "go",
-    "test",
-    "./cssa/runtimemetrics",
-    "-run",
-    "^TestRuntimeSamplerUnsupportedOS$",
-    "-count=1",
-    "-v",
-    "-timeout",
-    "300s"
-   ],
-   "cwd": "fleet",
-   "env": {
-    "GOWORK": "off"
-   },
-   "expect": {
-    "exit": "nonzero",
-    "line": "--- FAIL: TestRuntimeSamplerUnsupportedOS|panic: test timed out|import cycle not allowed"
-   },
-   "goos": "darwin"
-  },
-  {
-   "name": "C3 an unsupported figure reported with reason collector_error",
-   "test": "TestRuntimeSamplerUnsupportedOS",
-   "edits": [
-    {
-     "file": "fleet/cssa/runtimemetrics/runtimemetrics.go",
-     "anchor": "\tcase errors.Is(err, errUnsupported):\n",
-     "replacement": "\tcase false && errors.Is(err, errUnsupported):\n"
-    }
-   ],
-   "command": [
-    "go",
-    "test",
-    "./cssa/runtimemetrics",
-    "-run",
-    "^TestRuntimeSamplerUnsupportedOS$",
-    "-count=1",
-    "-v",
-    "-timeout",
-    "300s"
-   ],
-   "cwd": "fleet",
-   "env": {
-    "GOWORK": "off"
-   },
-   "expect": {
-    "exit": "nonzero",
-    "line": "--- FAIL: TestRuntimeSamplerUnsupportedOS|panic: test timed out|import cycle not allowed"
-   },
-   "goos": [
-    "darwin",
-    "windows"
-   ]
-  },
-  {
-   "name": "C3 Windows process.memory.resident reported as 0",
-   "test": "TestRuntimeSamplerUnsupportedOS",
-   "edits": [
-    {
-     "file": "fleet/cssa/runtimemetrics/runtime_windows.go",
-     "anchor": "func residentBytes() (int64, error) { return 0, errUnsupported }",
-     "replacement": "func residentBytes() (int64, error) { return 0, nil }"
-    }
-   ],
-   "command": [
-    "go",
-    "test",
-    "./cssa/runtimemetrics",
-    "-run",
-    "^TestRuntimeSamplerUnsupportedOS$",
-    "-count=1",
-    "-v",
-    "-timeout",
-    "300s"
-   ],
-   "cwd": "fleet",
-   "env": {
-    "GOWORK": "off"
-   },
-   "expect": {
-    "exit": "nonzero",
-    "line": "--- FAIL: TestRuntimeSamplerUnsupportedOS|panic: test timed out|import cycle not allowed"
-   },
-   "goos": "windows"
-  },
-  {
-   "name": "C3 Linux process.memory.resident unavailable instead of read from /proc",
-   "test": "TestRuntimeSamplerUnsupportedOS",
-   "edits": [
-    {
-     "file": "fleet/cssa/runtimemetrics/runtime_linux.go",
-     "anchor": "func residentBytes() (int64, error) {\n",
-     "replacement": "func residentBytes() (int64, error) {\n\tif true {\n\t\treturn 0, errUnsupported\n\t}\n"
-    }
-   ],
-   "command": [
-    "go",
-    "test",
-    "./cssa/runtimemetrics",
-    "-run",
-    "^TestRuntimeSamplerUnsupportedOS$",
-    "-count=1",
-    "-v",
-    "-timeout",
-    "300s"
-   ],
-   "cwd": "fleet",
-   "env": {
-    "GOWORK": "off"
-   },
-   "expect": {
-    "exit": "nonzero",
-    "line": "--- FAIL: TestRuntimeSamplerUnsupportedOS|panic: test timed out|import cycle not allowed"
-   },
-   "goos": "linux"
   },
   {
    "name": "C1 a Snapshot (any read) triggers a sampler run",
@@ -7490,6 +7332,738 @@
    "file": "fleet/cssa/internal/schema/pattern.go",
    "anchor": "|| endsEscaped(p) {",
    "replacement": "|| strings.HasSuffix(p, `\\$`) {"
+  },
+  {
+   "name": "C3 runtimemetrics registering host.cpu.utilization again",
+   "test": "TestRuntimeSamplerEveryOS",
+   "edits": [
+    {
+     "file": "fleet/cssa/runtimemetrics/runtimemetrics.go",
+     "anchor": "\t\t{idCPU, m.ObservableCounter, cpuTime},\n",
+     "replacement": "\t\t{idCPU, m.ObservableCounter, cpuTime},\n\t\t{\"host.cpu.utilization\", m.ObservableGauge, func(_ context.Context, o metric.Observer) error {\n\t\t\to.ObserveUnavailable(\"unsupported_os\")\n\t\t\treturn nil\n\t\t}},\n"
+    }
+   ],
+   "command": [
+    "go",
+    "test",
+    "./cssa/runtimemetrics",
+    "-run",
+    "^TestRuntimeSamplerEveryOS$",
+    "-count=1",
+    "-v",
+    "-timeout",
+    "300s"
+   ],
+   "cwd": "fleet",
+   "env": {
+    "GOWORK": "off"
+   },
+   "expect": {
+    "exit": "nonzero",
+    "line": "--- FAIL: TestRuntimeSamplerEveryOS|panic: test timed out|import cycle not allowed"
+   }
+  },
+  {
+   "name": "C3 on macOS hostcpu reading a fixed zero",
+   "test": "TestHostCPUUtilization",
+   "edits": [
+    {
+     "file": "fleet/cssa/runtimemetrics/hostcpu/times_gopsutil.go",
+     "anchor": "\treturn fromTimes(cpu.Times(false))\n",
+     "replacement": "\t_ = cpu.Times\n\treturn reading{}, nil\n"
+    }
+   ],
+   "command": [
+    "go",
+    "test",
+    "./cssa/runtimemetrics/hostcpu",
+    "-run",
+    "^TestHostCPUUtilization$",
+    "-count=1",
+    "-v",
+    "-timeout",
+    "300s"
+   ],
+   "cwd": "fleet",
+   "env": {
+    "GOWORK": "off"
+   },
+   "expect": {
+    "exit": "nonzero",
+    "line": "--- FAIL: TestHostCPUUtilization|panic: test timed out|import cycle not allowed"
+   },
+   "goos": "darwin"
+  },
+  {
+   "name": "C3 on Windows hostcpu reading a fixed zero",
+   "test": "TestHostCPUUtilization",
+   "edits": [
+    {
+     "file": "fleet/cssa/runtimemetrics/hostcpu/times_gopsutil.go",
+     "anchor": "\treturn fromTimes(cpu.Times(false))\n",
+     "replacement": "\t_ = cpu.Times\n\treturn reading{}, nil\n"
+    }
+   ],
+   "command": [
+    "go",
+    "test",
+    "./cssa/runtimemetrics/hostcpu",
+    "-run",
+    "^TestHostCPUUtilization$",
+    "-count=1",
+    "-v",
+    "-timeout",
+    "300s"
+   ],
+   "cwd": "fleet",
+   "env": {
+    "GOWORK": "off"
+   },
+   "expect": {
+    "exit": "nonzero",
+    "line": "--- FAIL: TestHostCPUUtilization|panic: test timed out|import cycle not allowed"
+   },
+   "goos": "windows"
+  },
+  {
+   "name": "C3 macOS left out of the gopsutil build",
+   "test": "TestHostCPUUtilization",
+   "edits": [
+    {
+     "file": "fleet/cssa/runtimemetrics/hostcpu/times_gopsutil.go",
+     "anchor": "//go:build linux || darwin || windows\n",
+     "replacement": "//go:build linux || windows\n"
+    },
+    {
+     "file": "fleet/cssa/runtimemetrics/hostcpu/times_other.go",
+     "anchor": "//go:build !linux && !darwin && !windows\n",
+     "replacement": "//go:build !linux && !windows\n"
+    },
+    {
+     "file": "fleet/cssa/runtimemetrics/hostcpu/times_gopsutil_test.go",
+     "anchor": "//go:build linux || darwin || windows\n",
+     "replacement": "//go:build linux || windows\n"
+    }
+   ],
+   "command": [
+    "go",
+    "test",
+    "./cssa/runtimemetrics/hostcpu",
+    "-run",
+    "^TestHostCPUUtilization$",
+    "-count=1",
+    "-v",
+    "-timeout",
+    "300s"
+   ],
+   "cwd": "fleet",
+   "env": {
+    "GOWORK": "off"
+   },
+   "expect": {
+    "exit": "nonzero",
+    "line": "--- FAIL: TestHostCPUUtilization|panic: test timed out|import cycle not allowed"
+   },
+   "goos": "darwin"
+  },
+  {
+   "name": "C3 Windows left out of the gopsutil build",
+   "test": "TestHostCPUUtilization",
+   "edits": [
+    {
+     "file": "fleet/cssa/runtimemetrics/hostcpu/times_gopsutil.go",
+     "anchor": "//go:build linux || darwin || windows\n",
+     "replacement": "//go:build linux || darwin\n"
+    },
+    {
+     "file": "fleet/cssa/runtimemetrics/hostcpu/times_other.go",
+     "anchor": "//go:build !linux && !darwin && !windows\n",
+     "replacement": "//go:build !linux && !darwin\n"
+    },
+    {
+     "file": "fleet/cssa/runtimemetrics/hostcpu/times_gopsutil_test.go",
+     "anchor": "//go:build linux || darwin || windows\n",
+     "replacement": "//go:build linux || darwin\n"
+    }
+   ],
+   "command": [
+    "go",
+    "test",
+    "./cssa/runtimemetrics/hostcpu",
+    "-run",
+    "^TestHostCPUUtilization$",
+    "-count=1",
+    "-v",
+    "-timeout",
+    "300s"
+   ],
+   "cwd": "fleet",
+   "env": {
+    "GOWORK": "off"
+   },
+   "expect": {
+    "exit": "nonzero",
+    "line": "--- FAIL: TestHostCPUUtilization|panic: test timed out|import cycle not allowed"
+   },
+   "goos": "windows"
+  },
+  {
+   "name": "C6 released bytes not subtracted",
+   "test": "TestGoMemoryUsed",
+   "edits": [
+    {
+     "file": "fleet/cssa/runtimemetrics/runtimemetrics.go",
+     "anchor": "\treturn int64(min(total-released, uint64(cssa.IJSONMax))), nil\n",
+     "replacement": "\treturn int64(min(total, uint64(cssa.IJSONMax))), nil\n"
+    }
+   ],
+   "command": [
+    "go",
+    "test",
+    "./cssa/runtimemetrics",
+    "-run",
+    "^TestGoMemoryUsed$",
+    "-count=1",
+    "-v",
+    "-timeout",
+    "300s"
+   ],
+   "cwd": "fleet",
+   "env": {
+    "GOWORK": "off"
+   },
+   "expect": {
+    "exit": "nonzero",
+    "line": "--- FAIL: TestGoMemoryUsed|panic: test timed out|import cycle not allowed"
+   }
+  },
+  {
+   "name": "C6 the template left as process.memory.resident",
+   "test": "TestTemplateCatalogDocumented",
+   "edits": [
+    {
+     "file": "fleet/cssa/templates.go",
+     "anchor": "\t\ttmpl(\"runtime.go.memory.used\", instrumentGauge, \"By\", \"int\", false),\n",
+     "replacement": "\t\ttmpl(\"process.memory.resident\", instrumentGauge, \"By\", \"int\", false),\n"
+    }
+   ],
+   "command": [
+    "go",
+    "test",
+    "./cssa/metric",
+    "-run",
+    "^TestTemplateCatalogDocumented$",
+    "-count=1",
+    "-v",
+    "-timeout",
+    "300s"
+   ],
+   "cwd": "fleet",
+   "env": {
+    "GOWORK": "off"
+   },
+   "expect": {
+    "exit": "nonzero",
+    "line": "--- FAIL: TestTemplateCatalogDocumented|panic: test timed out|import cycle not allowed"
+   }
+  },
+  {
+   "name": "C6 a key that is not a uint64 read as 0",
+   "test": "TestGoMemoryUsed",
+   "edits": [
+    {
+     "file": "fleet/cssa/runtimemetrics/runtimemetrics.go",
+     "anchor": "\t\t\treturn 0, fmt.Errorf(\"runtimemetrics: %s is not available from runtime/metrics\", x.Name)\n",
+     "replacement": "\t\t\treturn 0, nil\n"
+    }
+   ],
+   "command": [
+    "go",
+    "test",
+    "./cssa/runtimemetrics",
+    "-run",
+    "^TestGoMemoryUsed$",
+    "-count=1",
+    "-v",
+    "-timeout",
+    "300s"
+   ],
+   "cwd": "fleet",
+   "env": {
+    "GOWORK": "off"
+   },
+   "expect": {
+    "exit": "nonzero",
+    "line": "--- FAIL: TestGoMemoryUsed|panic: test timed out|import cycle not allowed"
+   }
+  },
+  {
+   "name": "C7 a second hostcpu.Register on one engine accepted",
+   "test": "TestHostCPURegister",
+   "edits": [
+    {
+     "file": "fleet/cssa/runtimemetrics/hostcpu/hostcpu.go",
+     "anchor": "\treturn metric.NewMeter(e, scope).ObservableGauge(idHostCPU, s.observe)\n",
+     "replacement": "\treg, err := metric.NewMeter(e, scope).ObservableGauge(idHostCPU, s.observe)\n\tif errors.Is(err, cssa.ErrConflict) {\n\t\treturn nil, nil\n\t}\n\treturn reg, err\n"
+    }
+   ],
+   "command": [
+    "go",
+    "test",
+    "./cssa/runtimemetrics/hostcpu",
+    "-run",
+    "^TestHostCPURegister$",
+    "-count=1",
+    "-v",
+    "-timeout",
+    "300s"
+   ],
+   "cwd": "fleet",
+   "env": {
+    "GOWORK": "off"
+   },
+   "expect": {
+    "exit": "nonzero",
+    "line": "--- FAIL: TestHostCPURegister|panic: test timed out|import cycle not allowed"
+   }
+  },
+  {
+   "name": "C7 runtimemetrics still registering host.cpu.utilization",
+   "test": "TestHostCPURegister",
+   "edits": [
+    {
+     "file": "fleet/cssa/runtimemetrics/runtimemetrics.go",
+     "anchor": "\t\t{idCPU, m.ObservableCounter, cpuTime},\n",
+     "replacement": "\t\t{idCPU, m.ObservableCounter, cpuTime},\n\t\t{\"host.cpu.utilization\", m.ObservableGauge, func(_ context.Context, o metric.Observer) error {\n\t\t\to.ObserveUnavailable(\"unsupported_os\")\n\t\t\treturn nil\n\t\t}},\n"
+    }
+   ],
+   "command": [
+    "go",
+    "test",
+    "./cssa/runtimemetrics/hostcpu",
+    "-run",
+    "^TestHostCPURegister$",
+    "-count=1",
+    "-v",
+    "-timeout",
+    "300s"
+   ],
+   "cwd": "fleet",
+   "env": {
+    "GOWORK": "off"
+   },
+   "expect": {
+    "exit": "nonzero",
+    "line": "--- FAIL: TestHostCPURegister|panic: test timed out|import cycle not allowed"
+   }
+  },
+  {
+   "name": "C8 Guest added to the total",
+   "test": "TestHostCPUFields",
+   "edits": [
+    {
+     "file": "fleet/cssa/runtimemetrics/hostcpu/times_gopsutil.go",
+     "anchor": "t.Irq + t.Softirq + t.Steal,\n",
+     "replacement": "t.Irq + t.Softirq + t.Steal + t.Guest,\n"
+    }
+   ],
+   "command": [
+    "go",
+    "test",
+    "./cssa/runtimemetrics/hostcpu",
+    "-run",
+    "^TestHostCPUFields$",
+    "-count=1",
+    "-v",
+    "-timeout",
+    "300s"
+   ],
+   "cwd": "fleet",
+   "env": {
+    "GOWORK": "off"
+   },
+   "expect": {
+    "exit": "nonzero",
+    "line": "--- FAIL: TestHostCPUFields|panic: test timed out|import cycle not allowed"
+   }
+  },
+  {
+   "name": "C8 Iowait left out of idle",
+   "test": "TestHostCPUFields",
+   "edits": [
+    {
+     "file": "fleet/cssa/runtimemetrics/hostcpu/times_gopsutil.go",
+     "anchor": "\t\tidle:  t.Idle + t.Iowait,\n",
+     "replacement": "\t\tidle:  t.Idle,\n"
+    }
+   ],
+   "command": [
+    "go",
+    "test",
+    "./cssa/runtimemetrics/hostcpu",
+    "-run",
+    "^TestHostCPUFields$",
+    "-count=1",
+    "-v",
+    "-timeout",
+    "300s"
+   ],
+   "cwd": "fleet",
+   "env": {
+    "GOWORK": "off"
+   },
+   "expect": {
+    "exit": "nonzero",
+    "line": "--- FAIL: TestHostCPUFields|panic: test timed out|import cycle not allowed"
+   }
+  },
+  {
+   "name": "C8 an empty slice taken as a zero reading",
+   "test": "TestHostCPUFields",
+   "edits": [
+    {
+     "file": "fleet/cssa/runtimemetrics/hostcpu/times_gopsutil.go",
+     "anchor": "\t\treturn reading{}, errors.New(\"hostcpu: gopsutil returned no CPU times\")\n",
+     "replacement": "\t\t_ = errors.New\n\t\treturn reading{}, nil\n"
+    }
+   ],
+   "command": [
+    "go",
+    "test",
+    "./cssa/runtimemetrics/hostcpu",
+    "-run",
+    "^TestHostCPUFields$",
+    "-count=1",
+    "-v",
+    "-timeout",
+    "300s"
+   ],
+   "cwd": "fleet",
+   "env": {
+    "GOWORK": "off"
+   },
+   "expect": {
+    "exit": "nonzero",
+    "line": "--- FAIL: TestHostCPUFields|panic: test timed out|import cycle not allowed"
+   }
+  },
+  {
+   "name": "C8 the first reading reported as a value",
+   "test": "TestHostCPUReading",
+   "edits": [
+    {
+     "file": "fleet/cssa/runtimemetrics/hostcpu/hostcpu.go",
+     "anchor": "\tif !s.have || r.total <= s.prev.total {\n",
+     "replacement": "\tif s.have && r.total <= s.prev.total {\n"
+    }
+   ],
+   "command": [
+    "go",
+    "test",
+    "./cssa/runtimemetrics/hostcpu",
+    "-run",
+    "^TestHostCPUReading$",
+    "-count=1",
+    "-v",
+    "-timeout",
+    "300s"
+   ],
+   "cwd": "fleet",
+   "env": {
+    "GOWORK": "off"
+   },
+   "expect": {
+    "exit": "nonzero",
+    "line": "--- FAIL: TestHostCPUReading|panic: test timed out|import cycle not allowed"
+   }
+  },
+  {
+   "name": "X3 a fleet/cssa/runtimemetrics file importing gopsutil",
+   "test": "TestCSSAImportBoundaries",
+   "edits": [
+    {
+     "file": "fleet/cssa/runtimemetrics/plant_gopsutil.go",
+     "create": true,
+     "content": "package runtimemetrics\n\nimport _ \"github.com/shirou/gopsutil/v4/cpu\"\n"
+    }
+   ],
+   "command": [
+    "go",
+    "test",
+    "./cssa",
+    "-run",
+    "^TestCSSAImportBoundaries$",
+    "-count=1",
+    "-v",
+    "-timeout",
+    "300s"
+   ],
+   "cwd": "fleet",
+   "env": {
+    "GOWORK": "off"
+   },
+   "expect": {
+    "exit": "nonzero",
+    "line": "--- FAIL: TestCSSAImportBoundaries|panic: test timed out|import cycle not allowed"
+   }
+  },
+  {
+   "name": "X8 runtimemetrics importing gopsutil/v4/cpu",
+   "test": "TestCSSAGopsutilOnlyInHostCPU",
+   "edits": [
+    {
+     "file": "fleet/cssa/runtimemetrics/plant_gopsutil.go",
+     "create": true,
+     "content": "package runtimemetrics\n\nimport _ \"github.com/shirou/gopsutil/v4/cpu\"\n"
+    }
+   ],
+   "command": [
+    "go",
+    "test",
+    "./cssa",
+    "-run",
+    "^TestCSSAGopsutilOnlyInHostCPU$",
+    "-count=1",
+    "-v",
+    "-timeout",
+    "300s"
+   ],
+   "cwd": "fleet",
+   "env": {
+    "GOWORK": "off"
+   },
+   "expect": {
+    "exit": "nonzero",
+    "line": "--- FAIL: TestCSSAGopsutilOnlyInHostCPU|panic: test timed out|import cycle not allowed"
+   }
+  },
+  {
+   "name": "X8 hostcpu's other-GOOS file importing gopsutil",
+   "test": "TestCSSAGopsutilOnlyInHostCPU",
+   "edits": [
+    {
+     "file": "fleet/cssa/runtimemetrics/hostcpu/times_other.go",
+     "anchor": "package hostcpu\n\n// readHost",
+     "replacement": "package hostcpu\n\nimport _ \"github.com/shirou/gopsutil/v4/cpu\"\n\n// readHost"
+    }
+   ],
+   "command": [
+    "go",
+    "test",
+    "./cssa",
+    "-run",
+    "^TestCSSAGopsutilOnlyInHostCPU$",
+    "-count=1",
+    "-v",
+    "-timeout",
+    "300s"
+   ],
+   "cwd": "fleet",
+   "env": {
+    "GOWORK": "off"
+   },
+   "expect": {
+    "exit": "nonzero",
+    "line": "--- FAIL: TestCSSAGopsutilOnlyInHostCPU|panic: test timed out|import cycle not allowed"
+   }
+  },
+  {
+   "name": "Y2 the root's gopsutil below fleet's",
+   "test": "TestRequirementsNotAboveRoot",
+   "edits": [
+    {
+     "file": "go.mod",
+     "anchor": "\tgithub.com/shirou/gopsutil/v4 v4.26.3\n",
+     "replacement": "\tgithub.com/shirou/gopsutil/v4 v4.26.2\n"
+    }
+   ],
+   "command": [
+    "go",
+    "test",
+    ".",
+    "-run",
+    "^TestRequirementsNotAboveRoot$",
+    "-count=1",
+    "-v",
+    "-timeout",
+    "300s"
+   ],
+   "cwd": "fleet",
+   "env": {
+    "GOWORK": "off"
+   },
+   "expect": {
+    "exit": "nonzero",
+    "line": "--- FAIL: TestRequirementsNotAboveRoot|panic: test timed out|import cycle not allowed"
+   }
+  },
+  {
+   "name": "0010 the fleet/cssa/boundary_test.go allowlist entry removed",
+   "test": "TestModuleSafety",
+   "edits": [
+    {
+     "file": "internal/testsafety/allowlist.go",
+     "anchor": "\tgroup(\"fleet/cssa/boundary_test.go\", siteOwnChild, \"runs the go toolchain (go build, go run) as the test's own child to compile and run forger programs; never signals\",\n\t\tu(primTestExecNonLiteral, 1)),\n",
+     "replacement": ""
+    }
+   ],
+   "command": [
+    "go",
+    "test",
+    "./internal/testsafety",
+    "-run",
+    "^TestModuleSafety$",
+    "-count=1",
+    "-v",
+    "-timeout",
+    "300s"
+   ],
+   "expect": {
+    "exit": "nonzero",
+    "line": "rule B: fleet/cssa/boundary_test.go:476: primitive \"test-exec-nonliteral\" is not on the allowlist"
+   }
+  },
+  {
+   "name": "0010 a second non-literal exec in fleet/cssa/boundary_test.go",
+   "test": "TestModuleSafety",
+   "edits": [
+    {
+     "file": "fleet/cssa/boundary_test.go",
+     "anchor": "func TestStoresGateUnforgeable(t *testing.T) {\n",
+     "replacement": "var plantedExec = exec.Command(os.Args[0])\n\nfunc TestStoresGateUnforgeable(t *testing.T) {\n"
+    }
+   ],
+   "command": [
+    "go",
+    "test",
+    "./internal/testsafety",
+    "-run",
+    "^TestModuleSafety$",
+    "-count=1",
+    "-v",
+    "-timeout",
+    "300s"
+   ],
+   "expect": {
+    "exit": "nonzero",
+    "line": "rule B: fleet/cssa/boundary_test.go:[0-9]+: primitive \"test-exec-nonliteral\" is used 2 times here"
+   }
+  },
+  {
+   "name": "0010 a /proc/stat read restored in runtimemetrics",
+   "test": "TestModuleSafety",
+   "edits": [
+    {
+     "file": "fleet/cssa/runtimemetrics/plant_proc_linux.go",
+     "create": true,
+     "content": "package runtimemetrics\n\nimport \"os\"\n\nfunc plantedStat() ([]byte, error) { return os.ReadFile(\"/proc/stat\") }\n"
+    }
+   ],
+   "command": [
+    "go",
+    "test",
+    "./internal/testsafety",
+    "-run",
+    "^TestModuleSafety$",
+    "-count=1",
+    "-v",
+    "-timeout",
+    "300s"
+   ],
+   "expect": {
+    "exit": "nonzero",
+    "line": "rule B: fleet/cssa/runtimemetrics/plant_proc_linux.go:[0-9]+: primitive \"procfs\""
+   }
+  },
+  {
+   "name": "C3 an unsupported OS read error not mapped to unsupported_os",
+   "test": "TestHostCPUReading",
+   "edits": [
+    {
+     "file": "fleet/cssa/runtimemetrics/hostcpu/hostcpu.go",
+     "anchor": "\tcase errors.Is(err, errUnsupported):\n",
+     "replacement": "\tcase errors.Is(err, errUnsupported) && false:\n"
+    }
+   ],
+   "command": [
+    "go",
+    "test",
+    "./cssa/runtimemetrics/hostcpu",
+    "-run",
+    "^TestHostCPUReading$",
+    "-count=1",
+    "-v",
+    "-timeout",
+    "300s"
+   ],
+   "cwd": "fleet",
+   "env": {
+    "GOWORK": "off"
+   },
+   "expect": {
+    "exit": "nonzero",
+    "line": "--- FAIL: TestHostCPUReading|panic: test timed out|import cycle not allowed"
+   }
+  },
+  {
+   "name": "C9 idle going backwards while total grows clamped, not skipped",
+   "test": "TestHostCPUReading",
+   "edits": [
+    {
+     "file": "fleet/cssa/runtimemetrics/hostcpu/hostcpu.go",
+     "anchor": " || r.idle < s.prev.idle {\n",
+     "replacement": " {\n"
+    }
+   ],
+   "command": [
+    "go",
+    "test",
+    "./cssa/runtimemetrics/hostcpu",
+    "-run",
+    "^TestHostCPUReading$",
+    "-count=1",
+    "-v",
+    "-timeout",
+    "300s"
+   ],
+   "cwd": "fleet",
+   "env": {
+    "GOWORK": "off"
+   },
+   "expect": {
+    "exit": "nonzero",
+    "line": "--- FAIL: TestHostCPUReading|panic: test timed out|import cycle not allowed"
+   }
+  },
+  {
+   "name": "C9 idle equal to the previous reading skipped",
+   "test": "TestHostCPUReading",
+   "edits": [
+    {
+     "file": "fleet/cssa/runtimemetrics/hostcpu/hostcpu.go",
+     "anchor": "r.idle < s.prev.idle {\n",
+     "replacement": "r.idle <= s.prev.idle {\n"
+    }
+   ],
+   "command": [
+    "go",
+    "test",
+    "./cssa/runtimemetrics/hostcpu",
+    "-run",
+    "^TestHostCPUReading$",
+    "-count=1",
+    "-v",
+    "-timeout",
+    "300s"
+   ],
+   "cwd": "fleet",
+   "env": {
+    "GOWORK": "off"
+   },
+   "expect": {
+    "exit": "nonzero",
+    "line": "--- FAIL: TestHostCPUReading|panic: test timed out|import cycle not allowed"
+   }
   }
  ]
 }

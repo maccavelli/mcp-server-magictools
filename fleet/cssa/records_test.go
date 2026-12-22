@@ -241,7 +241,7 @@ func TestValidatorSeesFleetTemplates(t *testing.T) {
 	if _, ok := byID["svc.calls"]; !ok {
 		t.Errorf("FAIL the source's own descriptor missing from the validator's catalog")
 	}
-	for _, id := range []cssa.DescriptorID{"rpc.server.requests", "rpc.server.duration", "process.memory.resident", "cssa.late_samples"} {
+	for _, id := range []cssa.DescriptorID{"rpc.server.requests", "rpc.server.duration", "runtime.go.memory.used", "cssa.late_samples"} {
 		want, ok := e.Descriptor(id)
 		got, handed := byID[id]
 		if !ok || !handed || !reflect.DeepEqual(got, want) {

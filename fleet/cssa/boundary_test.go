@@ -8,6 +8,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"slices"
 	"strconv"
 	"strings"
 	"testing"
@@ -16,6 +17,11 @@ import (
 const (
 	fleetModule = "github.com/maccavelli/mcp-server-magictools/fleet"
 	cssaPath    = fleetModule + "/cssa"
+
+	// gopsutilModule is the named dependency of rows Y2 and X3 (record pass
+	// 20), imported by hostcpuRel only.
+	gopsutilModule = "github.com/shirou/gopsutil/v4"
+	hostcpuRel     = "runtimemetrics/hostcpu"
 )
 
 // cssaDir is this package's directory; the module root is its parent.
@@ -39,9 +45,15 @@ type listedPkg struct {
 
 func goList(t *testing.T, args ...string) []listedPkg {
 	t.Helper()
+	return goListEnv(t, nil, args...)
+}
+
+// goListEnv is goList with extra environment, such as a GOOS.
+func goListEnv(t *testing.T, env []string, args ...string) []listedPkg {
+	t.Helper()
 	cmd := exec.Command("go", append([]string{"list", "-e", "-json"}, args...)...)
 	cmd.Dir = filepath.Dir(cssaDir(t))
-	cmd.Env = append(os.Environ(), "GOWORK=off", "GOFLAGS=-mod=readonly")
+	cmd.Env = append(append(os.Environ(), "GOWORK=off", "GOFLAGS=-mod=readonly"), env...)
 	out, err := cmd.Output()
 	if err != nil {
 		t.Fatalf("go list %v: %v", args, err)
@@ -110,6 +122,11 @@ func importRefused(rel, imp string) string {
 			return ""
 		}
 		return "golang.org/x/sys is for runtimemetrics and collect only"
+	case under(gopsutilModule):
+		if rel == hostcpuRel {
+			return ""
+		}
+		return "gopsutil is imported by fleet/cssa/runtimemetrics/hostcpu only (row X3, record pass 20)"
 	}
 	return "not a dependency section 2 names"
 }
@@ -313,6 +330,50 @@ func TestCSSANoImportSideEffects(t *testing.T) {
 	})
 	if err != nil {
 		t.Fatal(err)
+	}
+}
+
+// TestCSSAGopsutilOnlyInHostCPU is row X8, which row X1's record pass 20
+// exception rests on: for linux, darwin and windows, the dependency graph of
+// every fleet/cssa package but runtimemetrics/hostcpu holds no gopsutil
+// package, so a host that imports runtimemetrics without hostcpu links no
+// gopsutil code and runs no gopsutil init. hostcpu's graph holds
+// gopsutil/v4/cpu on those three, which shows the check can see it; on
+// another GOOS (freebsd) it holds none.
+func TestCSSAGopsutilOnlyInHostCPU(t *testing.T) {
+	const cpuPkg = gopsutilModule + "/cpu"
+	for _, goos := range []string{"linux", "darwin", "windows", "freebsd"} {
+		supported := goos != "freebsd"
+		seen := false
+		for _, p := range goListEnv(t, []string{"GOOS=" + goos, "GOARCH=amd64"}, "./cssa/...") {
+			rel := relOf(p.ImportPath)
+			if rel == "-" {
+				continue
+			}
+			var linked []string
+			for _, d := range p.Deps {
+				if strings.HasPrefix(d, "github.com/shirou/gopsutil") { // any major version
+					linked = append(linked, d)
+				}
+			}
+			switch {
+			case rel == hostcpuRel && supported:
+				seen = true
+				if !slices.Contains(p.Deps, cpuPkg) {
+					t.Errorf("FAIL GOOS=%s: %s does not link %s, so the check cannot see gopsutil", goos, p.ImportPath, cpuPkg)
+				}
+			case rel == hostcpuRel:
+				seen = true
+				if len(linked) > 0 {
+					t.Errorf("FAIL GOOS=%s: %s links %v; on a GOOS other than linux, darwin and windows it links no gopsutil", goos, p.ImportPath, linked)
+				}
+			case len(linked) > 0:
+				t.Errorf("FAIL GOOS=%s: %s links %v; only %s may (row X8)", goos, p.ImportPath, linked, hostcpuRel)
+			}
+		}
+		if !seen {
+			t.Errorf("FAIL GOOS=%s: %s not listed", goos, cssaPath+"/"+hostcpuRel)
+		}
 	}
 }
 

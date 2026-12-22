@@ -24,11 +24,11 @@ const (
 
 var templates = [...]template{
 	{"process.memory.heap_alloc", "each sampler tick: the Go heap's allocated object bytes (runtime/metrics)", resetNone},
-	{"process.memory.resident", "each sampler tick: resident set size from /proc on Linux; unavailable, unsupported_os, on macOS and Windows (row C3)", resetNone},
+	{"runtime.go.memory.used", "each sampler tick: the Go runtime's mapped memory less heap memory released to the OS (runtime/metrics; not the resident set; rows C3, C6)", resetNone},
 	{"runtime.go.goroutines", "each sampler tick: the live goroutine count", resetNone},
 	{"runtime.go.gc.collections", "each sampler tick: completed GC cycles since the process started", resetProcess},
 	{"process.cpu.time", "each sampler tick: user plus system CPU seconds (getrusage; GetProcessTimes on Windows)", resetProcess},
-	{"host.cpu.utilization", "each sampler tick: busy share of host CPU time between two ticks, from /proc/stat on Linux; unavailable elsewhere (row C3)", resetNone},
+	{"host.cpu.utilization", "each sampler tick, when a host registers runtimemetrics/hostcpu: busy share of host CPU time between two ticks, through gopsutil on Linux, macOS and Windows; unavailable elsewhere (rows C3, C7, C8)", resetNone},
 	{"rpc.server.requests", "when a served tool call completes, once per call, with its outcome; a cache hit is not an execution", resetBound},
 	{"rpc.server.duration", "when a served tool call completes: its wall time in seconds", resetBound},
 	{"rpc.client.requests", "when one outbound call attempt completes; each gateway retry is its own attempt", resetBound},

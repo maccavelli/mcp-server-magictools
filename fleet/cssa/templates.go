@@ -79,7 +79,7 @@ func fleetTemplates() []Descriptor {
 	artifact := []string{"operation", dimOutcome, "class"}
 	return []Descriptor{
 		tmpl("process.memory.heap_alloc", instrumentGauge, "By", "int", false),
-		tmpl("process.memory.resident", instrumentGauge, "By", "int", false),
+		tmpl("runtime.go.memory.used", instrumentGauge, "By", "int", false),
 		tmpl("runtime.go.goroutines", instrumentGauge, "1", "int", false),
 		tmpl("runtime.go.gc.collections", instrumentSum, "1", "int", true),
 		tmpl("process.cpu.time", instrumentSum, "s", "double", true),

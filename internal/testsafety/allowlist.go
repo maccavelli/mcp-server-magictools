@@ -101,4 +101,8 @@ var defaultAllowlist = slices.Concat(
 	group("cmd/mcp-server-magictools/service_refresh.go", "S6", "daemon-reload", u(primCmdSystemctl, 1)),
 	group("cmd/mcp-server-magictools/io_helpers.go", "S6", "bounded systemd daemon reload and disable",
 		u(primCmdSystemctl, 2)),
+
+	// A test-only child running the go toolchain (the MADR's dated note of 2026-12-22; 0046 record pass 20).
+	group("fleet/cssa/boundary_test.go", siteOwnChild, "runs the go toolchain (go build, go run) as the test's own child to compile and run forger programs; never signals",
+		u(primTestExecNonLiteral, 1)),
 )

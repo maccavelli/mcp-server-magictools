@@ -303,6 +303,29 @@ and S5 use; a test that reads its own process environment (`internal/util/proc_t
 `service.go`, `service_refresh.go` and `update_service.go` (S6 and S8 on Linux). None is reached by a test in a way that
 signals another process.
 
+*Note, 2026-12-22 (0046-MADR-build-cssa-into-fleet-as-the-telemetry-and-logging-engine.md, record pass 20; the
+owner's ruling of 2026-12-22, relayed by the coordinator).* CSSA's commit `60251a5` made the guard fail on three sites
+in `fleet/`. Rule B named two; the third shares a file and primitive with one of them, and the guard reports the first
+line only:
+
+* `fleet/cssa/runtimemetrics/runtime_linux.go:20` (`procfs`): it read `/proc/stat` for host CPU totals.
+* `fleet/cssa/runtimemetrics/runtime_linux.go:60` (`procfs`): it read `/proc/self/statm` for the process's own resident
+  memory.
+* `fleet/cssa/boundary_test.go:415` at `65e97c7`, `:476` once record pass 20 adds its tests (`test-exec-nonliteral`):
+  `TestStoresGateUnforgeable` runs the go toolchain
+  (`go build` and `go run`, the path from `exec.LookPath("go")`) to compile and run forger programs laid over the fleet
+  module with `-overlay`.
+
+The first two are not classified: 0046 record pass 20 removes both reads, so the file uses no primitive. Host CPU
+moves to gopsutil's `cpu` package in `fleet/cssa/runtimemetrics/hostcpu`, which enumerates no processes and signals
+none (the guard resolves only gopsutil's `process` package). The memory figure moves to `runtime/metrics`. The third is
+a new site, classified as a test-only child running the go toolchain: the test starts the toolchain and waits for it,
+and neither the test nor the programs it runs signals, enumerates or reads any other process. It is allowlisted as
+`fleet/cssa/boundary_test.go`, site `own-child`, primitive `test-exec-nonliteral`, count 1. `TestModuleSafety` checks it.
+Plants: the entry removed gives exactly one finding, at `fleet/cssa/boundary_test.go:476`; a second non-literal
+`exec.Command` in that file exceeds the count; a `/proc/stat` read restored in a scratch `runtimemetrics` file gives a
+`procfs` finding.
+
 ## Decision Drivers
 
 * **No test may enumerate or signal a real process.** Enumerate means list the machine's pids or read another process's

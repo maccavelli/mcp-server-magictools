@@ -144,12 +144,13 @@ func TestRegisterTwiceConflicts(t *testing.T) {
 	}
 }
 
-// TestRuntimeSamplerUnsupportedOS is row C3: on macOS and Windows,
-// process.memory.resident and host.cpu.utilization are unavailable with
-// reason unsupported_os, never a zero; on Linux they carry values read from
-// /proc. The other runtime templates carry values on every OS, and every
-// sampled record passes the engine's validation.
-func TestRuntimeSamplerUnsupportedOS(t *testing.T) {
+// TestRuntimeSamplerEveryOS is rows C3 and C6 (record pass 20; renamed from
+// TestRuntimeSamplerUnsupportedOS): on every OS each runtimemetrics template
+// carries a value, runtime.go.memory.used included, and none is unavailable;
+// host.cpu.utilization is hostcpu's (row C7), so Register alone never samples
+// it, and process.memory.resident is no longer a template. Every sampled
+// record passes the engine's validation.
+func TestRuntimeSamplerEveryOS(t *testing.T) {
 	fc := &fakeClock{now: t0, armed: make(chan struct{}, 64)}
 	e, err := cssa.New(cssa.Options{Namespace: "mcp-test", Service: cssa.Source{ServiceName: "svc"}, Root: t.TempDir(), Clock: fc})
 	if err != nil {
@@ -164,33 +165,25 @@ func TestRuntimeSamplerUnsupportedOS(t *testing.T) {
 	t.Cleanup(cancel)
 	go func() { _ = e.Run(ctx) }()
 	waitArmed(t, fc)
-	for i := range 2 { // two samples: host CPU utilization is a difference on Linux
-		if i > 0 && runtime.GOOS == "linux" {
-			// /proc/stat counts in clock ticks (10 ms at USER_HZ 100): let
-			// some pass so the second reading differs from the first.
-			time.Sleep(100 * time.Millisecond)
-		}
+	for range 2 {
 		fc.Advance(2 * time.Second)
 		waitArmed(t, fc)
 	}
 	got := latest(e)
-	unsupported := []string{"process.memory.resident", "host.cpu.utilization"}
-	for _, id := range unsupported {
-		s, ok := got[id]
-		switch {
-		case !ok:
-			t.Errorf("FAIL %s not sampled", id)
-		case runtime.GOOS == "linux" && (s.Status != "" || s.Value <= 0 && id == "process.memory.resident" || s.Value < 0 || s.Value > 1 && id == "host.cpu.utilization"):
-			t.Errorf("FAIL %s on Linux: %+v, want a value from /proc", id, s)
-		case runtime.GOOS != "linux" && (s.Status != "unavailable" || s.Reason != "unsupported_os" || s.Value != 0):
-			t.Errorf("FAIL %s on %s: %+v, want unavailable, reason unsupported_os, no value", id, runtime.GOOS, s)
+	for _, id := range []string{"host.cpu.utilization", "process.memory.resident"} {
+		if s, ok := got[id]; ok {
+			t.Errorf("FAIL %s sampled by runtimemetrics.Register on %s: %+v", id, runtime.GOOS, s)
 		}
 	}
-	for _, id := range []string{"process.memory.heap_alloc", "runtime.go.goroutines", "runtime.go.gc.collections", "process.cpu.time"} {
+	for _, id := range []string{"process.memory.heap_alloc", "runtime.go.memory.used", "runtime.go.goroutines", "runtime.go.gc.collections", "process.cpu.time"} {
 		s, ok := got[id]
-		if !ok || s.Status != "" || s.Value < 0 || (id != "runtime.go.gc.collections" && id != "process.cpu.time" && s.Value <= 0) {
-			t.Errorf("FAIL %s: %+v (sampled %v), want a value", id, s, ok)
+		positive := id != "runtime.go.gc.collections" && id != "process.cpu.time"
+		if !ok || s.Status != "" || s.Reason != "" || s.Value < 0 || (positive && s.Value <= 0) {
+			t.Errorf("FAIL %s on %s: %+v (sampled %v), want a value", id, runtime.GOOS, s, ok)
 		}
+	}
+	if used, heap := got["runtime.go.memory.used"].Value, got["process.memory.heap_alloc"].Value; used < heap {
+		t.Errorf("FAIL runtime.go.memory.used %v below process.memory.heap_alloc %v", used, heap)
 	}
 	p, err := e.Stores(core.Mint()).Rings[core.ChannelLogs].Read(0, false, 1000, nil)
 	if err != nil {

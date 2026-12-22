@@ -2,16 +2,6 @@ package runtimemetrics
 
 import "golang.org/x/sys/windows"
 
-// hostCPU holds nothing on Windows: x/sys has no GetSystemTimes (row C3).
-type hostCPU struct{}
-
-// utilization is unsupported on Windows (row C3).
-func (*hostCPU) utilization() (float64, error) { return 0, errUnsupported }
-
-// residentBytes is unsupported on Windows: x/sys has no
-// GetProcessMemoryInfo (row C3).
-func residentBytes() (int64, error) { return 0, errUnsupported }
-
 // filetime100ns is a FILETIME duration in 100 ns units.
 func filetime100ns(ft windows.Filetime) uint64 {
 	return uint64(ft.HighDateTime)<<32 | uint64(ft.LowDateTime)

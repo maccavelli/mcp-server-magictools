@@ -14,7 +14,7 @@ var a3 = []struct {
 	dims                 []string
 }{
 	{"process.memory.heap_alloc", "gauge", "By", nil},
-	{"process.memory.resident", "gauge", "By", nil},
+	{"runtime.go.memory.used", "gauge", "By", nil}, // record pass 20, row C6: replaces process.memory.resident
 	{"runtime.go.goroutines", "gauge", "1", nil},
 	{"runtime.go.gc.collections", "sum", "1", nil},
 	{"process.cpu.time", "sum", "s", nil},
