@@ -143,7 +143,8 @@ func TestStore_ConcurrentWriters(t *testing.T) {
 }
 
 // TestPatch_UnknownKeysAndCommentsPreserved pins CL1a: an accepted patch keeps
-// comments, scalar and flow styles, and unknown keys outside the patched path.
+// comments, scalar and flow styles, and unknown keys outside the patched path,
+// byte for byte (0058-MADR-keep-configure-saves-byte-for-byte-outside-the-changed-keys.md, N14).
 func TestPatch_UnknownKeysAndCommentsPreserved(t *testing.T) {
 	tmpDir := t.TempDir()
 	configPath := filepath.Join(tmpDir, "config.yaml")
@@ -176,13 +177,8 @@ func TestPatch_UnknownKeysAndCommentsPreserved(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	golden := "# file header\n" +
-		"configuration:\n" +
-		"    logLevel: DEBUG # keep-level-comment\n" +
-		"    logFormat: \"json\" # keep-format-comment\n" +
-		"    pinnedServers: [alpha, beta] # keep-flow\n" +
-		"    custom_knob: keep-unknown\n" +
-		"extra_root: stay\n"
+	// 0058 N14: the input bytes with INFO replaced by DEBUG, nothing else.
+	golden := strings.Replace(initial, "logLevel: INFO", "logLevel: DEBUG", 1)
 	if string(data) != golden {
 		t.Fatalf("patched config:\n%s\nwant:\n%s", data, golden)
 	}

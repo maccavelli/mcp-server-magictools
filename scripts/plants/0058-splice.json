@@ -1,0 +1,503 @@
+{
+  "cases": [
+    {
+      "name": "S1 plain token's trailing blanks not trimmed",
+      "test": "TestApplyKeepsBytesScalar",
+      "package": "./internal/config",
+      "edits": [
+        {
+          "file": "internal/config/splice.go",
+          "anchor": "\tfor end > start && (data[end-1] == ' ' || data[end-1] == '\\t') {\n\t\tend--\n\t}\n",
+          "replacement": ""
+        }
+      ]
+    },
+    {
+      "name": "S2 plain-style string written raw",
+      "test": "TestApplyQuotesScalar",
+      "package": "./internal/config",
+      "edits": [
+        {
+          "file": "internal/config/splice.go",
+          "anchor": "\ttoken, err := renderNode(&yaml.Node{Kind: yaml.ScalarNode, Tag: tagStr, Value: s, Style: style})\n",
+          "replacement": "\ttoken, err := s, error(nil)\n\tif style != 0 {\n\t\ttoken, err = renderNode(&yaml.Node{Kind: yaml.ScalarNode, Tag: tagStr, Value: s, Style: style})\n\t}\n"
+        }
+      ]
+    },
+    {
+      "name": "S3 removed entry stops at the key line",
+      "test": "TestApplyRemovesEntry",
+      "package": "./internal/config",
+      "edits": [
+        {
+          "file": "internal/config/splice.go",
+          "anchor": "\tlastLine, err := sp.nodeEndLine(path, val)\n\tif err != nil {\n\t\treturn err\n\t}\n\tsp.removeLines(firstLine, lastLine)",
+          "replacement": "\tlastLine, err := key.Line, error(nil)\n\tif err != nil {\n\t\treturn err\n\t}\n\tsp.removeLines(firstLine, lastLine)"
+        }
+      ]
+    },
+    {
+      "name": "S4 appended key two spaces deeper than its mapping's keys",
+      "test": "TestApplyAppendsKey",
+      "package": "./internal/config",
+      "edits": [
+        {
+          "file": "internal/config/splice.go",
+          "anchor": "line, err := entryLine(keyPath, indent, op)",
+          "replacement": "line, err := entryLine(keyPath, indent+\"  \", op)"
+        }
+      ]
+    },
+    {
+      "name": "S5 created mapping keys at a fixed four spaces",
+      "test": "TestApplyCreatesMapping",
+      "package": "./internal/config",
+      "edits": [
+        {
+          "file": "internal/config/splice.go",
+          "anchor": "children, err := sp.childLines(indent+sp.indent(1), ops, intelOps)",
+          "replacement": "children, err := sp.childLines(indent+\"    \", ops, intelOps)"
+        }
+      ]
+    },
+    {
+      "name": "S6 block sequence rewritten in the flow form",
+      "test": "TestApplySequenceForms",
+      "package": "./internal/config",
+      "edits": [
+        {
+          "file": "internal/config/splice.go",
+          "anchor": "\treturn sp.replaceBlockList(path, key, val, items)\n}\n\n// replaceBlockList",
+          "replacement": "\tcolon, err := sp.afterColon(path, key)\n\tif err != nil {\n\t\treturn err\n\t}\n\ttext, err := renderFlowList(path, items)\n\tif err != nil {\n\t\treturn err\n\t}\n\tsp.add(colon, colon, \" \"+text)\n\tlast, err := sp.nodeEndLine(path, val)\n\tif err != nil {\n\t\treturn err\n\t}\n\tsp.removeLines(val.Line, last)\n\treturn nil\n}\n\n// replaceBlockList"
+        }
+      ]
+    },
+    {
+      "name": "S7 emptied intelligence removed key by key",
+      "test": "TestApplyRemovesEmptyMapping",
+      "package": "./internal/config",
+      "edits": [
+        {
+          "file": "internal/config/splice.go",
+          "anchor": "\tif emptiedBy(val, ops) {",
+          "replacement": "\tif false && emptiedBy(val, ops) {"
+        }
+      ]
+    },
+    {
+      "name": "S8 explicit-tag check skipped",
+      "test": "TestApplyRefusesUnplaceableShapes",
+      "package": "./internal/config",
+      "edits": [
+        {
+          "file": "internal/config/splice.go",
+          "anchor": "\tcase n.Style&yaml.TaggedStyle != 0:\n\t\treturn shapeErr(path, shapeTag)\n",
+          "replacement": ""
+        },
+        {
+          "file": "internal/config/splice.go",
+          "anchor": "\tif start < ln.end && data[start] == '!' {\n\t\treturn 0, 0, shapeErr(path, shapeTag)",
+          "replacement": "\tif false {\n\t\treturn 0, 0, shapeErr(path, shapeTag)"
+        }
+      ]
+    },
+    {
+      "name": "S9 decoded-value comparison skipped",
+      "test": "TestApplyRefusesMismatch",
+      "package": "./internal/config",
+      "edits": [
+        {
+          "file": "internal/config/store.go",
+          "anchor": "types included.\n\tif err := checkSplicedValues(existingData, newData, plan); err != nil {",
+          "replacement": "types included.\n\tif err := checkSplicedValues(existingData, newData, plan); err != nil && false {"
+        }
+      ]
+    },
+    {
+      "name": "S10 new line ending forced to LF",
+      "test": "TestApplyKeepsLineEndings",
+      "package": "./internal/config",
+      "edits": [
+        {
+          "file": "internal/config/splice.go",
+          "anchor": "\t\tif s.lines[i].eol != \"\" {\n\t\t\treturn s.lines[i].eol\n\t\t}",
+          "replacement": "\t\tif s.lines[i].eol != \"\" {\n\t\t\treturn \"\\n\"\n\t\t}"
+        }
+      ]
+    },
+    {
+      "name": "S11 atomic write replaced by a direct write",
+      "test": "TestStore_RenameFailurePreservesTarget",
+      "package": "./internal/config",
+      "edits": [
+        {
+          "file": "internal/config/store.go",
+          "anchor": "if err := atomicWriteFile(s.Paths.Config, newData); err != nil {",
+          "replacement": "if err := os.WriteFile(s.Paths.Config, newData, 0600); err != nil {"
+        }
+      ]
+    },
+    {
+      "name": "N1 string node tag left empty",
+      "test": "TestApplyKeepsStringType",
+      "package": "./internal/config",
+      "edits": [
+        {
+          "file": "internal/config/splice.go",
+          "anchor": "renderNode(&yaml.Node{Kind: yaml.ScalarNode, Tag: tagStr, Value: s, Style: style})",
+          "replacement": "renderNode(&yaml.Node{Kind: yaml.ScalarNode, Value: s, Style: style})"
+        }
+      ]
+    },
+    {
+      "name": "N2 double-quoted scan ignores backslash escapes",
+      "test": "TestApplyFindsTokenSpan",
+      "package": "./internal/config",
+      "edits": [
+        {
+          "file": "internal/config/splice.go",
+          "anchor": "\t\tcase quote == '\"' && data[i] == '\\\\':\n\t\t\ti++\n",
+          "replacement": ""
+        }
+      ]
+    },
+    {
+      "name": "N3 outside-the-spans check skipped",
+      "test": "TestApplyRefusesBytesOutsideSpans",
+      "package": "./internal/config",
+      "edits": [
+        {
+          "file": "internal/config/splice.go",
+          "anchor": "if err := checkOutsideSpans(data, out, sp.edits); err != nil {",
+          "replacement": "if err := checkOutsideSpans(data, out, sp.edits); err != nil && false {"
+        }
+      ]
+    },
+    {
+      "name": "N4 null parent's tilde token not removed",
+      "test": "TestApplyFillsNullParent",
+      "package": "./internal/config",
+      "edits": [
+        {
+          "file": "internal/config/splice.go",
+          "anchor": "\t\tsp.add(start, end, \"\")\n\t}\n\tsp.insertAfterLine(key.Line, lines)",
+          "replacement": "\t\t_, _ = start, end\n\t}\n\tsp.insertAfterLine(key.Line, lines)"
+        }
+      ]
+    },
+    {
+      "name": "N5 absent sequence appended in the block form",
+      "test": "TestApplySequenceForms",
+      "package": "./internal/config",
+      "edits": [
+        {
+          "file": "internal/config/splice.go",
+          "anchor": "\t\ttoken, err = renderFlowList(path, items)\n\t} else {",
+          "replacement": "\t\ttoken, err = \"\\n\"+indent+\"  - \"+strings.Join(items, \"\\n\"+indent+\"  - \"), error(nil)\n\t} else {"
+        }
+      ]
+    },
+    {
+      "name": "N6 {} after an emptied configuration not written",
+      "test": "TestApplyEmptiesConfiguration",
+      "package": "./internal/config",
+      "edits": [
+        {
+          "file": "internal/config/splice.go",
+          "anchor": "sp.add(colon, colon, \" {}\")",
+          "replacement": "sp.add(colon, colon, \"\")"
+        }
+      ]
+    },
+    {
+      "name": "N7 S7 span starts one line above the key",
+      "test": "TestApplyRemovesEmptyMapping",
+      "package": "./internal/config",
+      "edits": [
+        {
+          "file": "internal/config/splice.go",
+          "anchor": "return nil, 1, sp.removeEntry(path, key, val, key.Line)",
+          "replacement": "return nil, 1, sp.removeEntry(path, key, val, key.Line-1)"
+        }
+      ]
+    },
+    {
+      "name": "N8 a line break no longer selects double quotes",
+      "test": "TestApplyMultilineValue",
+      "package": "./internal/config",
+      "edits": [
+        {
+          "file": "internal/config/splice.go",
+          "anchor": "\tif strings.ContainsAny(s, lineBreaks) {\n\t\tstyle = yaml.DoubleQuotedStyle // N8: yaml.v3 escapes every break in double quotes\n\t}\n",
+          "replacement": ""
+        },
+        {
+          "file": "internal/config/splice.go",
+          "anchor": "\tif err == nil && strings.ContainsAny(token, lineBreaks) {",
+          "replacement": "\tif err == nil && false {"
+        }
+      ]
+    },
+    {
+      "name": "N9 old quote style ignored",
+      "test": "TestApplyQuotesScalar",
+      "package": "./internal/config",
+      "edits": [
+        {
+          "file": "internal/config/splice.go",
+          "anchor": "style = val.Style & (yaml.SingleQuotedStyle | yaml.DoubleQuotedStyle) // N9",
+          "replacement": "style = 0 // N9"
+        }
+      ]
+    },
+    {
+      "name": "N10 no ending inserted after a last line without one",
+      "test": "TestApplyKeepsLineEndings",
+      "package": "./internal/config",
+      "edits": [
+        {
+          "file": "internal/config/splice.go",
+          "anchor": "\t\ttext = eol + text // N10: the last line's ending first; the file still ends without one",
+          "replacement": "\t\ttext += \"\""
+        }
+      ]
+    },
+    {
+      "name": "N11 float written with the %f verb",
+      "test": "TestApplyNumberTokens",
+      "package": "./internal/config",
+      "edits": [
+        {
+          "file": "internal/config/splice.go",
+          "anchor": "\t\tout, err := yaml.Marshal(value)\n",
+          "replacement": "\t\tif f, isFloat := value.(float64); isFloat {\n\t\t\treturn fmt.Sprintf(\"%f\", f), nil\n\t\t}\n\t\tout, err := yaml.Marshal(value)\n"
+        }
+      ]
+    },
+    {
+      "name": "N12 lines appended to one mapping written in reverse order",
+      "test": "TestApplyAppendsKey",
+      "package": "./internal/config",
+      "edits": [
+        {
+          "file": "internal/config/splice.go",
+          "anchor": "\ttext := strings.Join(lines, eol)\n\tif ln.eol == \"\" {",
+          "replacement": "\tslices.Reverse(lines)\n\ttext := strings.Join(lines, eol)\n\tif ln.eol == \"\" {"
+        }
+      ]
+    },
+    {
+      "name": "N13a Apply creates an absent file",
+      "test": "TestApplyEdgeFiles",
+      "package": "./internal/config",
+      "edits": [
+        {
+          "file": "internal/config/store.go",
+          "anchor": "\texistingData, err := os.ReadFile(s.Paths.Config)\n\tif err != nil {",
+          "replacement": "\texistingData, err := os.ReadFile(s.Paths.Config)\n\tif os.IsNotExist(err) {\n\t\texistingData, err = []byte(\"configuration:\\n\"), nil\n\t}\n\tif err != nil {"
+        }
+      ]
+    },
+    {
+      "name": "N13b not-a-mapping check skipped",
+      "test": "TestApplyEdgeFiles",
+      "package": "./internal/config",
+      "edits": [
+        {
+          "file": "internal/config/store.go",
+          "anchor": "\tif doc.Kind != yaml.DocumentNode || len(doc.Content) == 0 || doc.Content[0].Kind != yaml.MappingNode {",
+          "replacement": "\tif false {"
+        }
+      ]
+    },
+    {
+      "name": "N13c a parse error recovered by replacing tabs",
+      "test": "TestApplyEdgeFiles",
+      "package": "./internal/config",
+      "edits": [
+        {
+          "file": "internal/config/store.go",
+          "anchor": "\tvar doc yaml.Node\n\tif err := yaml.Unmarshal(existingData, &doc); err != nil {",
+          "replacement": "\tvar doc yaml.Node\n\tif yaml.Unmarshal(existingData, &doc) != nil {\n\t\texistingData = bytes.ReplaceAll(existingData, []byte(\"\\t\"), []byte(\"  \"))\n\t}\n\tdoc = yaml.Node{}\n\tif err := yaml.Unmarshal(existingData, &doc); err != nil {"
+        }
+      ]
+    },
+    {
+      "name": "N13d duplicate-key check skipped",
+      "test": "TestApplyRefusesUnplaceableShapes",
+      "package": "./internal/config",
+      "edits": [
+        {
+          "file": "internal/config/splice.go",
+          "anchor": "\t\tif k != nil {\n\t\t\treturn nil, nil, shapeErr(path, shapeDuplicate)\n\t\t}\n",
+          "replacement": ""
+        }
+      ]
+    },
+    {
+      "name": "N13e text after the first document dropped",
+      "test": "TestApplyEdgeFiles",
+      "package": "./internal/config",
+      "edits": [
+        {
+          "file": "internal/config/splice.go",
+          "anchor": "\treturn out, nil\n}\n\n// editConfiguration",
+          "replacement": "\treturn bytes.SplitN(out, []byte(\"\\n---\"), 2)[0], nil\n}\n\n// editConfiguration"
+        }
+      ]
+    },
+    {
+      "name": "N13f temporary file mode 0644",
+      "test": "TestApplyEdgeFiles",
+      "package": "./internal/config",
+      "edits": [
+        {
+          "file": "internal/config/atomic_write.go",
+          "anchor": "if err := tmpFile.Chmod(0600); err != nil {",
+          "replacement": "if err := tmpFile.Chmod(0644); err != nil {"
+        }
+      ],
+      "goos": [
+        "linux",
+        "darwin"
+      ]
+    },
+    {
+      "name": "N14 yaml.Marshal restored over the patched tree",
+      "test": "TestPatch_UnknownKeysAndCommentsPreserved",
+      "package": "./internal/config",
+      "edits": [
+        {
+          "file": "internal/config/store.go",
+          "anchor": "\tnewData, err := spliceConfig(existingData, &doc, plan)\n",
+          "replacement": "\tnewData, err := spliceConfig(existingData, &doc, plan)\n\tif err == nil {\n\t\tvar patched yaml.Node\n\t\tif err = yaml.Unmarshal(newData, &patched); err == nil {\n\t\t\tnewData, err = yaml.Marshal(&patched)\n\t\t}\n\t}\n"
+        }
+      ]
+    },
+    {
+      "name": "N15 equal-bytes check skipped",
+      "test": "TestApplySameValueNoWrite",
+      "package": "./internal/config",
+      "edits": [
+        {
+          "file": "internal/config/store.go",
+          "anchor": "\tif bytes.Equal(newData, existingData) {",
+          "replacement": "\tif bytes.Equal(newData, existingData) && false {"
+        }
+      ]
+    },
+    {
+      "name": "D1 a second module imported by the splice",
+      "test": "TestSpliceImportsNoNewDependency",
+      "package": "./internal/config",
+      "edits": [
+        {
+          "file": "internal/config/splice.go",
+          "anchor": "\t\"gopkg.in/yaml.v3\"\n)",
+          "replacement": "\t\"gopkg.in/yaml.v3\"\n\t_ \"github.com/spf13/viper\"\n)"
+        }
+      ]
+    },
+    {
+      "name": "N2 column counted in bytes, not characters",
+      "test": "TestApplyFindsTokenSpan",
+      "package": "./internal/config",
+      "edits": [
+        {
+          "file": "internal/config/splice.go",
+          "anchor": "\t\t_, size := utf8.DecodeRune(s.data[pos:ln.end])\n\t\tpos += size\n",
+          "replacement": "\t\tpos++\n"
+        }
+      ]
+    },
+    {
+      "name": "N2 a quote anywhere in a flow collection opens a quoted scan",
+      "test": "TestApplyFlowQuoteInPlainItem",
+      "package": "./internal/config",
+      "edits": [
+        {
+          "file": "internal/config/splice.go",
+          "anchor": "\t\tcase (c == '\"' || c == '\\'') && tokenStart:",
+          "replacement": "\t\tcase c == '\"' || c == '\\'':"
+        }
+      ]
+    },
+    {
+      "name": "N8 only LF and CR select the double-quoted rendering",
+      "test": "TestApplyMultilineValue",
+      "package": "./internal/config",
+      "edits": [
+        {
+          "file": "internal/config/splice.go",
+          "anchor": "const lineBreaks = \"\\n\\r\\u0085\\u2028\\u2029\"",
+          "replacement": "const lineBreaks = \"\\n\\r\""
+        }
+      ]
+    },
+    {
+      "name": "N16 the line split counts LF and CRLF only",
+      "test": "TestApplyCountsYAMLLineBreaks",
+      "package": "./internal/config",
+      "edits": [
+        {
+          "file": "internal/config/splice.go",
+          "anchor": "\tcase b[0] == '\\n' || b[0] == '\\r':\n\t\treturn 1\n\tcase bytes.HasPrefix(b, []byte(\"\\u0085\")):\n\t\treturn len(\"\\u0085\")\n\tcase bytes.HasPrefix(b, []byte(\"\\u2028\")), bytes.HasPrefix(b, []byte(\"\\u2029\")):\n\t\treturn len(\"\\u2028\")\n",
+          "replacement": "\tcase b[0] == '\\n':\n\t\treturn 1\n"
+        }
+      ]
+    },
+    {
+      "name": "S4 the append's end measured with the S8 checks",
+      "test": "TestApplyAppendsAfterAnyLastSibling",
+      "package": "./internal/config",
+      "edits": [
+        {
+          "file": "internal/config/splice.go",
+          "anchor": "\tlastLine, err := sp.mappingEndLine(path, m)\n",
+          "replacement": "\tlastLine, err := sp.nodeEndLine(path, m)\n"
+        }
+      ]
+    },
+    {
+      "name": "N15 the equal-value check skipped",
+      "test": "TestApplySameValueNoWrite",
+      "package": "./internal/config",
+      "edits": [
+        {
+          "file": "internal/config/splice.go",
+          "anchor": "\tif sameAsOld(val, op.value) {",
+          "replacement": "\tif false && sameAsOld(val, op.value) {"
+        }
+      ]
+    },
+    {
+      "name": "S8 the non-specific tag check skipped",
+      "test": "TestApplyRefusesUnplaceableShapes",
+      "package": "./internal/config",
+      "edits": [
+        {
+          "file": "internal/config/splice.go",
+          "anchor": "\tif start < ln.end && data[start] == '!' {\n\t\treturn 0, 0, shapeErr(path, shapeTag)",
+          "replacement": "\tif false {\n\t\treturn 0, 0, shapeErr(path, shapeTag)"
+        },
+        {
+          "file": "internal/config/splice.go",
+          "anchor": "\tif start < len(sp.src.data) && sp.src.data[start] == '!' {\n\t\treturn 0, 0, shapeErr(path, shapeTag)",
+          "replacement": "\tif false {\n\t\treturn 0, 0, shapeErr(path, shapeTag)"
+        }
+      ]
+    },
+    {
+      "name": "N17 S9 skipped before the no-change exit",
+      "test": "TestApplyRefusesMergedKey",
+      "package": "./internal/config",
+      "edits": [
+        {
+          "file": "internal/config/store.go",
+          "anchor": "keeps taking effect.\n\t\tif err := checkSplicedValues(existingData, newData, plan); err != nil {",
+          "replacement": "keeps taking effect.\n\t\tif err := checkSplicedValues(existingData, newData, plan); err != nil && false {"
+        }
+      ]
+    }
+  ]
+}

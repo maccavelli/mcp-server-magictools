@@ -120,6 +120,8 @@ This tree holds three kinds of document:
 | 0054 | PLAN | [0054-PLAN-retarget-the-release-publisher-to-go-selfupdate-lib.md](decisions/0054-PLAN-retarget-the-release-publisher-to-go-selfupdate-lib.md) | superseded by 0055 |
 | 0055 | MADR | [0055-MADR-adopt-go-selfupdate-lib-release-pipeline.md](decisions/0055-MADR-adopt-go-selfupdate-lib-release-pipeline.md) | accepted 2026-12-17; supersedes 0054 |
 | 0055 | PLAN | [0055-PLAN-adopt-go-selfupdate-lib-release-pipeline.md](decisions/0055-PLAN-adopt-go-selfupdate-lib-release-pipeline.md) | proposed |
+| 0058 | MADR | [0058-MADR-keep-configure-saves-byte-for-byte-outside-the-changed-keys.md](decisions/0058-MADR-keep-configure-saves-byte-for-byte-outside-the-changed-keys.md) | accepted 2026-12-21, amended 2026-12-22; the missing-case review's rows N1 to N15 and D1 decided, S8 and S12 ruled (option A each); the code review's rows N2, N8, N15, S4 and S8 amended and N16, N17 added; no row open; blocks v1.7.1 |
+| 0058 | PLAN | [0058-PLAN-keep-configure-saves-byte-for-byte-outside-the-changed-keys.md](decisions/0058-PLAN-keep-configure-saves-byte-for-byte-outside-the-changed-keys.md) | in-progress; Phase 1 built 2026-12-21 (pass 1) and 2026-12-22 (pass 2, the code review's findings), every row tested, 40 of 40 plants caught; S13 waits for the owner's PT1 smoke run |
 
 ## I want to…
 

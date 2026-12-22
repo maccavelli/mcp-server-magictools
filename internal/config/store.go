@@ -71,19 +71,21 @@ func (s *ConfigStore) Apply(ctx context.Context, patch ConfigurationPatch) (Appl
 		}, nil
 	}
 
-	changedPaths, err := applyPatchToAST(&doc, patch)
+	// 0058: the changed values are spliced into the original bytes; every other byte is kept (S1-S8, N1-N12).
+	plan := planPatch(patch)
+	newData, err := spliceConfig(existingData, &doc, plan)
 	if err != nil {
-		return ApplyResult{}, fmt.Errorf("apply patch to AST failed: %w", err)
-	}
-
-	newData, err := yaml.Marshal(&doc)
-	if err != nil {
-		return ApplyResult{}, fmt.Errorf("marshal candidate YAML failed: %w", err)
+		return ApplyResult{}, fmt.Errorf("splice candidate YAML failed: %w", err)
 	}
 
 	newHashHex := fmt.Sprintf("%x", sha256.Sum256(newData))
 
 	if bytes.Equal(newData, existingData) {
+		// 0058 N17: S9 runs before the no-change exit too, so a key a merge (<<) supplies is refused, not reported
+		// unchanged while it keeps taking effect.
+		if err := checkSplicedValues(existingData, newData, plan); err != nil {
+			return ApplyResult{}, fmt.Errorf("check candidate failed: %w", err)
+		}
 		return ApplyResult{
 			Changed: false,
 			OldHash: oldHashHex,
@@ -95,6 +97,12 @@ func (s *ConfigStore) Apply(ctx context.Context, patch ConfigurationPatch) (Appl
 	if _, err := DecodeConfiguration(newData); err != nil {
 		return ApplyResult{}, fmt.Errorf("validate candidate failed: %w", err)
 	}
+
+	// 0058 S9: the candidate must decode to the original's values with the patch applied, types included.
+	if err := checkSplicedValues(existingData, newData, plan); err != nil {
+		return ApplyResult{}, fmt.Errorf("check candidate failed: %w", err)
+	}
+	changedPaths := plan.changedPaths()
 
 	// Atomic write
 	if err := atomicWriteFile(s.Paths.Config, newData); err != nil {

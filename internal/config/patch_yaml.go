@@ -1,152 +1,131 @@
 package config
 
-import (
-	"fmt"
+// opSection names the mapping a key operation edits: configuration, or configuration.intelligence.
+type opSection uint8
 
-	"gopkg.in/yaml.v3"
+const (
+	sectionConfiguration opSection = iota
+	sectionIntelligence
 )
 
-// applyPatchToAST applies a ConfigurationPatch to a yaml.Node AST document in place,
-// modifying only patch-owned keys and preserving comments/formatting for unowned content.
-func applyPatchToAST(doc *yaml.Node, patch ConfigurationPatch) ([]string, error) {
-	if doc == nil || doc.Kind != yaml.DocumentNode || len(doc.Content) == 0 {
-		return nil, fmt.Errorf("invalid YAML document node")
-	}
+// keyOp is one key a patch sets or removes. value is a string, int, float64, bool or []string.
+type keyOp struct {
+	section opSection
+	key     string
+	remove  bool
+	value   any
+}
 
-	root := doc.Content[0]
-	if root.Kind != yaml.MappingNode {
-		return nil, fmt.Errorf("YAML root is not a mapping")
-	}
+// patchPlan is a patch as an ordered list of key operations, in the field order below: the order new keys are
+// appended in (0058-MADR-keep-configure-saves-byte-for-byte-outside-the-changed-keys.md, N12).
+type patchPlan struct {
+	ops []keyOp
+}
 
-	cfgNode := findOrCreateMapping(root, "configuration")
-	var changedPaths []string
+// planPatch turns a ConfigurationPatch into its key operations.
+func planPatch(patch ConfigurationPatch) patchPlan {
+	var p patchPlan
+	const c, i = sectionConfiguration, sectionIntelligence
 
-	// Apply Runtime patch
 	r := patch.Runtime
-	applyStringField(cfgNode, "logLevel", r.LogLevel, &changedPaths)
-	applyStringField(cfgNode, "mcpLogLevel", r.MCPLogLevel, &changedPaths)
-	applyStringField(cfgNode, "logFormat", r.LogFormat, &changedPaths)
-	applyIntField(cfgNode, "maxResponseTokens", r.MaxResponseTokens, &changedPaths)
-	applyFloatField(cfgNode, "scoreThreshold", r.ScoreThreshold, &changedPaths)
-	applyFloatField(cfgNode, "confidenceGap", r.ConfidenceGap, &changedPaths)
-	applyBoolField(cfgNode, "validateProxyCalls", r.ValidateProxyCalls, &changedPaths)
-	applyStringSeqField(cfgNode, "pinnedServers", r.PinnedServers, &changedPaths)
-	applyStringSeqField(cfgNode, "trustServers", r.TrustServers, &changedPaths)
-	applyStringSeqField(cfgNode, "squeezeBypass", r.SqueezeBypass, &changedPaths)
-	applyStringSeqField(cfgNode, "ringBufferTargets", r.RingBufferTargets, &changedPaths)
-	applyIntField(cfgNode, "tokenSpendThresh", r.TokenSpendThresh, &changedPaths)
-	applyIntField(cfgNode, "lruLimit", r.LRULimit, &changedPaths)
+	addOp(&p, c, "logLevel", r.LogLevel)
+	addOp(&p, c, "mcpLogLevel", r.MCPLogLevel)
+	addOp(&p, c, "logFormat", r.LogFormat)
+	addOp(&p, c, "maxResponseTokens", r.MaxResponseTokens)
+	addOp(&p, c, "scoreThreshold", r.ScoreThreshold)
+	addOp(&p, c, "confidenceGap", r.ConfidenceGap)
+	addOp(&p, c, "validateProxyCalls", r.ValidateProxyCalls)
+	addOp(&p, c, "pinnedServers", r.PinnedServers)
+	addOp(&p, c, "trustServers", r.TrustServers)
+	addOp(&p, c, "squeezeBypass", r.SqueezeBypass)
+	addOp(&p, c, "ringBufferTargets", r.RingBufferTargets)
+	addOp(&p, c, "tokenSpendThresh", r.TokenSpendThresh)
+	addOp(&p, c, "lruLimit", r.LRULimit)
 
-	// Check if intelligence block is touched
-	if !isFastEmpty(patch.Fast) || !isThinkingEmpty(patch.Thinking) || !isEmbeddingEmpty(patch.Embedding) || !isBackplaneEmpty(patch.Backplane) {
-		intelNode := findOrCreateMapping(cfgNode, "intelligence")
+	// Fast Tier
+	f := patch.Fast
+	addOp(&p, i, "provider", f.Provider)
+	addOp(&p, i, "model", f.Model)
+	addOp(&p, i, "api_key", f.APIKey)
+	addOp(&p, i, "api_key_env", f.APIKeyEnv)
+	addOp(&p, i, "api_url", f.APIURL)
+	addOp(&p, i, "fallback_models", f.FallbackModels)
+	addOp(&p, i, "retry_count", f.RetryCount)
+	addOp(&p, i, "retry_delay_seconds", f.RetryDelay)
+	addOp(&p, i, "timeout_seconds", f.TimeoutSeconds)
+	addOp(&p, i, "auth_kind", f.AuthKind)
+	addOp(&p, i, "vendor_auth_path", f.VendorAuthPath)
+	addOp(&p, i, "organization", f.Organization)
+	addOp(&p, i, "workspace", f.Workspace)
 
-		// Fast Tier
-		f := patch.Fast
-		applyStringField(intelNode, "provider", f.Provider, &changedPaths)
-		applyStringField(intelNode, "model", f.Model, &changedPaths)
-		applyStringField(intelNode, "api_key", f.APIKey, &changedPaths)
-		applyStringField(intelNode, "api_key_env", f.APIKeyEnv, &changedPaths)
-		applyStringField(intelNode, "api_url", f.APIURL, &changedPaths)
-		applyStringSeqField(intelNode, "fallback_models", f.FallbackModels, &changedPaths)
-		applyIntField(intelNode, "retry_count", f.RetryCount, &changedPaths)
-		applyIntField(intelNode, "retry_delay_seconds", f.RetryDelay, &changedPaths)
-		applyIntField(intelNode, "timeout_seconds", f.TimeoutSeconds, &changedPaths)
-		applyStringField(intelNode, "auth_kind", f.AuthKind, &changedPaths)
-		applyStringField(intelNode, "vendor_auth_path", f.VendorAuthPath, &changedPaths)
-		applyStringField(intelNode, "organization", f.Organization, &changedPaths)
-		applyStringField(intelNode, "workspace", f.Workspace, &changedPaths)
+	// Thinking Tier
+	t := patch.Thinking
+	addOp(&p, i, "thinking_provider", t.ThinkingProvider)
+	addOp(&p, i, "thinking_model", t.ThinkingModel)
+	addOp(&p, i, "thinking_api_key", t.ThinkingAPIKey)
+	addOp(&p, i, "thinking_api_key_env", t.ThinkingAPIKeyEnv)
+	addOp(&p, i, "thinking_api_url", t.ThinkingAPIURL)
+	addOp(&p, i, "thinking_auth_kind", t.ThinkingAuthKind)
+	addOp(&p, i, "thinking_vendor_auth_path", t.ThinkingVendorAuthPath)
 
-		// Thinking Tier
-		t := patch.Thinking
-		applyStringField(intelNode, "thinking_provider", t.ThinkingProvider, &changedPaths)
-		applyStringField(intelNode, "thinking_model", t.ThinkingModel, &changedPaths)
-		applyStringField(intelNode, "thinking_api_key", t.ThinkingAPIKey, &changedPaths)
-		applyStringField(intelNode, "thinking_api_key_env", t.ThinkingAPIKeyEnv, &changedPaths)
-		applyStringField(intelNode, "thinking_api_url", t.ThinkingAPIURL, &changedPaths)
-		applyStringField(intelNode, "thinking_auth_kind", t.ThinkingAuthKind, &changedPaths)
-		applyStringField(intelNode, "thinking_vendor_auth_path", t.ThinkingVendorAuthPath, &changedPaths)
+	// Embedding Engine
+	e := patch.Embedding
+	addOp(&p, i, "embedding_provider", e.EmbeddingProvider)
+	addOp(&p, i, "embedding_model", e.EmbeddingModel)
+	addOp(&p, i, "embedding_api_key", e.EmbeddingAPIKey)
+	addOp(&p, i, "embedding_api_key_env", e.EmbeddingAPIKeyEnv)
+	addOp(&p, i, "embedding_api_url", e.EmbeddingAPIURL)
+	addOp(&p, i, "embedding_dimensionality", e.EmbeddingDimensionality)
+	addOp(&p, i, "vector_enabled", e.VectorEnabled)
 
-		// Embedding Engine
-		e := patch.Embedding
-		applyStringField(intelNode, "embedding_provider", e.EmbeddingProvider, &changedPaths)
-		applyStringField(intelNode, "embedding_model", e.EmbeddingModel, &changedPaths)
-		applyStringField(intelNode, "embedding_api_key", e.EmbeddingAPIKey, &changedPaths)
-		applyStringField(intelNode, "embedding_api_key_env", e.EmbeddingAPIKeyEnv, &changedPaths)
-		applyStringField(intelNode, "embedding_api_url", e.EmbeddingAPIURL, &changedPaths)
-		applyIntField(intelNode, "embedding_dimensionality", e.EmbeddingDimensionality, &changedPaths)
-		applyBoolField(intelNode, "vector_enabled", e.VectorEnabled, &changedPaths)
+	// Backplane
+	b := patch.Backplane
+	addOp(&p, i, "shared_llm_enabled", b.SharedLLMEnabled)
+	addOp(&p, i, "llm_port", b.LLMPort)
+	addOp(&p, i, "max_concurrent_requests", b.MaxConcurrent)
+	addOp(&p, i, "max_rpm", b.MaxRPM)
+	addOp(&p, i, "max_burst_per_second", b.MaxBurstPerSecond)
+	addOp(&p, i, "sub_server_token_thresh", b.SubServerTokenMax)
+	addOp(&p, i, "orphan_stream_ttl_minutes", b.OrphanStreamTTL)
 
-		// Backplane
-		b := patch.Backplane
-		applyBoolField(intelNode, "shared_llm_enabled", b.SharedLLMEnabled, &changedPaths)
-		applyIntField(intelNode, "llm_port", b.LLMPort, &changedPaths)
-		applyIntField(intelNode, "max_concurrent_requests", b.MaxConcurrent, &changedPaths)
-		applyIntField(intelNode, "max_rpm", b.MaxRPM, &changedPaths)
-		applyIntField(intelNode, "max_burst_per_second", b.MaxBurstPerSecond, &changedPaths)
-		applyIntField(intelNode, "sub_server_token_thresh", b.SubServerTokenMax, &changedPaths)
-		applyIntField(intelNode, "orphan_stream_ttl_minutes", b.OrphanStreamTTL, &changedPaths)
+	return p
+}
 
-		// If intelligence mapping became empty after edits, remove it
-		if len(intelNode.Content) == 0 {
-			removeNodeKey(cfgNode, "intelligence")
+func addOp[T any](p *patchPlan, section opSection, key string, field Field[T]) {
+	switch field.State {
+	case PatchSet:
+		p.ops = append(p.ops, keyOp{section: section, key: key, value: field.Value})
+	case PatchRemove:
+		p.ops = append(p.ops, keyOp{section: section, key: key, remove: true})
+	}
+}
+
+// changedPaths lists every key the patch sets or removes, in field order, as Apply has always reported them.
+func (p patchPlan) changedPaths() []string {
+	paths := make([]string, 0, len(p.ops))
+	for _, op := range p.ops {
+		paths = append(paths, op.key)
+	}
+	return paths
+}
+
+// section returns the operations on one mapping, in field order.
+func (p patchPlan) section(s opSection) []keyOp {
+	var ops []keyOp
+	for _, op := range p.ops {
+		if op.section == s {
+			ops = append(ops, op)
 		}
 	}
-
-	return changedPaths, nil
+	return ops
 }
 
-func applyStringField(node *yaml.Node, key string, field Field[string], changed *[]string) {
-	switch field.State {
-	case PatchSet:
-		setNodeValue(node, key, field.Value)
-		*changed = append(*changed, key)
-	case PatchRemove:
-		removeNodeKey(node, key)
-		*changed = append(*changed, key)
+// anySet reports whether any operation sets a key, which is what creates an absent or null mapping (S5, N4).
+func anySet(ops []keyOp) bool {
+	for _, op := range ops {
+		if !op.remove {
+			return true
+		}
 	}
-}
-
-func applyIntField(node *yaml.Node, key string, field Field[int], changed *[]string) {
-	switch field.State {
-	case PatchSet:
-		setNodeValue(node, key, field.Value)
-		*changed = append(*changed, key)
-	case PatchRemove:
-		removeNodeKey(node, key)
-		*changed = append(*changed, key)
-	}
-}
-
-func applyFloatField(node *yaml.Node, key string, field Field[float64], changed *[]string) {
-	switch field.State {
-	case PatchSet:
-		setNodeValue(node, key, field.Value)
-		*changed = append(*changed, key)
-	case PatchRemove:
-		removeNodeKey(node, key)
-		*changed = append(*changed, key)
-	}
-}
-
-func applyBoolField(node *yaml.Node, key string, field Field[bool], changed *[]string) {
-	switch field.State {
-	case PatchSet:
-		setNodeValue(node, key, field.Value)
-		*changed = append(*changed, key)
-	case PatchRemove:
-		removeNodeKey(node, key)
-		*changed = append(*changed, key)
-	}
-}
-
-func applyStringSeqField(node *yaml.Node, key string, field Field[[]string], changed *[]string) {
-	switch field.State {
-	case PatchSet:
-		setNodeSequence(node, key, field.Value)
-		*changed = append(*changed, key)
-	case PatchRemove:
-		removeNodeKey(node, key)
-		*changed = append(*changed, key)
-	}
+	return false
 }
