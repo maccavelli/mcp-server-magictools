@@ -680,6 +680,8 @@ fail against the tree as it is (red), then made to pass, and then seen to fail o
 | N17 | P4 (*record pass 22*) | `TestNoPrivateRangeOverride` | an exported `Options.AllowPrivate` that the guard honours |
 | N18 | P4 (*record pass 22*) | `TestMisdeclaredMediaTypeRefused` | an image fetch falling back to the sniff when the type is `application/octet-stream` or absent |
 | P7 | P4 | `TestVideoDirectMediaOnly`, `TestVideoDeriverContract` | a watch-page URL accepted; the contract test accepts a deriver whose output is not an image |
+| G48 | P4 (*record pass 23, 2026-12-22*) | `TestSpecialTableMatchesSnapshot` (`httpsrc`) | one prefix removed from the committed generated table; one row of a scratch snapshot changed |
+| G49 | P5 (`hfscmcp`, if it fetches) or P6 (MagicTools), the first adopter to fetch URLs (*record pass 23, 2026-12-22*) | `TestFetchRestartRetriedOnce` (the adopter's package) | the retry removed; the retry reusing the first operation key; a third attempt made |
 | F7 | P5 (entry) | `fleet/go.mod` requires `github.com/maccavelli/go-mcp-lib v0.2.0`; `fleet_boundary_check.py --case requires-core-tag` ok; `go list -m github.com/maccavelli/go-mcp-lib@v0.2.0` resolves through the proxy; `TestLinkShape` and `TestDeliverAutoThresholds` built on `mcp.ResourceLinkResult` and `mcp.ImageResult` | a scratch `fleet/go.mod` left at `v0.1.0` with `hfscmcp` calling `mcp.ResourceLinkResult` fails the fleet build; a scratch `fleet/go.mod` naming a go-mcp-lib pseudo-version, `FAIL requires-core-tag` |
 | A1 | P0 (scratch check); P5 | `TestGrantRoundTripParamsMeta` | the grant written into the tool arguments instead of `Meta.Additional` |
 | A20 | P0 (scratch check); P5 | `TestChildHandlerCannotSeeGrant` (*record pass 5, 2026-12-15:* the removal made through go-mcp-lib's pre-observation hook, G8; P0's finding 1; *second set:* the handler's `Params` has no key while `RedactedMeta` returns the grant; the layers are G8's test) | ~~the wrapper does not delete the key from `RequestContext.Params`~~ *record pass 5, second set, 2026-12-15:* no longer applies, because no `hfscmcp` wrapper deletes the key (go-mcp-lib's `RedactMeta` does, G8); the plant is G8's: the `RedactMeta` call removed, so the handler's `Params` carries the key |
@@ -756,7 +758,8 @@ are verified in part by another record and in part here. Confirmation's fuzz tar
 P5); `fstest.TestFS` over `Store.FS()` runs in P1. *Record pass 12, 2026-12-22:* G15, G16 and G17 are added and mapped
 under P3; the count above is not recomputed (the MADR's record pass 11 note). *Record passes 21 and 22, 2026-12-22:*
 G44 is mapped under the PS amendment (built in 0046's CS2), with G35's, G37's and G38's new tests; G45 to G47 and N9
-to N18 are mapped under P4, with N4's new case.
+to N18 are mapped under P4, with N4's new case. *Record pass 23, 2026-12-22:* G48 is mapped under P4, and G49 under
+the first adopter that fetches URLs (P5 or P6).
 
 ## Phases
 
@@ -1040,6 +1043,7 @@ recorded and the records check passes.
 
 - Rows added: G45, G46, G47 (the engine, section 3 as amended) and N9 to N18 (`httpsrc`); N4 amended. P4's rows are
   now X1, X2, X4 to X9, X11, N1 to N4, N6, N9 to N18, P7, G45 to G47; F2 (`x/image`); L1, L3, P12, F5, K4 at exit.
+  *Record pass 23, 2026-12-22:* and G48.
 - Step 0: re-ground the MADR's cited lines at P4's HEAD: `fleet/hfsc/api.go:61-71`, `upload.go:453-458,659-673`,
   `policy.go:24`, `store.go:134,643`, `name.go:69-74`, `types.go:229-232`, `broker/review_test.go:93` (as at
   `8b7b590`). A moved line is recorded; a changed meaning stops the phase.
@@ -1053,9 +1057,18 @@ recorded and the records check passes.
   table): `lookup` (the DNS resolver; `TestRebinding` and N10), `dialGuard` (the loopback exemption above; nil in
   `TestDialGuardPrefixes`, `TestRebinding` and N17's test), `rootCAs` (N15) and `timeouts` (N12, as G28's broker
   seam).
-- **Open, for the owner (MADR record pass 22):** whether the IANA table's generator reads a committed snapshot of the
+- ~~**Open, for the owner (MADR record pass 22):** whether the IANA table's generator reads a committed snapshot of the
   two registries or fetches them. The record does not say. The generator and its generated table wait for that
-  ruling; P4's other steps do not. Until then N1's table is not written.
+  ruling; P4's other steps do not. Until then N1's table is not written.~~ *Closed, MADR record pass 23, 2026-12-22
+  (owner ruling, verbatim: "Committed snapshot (Recommended)"; row G48):* the two registries' CSV files are committed,
+  dated, under `fleet/hfsc/httpsrc/testdata`, fetched once by a plain HTTPS GET with no identifying header from the
+  URLs row G48 names; the generator reads only them; `TestSpecialTableMatchesSnapshot` regenerates the table and fails
+  on any difference; refreshing is a manual step documented beside the generator. The pass that commits the snapshots
+  records their fetch date and SHA-256 in its execution record. Files added: `fleet/hfsc/httpsrc/testdata/**`.
+- *MADR record pass 23, 2026-12-22 (owner ruling, verbatim: "Adopters' test, named (Recommended)"; row G49):* N4's
+  caller retry is not P4's to test, because no package here fetches URLs. `TestFetchRestartRetriedOnce` is owed by
+  the first adopter that fetches through `httpsrc`, in the change that adds its fetch: `hfscmcp` in P5 if it fetches,
+  otherwise MagicTools in P6. P4 tests `httpsrc`'s side only (N4's `TestResumeRules`).
 - Files added: `fleet/hfsc/api.go` (the `Validator` signature), `fleet/hfsc/upload.go` (the staged reader and the
   `not_media` mapping), `fleet/hfsc/policy.go` (`headBytes`, if the staged reader leaves it unused),
   `fleet/hfsc/store.go` (`Options.Derivers` kept; `Derive`'s state; the caller at `:643`), `fleet/hfsc/types.go`
@@ -3504,5 +3517,50 @@ Linux run `57/57 plants caught, 3 skipped (goos)` stands); a full-module suite o
 pre-push run). Optional minor from the review, pinned: `TestPlainExpiryNeverAsksEngine`.
 `docs/README.md`: its two 0044 rows are given as a patch against `HEAD` in the pass 8 scratch directory, not applied to
 the working-tree file.
+
+Nothing staged or committed by this pass; no push.
+
+### Phase P4, pass 1 (2026-12-22)
+
+Stopped at the dependency step, before any code. The tree's code is unchanged; only this record and the MADR changed.
+
+#### Step 1: records
+
+The owner's two rulings of 2026-12-22 are recorded as MADR record pass 23: row G48 ("Committed snapshot
+(Recommended)": the IANA generator reads only committed, dated snapshots) and row G49 ("Adopters' test, named
+(Recommended)": `TestFetchRestartRetriedOnce`, owed by the first adopter that fetches URLs, P5 or P6). Both are mapped
+above; section 12's open question and the P4 amendment's open bullet are struck through and closed.
+
+The two registry files were fetched once, by a plain HTTPS GET with no identifying header, from the URLs row G48 names,
+on 2026-12-22, into the pass's scratch directory only (not the tree): `iana-ipv4-special-registry-1.csv`, 2,478 bytes,
+26 lines, SHA-256 `eb6a86019369dfaa928ce6122a9ffa64a60478654ea3122efd146892695d955b`; and
+`iana-ipv6-special-registry-1.csv`, 2,300 bytes, 26 lines, SHA-256
+`bf56772aef97fbf9b4a27c98b8511f2bb1ba96da4b9ccc12ab203a2496faba66`. The pass that commits the snapshot records its own
+fetch date and digests; a later fetch whose digests differ is reviewed as a refresh.
+
+#### Step 2: the dependency (stopped)
+
+F2 and this phase's text take `x/image` "at its latest release, recorded". At this pass the latest release is
+`v0.49.0` (2026-12-09, `go list -m -json golang.org/x/image@latest`), whose `go.mod` requires `golang.org/x/sys
+v0.51.0` and `golang.org/x/text v0.45.0`, one minor above the root's `v0.50.0` and `v0.44.0` (`go.mod:30,32`). In a
+scratch copy of the repository (root `go.mod` and `fleet/`, with a one-file `fleet/hfsc/media` importing
+`golang.org/x/image/webp`), `go get golang.org/x/image@v0.49.0` upgraded `x/sys` to `v0.51.0` and `x/text` to `v0.45.0`;
+after `go mod tidy`, `go test -run 'TestRequirementsNotAboveRoot$' .` exits 1:
+
+```text
+--- FAIL: TestRequirementsNotAboveRoot (0.00s)
+    boundary_test.go:178: golang.org/x/sys v0.51.0 (direct) is above the root's v0.50.0
+    boundary_test.go:178: golang.org/x/text v0.45.0 (direct) is above the root's v0.44.0
+```
+
+Control, in a second scratch copy: `v0.48.0` (the review's version) leaves `x/sys v0.50.0` and `x/text v0.44.0`, and
+the same test exits 0. The brief names a version that raises either module and fails `TestRequirementsNotAboveRoot`
+as a stop, so the pass stopped here: taking `v0.48.0` departs from "latest release", and taking `v0.49.0` breaks F2.
+The decision is the owner's (the hand-back carries three options).
+
+#### Not run, and why
+
+Every later step of P4 (the engine's G45 to G47, `media`, `httpsrc`, the plants and the gates) waits on that ruling.
+No gate ran; no plant file was written.
 
 Nothing staged or committed by this pass; no push.
