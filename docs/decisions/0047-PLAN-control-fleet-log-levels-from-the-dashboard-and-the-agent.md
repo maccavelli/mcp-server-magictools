@@ -1,6 +1,6 @@
 ---
-status: proposed
-date: 2026-12-20
+status: in-progress
+date: 2026-12-22
 associated-madr: "0047-MADR-control-fleet-log-levels-from-the-dashboard-and-the-agent.md"
 ---
 
@@ -224,8 +224,8 @@ Facts this PLAN rests on, read at `96fd6ba`:
 
 | ID | Prerequisite | Needed before | State at drafting |
 | :--- | :--- | :--- | :--- |
-| LR1 | This PLAN approved, and the owner says `proceed` or `do phase LV0` | LV0 | not yet |
-| LR2 | 0046's PLAN accepted, and its CS0 run with LV0 | LV0 | PLAN accepted 2026-12-15; CS0 not yet run |
+| LR1 | This PLAN approved, and the owner says `proceed` or `do phase LV0` | LV0 | ~~not yet~~ **met 2026-12-22** (owner selected "0047 LV0" to start now; see the execution record) |
+| LR2 | 0046's PLAN accepted, and its CS0 run with LV0 | LV0 | PLAN accepted 2026-12-15; ~~CS0 not yet run~~ **met**: CS0 pass 1 ran 2026-12-20 (0046's PLAN, "Phase CS0, pass 1"; the cell was stale at drafting, noted 2026-12-22) |
 | LR3 | 0046's CS1 and CS2 landed (`fleet/cssa/wire`, the log exporter, `collect`), and CS3 started after CS2 and 0044's P1 (0046 PR5, PR6) | LV1 | not yet |
 | LR4 | The collector-side plumbing landed in LV1, inside CS3, before CSSA's tag (ruled 2026-12-16, "In LV1, inside CS3 (Recommended)"; see [LR4, ruled](#lr4-ruled-the-collector-side-plumbing)) | LV2 (landed); LV1's plumbing step builds it | ruled 2026-12-16; not yet built |
 | LR5 | The S4 change landed (0046 PR9: the runtime move, the root `require` and `replace => ./fleet`, 0044's P6, the go-sdk log handler's deletion), then 0046's CS4 | LV2 | not yet written |
@@ -1043,4 +1043,182 @@ Not decided by this PLAN; for the owner or the PLAN's review.
 Passes are numbered as they run: `Phase <name>, pass <n> (<date>)`, each with the commands, exit codes and output that
 verify it, the plants' `CAUGHT` lines, and a dated deviation entry for every departure from this PLAN.
 
-*Approved 2026-12-19 (owner: "Accept 0047; re-accept 0046 (Recommended)"). Status stays `proposed` until LV0 starts.*
+*Approved 2026-12-19 (owner: "Accept 0047; re-accept 0046 (Recommended)"). ~~Status stays `proposed` until LV0 starts.~~*
+
+*Owner ruling, 2026-12-22: the owner selected "0047 LV0" to start now (among "HFSC P3, CSSA CS2, 0047 LV0"). That is
+the `do phase LV0` that LR1 waits for; LR1 is met. The PLAN's status is `in-progress` from this date. Phase LV0 only; no
+later phase starts on it.*
+
+### Phase LV0, pass 1 (2026-12-22)
+
+Read-only; scratch only. The only write is this entry, the dated ruling above, the status line and the LR1 and LR2 cells.
+Other agents were building HFSC P3 and CSSA CS2 in the same tree; their files were read, none touched. Every scratch
+script and output is in a session scratch directory (`mt-0047-lv0/`), outside the repository: `extract.py`,
+`reground.py`, `y1_read.py`, `y1_drift.py`, `secdiff.py`, `k4_read.py`, `grepper.py`, and their `.out` files.
+
+**Head.** `git rev-parse --short HEAD` printed `c43562c`; `git status --short --branch` printed `## main...origin/main`
+and, besides the records below, no modified or untracked file under `cmd/`, `internal/`, `fleet/`, `go.mod` or
+`go.sum` (`git status --short -- cmd internal fleet go.mod go.sum` printed nothing). Modified or untracked records at
+the start: `docs/README.md` (modified), `0056-MADR`, `0056-PLAN` and `0057-MADR` (untracked). Head of the MADR's last
+grounding passes: `83b75e4` (record pass 10), `a5da3f2` (passes 5 and 6), `f7aa23c` (the first grounding).
+
+**Step 1: citations at `c43562c`.** Method: `extract.py` listed every `path:lines` citation in the 0047 MADR (104
+occurrences, 83 distinct after merging repeats and the `server.go` and `mcp/server.go` spellings); `reground.py` took,
+for each in-repo one, the cited block as it stood at the commit that grounded it (`f7aa23c`, `a5da3f2` or `83b75e4`,
+chosen by the MADR region) and compared it with the same lines at `HEAD`, then searched `HEAD` for the block when it
+differed. The module-cache citations were read by hand in the files at the pinned versions. Result: **held 79, moved 3,
+changed 1, gone 0.**
+
+| Citation (MADR rows) | Result |
+| :--- | :--- |
+| `internal/config/config.go`: 27, 175-188, 193-202, 214-216, 323-330, 333-344, 347-353, 382-383, 442-448, 556-570, 569-570, 681-712, 932-937, 1046-1048, 1048, 1063-1071, 1103, 1349-1351, 1368-1369, 1386-1397, 1438-1452 (grounding rows 1-6, 10, 15; K3; pass 5) | held, 21 of 21 |
+| `internal/config/watcher.go`: 67-71, 88-102, 109-114, 174-190, 244-255, 259-329, 308-311 (rows 5, 6, 9; section 2; V5) | held, 7 of 7 |
+| `internal/config/unknown_keys.go:44-50`; `internal/handler/sync_handlers.go:326-331`; `internal/handler/io_helpers.go:180-186`; `internal/client/sync_manager.go`: 31-32, 52, 68 | held, 6 of 6 |
+| `cmd/mcp-server-magictools/main.go`: 227-237, 285, 402 | held, 3 of 3 |
+| `internal/handler/handlers.go`: 161-169, 179-184 (rows 7, 8; section 2) | held, 2 of 2 |
+| `internal/handler/diagnostic_handlers.go`: 194-200, 229-250, 270-312, 306-312, 314-319, 314-321 (the MADR's section 6 cites 314-319) | held, 6 of 6 |
+| `internal/handler/inventory.go`: 135-170, 251-289, 253, 258, 401, 450, 483, 512, 513 (rows 10, 14; Y2) | held, 9 of 9 |
+| `internal/logging/logging.go`: 143-157, 399-424 | held, 2 of 2 |
+| `internal/client/lifecycle.go`: 292, 330 | held, 2 of 2 |
+| `internal/client/lifecycle.go:767-779` (legacy spawn level, row 13), and `:776` (rows V43, U38; pass 5 grounding) | **moved** to 772-784 and 781; the block text is identical to `f7aa23c`'s and `a5da3f2`'s, 1 hit each |
+| `internal/client/snapshot_helpers.go:138`; `fleet/diagnostics/redact.go:14-35`; `internal/ipc/ipc_unix.go:13-31`; `internal/ipc/ipc.go:29` | held, 4 of 4 |
+| `fleet/go.mod:12` (pass 6: `jsonschema-go v0.4.3` is `// indirect` in the fleet module) | **changed** (finding F1): the line is `:7` at `HEAD`, and the `// indirect` is gone; it is a direct requirement. `a5da3f2` had it at `:8` and `83b75e4` at `:12` |
+| `go.mod:82` (root, `jsonschema-go v0.4.3 // indirect`) | held |
+| go-mcp-lib `go.mod:6` (requires `jsonschema-go v0.4.3` directly) | **moved** to `:8` in the `v0.1.0` that `fleet/go.mod:8` requires; `:6` in the two `v0.1.1` pseudo-versions in the module cache and in `v0.2.0`; the content holds in all four |
+| `jsonschema-go v0.4.3` (`$GOMODCACHE`): `validate.go` 22-31, 149-153, 187-204, 256-294, 394-405, 490-520, 564; `resolve.go` 344-358; `schema.go` 131-132, 146-147, 380-390 | held, 11 of 11, each range's first lines read against the row's claim |
+| go-sdk `v1.6.1` `mcp/server.go:1310-1322`; `v1.8.0` `mcp/server.go:1969-1976`, `1817-1830`, `2012` | held, 4 of 4 |
+| go-mcp-lib `v0.1.0` `protocol/owned.go:3689` (`IoModelcontextprotocolLogLevel`) | held |
+
+The PLAN's own grounding facts were read too: `AnalyzeSystemLogs` at `diagnostic_handlers.go:169`, `UpdateConfig` at
+`:254`, `OnConfigReloaded` at `handlers.go:147`, `OnMCPLogLevelChanged` at `:180`, the call at `watcher.go:250`,
+`SelfName` at `config.go:27`, `GetMCPLogLevel` at `:442`: all held. 313 files under `cmd`, `internal`, `fleet` and
+`go.mod` changed between `83b75e4` and `HEAD` (`git diff --stat`); of the lines the MADR cites, only `lifecycle.go`
+(five lines inserted between `:330` and `:767`) and `fleet/go.mod` differ.
+
+*MCP pages* (the four pages record pass 10 quotes, each fetched again 2026-12-22, its quoted text compared): the
+2026-07-28 changelog (major change 5, the sentence on `ping`, `logging/setLevel` and `notifications/roots/list_changed`
+and "servers MUST NOT emit `notifications/message` for requests that did not include this field"; Deprecated item 1):
+held. SEP-2575 (status Final; PR #2575; "`logging/setLevel`: Removed … There is no replacement RPC"; the per-request
+`logLevel` field "If absent, the server MUST NOT send any log notifications for this request"; "servers MUST NOT infer
+capabilities from prior requests"; the STDIO probe with `server/discover` and the fallback on `Unsupported protocol
+version` or `Method not found`): held; the page does not show the merge date, so `gh api` read the pull request:
+`merged_at` 2026-05-11, as the MADR says. The 2026-07-28 logging page ("at or above the requested level on the response
+stream of that request, before the final response"; never on `subscriptions/listen`; −32602 for an unrecognised level;
+the `logging` capability sentence; Deprecated, "at least twelve months", migrate to `stderr` or OpenTelemetry): held. The
+2025-11-25 logging page (the `logging` capability sentence; "clients MAY send a `logging/setLevel` request"): held; "until
+the next call" is the MADR's reading of that page's message-flow diagram, not a quoted sentence. All four: no `changed`.
+
+*The scan* (row SL1's, grounding "MagicTools sends no MCP log level"): `git grep -n -E
+'SetLoggingLevel|logging/setLevel|io\.modelcontextprotocol/logLevel'` over `cmd`, `internal` and `fleet` at `HEAD` printed
+nothing, exit 1 (no match); the same scan over the working tree with untracked files, test files included, printed
+nothing, exit 1. Control: `git grep -n LoggingMessageHandler HEAD -- internal/client/lifecycle.go` printed `:292`.
+0 hits, as expected, with its control. Also read: `internal/client/lifecycle.go:330` is `c.Connect(connCtx, transport,
+nil)`; `internal/logging/logging.go:399` begins `deliverMcpLog`, the bridge row L13 retires.
+
+*Cross-record citations:* 0046's MADR, sections 2, 3, 5, 6 ("Transport", "Profile", "Methods", "Errors", "Log channel",
+"Signaling" all present), 7, 8, 9, 14, appendix A.4, A.5, A.7 (the `Schema` rows at `:3154`, `:3156`), A.8, A.9, A.11,
+and rows S13 (`pattern` note), S22, Y6, L14, X2, S19, L13, K3 (step 2's Y1 read lists the rest): held, except that
+V65's "section 6's 'Manifests'" is in 0046's section 11 (`0046-MADR:2030`, the same section at `1d91b72`): **moved**
+(finding F2). 0046's PLAN, Phase CS5, steps 2 and 3 (step 2: "the Badger log sink and the MCP log bridge retired (L13)";
+step 3: "0047's LV2 and LV3 under 0047's PLAN"): held. 0044's rows K3, G3, F5, F6 and G14 exist; 0048's rows H1 and AF7
+exist (H1: no WSL; `--need` on every host line); 0049's MADR `accepted`, its PLAN `in-progress`, build not landed (step
+5); 0050-REPORT exists, status `complete`. Aside, outside this record: 0044 row G14 cites `fleet/go.mod:13` for go-sdk
+`v1.8.0 // indirect`; at `HEAD` it is `:19`. It is 0044's to re-ground.
+
+*Since the MADR's record pass 10, 0046's MADR has had its record passes 11 to 21 (2026-12-20 to 2026-12-22).* `y1_drift.py`
+compared 0046's MADR at `83b75e4` with `HEAD` for every row Y1 lists: rows L2, S4, S8, S13, X2, Y2 and Y4 gained dated
+annotations, and sections 2, 3, 5, 9, 10, 14, A.3 and A.7 changed (new rows S25 to S30, P8, R14, C5 to C9, X6 to X8, O8,
+L22, L23, B5, B6; the dialect's `pattern` rules; a memory figure rename; the opt-in `hostcpu`). Read against this
+record's decided rows, none is contradicted: A.4's three `pattern`s are `^[0-9a-f]{32}$` with `maxLength` 32, which
+rows S26, S28, S29 and S30 admit (a leading `^`, a trailing `$`, no negated class, shortest match 32 within 32); this
+record holds no negated class and no reliance on the `[REDACTED]` marker sentence that row L2's pass 14 struck.
+
+**Step 2: Y1's read of 0046.** `y1_read.py <0047 MADR> <0046 MADR>` takes row Y1's outcome cell, drops its struck text,
+and fails naming each section, appendix entry or row ID it lists that 0046's MADR lacks. Output at `HEAD`, exit 0:
+`summary: 9 sections, 6 appendix entries, 56 row IDs, 0 missing`, plus 8 names that are not 0046 rows and are checked in
+their own homes (CS4 and CS5: phase headings of 0046's PLAN; F5: 0044; U22, V27, V34, V41, V48: this record), all `ok`; 79 `ok` lines in
+all. Plant (a scratch copy of 0046's MADR with row A15's first cell renamed to `A15-renamed`; this record and 0046's
+PLAN copied beside it): exit 1, `FAIL row A15`, `summary: 9 sections, 6 appendix entries, 56 row IDs, 1 missing`. The
+read then runs `python3 scripts/check_records.py --check-all`; see Checks, below.
+
+**Step 3: Y2's state.** 0050-REPORT's removal has **not landed.** `internal/handler/inventory.go` at `HEAD` (and in the
+working tree: `git diff --quiet HEAD -- internal/handler/inventory.go` exit 0) declares 18 tools. The two tools this
+record changes: `analyze_system_logs` at `:135`, `update_config` at `:251`. The four tools the removal deletes:
+`execute_pipeline` at `:401`, `validate_pipeline_step` at `:450`, `cross_server_quality_gate` at `:483`,
+`generate_audit_report` at `:512` (its title at `:513`). Row Y2's citations hold. The removal is now 0056 (untracked
+and `proposed` at the start; its D2 removes the same four tools, 18 to 14, and keeps the two); 0056 does not change
+Y2's reading. Recorded for LV3.
+
+**Step 4: LR4's state.** 0046's CS2 has **not landed.** At `HEAD`, `fleet/cssa/collect` does not exist, nor
+`fleet/cssa/internal/export` nor `fleet/cssa/cssatest`; `fleet/cssa` holds CS1's packages (`wire`, `logs`, `metric`,
+`query`, `redact`, `dashboard`, `runtimemetrics` with `hostcpu`, `internal/{core,ring,schema,state,window}`). Of LR4's
+five items, none is exposed by `collect`. The only trace is the two method names, `MethodLogsSetLevel` and
+`MethodControlSetLevel`, in `fleet/cssa/wire/dto.go:40-41` (A.4's DTOs, under CS1). `git grep -n -i -E 'setLevel'` over
+`fleet`, `internal` and `cmd` at `HEAD` printed those two lines only. The working tree held no `collect` either when read
+(another agent's 0046 CS2 pass 1 was being written; its PLAN entry was uncommitted). LV1 builds all five, as ruled.
+
+**Step 5: neighbouring state at `HEAD`.**
+
+* 0046: CS0 pass 1 (2026-12-20) and CS1 (passes 1 to 7 and a 2026-12-22 entry) landed; `HEAD`'s newest commits are
+  CSSA's (`60251a5`, `65e97c7`, `c43562c`); CS2 in progress by another agent, nothing of it at `HEAD`; CS3 to CS6 not
+  started.
+  0046's PLAN `status` still reads `proposed` (2026-12-19) though CS0 and CS1 have run.
+* 0044: PS, P1 and P2 landed (`83b75e4`, `5572349`, `3435ed2`); P3 in progress by another agent; **P6 and the S4
+  change not landed**: the root `go.mod` has no `fleet` requirement and no `replace`.
+* 0048: PLAN `implemented`. 0049: PLAN `in-progress`, its execution record "Not started"; **build not landed**: no
+  production file reads `MCP_MAGIC_TOOLS_PIPE_NAME` (the name occurs in two fleet test helpers only); LR7 stays open.
+* `CLAUDE.md`'s smoke-gate push rule: **not started** ("This requirement starts at the first commit whose gate passed on
+  all three hosts … not yet started").
+* `TestTestsIsolateFromLiveService`: **absent** (no Go file names it); 0044's P6 builds it.
+
+**Step 6: K4's read.** `k4_read.py <PLAN>` reads this PLAN's execution record: every line that names the host runner
+must name `--need`; no line may name the forbidden distro option; a pass block whose text says "adds" before a
+Windows-only source file must hold a `--need windows` run line. LV0 writes no such file and runs no host runner, so the
+read has nothing to find; its result and plants are under Checks, below.
+
+**Findings** (each put to the owner; the stop rule of this phase names a `changed` citation). Neither contradicts a
+decided row, and no row is amended here.
+
+* **F1, `changed` and `moved`.** `fleet/go.mod:12` (pass 6 grounding, "`jsonschema-go` in the graph") is now `:7`, a
+  direct requirement; row U44 ("Add jsonschema-go to fleet") made this the intended end state, and 0046's CS1 landed
+  it. Also moved, content identical: `lifecycle.go:767-779` to `772-784` and `:776` to `:781` (cited at MADR `:362`,
+  `:374`, `:766`, `:1203` twice; rows V43 and U38 read it), go-mcp-lib `go.mod:6` to `:8` under `v0.1.0`. Options: (1)
+  *recommended:* one dated note in the MADR (a record-pass delta) that corrects the three line cites and annotates the
+  fleet row "direct since 0046 CS1, row U44"; no row's outcome changes and the MADR stays `accepted`; cost: one small
+  MADR edit by a record-pass agent, and the owner's re-accept rides the next approval. (2) Leave the MADR as it is; this
+  entry carries the corrections and LV2 re-grounds `lifecycle.go` at its own entry; cost: stale lines stay in the MADR,
+  and the phase's stop rule is waived for this case by the owner's word, recorded as a deviation. (3) Hold the
+  correction for a larger record pass 11 that also takes F2; cost: LV0's exit stays blocked until that pass lands.
+* **F2, `moved`.** Row V65 cites "section 6's 'Manifests'"; the paragraph is 0046's section 11 (`0046-MADR:2030`, the
+  same section since `1d91b72`), a citation wrong when written. Its content supports V65 (a manifest's `groupBy`
+  dimensions come from a descriptor). Options: (1) *recommended:* correct it in F1's note, "section 11"; cost: none
+  beyond F1's note. (2) Leave it, with this entry as the record; cost: a reader looks for it in section 6. (3) Re-write
+  row V65; cost: an amendment to a decided row for a section number, which is more than the error warrants.
+
+Nothing else is a finding. No citation is `gone`.
+
+**Exit status of the phase.** Every step recorded with its command and output; no `gone` citation; **one `changed`
+citation (F1), so the exit criterion "no `changed` citation" is not met until the owner rules F1**; Y1's read passes with
+its plant caught; LR4's state recorded.
+
+*Resolved 2026-12-22:* F1 and F2 resolved by the owner's ruling, 2026-12-22, quoted: "One dated MADR note (Recommended)". The note is the MADR's "LV0 re-ground, 2026-12-22" entry, with the corrections annotated in place. LV0's exit criterion is met: no `changed` or `moved` citation remains uncorrected, no `gone` citation, and the owner's ruling is recorded. Re-acceptance of the MADR rides the next approval.
+
+**Checks** (this macOS machine; no heavy run; each exit code captured before any filter).
+
+* `python3 scripts/check_records.py --check-all` over the tree with this entry: exit 0.
+* `npx --yes markdownlint-cli2@0.23.2` over the tree: exit 1, "Summary: 2 issues in 1 file", both in
+  `0056-PLAN-remove-the-execute-pipeline-and-dag-orchestration.md` (`:30` MD040, `:139` MD043), the expected pair; none in
+  a 0047 record. The same two, and no others, before this entry was written.
+* K4's read over this execution record: exit 0, "K4 read: 1 pass block(s), 0 failure(s)". Two plants, each on a scratch
+  copy of this PLAN, each exit 1: a scratch line naming the host runner with the forbidden distro option and no `--need`
+  gave `FAIL line <n>: runner line without --need` and `FAIL line <n>: forbidden distro option`; a scratch
+  `Phase LV9` pass that names a new Windows-only source file after the word "adds", with no `--need windows` run, gave
+  `FAIL line <n>: '### Phase LV9, pass 1 (2099-01-01)'` and the reason, "no --need windows run". The read's first
+  version flagged this entry's own wording ("adds no …", and the sentence describing the rule); it was corrected before
+  the read above, and the entry was reworded to match.
+* Y1's read and its plant: step 2. The scan and its control: step 1.
+
+**Not done, and why.** No row was amended and no MADR touched (findings F1 and F2 wait for the owner). The pass-6
+grounding's two spec citations (JSON Schema 2020-12 sections 6.4 and 7; OpenAPI 3.1's Discriminator Object) are not in
+step 1's list and were not re-read. Nothing was staged or committed. `docs/README.md` was not edited: a row patch for the
+0047 rows is in the session scratch directory (`readme_0047.patch`), for the coordinator.
