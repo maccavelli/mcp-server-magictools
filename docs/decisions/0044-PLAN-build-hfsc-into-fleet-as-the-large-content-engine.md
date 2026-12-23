@@ -588,13 +588,13 @@ fail against the tree as it is (red), then made to pass, and then seen to fail o
 | T17 | P1 (*record pass 17, 2026-12-22:* and P3, G32) | `TestCancelDuringCommit`; *record pass 17:* `TestUncertainSpoolCommitKeepsCharge` (`broker`, G32); *record pass 19:* `TestUncertainExpiryRechecksEngine` (`broker`, G43) | commit returns on `ctx.Done()` between steps 4 and 5 with no journal state, so `Status` cannot resolve; *record pass 17:* G32's |
 | X3 | P1 | `TestClassCap` | the abort at byte `MaxSize+2` |
 | X10 | P1 ~~(after Q4)~~ (Q4 met: G1) | `TestNameSanitized`, with G1's NFC cases | a Windows reserved device name (`CON`) accepted; the final-segment reduction removed; *(G1)* the NFC normalization removed, so an origin-derived `e` + U+0301 name passes through as NFD |
-| N5 | P1 | `TestSingleflightIngest` (*pass 3:* through `IngestFrom`) | the shared transfer bound to the leader's context, so one waiter's cancellation cancels the rest |
+| N5 | P1 (*record pass 24:* and P4, with G52) | `TestSingleflightIngest` (*pass 3:* through `IngestFrom`); *record pass 24:* `TestSharedIngestType` | the shared transfer bound to the leader's context, so one waiter's cancellation cancels the rest; *record pass 24:* G52's plants |
 | N7 | P1 (pass 3; race) | `TestJoinAfterCancelledFlight` | one singleflight key per source key across flights |
 | N8 | P1 (pass 3; race) | `TestSharedSourceOwnedByFlight` | each waiter opening its own `Source` and closing it on return (the pre-ruling lifetime) |
 | L1 | P1 (extended in P2 to P5) | `TestNoImportSideEffects` | a package-level `os.Getenv` in `hfsc`; an `init` that starts a goroutine |
 | L2 | P1 (race) | `TestShutdownDrains` | a second `Close` returns an error; a second `Run` does not return `ErrRunning` |
 | L4 | P1 | `TestObserverNonBlocking` | the observer called through a blocking channel send |
-| O1 | P1 | `TestObserverRedaction` | the digest added to an `Event` field and to a `slog` record |
+| O1 | P1 | `TestObserverRedaction` | the digest added to an `Event` field and to a `slog` record. ~~*Record pass 25 (G57):* the derive warning record is O1's one exception, pinned by G57's test~~ *(2026-12-22, owner ruling "Class and preset only (Recommended)":* no exception; G57's test asserts the record carries no digest) |
 | P4 | P1 | `TestDefaultPoliciesAndQuotas` | video `MaxSize` 1,000,000,000 (0039's number) |
 | G1 | P1 (with X10, F2, L3) | `TestNameSanitized` NFC cases: an origin-derived `e` + U+0301 name becomes U+00E9; a host-supplied NFD name is refused; a host-supplied NFC name passes unchanged. `TestImportBoundaries` (L3) and `TestRequirementsNotAboveRoot` (F2) cover `x/text` | the normalization removed (origin-derived NFD passes through); the `IsNormalString` check removed (host-supplied NFD accepted); a scratch `fleet/go.mod` requiring `x/text` one minor above the root's, `TestRequirementsNotAboveRoot` FAILs; a scratch `fleet/hfsc/wire` file importing `x/text/unicode/norm`, `TestImportBoundaries` FAILs (outside `hfsc`) |
 | W1 | P2 (`FuzzFrameDecode` from PS) | `TestWireRejectsMalformed`, `FuzzFrameDecode` | `RejectUnknownMembers` dropped; the depth-32 pre-scan removed |
@@ -657,13 +657,13 @@ fail against the tree as it is (red), then made to pass, and then seen to fail o
 | G47 | P4 (*record pass 22*) | `TestNameSanitized` through `NameFromOrigin`; `TestFetchedNameSanitized` (`httpsrc`) | `httpsrc` returning the raw `Content-Disposition` file name |
 | X1 | P4 | `TestAllowlist` | the allowlist checked after `begin` allocates |
 | X2 | P4 | `TestSniffCompatibilityTable`, `FuzzSniffTable` | `audio/mpeg` accepted on any 11-bit frame sync without the version, layer and bitrate checks; `audio/ogg` accepted on an `audio/ogg` sniff, which the sniffer never returns |
-| X4 | P4 | `TestPixelBomb` | the limit checked after decode |
+| X4 | P4 | `TestPixelBomb` (*record pass 25:* and G56's test) | the limit checked after decode |
 | X5 | P4 | `TestOriginalUnchanged` | EXIF stripped on store |
 | X6 | P4 | `TestSVGRejected` | `image/svg+xml` added to the image allowlist |
 | X7 | P4 | `TestDerivationCached` | the cache keyed by digest without preset |
 | X8 | P4 | `TestExifOrientationApplied` | Orientation 6 ignored |
 | X9 | P4 | `TestDerivationBounds` | the decoded-pixel bound computed at 4 bytes per pixel; an animated WebP decoded as its first frame |
-| X11 | P4 | `TestProbeFailureNonFatal` | a probe error returned from `Validate` |
+| X11 | P4 | `TestProbeFailureNonFatal` | a probe error returned from `Validate` (*record pass 25:* re-anchored to G56's branch, where a header that does not read now returns) |
 | N1 | P4 | `TestDialGuardPrefixes`, `TestRebinding` | `64:ff9b:1::/48` removed from the generated table; the guard applied to the resolved name rather than the dialed IP |
 | N2 | P4 | `TestRedirectPolicy` | an `https` to `http` redirect allowed |
 | N3 | P4 | `TestReprDigestMismatch` | `Repr-Digest` ignored |
@@ -672,16 +672,26 @@ fail against the tree as it is (red), then made to pass, and then seen to fail o
 | N9 | P4 (*record pass 22, 2026-12-22*) | `TestURLRules` | the userinfo check removed; the port check removed; `MaxResponseHeaderBytes` left at Go's default |
 | N10 | P4 (*record pass 22*) | `TestRedirectTargetsRevalidated` | `CheckRedirect` checking only N2's count and downgrade |
 | N11 | P4 (*record pass 22*) | `TestNoProxyNoCookies` | `Transport.Proxy` set to `http.ProxyFromEnvironment`; a cookie jar on the client |
-| N12 | P4 (*record pass 22*; race) | `TestFetchTimeouts` | the no-progress timer not restarted on progress; `http.Client.Timeout` set to the headers bound |
+| N12 | P4 (*record pass 22*; race) | `TestFetchTimeouts` | the no-progress timer not restarted on progress (*record pass 25:* re-anchored for G59: armed once at the headers, never re-armed); `http.Client.Timeout` set to the headers bound |
 | N13 | P4 (*record pass 22*) | `TestContentLengthOverMax` | the length check removed |
 | N14 | P4 (*record pass 22*) | `TestContentEncodingRefused` | compression left on with no `Accept-Encoding` header; the `Content-Encoding` check removed |
 | N15 | P4 (*record pass 22*) | `TestTLSVerificationAlwaysOn` | `InsecureSkipVerify` set; `MinVersion` lowered to TLS 1.0 |
-| N16 | P4 (*record pass 22*) | `TestErrorsAndLogsCarryNoURL` | the `*url.Error` returned as `http.Client.Do` gives it |
+| N16 | P4 (*record pass 22*) | `TestErrorsAndLogsCarryNoURL` (*record pass 25:* with two unparsable redirect `Location` cases) | the `*url.Error` returned as `http.Client.Do` gives it; *record pass 25:* the `Location` case removed from `scrubErr` |
 | N17 | P4 (*record pass 22*) | `TestNoPrivateRangeOverride` | an exported `Options.AllowPrivate` that the guard honours |
 | N18 | P4 (*record pass 22*) | `TestMisdeclaredMediaTypeRefused` | an image fetch falling back to the sniff when the type is `application/octet-stream` or absent |
 | P7 | P4 | `TestVideoDirectMediaOnly`, `TestVideoDeriverContract` | a watch-page URL accepted; the contract test accepts a deriver whose output is not an image |
 | G48 | P4 (*record pass 23, 2026-12-22*) | `TestSpecialTableMatchesSnapshot` (`httpsrc`) | one prefix removed from the committed generated table; one row of a scratch snapshot changed |
 | G49 | P5 (`hfscmcp`, if it fetches) or P6 (MagicTools), the first adopter to fetch URLs (*record pass 23, 2026-12-22*) | `TestFetchRestartRetriedOnce` (the adopter's package) | the retry removed; the retry reusing the first operation key; a third attempt made |
+| G50 | P4 (*record pass 24, 2026-12-22*) | `TestRequirementsNotAboveRoot`; the root's `go list -m all` diff, its `go test ./...` on the Linux machine and the Windows laptop (native), its build and vet for three `GOOS` and its lint, recorded in P4's execution record | fleet's `x/sys` at `v0.52.0`; the root's `x/text` left at `v0.44.0`; P1's G1/F2 `x/text` plant re-anchored to `v0.45.0` |
+| G51 | P4 (*record pass 24*) | `TestDerivedViewKeepsPoolAfterReopen` (`fleet/hfsc`, `derive_test.go`) | recovery charging `poolOf(p.Class)` whatever `Pool` says; the view's publication with no `Pool`; the fallback for an absent `Pool` removed; *record pass 25:* admission checking `poolOf(u.pol.Class)` (`TestDeriveAdmitsInSourcePool`) |
+| G52 | P4 (*record pass 24*) | `TestSharedIngestType` (legs A, B, C), `TestSharedIngestTypeAfterRestart`, `TestObjectTypeMigration` (`fleet/hfsc`, `shared_type_test.go`) | `newPublication` reading `anyPubOf`; `publishFor` not passing the flight's type; `.parts` without the type; the migration taking the latest publication; the migration not writing back; a deduplicating commit not typing an untyped object |
+| G53 | P4 (*record pass 25, 2026-12-22*) | `TestImagePresets` (`media`) | `fit-1024` renamed `thumb-256`; the `fit-512` edge set to 256 |
+| G54 | P4 (*record pass 25*) | `TestDeriveSourceRevokedMidway` (`fleet/hfsc`) | the removal call deleted |
+| G55 | P4 (*record pass 25*) | `TestPolicyBounds` (`httpsrc`) | the room computed as `max-off+1` again; `New`'s check removed |
+| G56 | P4 (*record pass 25*) | `TestUnreadableHeaderDownloadOnly` (`media`; *2026-12-22:* with GIF and WebP cases) | `DownloadOnly` not set for a header that does not read; `Derive`'s download-only check removed; *2026-12-22:* the rule narrowed to JPEG and PNG |
+| G57 | P4 (*record pass 25*) | `TestDerivePanicRecovered` (`media`); `FuzzDerive`'s 60 s smoke | the `recover` removed; `ErrNotMedia` not mapped to `not_media`; the warning record dropped; *(2026-12-22)* the source's digest put back in the warning record |
+| G58 | P4 (*record pass 25*) | `TestRefusalClasses` (`httpsrc`) | each of the six classes returned as an unexported error (six plants) |
+| G59 | P4 (*record pass 25*; race) | `TestStallTimerPausedWhileUnread`, `TestFetchTimeouts` (`httpsrc`) | the timer left running after a read returns |
 | F7 | P5 (entry) | `fleet/go.mod` requires `github.com/maccavelli/go-mcp-lib v0.2.0`; `fleet_boundary_check.py --case requires-core-tag` ok; `go list -m github.com/maccavelli/go-mcp-lib@v0.2.0` resolves through the proxy; `TestLinkShape` and `TestDeliverAutoThresholds` built on `mcp.ResourceLinkResult` and `mcp.ImageResult` | a scratch `fleet/go.mod` left at `v0.1.0` with `hfscmcp` calling `mcp.ResourceLinkResult` fails the fleet build; a scratch `fleet/go.mod` naming a go-mcp-lib pseudo-version, `FAIL requires-core-tag` |
 | A1 | P0 (scratch check); P5 | `TestGrantRoundTripParamsMeta` | the grant written into the tool arguments instead of `Meta.Additional` |
 | A20 | P0 (scratch check); P5 | `TestChildHandlerCannotSeeGrant` (*record pass 5, 2026-12-15:* the removal made through go-mcp-lib's pre-observation hook, G8; P0's finding 1; *second set:* the handler's `Params` has no key while `RedactedMeta` returns the grant; the layers are G8's test) | ~~the wrapper does not delete the key from `RequestContext.Params`~~ *record pass 5, second set, 2026-12-15:* no longer applies, because no `hfscmcp` wrapper deletes the key (go-mcp-lib's `RedactMeta` does, G8); the plant is G8's: the `RedactMeta` call removed, so the handler's `Params` carries the key |
@@ -759,7 +769,8 @@ P5); `fstest.TestFS` over `Store.FS()` runs in P1. *Record pass 12, 2026-12-22:*
 under P3; the count above is not recomputed (the MADR's record pass 11 note). *Record passes 21 and 22, 2026-12-22:*
 G44 is mapped under the PS amendment (built in 0046's CS2), with G35's, G37's and G38's new tests; G45 to G47 and N9
 to N18 are mapped under P4, with N4's new case. *Record pass 23, 2026-12-22:* G48 is mapped under P4, and G49 under
-the first adopter that fetches URLs (P5 or P6).
+the first adopter that fetches URLs (P5 or P6). *Record pass 24, 2026-12-22:* G50, G51 and G52 are mapped under P4,
+and N5 gains G52's test.
 
 ## Phases
 
@@ -1086,6 +1097,21 @@ recorded and the records check passes.
   ownership](#shared-file-ownership)).
 - `x/image`: the review found `v0.48.0` (2026-11-09) the newest in the module cache, requiring `x/sys v0.50.0` and
   `x/text v0.44.0`, both equal to the root's. P4 still records the latest release at its build (F2).
+- *MADR record pass 24, 2026-12-22 (owner rulings, verbatim: "for HFSC x/image, i want to raise root the the current
+  version, and pin both the root and hfsc to it", "Accept x/mod v0.43.0 too (Recommended)", "Persist the pool
+  (Recommended)" and "Store type on the object (Recommended)"; rows G50, G51, G52):* P4's rows gain G50, G51 and G52,
+  and N5's G52 test. `x/image` is `v0.49.0`; the root module rises to `x/sys v0.51.0`, `x/text v0.45.0` and `x/mod
+  v0.43.0 // indirect` (`x/tools v0.53.0` in its graph only), and `fleet/go.mod` pins the same `x/sys` and `x/text`.
+  Files added: the root `go.mod` and `go.sum`; `fleet/hfsc/persist.go` (the publication's `Pool`, `.parts`' type and
+  probe, the recovery migration); the new `fleet/hfsc/shared_type_test.go`; `scripts/plants/0044-p1.json` (its G1/F2
+  plant's anchor names `x/text v0.44.0`, which the raise removes; re-anchored to `v0.45.0`, the plant's meaning
+  unchanged). The root bump is shown green before the merge: the root module's `go test ./...` on the Linux machine and
+  on the Windows laptop (native), through `run-on-host`; its build and `go vet` for darwin, linux and windows; its
+  lint.
+- *MADR record pass 24 (row G50), merge order with 0046's CS2:* CS2, on resume, rebases onto P4's `go.mod`, `go.sum`,
+  `fleet/go.mod` and `fleet/go.sum`, re-runs `go mod tidy` in `fleet/` with `GOWORK=off`, and re-runs
+  `TestRequirementsNotAboveRoot` and `TestImportBoundaries` on these versions before its commit.
+- *MADR record pass 25, 2026-12-22 (the P4 full code review; owner rulings, verbatim: "Pass 4: all five (Recommended)", "Fail closed: download-only (Recommended)", "Recover + fuzz Derive (Recommended)" and "Export classes; pause timer while unread (Recommended)"; rows G53 to G59, G51 and N16 amended):* P4's rows gain G53 to G59. `FuzzDerive`'s 60 s smoke joins `FuzzSniffTable`'s as a gate. G59's timer test repeats under `-race -count=50` with `GOMAXPROCS=2` on the Linux machine. Files added: the new `fleet/hfsc/httpsrc/classes_test.go`; every other file the rows touch is already P4's (`fleet/hfsc/derive.go`, `derive_test.go`, `fleet/hfsc/media/**`, `fleet/hfsc/httpsrc/**`, `scripts/plants/0044-p4.json`).
 
 ### Gate R: go-mcp-lib `v0.2.0` (outside this PLAN)
 
@@ -3562,5 +3588,397 @@ The decision is the owner's (the hand-back carries three options).
 
 Every later step of P4 (the engine's G45 to G47, `media`, `httpsrc`, the plants and the gates) waits on that ruling.
 No gate ran; no plant file was written.
+
+Nothing staged or committed by this pass; no push.
+
+### Phase P4, pass 2 (2026-12-22)
+
+Stopped at the root raise, before any code. The tree's code, `go.mod` and `go.sum` files are unchanged; only this
+entry was written. The pass resumed after the owner's hold of 2026-12-22 ("HFSC hold up a sec"); the builder that
+started it before the hold read and wrote nothing.
+
+#### Deviation entry: the owner's P4 rulings (2026-12-22)
+
+- **`x/image`.** The owner first ruled ~~"Pin v0.48.0 (Recommended)"~~ (*struck 2026-12-22: the owner replaced it the
+  same day*), then, verbatim: "for HFSC x/image, i want to raise root the the current version, and pin both the root
+  and hfsc to it". The second ruling stands. As briefed: the root module's `x/sys` rises to `v0.51.0` and `x/text` to
+  `v0.45.0`; `fleet/go.mod` pins the same two plus `x/image v0.49.0`; both `go.mod` files carry matching requirements,
+  with no range drift. That departs from F2 ("at a version no higher than the root's" holds; the root itself moves) and
+  from P4's file list, which gains the root `go.mod` and `go.sum`. The brief made one condition a stop: a raise that
+  drags any other root requirement up. Step 2 met it.
+- **Views after a restart**, verbatim: "Persist the pool (Recommended)". A derived view is charged to its source's
+  pool; recovery rebuilt pools from each publication's own class, so after a restart the view moved pools. The pool
+  is persisted with the publication. `fleet/hfsc/persist.go` joins P4's files.
+- **Shared ingest**, verbatim: "Store type on the object (Recommended)". The fix for the pre-existing defect below
+  (step 3): the validated media type and probe are kept on the object, in its `.parts` record, so a single-flight
+  waiter's publication carries them.
+
+Recorded here only. F2's dated note waits on the owner's answer to step 2. The rows for the second and third rulings,
+their tests and plants, and P4's file additions are written by the pass that resumes, before its code.
+
+#### Step 1: versions, re-verified
+
+`go list -m -versions` on 2026-12-22: the latest releases are `golang.org/x/image v0.49.0`, `golang.org/x/sys v0.51.0`
+and `golang.org/x/text v0.45.0`. `x/image v0.49.0`'s `go.mod` requires `x/sys v0.51.0` and `x/text v0.45.0`. As the
+brief stated.
+
+#### Step 2: the root raise (stopped)
+
+In a scratch copy (`git archive HEAD`), at the root, `GOWORK=off go get golang.org/x/sys@v0.51.0
+golang.org/x/text@v0.45.0` exits 0 and prints:
+
+```text
+go: upgraded golang.org/x/mod v0.42.0 => v0.43.0
+go: upgraded golang.org/x/sys v0.50.0 => v0.51.0
+go: upgraded golang.org/x/text v0.44.0 => v0.45.0
+```
+
+`go mod tidy` then exits 0 and keeps it: the root `go.mod`'s `golang.org/x/mod v0.42.0 // indirect` becomes
+`v0.43.0`. The cause is `x/text v0.45.0`'s own `go.mod`, which requires `x/mod v0.43.0` and `x/tools v0.53.0`
+(`v0.44.0` required `v0.42.0` and `v0.52.0`). `go list -m all` before and after differs in four modules: `x/mod`
+`v0.42.0` to `v0.43.0`, `x/sys`, `x/text`, and `x/tools` `v0.52.0` to `v0.53.0`. `x/net`, `x/crypto` and every other
+module are unchanged. `go mod why -m`: `x/mod` is built into the binary (`cmd/mcp-server-magictools` through
+`go-selfupdate-lib/selfupdate` to `golang.org/x/mod/semver`); `x/tools` is reached only through a dependency's test
+(`go-sdk/mcp.test` to `x/tools/txtar`).
+
+Fleet side, in the same scratch copy with a one-file `fleet/hfsc/media` importing `golang.org/x/image/webp`: `go get
+golang.org/x/image@v0.49.0 golang.org/x/sys@v0.51.0 golang.org/x/text@v0.45.0` and `go mod tidy` exit 0;
+`fleet/go.mod` gains `x/image v0.49.0` and moves `x/sys` and `x/text` to the root's new versions, with no other line
+changed (`x/mod` and `x/tools` move in fleet's graph only). `go test -run 'TestRequirementsNotAboveRoot$' .` exits 0.
+`TestImportBoundaries` fails, as expected before L3's allowlist names `x/image` for `media`.
+
+The raise drags one more root requirement, `x/mod`, so the pass stopped. The hand-back carries three options.
+
+#### Step 3: the shared-ingest probe, on its own instance
+
+The earlier probe reopened with `reopen(t, env, "")`, which makes `newStore` create a new, empty instance
+(`fleet/hfsc/helpers_test.go:88-90`, `store.go:293-305`), so its `2003` after the restart was the probe's fault. Rerun
+at `fb8a3a2`'s `fleet/hfsc` with `reopen(t, env, s.instID)`: the publication is found after the restart, still with no
+media type (`MediaType="" Charset=""`). No second defect. The three legs fail as before: A (a fresh digest through the
+shared path) has no type or probe, before and after the restart; B (a digest already stored as `text/plain`) gives the
+`text/markdown` waiter `text/plain`; C (an image) has width 0 and is offered for `image` export although the validator
+said download-only.
+
+#### Re-grounded at `fb8a3a2` (P4's step 0, read only)
+
+`fleet/hfsc/api.go:61-71`, `upload.go:453-458` and `:658-673`, `policy.go:24`, `store.go:134` and `:643`,
+`name.go:70-74` (the doc comment opens at `:70`, one line below the cite), `types.go:229-232` and
+`broker/review_test.go:93` hold what the MADR says. The resume notes' reading holds: `publishFor` (`upload.go:361-376`)
+calls `newPublication`, which takes the type and probe from `anyPubOf` (`store.go:636-641`), and a shared transfer
+commits with `noPub`, so a fresh digest has no publication to copy from; `rebuildIndex` charges each object to
+`poolOf(p.Class)` (`persist.go:275`); the staging file is opened write-only (`upload.go:194`).
+
+#### Not run, and why
+
+The engine's G45 to G47, the shared-ingest and pool fixes, `media`, `httpsrc`, the plants and the gates wait on the
+owner's answer. Runs: light ones only, on this macOS machine, in scratch copies (`go list`, `go get`, `go mod tidy`,
+two single-package `go test` runs); no heavy run, no `run-on-host`.
+
+Nothing staged or committed by this pass; no push.
+
+### Phase P4, pass 3 (2026-12-22)
+
+#### Deviation entry: a third pass on P4 (2026-12-22)
+
+Found: passes 1 and 2 stopped on dependency questions before any code. Pass 1: `x/image`'s latest release, `v0.49.0`,
+requires `x/sys` and `x/text` one minor above the root's. Pass 2: raising the root to them also raises `x/mod`, which
+is built into the root binary. A third build pass on one phase is a deviation; the owner ruled this pass. Owner rulings,
+2026-12-22, verbatim: "for HFSC x/image, i want to raise root the the current version, and pin both the root and hfsc
+to it", then "Accept x/mod v0.43.0 too (Recommended)"; "Persist the pool (Recommended)"; "Store type on the object
+(Recommended)".
+
+Recorded, before any code, as MADR record pass 24: rows G50 (the root and fleet pins), G51 (the publication's `Pool`)
+and G52 (the media type and probe on the object, the shared-ingest defect present since P1), each decided with its
+tests and plants; row N5 annotated with G52's test; F2's dated note; section 2's and section 12's notes. In this PLAN:
+the P4 amendment's two new bullets (files and CS2's merge order) and the rows-to-tests map. Files added to P4's scope:
+the root `go.mod` and `go.sum`, `fleet/hfsc/persist.go`, the new `fleet/hfsc/shared_type_test.go`, and
+`scripts/plants/0044-p1.json` (its G1/F2 plant anchors the old `x/text v0.44.0` line of `fleet/go.mod`, which the
+raise removes; re-anchored to the new pin with the same meaning, one minor above the root's). `0044-ps.json`'s F2 case
+anchors the old `x/sys v0.50.0` line too; that file's F1 case already anchors a `require` block `fleet/go.mod` no
+longer has, so that file does not run clean at `fb8a3a2` either; this pass neither edits nor re-runs it.
+
+0046's CS2, on hold until HFSC lands, on resume rebases onto P4's `go.mod`, `go.sum`, `fleet/go.mod` and
+`fleet/go.sum`, re-tidies `fleet/go.mod` with `GOWORK=off`, and re-runs `TestRequirementsNotAboveRoot` and
+`TestImportBoundaries` on these versions (the P4 amendment's last bullet).
+
+Order of work: this entry and MADR record pass 24 were written, and `check_records` passed, before any code.
+
+#### Step 0: re-ground
+
+Pass 2's re-ground at `fb8a3a2` holds (HEAD unchanged): `api.go:61-71`, `upload.go:453-458` and `:658-673`,
+`policy.go:24`, `store.go:134` and `:643`, `name.go:70-74`, `types.go:229-232`, `broker/review_test.go:93`, and the
+cites of G50 to G52 (`go.mod:30,32,124`, `upload.go:311,361-376,593-595,614`, `store.go:636-641`, `persist.go:275`).
+
+#### Step 1: the versions (G50)
+
+Root, `GOWORK=off go get golang.org/x/sys@v0.51.0 golang.org/x/text@v0.45.0`, exit 0: `x/mod v0.42.0 => v0.43.0`,
+`x/sys v0.50.0 => v0.51.0`, `x/text v0.44.0 => v0.45.0`; `go mod tidy` exit 0. `go list -m all` before and after
+differs in exactly four lines: `x/mod`, `x/sys`, `x/text` and `x/tools` (`v0.52.0` to `v0.53.0`). The root `go.mod`
+changes in three lines (`x/sys`, `x/text`, `x/mod // indirect`). Fleet, after `media`'s first file, `go get
+golang.org/x/image@v0.49.0 golang.org/x/sys@v0.51.0 golang.org/x/text@v0.45.0` and `go mod tidy`, exit 0:
+`fleet/go.mod` gains `x/image v0.49.0` and moves `x/sys` and `x/text`; its `go list -m all` gains `x/image` and moves
+`x/mod`, `x/sys`, `x/text` and `x/tools`, nothing else. `TestRequirementsNotAboveRoot` exit 0. `TestImportBoundaries`
+was red before L3's allowlist named `x/image` (`hfsc/media imports golang.org/x/image/draw: not a direct dependency
+MADR section 2 names for this package`, and `webp`); `fleet/boundary_test.go` now admits `golang.org/x/image/webp`
+and `golang.org/x/image/draw` for `hfsc/media` only; green.
+
+The root bump, green, in a scratch copy (`git archive HEAD` plus this pass's paths only):
+
+| Run | Host | Result |
+| :--- | :--- | :--- |
+| `run-on-host --need linux --no-wsl -- env GOWORK=off go test -count=1 ./...` (root module) | the Linux machine | exit 0, 24 packages ok |
+| `run-on-host --need windows -- env GOWORK=off CGO_ENABLED=0 go test -count=1 ./...` (root module) | the Windows laptop, native | exit 0, 24 packages ok |
+| `go build ./...` and `go vet ./...`, `GOOS` darwin, linux, windows, `CGO_ENABLED=0` (root) | this macOS machine | exit 0 each |
+| `golangci-lint run -c .golangci.yml ./...`, three `GOOS` (root); `gofmt -l .` | this macOS machine | exit 0 each; empty |
+
+#### Step 2: the engine, each test red first
+
+| Row | Test | Red | Green |
+| :--- | :--- | :--- | :--- |
+| G47 | `TestNameSanitized` through `NameFromOrigin` | `undefined: NameFromOrigin` (build) | PASS; `nameFromOrigin` exported unchanged, its caller `store.go` renamed |
+| G45 | `TestValidatorSeesStagedObject` (upload and spool legs), `TestValidatorNotMediaCode` | the test validators do not implement the `[]byte` signature (build); semantic reds are the plants | PASS: byte 5,000 and the last byte read, `ReadAt(size)` is `io.EOF`; `ErrNotMedia` is `not_media` |
+| G52 | `TestSharedIngestType` A, B, C; `TestSharedIngestTypeAfterRestart`; `TestObjectTypeMigration` | A: `media type "", charset ""`; B: `publication says "text/plain"`; C: `type "", 0x0, exports [image]`; after restart `""/""`; migration took `text/markdown` (not the earliest) and a deduplicating commit left `""` | PASS |
+| G46 | `TestStoreDerive` | at `fb8a3a2` `s.Derive undefined` (build) | PASS: cache, second preset, `ErrInvalid`, `ErrBusy`, source pool, two `EventDerived` |
+| G51 | `TestDerivedViewKeepsPoolAfterReopen` | with `Derive` built and no `Pool`: `pools: video 14, image 21; want 35, 0` after reopen | PASS |
+
+The engine changes: `Validator.Validate` takes `staged io.ReaderAt`; the staging file opens `O_RDWR` and the validator
+gets `io.NewSectionReader(u.f, 0, u.n)`; `headBytes` and the head buffer are gone; an error wrapping `ErrNotMedia` is
+`CodeNotMedia`. `(*Store).Derive` is new (`derive.go`), with `Options.Derivers` kept, an in-memory (digest, preset)
+cache, one derivation at a time, and the view admitted and reserved through a pool override (`admitPool`, used by
+`transfer`; `admitTimes` and `spool.go` unchanged). `pubRec.Pool` is set on every publication; recovery charges it,
+falling back to the class's pool when it is absent or names no pool. `objRec` and `.parts` carry the type and probe;
+`newPublication` reads the object's, or the flight's for a single-flight waiter (read from the shared commit's journal
+record); a deduplicating commit types an untyped object; recovery migrates an untyped `.parts` from the earliest
+typed publication. P1's and P3's tests re-run green (the hfsc packages on Linux under `-race`, and on Windows).
+
+#### Step 3: `media`
+
+`fleet/hfsc/media`: `Validator` (section 11's table; the declared essence on `p.AllowTypes`; HTML is `ErrNotMedia`
+for every declared type; the pixel bound from `DecodeConfig` before any decode; probes: image size, ISO-BMFF and EBML
+duration, size and codec in a 1 MiB head, PDF pages from the first and last MiB, `utf-8` charset, `DownloadOnly` for
+AVIF, HEIC and `application/octet-stream`), `ImageDeriver` (~~presets `thumb-256` and `view-1568`;~~ *struck 2026-12-22 (pass 4; MADR row G53):* presets `fit-512`, `fit-1024` and `fit-1568`; EXIF Orientation;
+Catmull-Rom; JPEG 85 or PNG with alpha; GIF's first frame; the 8-bytes-a-pixel bound as `hfsc.ErrTooLarge`; animated
+WebP refused), `VideoPresets` and `CheckVideoDeriver` (the video contract), and `Default()`. Red: the package does not
+exist at `fb8a3a2`; each row's semantic red is its plant below. Tests: `TestAllowlist` (X1), `TestSniffCompatibilityTable`
+(X2, 46 cases) and `FuzzSniffTable`, `TestPixelBomb` (X4), `TestOriginalUnchanged` (X5), `TestSVGRejected` (X6),
+`TestDerivationCached` (X7), `TestExifOrientationApplied` (X8), `TestDerivationBounds` (X9), `TestProbeFailureNonFatal`
+(X11), `TestVideoDeriverContract` (P7), and `TestProbes` (no row; it pins the probes).
+
+#### Step 4: `httpsrc`
+
+Built in a scratch copy by a delegated worker, then reviewed and copied into the tree unchanged; it wrote nowhere else.
+`fleet/hfsc/httpsrc`: `New(Options) *Fetcher`, `Open`, `Response{Body, MediaType, Name, Length}`, `ErrRestart`;
+`Options{Ports []uint16, Policies []hfsc.Policy, Logger *slog.Logger}`; the four unexported seams. Red runs, one per
+test, against stubs that did not implement the rule, all FAIL (for example `TestDialGuardPrefixes`: `the guard on
+0.0.0.0 (in 0.0.0.0/8) = <nil>; want errDialRefused`; `TestFetchedNameSanitized`: `Name = "../../ev\x00il.png"`;
+`TestTLSVerificationAlwaysOn` on its second stub: `untrusted certificate: err = nil`); then green. Rows: N1
+(`TestDialGuardPrefixes`, one case per prefix of the generated table; `TestRebinding`), N2, N3, N4 (`TestResumeRules`,
+its `200` case through an `hfsc.Store`), N6, N9 to N18, G47 (`TestFetchedNameSanitized`), G48
+(`TestSpecialTableMatchesSnapshot`) and P7 (`TestVideoDirectMediaOnly`).
+
+G48's snapshots, committed under `fleet/hfsc/httpsrc/testdata`: fetched 2026-12-22 (pass 1's fetch), as served with CRLF
+line ends, `iana-ipv4-special-registry-1.csv` 2,478 bytes SHA-256
+`eb6a86019369dfaa928ce6122a9ffa64a60478654ea3122efd146892695d955b` and `iana-ipv6-special-registry-1.csv` 2,300 bytes
+`bf56772aef97fbf9b4a27c98b8511f2bb1ba96da4b9ccc12ab203a2496faba66`. The repository's `eol=lf` attribute stores them with
+LF: 2,452 bytes `4e8ee6e7e6fcd32764b3571cce80e1beeeb15318a21fd8246b21310d15501cbb` and 2,274 bytes
+`51ec705aea0c1d69a3d60cc12ea602f25cb5608669a546e7b52fc914065593e6`. The generator reads either form. The refresh step is
+documented at the head of `special_gen_test.go`.
+
+#### Builder's calls inside the rulings (each for the owner to confirm or overrule)
+
+- `media`: ~~the image presets `thumb-256` and `view-1568` (section 11 names none; 1,568 is the image class's inline edge);~~ *struck 2026-12-22 (pass 4; MADR row G53):* section 10's `hfsc_export` row and A.5 name the presets, `fit-512`, `fit-1024` and `fit-1568`, and "a `view` makes a derived object"; this call was wrong;
+  the ISO-BMFF compatible-brand list (`isom`, `iso2` to `iso6`, `iso8`, `mp41`, `mp42`, `mp71`, `avc1`, `dash`, `M4V`,
+  `M4A`, `M4B`, `M4P`, `f4v`, `f4a` (each padded with one space to four characters), `3gp4` to `3gp6`, `3g2a`); the JSON scan allows duplicate names; the HTML row
+  is checked before every other row, JSON's included; the PDF page count is the largest `/Count` near a `/Type /Pages`
+  in the first and last MiB.
+- `Derive`: `EventDerived` carries the source's class; an unknown preset is checked before the one-at-a-time limit.
+- `httpsrc`: the guard's table holds every block of both registries, whatever their flags, plus three prefixes section
+  12 names that the registries no longer list (`::/96`, `::ffff:0:0:0/96`, `fec0::/10`); refusals no row names a
+  sentinel for are unexported errors (dial guard, lookup, redirect count and downgrade, encoding, status, TLS, resume,
+  stall), and N3's mismatch wraps `hfsc.ErrIntegrity`; `TestFetchTimeouts` allows a stall up to twice its 50 ms bound
+  plus 400 ms of scheduling slack.
+
+#### Deviations inside the pass (2026-12-22)
+
+- Three plants in older plant files anchored lines this pass changed; each was re-anchored with its meaning unchanged,
+  and its file's `record` note says so: `0044-p1.json`'s G1/F2 (`x/text v0.45.0` to `v0.46.0`), N5 and N8 (the shared
+  transfer's call gained the pool argument); `0044-p3.json`'s T2 (the `.parts` write gained the type). File added to
+  P4's scope: `scripts/plants/0044-p3.json`.
+- `plant.py` on the Windows laptop crashed on non-UTF-8 decoding of a test's output (`UnicodeDecodeError`, then
+  `TypeError` in `judge_expect`), a defect present before this pass; the Windows plant runs use `PYTHONUTF8=1`.
+
+#### Plants (`scripts/plants/0044-p4.json`, 56 cases)
+
+| Run | Host | Result |
+| :--- | :--- | :--- |
+| `run-on-host --need linux --no-wsl -- python3 scripts/plant.py scripts/plants/0044-p4.json` | the Linux machine | exit 0, `56/56 plants caught` |
+| `run-on-host --need windows -- env PYTHONUTF8=1 python3 scripts/plant.py scripts/plants/0044-p4.json` | the Windows laptop, native | exit 0, `56/56 plants caught` |
+| `0044-p1.json`, the same two runs, then `--union` | Linux; Windows; this macOS machine | `57/57, 3 skipped`; `55/55, 5 skipped`; union exit 0, `60/60 plants caught across 2 logs` |
+| `0044-p3.json`, the same two runs, T2 re-run alone after its re-anchor, then `--union` | Linux; Windows; this macOS machine | `65/66` each (T2's old anchor); T2 `1/1`; union exit 0, `68/68 plants caught across 3 logs` |
+
+#### Runs by host
+
+Every fleet line runs in `fleet/` with `GOWORK=off`, in the scratch copy.
+
+| Gate | Host | Result |
+| :--- | :--- | :--- |
+| `gofmt -l .`; `go vet ./...` and `golangci-lint run -c ../.golangci.yml ./...` for `GOOS` darwin, linux, windows (`CGO_ENABLED=0`) | this macOS machine | empty; exit 0 each (six runs) |
+| `python3 scripts/fleet_boundary_check.py` | this macOS machine | exit 0, every case ok |
+| `run-on-host --need linux --no-wsl --race -- env GOWORK=off CGO_ENABLED=1 go -C fleet test -race -count=1 . ./hfsc/...` | the Linux machine | exit 0: seven packages ok, no race |
+| `run-on-host --need windows -- env GOWORK=off GOFLAGS=-mod=readonly CGO_ENABLED=0 go -C fleet test -count=1 . ./hfsc ./hfsc/media ./hfsc/httpsrc ./hfsc/broker` | the Windows laptop, native | exit 0: five packages ok |
+| race repeat: `run-on-host --need linux --no-wsl --race -- env GOWORK=off CGO_ENABLED=1 GOMAXPROCS=2 go -C fleet test -race -count=50 -run '^(TestStoreDerive\|TestSharedIngestType\|TestSharedIngestTypeAfterRestart\|TestDerivationCached\|TestFetchTimeouts\|TestResumeRules)$' ./hfsc ./hfsc/media ./hfsc/httpsrc` | the Linux machine | exit 0: three packages ok |
+| `run-heavy -- env GOWORK=off go test -run '^$' -fuzz '^FuzzSniffTable$' -fuzztime=60s ./hfsc/media` | this macOS machine | exit 0: 4,067,552 executions, no failure |
+| `python3 scripts/check_records.py --check-all`; `npx --yes markdownlint-cli2@0.23.2` on both 0044 records | this macOS machine | exit 0; no issue in either 0044 record (the run exits 1 on two issues in the untracked 0056 PLAN, another stream's file) |
+
+Not run, and why: the macOS race repeat (the brief routes it to Linux); a full-module fleet suite on every host (the
+coordinator's pre-push run). `docs/README.md`: its two 0044 rows are a patch against `HEAD` in the pass's scratch
+directory, not applied to the working-tree file.
+
+Nothing staged or committed by this pass; no push.
+
+### Phase P4, pass 4 (2026-12-22)
+
+#### Deviation entry: a fourth pass on P4 (2026-12-22)
+
+Found: P4's full code review, in two parts (the engine and `media`; `httpsrc`), returned FIX REQUIRED with five findings and three open cases (MADR record pass 25's amendment lists them). A fourth build pass on one phase is a deviation; the owner ruled this pass. Owner rulings, 2026-12-22, verbatim: "Pass 4: all five (Recommended)"; "Fail closed: download-only (Recommended)"; "Recover + fuzz Derive (Recommended)"; "Export classes; pause timer while unread (Recommended)".
+
+Recorded, before any code, as MADR record pass 25: rows G53 (the presets), G54 (a view released when its publication fails), G55 (`httpsrc`'s `MaxSize` overflow; `New` refuses a non-positive `MaxSize` or `Deadline`), G56 (an unreadable image header is download-only), G57 (a decoder panic in `Derive` is `not_media`; `FuzzDerive`), G58 (the exported refusal classes) and G59 (the no-progress timer runs only while a read waits), each decided with its test and plants; rows G51 (its admission test), N12, N16, X4, X11 and O1 annotated; sections 11 and 12 noted, `New`'s signature struck and replaced. In this PLAN: the P4 amendment's pass-25 bullet, the rows-to-tests map, and the struck builder's call on the presets. File added to P4's scope: `fleet/hfsc/httpsrc/classes_test.go`.
+
+Order of work: this entry and MADR record pass 25 were written, and `check_records` passed, before any code.
+
+#### Step 0: re-ground
+
+The review's cites hold in P4's working tree at `fb8a3a2`: `fleet/hfsc/media/derive.go:24-25` (the two invented
+presets), `fleet/hfsc/upload.go:229` (`pool := u.pool` in `admitLocked`), `fleet/hfsc/derive.go:70` (the view's
+`newPublication`), `fleet/hfsc/httpsrc/fetcher.go:120-122` (`New` installs any policy) and `:198` (`get`'s scrub),
+`guard.go:129` (the `*url.Error` unwrap), `body.go:61,86-92,110` (the timer and the room), `fleet/hfsc/policy.go:70`
+(`mergePolicies`), MADR section 10's `hfsc_export` row and A.5 (`fit-512`, `fit-1024`, `fit-1568`), and this PLAN's
+struck builder's call.
+
+#### Step 1: each fix, red then green
+
+| Row | Test | Red (before the code) | Green |
+| :--- | :--- | :--- | :--- |
+| G51 (admission) | `TestDeriveAdmitsInSourcePool` | passes on the tree (the fix exists; the gap was the test); its red is the review's mutant, planted below: CAUGHT | PASS |
+| G53 | `TestImagePresets` | `image presets [thumb-256 view-1568]; want [fit-512 fit-1024 fit-1568]` | PASS: 512×256, 1,024×512, 1,568×784; 600×300 kept; `thumb-256` `ErrInvalid` |
+| G54 | `TestDeriveSourceRevokedMidway` | `pools: video 0, image 23; want 0, 9` | PASS: `unavailable`, one object, no cached view, before any sweep |
+| G55 | `TestPolicyBounds` | `panic: runtime error: slice bounds out of range [:-9223372036854775808]`; `New`'s half: build (`New` returned one value) | PASS |
+| G56 | `TestUnreadableHeaderDownloadOnly` | each of SOF1 12-bit, SOF3, SOF9 and the corrupt-CRC PNG: `Validate = <nil>, probe {... DownloadOnly:false}` | PASS: download-only, no size, no `Exports`, `Derive` `media_type` |
+| G57 | `TestDerivePanicRecovered`; `FuzzDerive` | build: `undefined: PresetFit512` (the seam and presets did not exist); semantic reds are its three plants | PASS |
+| G58 | `TestRefusalClasses` | build: `undefined: ErrBlocked` | PASS: six classes, each only its own, no canary |
+| G59 | `TestStallTimerPausedWhileUnread` | `err = httpsrc: body: body stalled: no progress, 1024 of 65536 bytes; want the whole body` | PASS; `TestFetchTimeouts` still PASS |
+| N16 | `TestErrorsAndLogsCarryNoURL`, two new cases | both not `hfsc.ErrInvalid`; the error and the debug record carry `canarypath`, `canaryquery`, `canaryhost` (`failed to parse Location header "..."`) | PASS |
+
+The code: `media`'s presets are `PresetFit512`, `PresetFit1024`, `PresetFit1568` (`PresetThumb` and `PresetView`
+removed; the P4 tests that named them now name the new presets, with `TestDerivationCached`'s first view 512×256);
+`ImageDeriver` gains the unexported `decode` seam and recovers any panic in `Derive` as `errDecoderPanic` wrapping
+`hfsc.ErrNotMedia`; `checkPixels` sets `DownloadOnly` when `DecodeConfig` fails. The engine's `Derive` refuses a
+download-only source with `media_type` before choosing a deriver, maps a deriver's `ErrNotMedia` to `not_media` with
+one `Warn` record (class, preset, digest), and calls the new `dropView` when the view's publication fails (`removeObject`
+when no publication, commit or live lease holds the object). `httpsrc`: `New(Options) (*Fetcher, error)`; the six
+sentinels exported (the unexported names renamed throughout; `errLookup`, `errRedirectCount`, `errResume`, `errClosed`
+stay); `scrubErr` turns `failed to parse Location header` into `invalid("redirect", "location")`; the body's room and
+count compare against `max-off`; the timer is created stopped, armed by each network read and stopped when it returns,
+and no longer re-armed by a resume. Test helpers: `mustNew`, and `testFetcher(t, ...)`.
+
+#### Builder's calls inside the rulings (each for the owner to confirm or overrule)
+
+- *Confirmed 2026-12-22 (owner ruling, verbatim: "All four types (Recommended)").* G56 applies to all four still types (`image/jpeg`, `image/png`, `image/gif`, `image/webp`), not only JPEG: one
+  `checkPixels` serves them, and a PNG, GIF or WebP whose header does not read fails the same guard open. The
+  corrupt-CRC PNG of X11's test is now download-only; X11's test still passes (stored, size absent).
+- G56's refusal in `Derive` is `media_type` (2008), wrapping `hfsc.ErrMediaType`.
+- G57's warning record is the engine's (`hfsc`), not `media`'s, which has no logger; it fires for any deriver error
+  wrapping `ErrNotMedia`. ~~The digest in it is O1's one exception, as the brief states the ruling; MADR record pass
+  25 annotates O1.~~ *Overruled 2026-12-22 (owner ruling, verbatim: "Class and preset only (Recommended)"):* the record carries the
+  class and the preset only; O1 has no exception.
+- G58 exports `ErrEncoding` and `ErrStatus` as well as the four the ruling names; `ErrTLS` covers certificate
+  verification only (a TLS version refusal stays unclassified).
+- G57: `FuzzDerive` treats a recovered decoder panic as a failure, so the fuzz still finds panics the recover hides,
+  and skips inputs over one megapixel (X9's bound has its own test).
+
+#### Deviations inside the pass (2026-12-22)
+
+- Plants re-anchored, meaning unchanged, and the plant file's `record` note says so: N12's first (`body.go`'s timer
+  lines changed: now the timer armed once at the headers and never re-armed); N1's resolved-name plant's replacement
+  names `ErrBlocked` (it named `errDialRefused`, which G58 renamed; its first Windows run failed to build, so it was
+  fixed and every P4 plant re-run). X11's anchor is unchanged after the lint fix restored `checkPixels`' last line.
+- golangci-lint's first run found three issues in this pass's code (`makezero` in the G59 test, `nilerr` in
+  `checkPixels`, `revive` confusing-naming on a `derive` helper): fixed before any recorded run; the first plant runs,
+  begun before the fix, were stopped (Linux) or discarded (Windows) and re-run on the fixed copy.
+- One rename used `sed -i` in place on `fleet/hfsc/media/derive_test.go` (`PresetThumb` to `PresetFit512`), against
+  the native-tool rule; the result was read back and corrected by hand (one message).
+
+#### Plants (`scripts/plants/0044-p4.json`, 75 cases: 56, plus 19 new; two re-anchored)
+
+| Run | Host | Result |
+| :--- | :--- | :--- |
+| `run-on-host --need windows -- env PYTHONUTF8=1 python3 scripts/plant.py scripts/plants/0044-p4.json` | the Windows laptop, native | exit 0, `75/75 plants caught` |
+| `run-on-host --need darwin -- python3 scripts/plant.py scripts/plants/0044-p4.json` | this macOS machine | exit 0, `75/75 plants caught`; `--union` of both, `75/75 plants caught across 2 logs` |
+| `0044-p1.json`, the same two runs, then `--union` | the Windows laptop; this macOS machine | `55/55, 5 skipped`; `57/57, 3 skipped`; union exit 0, `60/60 plants caught across 2 logs` |
+| `0044-p3.json`, the same two runs, then `--union` | the Windows laptop; this macOS machine | `66/66, 2 skipped`; `66/66, 2 skipped`; union exit 0, `68/68 plants caught across 2 logs` |
+
+The Linux machine's queue was held by other streams' runs; it took the race runs, and the plants went to the Windows
+laptop and this macOS machine.
+
+#### Runs by host
+
+Every fleet line runs in `fleet/` with `GOWORK=off`, in the scratch copy (`git archive HEAD` plus this phase's paths;
+0046 CS2's files at `HEAD`).
+
+| Gate | Host | Result |
+| :--- | :--- | :--- |
+| `gofmt -l .`; `go build`, `go vet` and `golangci-lint run` for `GOOS` darwin, linux, windows (`CGO_ENABLED=0`), root and fleet | this macOS machine | empty; exit 0 each (seventeen runs) |
+| `python3 scripts/fleet_boundary_check.py` | this macOS machine | exit 0, every case ok |
+| `go mod tidy`, root and fleet | this macOS machine | exit 0; `go.mod` and `go.sum` unchanged in both (the check seen to fail on a scratch module with an unused requirement) |
+| `run-on-host --need linux --no-wsl --race -- env GOWORK=off CGO_ENABLED=1 go -C fleet test -race -count=1 . ./hfsc/...` | the Linux machine | exit 0: seven packages ok, no race |
+| race repeat: `run-on-host --need linux --no-wsl --race -- env GOWORK=off CGO_ENABLED=1 GOMAXPROCS=2 go -C fleet test -race -count=50 -run '^(TestStallTimerPausedWhileUnread\|TestFetchTimeouts\|TestRefusalClasses\|TestDeriveSourceRevokedMidway\|TestDeriveAdmitsInSourcePool\|TestStoreDerive\|TestDerivePanicRecovered)$' ./hfsc ./hfsc/media ./hfsc/httpsrc` | the Linux machine | exit 0: three packages ok |
+| `run-on-host --need windows -- env GOWORK=off GOFLAGS=-mod=readonly CGO_ENABLED=0 go -C fleet test -count=1 . ./hfsc ./hfsc/media ./hfsc/httpsrc ./hfsc/broker` | the Windows laptop, native | exit 0: five packages ok |
+| `run-on-host --need any --no-wsl -- env GOWORK=off go -C fleet test -run '^$' -fuzz '^FuzzDerive$' -fuzztime=60s ./hfsc/media` | the Windows laptop | exit 0: 3,290,049 executions, no failure |
+| the same for `FuzzSniffTable` | the Windows laptop | exit 0: 4,892,947 executions, no failure |
+| `python3 scripts/check_records.py --check-all`; `npx --yes markdownlint-cli2@0.23.2` on both 0044 records | this macOS machine | exit 0; no issue in either 0044 record (the run exits 1 on two issues in the untracked 0056 PLAN, another stream's file) |
+
+Not run, and why: a full-module fleet suite on every host (the coordinator's pre-push run); the macOS race repeat (the
+brief routes it to Linux). `docs/README.md`: its two 0044 rows stay a patch against `HEAD` in the scratch directory.
+
+#### Follow-up: the owner's rulings on the hand-back (2026-12-22)
+
+Owner rulings, 2026-12-22, verbatim: "Class and preset only (Recommended)" and "All four types (Recommended)". The first corrects the coordinator's brief,
+which had asked G57's record to carry the input digest against row O1; the second confirms G56's builder's call.
+Order: the test change (red) and the one-line code change came before these record edits, which were written after
+the runs below; the rulings themselves are the owner's, quoted in the coordinator's follow-up. Recorded: MADR O1's exception struck with a dated note, G57's outcome, test and plants amended, G56 marked
+confirmed, the amendment's O1 bullet struck and a follow-up bullet added, the state table's follow-up note; in this
+PLAN, the O1 and G57 map lines and the two builder's calls.
+
+The change, red first: `TestDerivePanicRecovered` now asserts a warning record with `class=image` and
+`preset=fit-512`, and no digest, no run of 64 hex digits and no canary. Red against the pass's code: `the log carries a
+digest, a hex run or the panic value`. Then `fleet/hfsc/derive.go`'s `Warn` dropped its `digest` attribute: green.
+Plants (`scripts/plants/0044-p4.json`, now 76): "G57 the warning record dropped" re-anchored to the new line, and
+"G57 the source's digest put back in the warning record (O1)" added.
+
+| Run | Host | Result |
+| :--- | :--- | :--- |
+| `go test ./hfsc/media -count=1` (the tree) | this macOS machine | exit 0 |
+| `run-on-host --need any --no-wsl -- python3 scripts/plant.py` over the 20 `0044-p4.json` cases that run `./hfsc/media`, the new one included | the Linux machine | exit 0, `20/20 plants caught` |
+| `gofmt -l hfsc`; `go vet` and `golangci-lint run` on `./hfsc/media ./hfsc` for `GOOS` darwin, linux, windows | this macOS machine | empty; exit 0 each (six runs) |
+| `run-on-host --need any --no-wsl -- env GOWORK=off go -C fleet test -run '^$' -fuzz '^FuzzDerive$' -fuzztime=30s ./hfsc/media` | the Windows laptop | exit 0: 1,910,541 executions, no failure |
+| `python3 scripts/check_records.py --check-all`; `npx --yes markdownlint-cli2@0.23.2` on both 0044 records | this macOS machine | exit 0; no issue in either 0044 record |
+
+#### Follow-up: the pass 4 delta review (2026-12-22)
+
+The delta review found one Important gap and one Minor. Important (G56; owner ruling, verbatim: "All four types
+(Recommended)"): `TestUnreadableHeaderDownloadOnly` covered JPEG and PNG only, so a rule narrowed to those two passed.
+Added: a GIF whose logical screen descriptor is cut off (`GIF89a` and two bytes) and a lossless WebP without its
+signature byte (`VP8L` chunk), each sniffed as declared and accepted, download-only, without `Exports`, and refused by
+`Derive` with `media_type`; MADR G56's test cell amended, dated. A first WebP candidate (a lossy `VP8` chunk of filler
+bytes) was rejected by the test's own guard, because `DecodeConfig` read it. Plant added: "G56 the download-only rule
+narrowed to JPEG and PNG" (`scripts/plants/0044-p4.json`, now 77). Minor: step 3's preset mention in pass 3 struck,
+as its builder's call is.
+
+| Run | Host | Result |
+| :--- | :--- | :--- |
+| `go test ./hfsc/media -count=1` (the tree) | this macOS machine | exit 0 |
+| `run-on-host --need any --no-wsl -- python3 scripts/plant.py` over the 21 `0044-p4.json` cases that run `./hfsc/media`, the new one included | the Linux machine | exit 0, `21/21 plants caught` |
+| `gofmt -l hfsc`; `go vet` and `golangci-lint run` on `./hfsc/media ./hfsc` for `GOOS` darwin, linux, windows | this macOS machine | empty; exit 0 each (six runs) |
+| `python3 scripts/check_records.py --check-all`; `npx --yes markdownlint-cli2@0.23.2` on both 0044 records | this macOS machine | exit 0; no issue in either 0044 record |
 
 Nothing staged or committed by this pass; no push.

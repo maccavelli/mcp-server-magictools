@@ -27,8 +27,8 @@ func TestNameSanitized(t *testing.T) {
 	}
 	for _, c := range origin {
 		class, _ := classOfType(DefaultPolicies(), c.mediaType)
-		if got := nameFromOrigin(c.raw, class, c.mediaType); got != c.want {
-			t.Errorf("nameFromOrigin(%q) = %q, want %q", c.raw, got, c.want)
+		if got := NameFromOrigin(c.raw, class, c.mediaType); got != c.want {
+			t.Errorf("NameFromOrigin(%q) = %q, want %q", c.raw, got, c.want)
 		}
 	}
 	refused := []string{

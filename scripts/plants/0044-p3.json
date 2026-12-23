@@ -1,5 +1,5 @@
 {
-  "record": "docs/decisions/0044-PLAN-build-hfsc-into-fleet-as-the-large-content-engine.md phase P3. Go tests run in fleet/ with GOWORK=off. Pass 1 (2026-12-22): one case per plant of rows G15, G16 and G17 (MADR record pass 12). Pass 2 (2026-12-22): the broker and remote rows, G15's broker half and rows G18 to G21 (MADR record pass 13), one case per plant in the PLAN's rows-to-tests map, with the dated deviations of the PLAN's \"Phase P3, pass 2\" entry; S14 and T3 run on Linux and macOS only. Pass 4 (2026-12-22, MADR record pass 15): row S18 through broker and remote, and the plants of rows G22 to G25's pinning tests. Pass 5 (2026-12-22, MADR record pass 16): rows G26 to G31, and T3's Windows plant; G29's and T3's Windows cases run on Windows only. Pass 6 (2026-12-22, MADR record pass 17): rows G32 and G33; G31's anchor widened over G33's seam call. Pass 7 (2026-12-22, MADR record pass 19): row G43, three plants on TestUncertainExpiryRechecksEngine. Pass 8 (2026-12-22, MADR record pass 20): row G43 with T7, one plant on TestUncertainExpiryCommittedRetryHoldsT7 and one on TestPlainExpiryNeverAsksEngine.",
+  "record": "docs/decisions/0044-PLAN-build-hfsc-into-fleet-as-the-large-content-engine.md phase P3. Go tests run in fleet/ with GOWORK=off. Pass 1 (2026-12-22): one case per plant of rows G15, G16 and G17 (MADR record pass 12). Pass 2 (2026-12-22): the broker and remote rows, G15's broker half and rows G18 to G21 (MADR record pass 13), one case per plant in the PLAN's rows-to-tests map, with the dated deviations of the PLAN's \"Phase P3, pass 2\" entry; S14 and T3 run on Linux and macOS only. Pass 4 (2026-12-22, MADR record pass 15): row S18 through broker and remote, and the plants of rows G22 to G25's pinning tests. Pass 5 (2026-12-22, MADR record pass 16): rows G26 to G31, and T3's Windows plant; G29's and T3's Windows cases run on Windows only. Pass 6 (2026-12-22, MADR record pass 17): rows G32 and G33; G31's anchor widened over G33's seam call. Pass 7 (2026-12-22, MADR record pass 19): row G43, three plants on TestUncertainExpiryRechecksEngine. Pass 8 (2026-12-22, MADR record pass 20): row G43 with T7, one plant on TestUncertainExpiryCommittedRetryHoldsT7 and one on TestPlainExpiryNeverAsksEngine. P4 pass 3 (2026-12-22, MADR row G52): T2's anchor follows the .parts write, which now records the object's type and probe; its edit still skips the write.",
   "cases": [
     {
       "name": "G15 the NFC refusal built with errors.New instead of wrapping ErrInvalid",
@@ -1018,8 +1018,8 @@
       "edits": [
         {
           "file": "fleet/hfsc/upload.go",
-          "anchor": "\t\tif err := writeJSON(s.r, partsRel(d), partsRec{PartSize: s.partSize, Parts: u.parts}); err != nil {",
-          "replacement": "\t\tif err := error(nil); err != nil {"
+          "anchor": "\t\tif err := writeJSON(s.r, partsRel(d), partsRec{PartSize: s.partSize, Parts: u.parts, MediaType: probe.MediaType, Probe: &probe}); err != nil {",
+          "replacement": "\t\tif err := error(nil); err != nil && probe.Width < 0 {"
         }
       ]
     },

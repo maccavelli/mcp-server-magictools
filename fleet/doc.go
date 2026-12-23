@@ -11,7 +11,8 @@
 //     in result _meta (FA17);
 //   - stdio: expected-shutdown classification for stdio servers;
 //   - hfsc: the large-content engine, a content-addressed, TTL-bounded object
-//     store with publications (0044-MADR);
+//     store with publications (0044-MADR), with hfsc/media (validation, probes
+//     and image derivation) and hfsc/httpsrc (the safe HTTP source);
 //   - cssa: the telemetry and logging engine, with its sub-packages (0046-MADR).
 //
 // This package itself declares nothing.

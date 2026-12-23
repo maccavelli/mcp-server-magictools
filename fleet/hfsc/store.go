@@ -54,6 +54,8 @@ type Store struct {
 	log         *slog.Logger
 	observer    func(Event)
 	validator   Validator
+	derivers    []Deriver
+	deriving    atomic.Bool // a derivation is running (section 5, row G46)
 	policies    map[MediaClass]Policy
 	policyList  []Policy
 	quota       Quota
@@ -92,6 +94,7 @@ type Store struct {
 	// until a sweep removes it (row G29).
 	spoolsLeft map[string]int64
 	flights    map[string]*flight
+	views      map[viewKey]Digest // the derivation cache, in memory (row G46)
 	flightSeq  uint64
 	renameMu   sync.Mutex
 
@@ -112,6 +115,9 @@ type objRec struct {
 	removing      bool
 	pendingRemove bool
 	keepUntil     time.Time
+	// probe is the object's validated media type and probe, kept in its .parts
+	// record; a zero MediaType means untyped (row G52).
+	probe Probe
 }
 
 type flight struct {
@@ -131,7 +137,8 @@ func newStore(ctx context.Context, opts Options, h *hooks, instance string) (*St
 	if h == nil {
 		h = defaultHooks()
 	}
-	s := &Store{h: h, clock: opts.Clock, log: opts.Logger, observer: opts.Observer, validator: opts.Validator, dur: opts.Durability}
+	s := &Store{h: h, clock: opts.Clock, log: opts.Logger, observer: opts.Observer, validator: opts.Validator,
+		derivers: slices.Clone(opts.Derivers), dur: opts.Durability}
 	if err := s.configure(opts); err != nil {
 		return nil, err
 	}
@@ -211,6 +218,7 @@ func (s *Store) configure(opts Options) error {
 	s.pools = map[string]int64{}
 	s.poolAud = map[string]map[string]int64{}
 	s.flights = map[string]*flight{}
+	s.views = map[viewKey]Digest{}
 	s.spoolsLeft = map[string]int64{}
 	return nil
 }
@@ -598,7 +606,7 @@ func (s *Store) Publish(ctx context.Context, d Digest, spec PublishSpec) (Public
 			return Publication{}, err
 		}
 	}
-	p, err := s.newPublication(d, spec.Name, spec.Audience, spec.TTL, spec.DerivedFrom, nil)
+	p, err := s.newPublication(d, spec.Name, spec.Audience, spec.TTL, spec.DerivedFrom, nil, nil)
 	if err != nil {
 		return Publication{}, err
 	}
@@ -606,8 +614,10 @@ func (s *Store) Publish(ctx context.Context, d Digest, spec PublishSpec) (Public
 }
 
 // newPublication creates, persists and indexes one publication of a stored
-// object.
-func (s *Store) newPublication(d Digest, name, audience string, ttl time.Duration, derived Digest, ann map[string]string) (*pubRec, error) {
+// object. Its media type and probe are typed when given (a single-flight
+// waiter's own, validated by its flight), else the object's (row G52); they
+// are never copied from another publication.
+func (s *Store) newPublication(d Digest, name, audience string, ttl time.Duration, derived Digest, ann map[string]string, typed *Probe) (*pubRec, error) {
 	s.mu.Lock()
 	o := s.objects[d]
 	if o == nil || o.corrupt || o.removing {
@@ -623,7 +633,7 @@ func (s *Store) newPublication(d Digest, name, audience string, ttl time.Duratio
 	ttl = clampTTL(pol, ttl)
 	p := &pubRec{ID: PublicationID(newID()), Digest: d, Size: o.size, Class: o.class, Audience: audience,
 		CreatedAt: now, ExpiresAt: now.Add(ttl), MaxExpiry: now.Add(pol.MaxTTL), TTLSeconds: int64(ttl / time.Second),
-		DerivedFrom: derived, Annotations: ann}
+		DerivedFrom: derived, Annotations: ann, Pool: o.pool}
 	if src := s.latestOf(derived); derived != "" {
 		if src == nil {
 			s.mu.Unlock()
@@ -633,14 +643,16 @@ func (s *Store) newPublication(d Digest, name, audience string, ttl time.Duratio
 		p.ExpiresAt = minTime(p.ExpiresAt, src.ExpiresAt)
 		p.MaxExpiry = minTime(p.MaxExpiry, src.MaxExpiry)
 	}
-	if base := s.anyPubOf(d); base != nil {
-		p.MediaType, p.Probe = base.MediaType, base.Probe
-		if name == "" {
-			name = base.Name
-		}
+	pr := o.probe
+	if typed != nil {
+		pr = *typed
+	}
+	p.MediaType, p.Probe = pr.MediaType, pr
+	if base := s.anyPubOf(d); base != nil && name == "" {
+		name = base.Name
 	}
 	if name == "" {
-		name = nameFromOrigin("", o.class, p.MediaType)
+		name = NameFromOrigin("", o.class, p.MediaType)
 	}
 	p.Name = name
 	o.refs++

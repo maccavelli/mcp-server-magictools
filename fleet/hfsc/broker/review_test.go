@@ -3,6 +3,7 @@ package broker
 import (
 	"context"
 	"encoding/binary"
+	"io"
 	"sync"
 	"testing"
 	"time"
@@ -90,7 +91,7 @@ type pausingValidator struct {
 	proceed chan struct{}
 }
 
-func (v *pausingValidator) Validate(_ context.Context, _ hfsc.Policy, declared string, _ []byte, _ int64) (hfsc.Probe, error) {
+func (v *pausingValidator) Validate(_ context.Context, _ hfsc.Policy, declared string, _ io.ReaderAt, _ int64) (hfsc.Probe, error) {
 	v.once.Do(func() {
 		close(v.reached)
 		<-v.proceed

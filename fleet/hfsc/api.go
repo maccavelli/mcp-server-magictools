@@ -58,10 +58,12 @@ type Object interface {
 	Descriptor() Descriptor
 }
 
-// Validator inspects a bounded head of the content and returns the effective
-// media type and extra descriptor fields.
+// Validator inspects the staged content and returns the effective media type
+// and extra descriptor fields. staged reads the bytes being committed,
+// [0, size); it is valid only during the call. An error wrapping ErrNotMedia
+// is reported as not_media; any other error as media_type (rows X2, G45).
 type Validator interface {
-	Validate(ctx context.Context, p Policy, declared string, head []byte, size int64) (Probe, error)
+	Validate(ctx context.Context, p Policy, declared string, staged io.ReaderAt, size int64) (Probe, error)
 }
 
 // Deriver produces a new object from an existing one.

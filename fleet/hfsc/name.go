@@ -67,11 +67,11 @@ func checkName(name string) error {
 	return nil
 }
 
-// nameFromOrigin derives a display name from an origin-controlled string (a
-// URL path or a file name): the final path segment, NFC-normalized, then
-// sanitized per Appendix A.1 (rows X10, G1). An empty result becomes
-// <class>.<ext>.
-func nameFromOrigin(raw string, class MediaClass, mediaType string) string {
+// NameFromOrigin derives a display name from an origin-controlled string (a
+// URL path or a Content-Disposition file name): the final path segment,
+// NFC-normalized, then sanitized per Appendix A.1; an empty result becomes
+// <class>.<ext> (rows X10, G1, G47).
+func NameFromOrigin(raw string, class MediaClass, mediaType string) string {
 	if i := strings.LastIndexAny(raw, `/\`); i >= 0 {
 		raw = raw[i+1:]
 	}

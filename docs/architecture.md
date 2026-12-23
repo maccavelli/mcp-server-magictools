@@ -70,6 +70,9 @@ require it and imports none of its packages.
 | :--- | :--- |
 | `fleet` | the module's package comment only |
 | `fleet/diagnostics` | a bounded, redacted copy of a server's own logs, served through the `get_internal_logs` tool |
+| `fleet/hfsc` | the large-content engine: a content-addressed, TTL-bounded object store with publications, the `Validator` and `Deriver` hooks, and `(*Store).Derive` for cached image views (`fit-512`, `fit-1024`, `fit-1568`) |
+| `fleet/hfsc/media` | the media `Validator` (class allowlist, sniff check, probes; a non-media body is `not_media`) and the image deriver; the only package that imports `golang.org/x/image` |
+| `fleet/hfsc/httpsrc` | the safe HTTP source: the dial guard against special-purpose addresses (a committed IANA snapshot), redirect, timeout and size rules, always-verified TLS, and URL-free errors |
 | `fleet/orchestrator` | detection of orchestrator-owned processes, and the orchestrator signal on tool results |
 | `fleet/recall` | the client for mcp-server-recall |
 | `fleet/stdio` | the classification of how a stdio MCP server's run ended |

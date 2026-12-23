@@ -35,6 +35,9 @@ type pubRec struct {
 	DerivedFrom Digest            `json:"derivedFrom,omitempty"`
 	Annotations map[string]string `json:"annotations,omitempty"`
 	Probe       Probe             `json:"probe"`
+	// Pool is the pool the object is charged to, so recovery keeps a view in
+	// its source's pool; absent in records written before row G51.
+	Pool string `json:"pool,omitempty"`
 }
 
 func (p *pubRec) descriptor() Descriptor {
@@ -71,9 +74,14 @@ type journalRec struct {
 	Committed time.Time    `json:"committed"`
 }
 
+// partsRec is an object's .parts record: its part digests and, from row G52,
+// the media type and probe its first validated commit found. A record with no
+// mediaType is untyped (written before G52); recovery migrates it.
 type partsRec struct {
-	PartSize int64    `json:"partSize"`
-	Parts    []string `json:"parts"`
+	PartSize  int64    `json:"partSize"`
+	Parts     []string `json:"parts"`
+	MediaType string   `json:"mediaType,omitempty"`
+	Probe     *Probe   `json:"probe,omitempty"`
 }
 
 func (s *Store) receiptOf(j *journalRec) *Receipt {
@@ -236,7 +244,9 @@ func (s *Store) finishRecovered(j *journalRec) {
 		return
 	}
 	if _, err := s.r.Lstat(filepath.FromSlash(partsRel(d))); err != nil {
-		discard(writeJSON(s.r, partsRel(d), partsRec{PartSize: j.PartSize, Parts: parts}))
+		probe := j.Pub.Probe
+		probe.MediaType = j.Pub.MediaType
+		discard(writeJSON(s.r, partsRel(d), partsRec{PartSize: j.PartSize, Parts: parts, MediaType: probe.MediaType, Probe: &probe}))
 	}
 	discard(s.r.Chmod(filepath.FromSlash(objectRel(d)), 0o400))
 	discard(s.r.Remove(filepath.FromSlash(stagingRel(j.Upload))))
@@ -272,7 +282,7 @@ func (s *Store) rebuildIndex() error {
 				discard(s.r.Remove(filepath.FromSlash(rel)))
 				continue
 			}
-			o = &objRec{size: fi.Size(), class: p.Class, pool: poolOf(p.Class), audience: p.Audience}
+			o = &objRec{size: fi.Size(), class: p.Class, pool: recoveredPool(p), audience: p.Audience}
 			s.objects[p.Digest] = o
 			s.charge(o)
 		}
@@ -280,7 +290,59 @@ func (s *Store) rebuildIndex() error {
 		cp := p
 		s.pubs[p.ID] = &cp
 	}
+	for d, o := range s.objects {
+		s.recoverType(d, o)
+	}
 	return s.removeOrphanObjects()
+}
+
+// recoveredPool is the pool a recovered publication's object is charged to:
+// its recorded Pool, or, when that is absent or names no pool of section 5,
+// its class's (row G51).
+func recoveredPool(p pubRec) string {
+	switch p.Pool {
+	case poolVideo, poolAudio, poolImage, poolOther:
+		return p.Pool
+	}
+	return poolOf(p.Class)
+}
+
+// recoverType loads an object's type and probe from its .parts record. An
+// untyped record (written before row G52) takes the type and probe of the
+// object's earliest-created publication that has one, written back to
+// .parts; with none the object stays untyped until a deduplicating commit
+// types it. A .parts record that cannot be read is left as it is.
+func (s *Store) recoverType(d Digest, o *objRec) {
+	var pr partsRec
+	if err := readJSON(s.r, partsRel(d), &pr, 64<<20); err != nil {
+		return
+	}
+	if pr.MediaType != "" {
+		if pr.Probe != nil {
+			o.probe = *pr.Probe
+		}
+		o.probe.MediaType = pr.MediaType
+		return
+	}
+	var first *pubRec
+	for _, p := range s.pubs {
+		if p.Digest != d || p.MediaType == "" {
+			continue
+		}
+		if first == nil || p.CreatedAt.Before(first.CreatedAt) || (p.CreatedAt.Equal(first.CreatedAt) && p.ID < first.ID) {
+			first = p
+		}
+	}
+	if first == nil {
+		return
+	}
+	probe := first.Probe
+	probe.MediaType = first.MediaType
+	pr.MediaType, pr.Probe = probe.MediaType, &probe
+	if err := writeJSON(s.r, partsRel(d), pr); err != nil {
+		return
+	}
+	o.probe = probe
 }
 
 func (s *Store) removeOrphanObjects() error {

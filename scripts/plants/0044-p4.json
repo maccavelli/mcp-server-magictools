@@ -1,0 +1,2196 @@
+{
+  "record": "docs/decisions/0044-PLAN-build-hfsc-into-fleet-as-the-large-content-engine.md phase P4, pass 3 (2026-12-22; MADR record passes 22 to 24). Go tests run in fleet/ with GOWORK=off. One case per plant of rows G45, G46, G50, G51 and G52 (the engine and the module pins), X1, X2, X4 to X9, X11 and P7 (media), and N1 to N4, N6, N9 to N18, G47, G48 and P7 (httpsrc). Pass 4 (2026-12-22; MADR record pass 25) adds the plants of rows G51 (admission), G53 to G59 and N16 (an unparsable redirect Location), and re-anchors two plants whose lines it changed, their meaning unchanged: N12's first (the timer armed once at the headers and never re-armed); N1's resolved-name plant names ErrBlocked, the sentinel G58 exports. Follow-up 2026-12-22 (owner ruling, verbatim: \"Class and preset only (Recommended)\"): G57's warning record carries no digest; its dropped-record plant re-anchored, and a plant puts the digest back. Delta-review follow-up 2026-12-22 (G56, owner ruling \"All four types (Recommended)\"): a plant narrowing the rule to JPEG and PNG, caught by the new GIF and WebP cases.",
+  "cases": [
+    {
+      "name": "G45 staged limited to the first 4,096 bytes",
+      "test": "TestValidatorSeesStagedObject",
+      "command": [
+        "go",
+        "test",
+        "./hfsc",
+        "-run",
+        "^TestValidatorSeesStagedObject$",
+        "-count=1",
+        "-v"
+      ],
+      "cwd": "fleet",
+      "env": {
+        "GOWORK": "off"
+      },
+      "expect": {
+        "exit": "nonzero",
+        "line": "--- FAIL: TestValidatorSeesStagedObject"
+      },
+      "edits": [
+        {
+          "file": "fleet/hfsc/upload.go",
+          "anchor": "io.NewSectionReader(u.f, 0, u.n), u.n)",
+          "replacement": "io.NewSectionReader(u.f, 0, min(u.n, 4096)), u.n)"
+        }
+      ]
+    },
+    {
+      "name": "G45 ErrNotMedia mapped to CodeMediaType (the pre-ruling line)",
+      "test": "TestValidatorNotMediaCode",
+      "command": [
+        "go",
+        "test",
+        "./hfsc",
+        "-run",
+        "^TestValidatorNotMediaCode$",
+        "-count=1",
+        "-v"
+      ],
+      "cwd": "fleet",
+      "env": {
+        "GOWORK": "off"
+      },
+      "expect": {
+        "exit": "nonzero",
+        "line": "--- FAIL: TestValidatorNotMediaCode"
+      },
+      "edits": [
+        {
+          "file": "fleet/hfsc/upload.go",
+          "anchor": "return Probe{}, opErr(\"commit\", CodeNotMedia, err)",
+          "replacement": "return Probe{}, opErr(\"commit\", CodeMediaType, fmt.Errorf(\"%w: %w\", ErrMediaType, err))"
+        }
+      ]
+    },
+    {
+      "name": "G46 the cache keyed by digest without the preset",
+      "test": "TestStoreDerive",
+      "command": [
+        "go",
+        "test",
+        "./hfsc",
+        "-run",
+        "^TestStoreDerive$",
+        "-count=1",
+        "-v"
+      ],
+      "cwd": "fleet",
+      "env": {
+        "GOWORK": "off"
+      },
+      "expect": {
+        "exit": "nonzero",
+        "line": "--- FAIL: TestStoreDerive"
+      },
+      "edits": [
+        {
+          "file": "fleet/hfsc/derive.go",
+          "anchor": "key := viewKey{digest, preset}",
+          "replacement": "key := viewKey{digest, \"\"}"
+        }
+      ]
+    },
+    {
+      "name": "G46 the one-at-a-time limit removed",
+      "test": "TestStoreDerive",
+      "command": [
+        "go",
+        "test",
+        "./hfsc",
+        "-run",
+        "^TestStoreDerive$",
+        "-count=1",
+        "-v"
+      ],
+      "cwd": "fleet",
+      "env": {
+        "GOWORK": "off"
+      },
+      "expect": {
+        "exit": "nonzero",
+        "line": "--- FAIL: TestStoreDerive"
+      },
+      "edits": [
+        {
+          "file": "fleet/hfsc/derive.go",
+          "anchor": "if !s.deriving.CompareAndSwap(false, true) {",
+          "replacement": "if s.deriving.Load() && false {"
+        }
+      ]
+    },
+    {
+      "name": "G46 the view charged to the image pool",
+      "test": "TestStoreDerive",
+      "command": [
+        "go",
+        "test",
+        "./hfsc",
+        "-run",
+        "^TestStoreDerive$",
+        "-count=1",
+        "-v"
+      ],
+      "cwd": "fleet",
+      "env": {
+        "GOWORK": "off"
+      },
+      "expect": {
+        "exit": "nonzero",
+        "line": "--- FAIL: TestStoreDerive"
+      },
+      "edits": [
+        {
+          "file": "fleet/hfsc/derive.go",
+          "anchor": "ispec, pol, true, pool)",
+          "replacement": "ispec, pol, true, \"\")"
+        }
+      ]
+    },
+    {
+      "name": "G51 recovery charging poolOf(p.Class) whatever Pool says",
+      "test": "TestDerivedViewKeepsPoolAfterReopen",
+      "command": [
+        "go",
+        "test",
+        "./hfsc",
+        "-run",
+        "^TestDerivedViewKeepsPoolAfterReopen$",
+        "-count=1",
+        "-v"
+      ],
+      "cwd": "fleet",
+      "env": {
+        "GOWORK": "off"
+      },
+      "expect": {
+        "exit": "nonzero",
+        "line": "--- FAIL: TestDerivedViewKeepsPoolAfterReopen"
+      },
+      "edits": [
+        {
+          "file": "fleet/hfsc/persist.go",
+          "anchor": "pool: recoveredPool(p), audience",
+          "replacement": "pool: poolOf(p.Class), audience"
+        }
+      ]
+    },
+    {
+      "name": "G51 the view's publication written with no Pool",
+      "test": "TestDerivedViewKeepsPoolAfterReopen",
+      "command": [
+        "go",
+        "test",
+        "./hfsc",
+        "-run",
+        "^TestDerivedViewKeepsPoolAfterReopen$",
+        "-count=1",
+        "-v"
+      ],
+      "cwd": "fleet",
+      "env": {
+        "GOWORK": "off"
+      },
+      "expect": {
+        "exit": "nonzero",
+        "line": "--- FAIL: TestDerivedViewKeepsPoolAfterReopen"
+      },
+      "edits": [
+        {
+          "file": "fleet/hfsc/store.go",
+          "anchor": "DerivedFrom: derived, Annotations: ann, Pool: o.pool}",
+          "replacement": "DerivedFrom: derived, Annotations: ann}"
+        }
+      ]
+    },
+    {
+      "name": "G51 the fallback for an absent Pool removed",
+      "test": "TestDerivedViewKeepsPoolAfterReopen",
+      "command": [
+        "go",
+        "test",
+        "./hfsc",
+        "-run",
+        "^TestDerivedViewKeepsPoolAfterReopen$",
+        "-count=1",
+        "-v"
+      ],
+      "cwd": "fleet",
+      "env": {
+        "GOWORK": "off"
+      },
+      "expect": {
+        "exit": "nonzero",
+        "line": "--- FAIL: TestDerivedViewKeepsPoolAfterReopen"
+      },
+      "edits": [
+        {
+          "file": "fleet/hfsc/persist.go",
+          "anchor": "\treturn poolOf(p.Class)\n}\n\n// recoverType",
+          "replacement": "\treturn p.Pool\n}\n\n// recoverType"
+        }
+      ]
+    },
+    {
+      "name": "G52 newPublication taking the type from anyPubOf (the pre-ruling line)",
+      "test": "TestSharedIngestType",
+      "command": [
+        "go",
+        "test",
+        "./hfsc",
+        "-run",
+        "^TestSharedIngestType$",
+        "-count=1",
+        "-v"
+      ],
+      "cwd": "fleet",
+      "env": {
+        "GOWORK": "off"
+      },
+      "expect": {
+        "exit": "nonzero",
+        "line": "--- FAIL: TestSharedIngestType"
+      },
+      "edits": [
+        {
+          "file": "fleet/hfsc/store.go",
+          "anchor": "\tpr := o.probe\n\tif typed != nil {\n\t\tpr = *typed\n\t}",
+          "replacement": "\tvar pr Probe\n\tif base := s.anyPubOf(d); base != nil {\n\t\tpr = base.Probe\n\t\tpr.MediaType = base.MediaType\n\t}"
+        }
+      ]
+    },
+    {
+      "name": "G52 publishFor not passing the flight's type",
+      "test": "TestSharedIngestType",
+      "command": [
+        "go",
+        "test",
+        "./hfsc",
+        "-run",
+        "^TestSharedIngestType$",
+        "-count=1",
+        "-v"
+      ],
+      "cwd": "fleet",
+      "env": {
+        "GOWORK": "off"
+      },
+      "expect": {
+        "exit": "nonzero",
+        "line": "--- FAIL: TestSharedIngestType"
+      },
+      "edits": [
+        {
+          "file": "fleet/hfsc/upload.go",
+          "anchor": "spec.Annotations, &typed)",
+          "replacement": "spec.Annotations, nil)"
+        }
+      ]
+    },
+    {
+      "name": "G52 .parts written without the type",
+      "test": "TestSharedIngestTypeAfterRestart",
+      "command": [
+        "go",
+        "test",
+        "./hfsc",
+        "-run",
+        "^TestSharedIngestTypeAfterRestart$",
+        "-count=1",
+        "-v"
+      ],
+      "cwd": "fleet",
+      "env": {
+        "GOWORK": "off"
+      },
+      "expect": {
+        "exit": "nonzero",
+        "line": "--- FAIL: TestSharedIngestTypeAfterRestart"
+      },
+      "edits": [
+        {
+          "file": "fleet/hfsc/upload.go",
+          "anchor": "partsRec{PartSize: s.partSize, Parts: u.parts, MediaType: probe.MediaType, Probe: &probe}",
+          "replacement": "partsRec{PartSize: s.partSize, Parts: u.parts, Probe: &probe}"
+        }
+      ]
+    },
+    {
+      "name": "G52 the migration taking the latest typed publication",
+      "test": "TestObjectTypeMigration",
+      "command": [
+        "go",
+        "test",
+        "./hfsc",
+        "-run",
+        "^TestObjectTypeMigration$",
+        "-count=1",
+        "-v"
+      ],
+      "cwd": "fleet",
+      "env": {
+        "GOWORK": "off"
+      },
+      "expect": {
+        "exit": "nonzero",
+        "line": "--- FAIL: TestObjectTypeMigration"
+      },
+      "edits": [
+        {
+          "file": "fleet/hfsc/persist.go",
+          "anchor": "p.CreatedAt.Before(first.CreatedAt)",
+          "replacement": "p.CreatedAt.After(first.CreatedAt)"
+        }
+      ]
+    },
+    {
+      "name": "G52 the migration not writing back to .parts",
+      "test": "TestObjectTypeMigration",
+      "command": [
+        "go",
+        "test",
+        "./hfsc",
+        "-run",
+        "^TestObjectTypeMigration$",
+        "-count=1",
+        "-v"
+      ],
+      "cwd": "fleet",
+      "env": {
+        "GOWORK": "off"
+      },
+      "expect": {
+        "exit": "nonzero",
+        "line": "--- FAIL: TestObjectTypeMigration"
+      },
+      "edits": [
+        {
+          "file": "fleet/hfsc/persist.go",
+          "anchor": "\tif err := writeJSON(s.r, partsRel(d), pr); err != nil {\n\t\treturn\n\t}\n\to.probe = probe",
+          "replacement": "\to.probe = probe"
+        }
+      ]
+    },
+    {
+      "name": "G52 a deduplicating commit not typing an untyped object",
+      "test": "TestObjectTypeMigration",
+      "command": [
+        "go",
+        "test",
+        "./hfsc",
+        "-run",
+        "^TestObjectTypeMigration$",
+        "-count=1",
+        "-v"
+      ],
+      "cwd": "fleet",
+      "env": {
+        "GOWORK": "off"
+      },
+      "expect": {
+        "exit": "nonzero",
+        "line": "--- FAIL: TestObjectTypeMigration"
+      },
+      "edits": [
+        {
+          "file": "fleet/hfsc/upload.go",
+          "anchor": "\tif pr.MediaType != \"\" || probe.MediaType == \"\" {",
+          "replacement": "\tif pr.MediaType == pr.MediaType {"
+        }
+      ]
+    },
+    {
+      "name": "G50 fleet x/sys one minor above the raised root",
+      "test": "TestRequirementsNotAboveRoot",
+      "command": [
+        "go",
+        "test",
+        ".",
+        "-run",
+        "^TestRequirementsNotAboveRoot$",
+        "-count=1",
+        "-v"
+      ],
+      "cwd": "fleet",
+      "env": {
+        "GOWORK": "off"
+      },
+      "expect": {
+        "exit": "nonzero",
+        "line": "--- FAIL: TestRequirementsNotAboveRoot"
+      },
+      "edits": [
+        {
+          "file": "fleet/go.mod",
+          "anchor": "\tgolang.org/x/sys v0.51.0\n",
+          "replacement": "\tgolang.org/x/sys v0.52.0\n"
+        }
+      ]
+    },
+    {
+      "name": "G50 the root's x/text left at v0.44.0 under fleet's v0.45.0",
+      "test": "TestRequirementsNotAboveRoot",
+      "command": [
+        "go",
+        "test",
+        ".",
+        "-run",
+        "^TestRequirementsNotAboveRoot$",
+        "-count=1",
+        "-v"
+      ],
+      "cwd": "fleet",
+      "env": {
+        "GOWORK": "off"
+      },
+      "expect": {
+        "exit": "nonzero",
+        "line": "--- FAIL: TestRequirementsNotAboveRoot"
+      },
+      "edits": [
+        {
+          "file": "go.mod",
+          "anchor": "\tgolang.org/x/text v0.45.0\n",
+          "replacement": "\tgolang.org/x/text v0.44.0\n"
+        }
+      ]
+    },
+    {
+      "name": "X1 the allowlist checked after begin allocates",
+      "test": "TestAllowlist",
+      "command": [
+        "go",
+        "test",
+        "./hfsc/media",
+        "-run",
+        "^TestAllowlist$",
+        "-count=1",
+        "-v"
+      ],
+      "cwd": "fleet",
+      "env": {
+        "GOWORK": "off"
+      },
+      "expect": {
+        "exit": "nonzero",
+        "line": "--- FAIL: TestAllowlist"
+      },
+      "edits": [
+        {
+          "file": "fleet/hfsc/upload.go",
+          "anchor": "\tif !ok || (spec.Class != \"\" && spec.Class != class) {\n\t\treturn Policy{}, opErr(\"create\", CodeMediaType, ErrMediaType)\n\t}",
+          "replacement": "\t_ = ok\n\tif spec.Class != \"\" {\n\t\tclass = spec.Class\n\t}\n\tif _, known := s.policies[class]; !known {\n\t\treturn Policy{}, opErr(\"create\", CodeMediaType, ErrMediaType)\n\t}"
+        }
+      ]
+    },
+    {
+      "name": "X2 audio/mpeg accepted on any 11-bit frame sync",
+      "test": "TestSniffCompatibilityTable",
+      "command": [
+        "go",
+        "test",
+        "./hfsc/media",
+        "-run",
+        "^TestSniffCompatibilityTable$",
+        "-count=1",
+        "-v"
+      ],
+      "cwd": "fleet",
+      "env": {
+        "GOWORK": "off"
+      },
+      "expect": {
+        "exit": "nonzero",
+        "line": "--- FAIL: TestSniffCompatibilityTable"
+      },
+      "edits": [
+        {
+          "file": "fleet/hfsc/media/validate.go",
+          "anchor": "if version != 1 && layer != 0 && bitrate != 0 && bitrate != 15 {",
+          "replacement": "if version|layer|bitrate < 255 {"
+        }
+      ]
+    },
+    {
+      "name": "X2 audio/ogg accepted on an audio/ogg sniff",
+      "test": "TestSniffCompatibilityTable",
+      "command": [
+        "go",
+        "test",
+        "./hfsc/media",
+        "-run",
+        "^TestSniffCompatibilityTable$",
+        "-count=1",
+        "-v"
+      ],
+      "cwd": "fleet",
+      "env": {
+        "GOWORK": "off"
+      },
+      "expect": {
+        "exit": "nonzero",
+        "line": "--- FAIL: TestSniffCompatibilityTable"
+      },
+      "edits": [
+        {
+          "file": "fleet/hfsc/media/validate.go",
+          "anchor": "return want(sniffed == \"application/ogg\")",
+          "replacement": "return want(sniffed == \"audio/ogg\")"
+        }
+      ]
+    },
+    {
+      "name": "X4 the pixel limit checked after decode",
+      "test": "TestPixelBomb",
+      "command": [
+        "go",
+        "test",
+        "./hfsc/media",
+        "-run",
+        "^TestPixelBomb$",
+        "-count=1",
+        "-v"
+      ],
+      "cwd": "fleet",
+      "env": {
+        "GOWORK": "off"
+      },
+      "expect": {
+        "exit": "nonzero",
+        "line": "--- FAIL: TestPixelBomb"
+      },
+      "edits": [
+        {
+          "file": "fleet/hfsc/media/validate.go",
+          "anchor": "cfg, err := decodeConfig(ess, io.NewSectionReader(staged, 0, size))",
+          "replacement": "img, err := decodeImage(ess, io.NewSectionReader(staged, 0, size))\n\tvar cfg image.Config\n\tif err == nil {\n\t\tcfg = image.Config{Width: img.Bounds().Dx(), Height: img.Bounds().Dy()}\n\t}"
+        }
+      ]
+    },
+    {
+      "name": "X5 EXIF stripped on store",
+      "test": "TestOriginalUnchanged",
+      "command": [
+        "go",
+        "test",
+        "./hfsc/media",
+        "-run",
+        "^TestOriginalUnchanged$",
+        "-count=1",
+        "-v"
+      ],
+      "cwd": "fleet",
+      "env": {
+        "GOWORK": "off"
+      },
+      "expect": {
+        "exit": "nonzero",
+        "line": "--- FAIL: TestOriginalUnchanged"
+      },
+      "edits": [
+        {
+          "file": "fleet/hfsc/upload.go",
+          "anchor": "\tn, err := u.f.Write(p)\n\tu.account(p[:n])",
+          "replacement": "\tp = []byte(strings.ReplaceAll(string(p), \"Exif\\x00\\x00\", \"Strp\\x00\\x00\"))\n\tn, err := u.f.Write(p)\n\tu.account(p[:n])"
+        }
+      ]
+    },
+    {
+      "name": "X6 image/svg+xml added to the image allowlist",
+      "test": "TestSVGRejected",
+      "command": [
+        "go",
+        "test",
+        "./hfsc/media",
+        "-run",
+        "^TestSVGRejected$",
+        "-count=1",
+        "-v"
+      ],
+      "cwd": "fleet",
+      "env": {
+        "GOWORK": "off"
+      },
+      "expect": {
+        "exit": "nonzero",
+        "line": "--- FAIL: TestSVGRejected"
+      },
+      "edits": [
+        {
+          "file": "fleet/hfsc/policy.go",
+          "anchor": "\"image/avif\", \"image/heic\"}, 50_000_000",
+          "replacement": "\"image/avif\", \"image/heic\", \"image/svg+xml\"}, 50_000_000"
+        },
+        {
+          "file": "fleet/hfsc/media/validate.go",
+          "anchor": "\tcase typeOctets:\n\t\tprobe.DownloadOnly = true\n\t\treturn nil\n\t}",
+          "replacement": "\tcase typeOctets:\n\t\tprobe.DownloadOnly = true\n\t\treturn nil\n\tcase \"image/svg+xml\":\n\t\treturn nil\n\t}"
+        }
+      ]
+    },
+    {
+      "name": "X7 the cache keyed by digest without the preset",
+      "test": "TestDerivationCached",
+      "command": [
+        "go",
+        "test",
+        "./hfsc/media",
+        "-run",
+        "^TestDerivationCached$",
+        "-count=1",
+        "-v"
+      ],
+      "cwd": "fleet",
+      "env": {
+        "GOWORK": "off"
+      },
+      "expect": {
+        "exit": "nonzero",
+        "line": "--- FAIL: TestDerivationCached"
+      },
+      "edits": [
+        {
+          "file": "fleet/hfsc/derive.go",
+          "anchor": "key := viewKey{digest, preset}",
+          "replacement": "key := viewKey{digest, \"\"}"
+        }
+      ]
+    },
+    {
+      "name": "X8 Orientation 6 ignored",
+      "test": "TestExifOrientationApplied",
+      "command": [
+        "go",
+        "test",
+        "./hfsc/media",
+        "-run",
+        "^TestExifOrientationApplied$",
+        "-count=1",
+        "-v"
+      ],
+      "cwd": "fleet",
+      "env": {
+        "GOWORK": "off"
+      },
+      "expect": {
+        "exit": "nonzero",
+        "line": "--- FAIL: TestExifOrientationApplied"
+      },
+      "edits": [
+        {
+          "file": "fleet/hfsc/media/derive.go",
+          "anchor": "v >= 1 && v <= 8 {\n\t\t\t\treturn v",
+          "replacement": "v >= 1 && v <= 8 && v != 6 {\n\t\t\t\treturn v"
+        }
+      ]
+    },
+    {
+      "name": "X9 the decoded-pixel bound computed at 4 bytes per pixel",
+      "test": "TestDerivationBounds",
+      "command": [
+        "go",
+        "test",
+        "./hfsc/media",
+        "-run",
+        "^TestDerivationBounds$",
+        "-count=1",
+        "-v"
+      ],
+      "cwd": "fleet",
+      "env": {
+        "GOWORK": "off"
+      },
+      "expect": {
+        "exit": "nonzero",
+        "line": "--- FAIL: TestDerivationBounds"
+      },
+      "edits": [
+        {
+          "file": "fleet/hfsc/media/derive.go",
+          "anchor": "int64(cfg.Width)*int64(cfg.Height)*8 > maxViewBytes",
+          "replacement": "int64(cfg.Width)*int64(cfg.Height)*4 > maxViewBytes"
+        }
+      ]
+    },
+    {
+      "name": "X9 an animated WebP decoded as its first frame",
+      "test": "TestDerivationBounds",
+      "command": [
+        "go",
+        "test",
+        "./hfsc/media",
+        "-run",
+        "^TestDerivationBounds$",
+        "-count=1",
+        "-v"
+      ],
+      "cwd": "fleet",
+      "env": {
+        "GOWORK": "off"
+      },
+      "expect": {
+        "exit": "nonzero",
+        "line": "--- FAIL: TestDerivationBounds"
+      },
+      "edits": [
+        {
+          "file": "fleet/hfsc/media/derive.go",
+          "anchor": "if ess == typeWebP && animatedWebP(src) {",
+          "replacement": "if ess == typeWebP && animatedWebP(src) && false {"
+        }
+      ]
+    },
+    {
+      "name": "X11 a probe error returned from Validate",
+      "test": "TestProbeFailureNonFatal",
+      "command": [
+        "go",
+        "test",
+        "./hfsc/media",
+        "-run",
+        "^TestProbeFailureNonFatal$",
+        "-count=1",
+        "-v"
+      ],
+      "cwd": "fleet",
+      "env": {
+        "GOWORK": "off"
+      },
+      "expect": {
+        "exit": "nonzero",
+        "line": "--- FAIL: TestProbeFailureNonFatal"
+      },
+      "edits": [
+        {
+          "file": "fleet/hfsc/media/validate.go",
+          "anchor": "\treturn nil\n}\n\n// avifBrands",
+          "replacement": "\treturn err\n}\n\n// avifBrands"
+        }
+      ]
+    },
+    {
+      "name": "P7 the contract test accepts a deriver whose output is not an image",
+      "test": "TestVideoDeriverContract",
+      "command": [
+        "go",
+        "test",
+        "./hfsc/media",
+        "-run",
+        "^TestVideoDeriverContract$",
+        "-count=1",
+        "-v"
+      ],
+      "cwd": "fleet",
+      "env": {
+        "GOWORK": "off"
+      },
+      "expect": {
+        "exit": "nonzero",
+        "line": "--- FAIL: TestVideoDeriverContract"
+      },
+      "edits": [
+        {
+          "file": "fleet/hfsc/media/video.go",
+          "anchor": "\tif !slices.Contains(images, ess) {",
+          "replacement": "\tif len(images) < 0 {"
+        }
+      ]
+    },
+    {
+      "name": "N1 64:ff9b:1::/48 removed from the generated table",
+      "test": "TestDialGuardPrefixes",
+      "command": [
+        "go",
+        "test",
+        "./hfsc/httpsrc",
+        "-run",
+        "^TestDialGuardPrefixes$",
+        "-count=1",
+        "-v"
+      ],
+      "cwd": "fleet",
+      "env": {
+        "GOWORK": "off"
+      },
+      "expect": {
+        "exit": "nonzero",
+        "line": "--- FAIL: TestDialGuardPrefixes"
+      },
+      "edits": [
+        {
+          "file": "fleet/hfsc/httpsrc/special_table.go",
+          "anchor": "\t{\"64:ff9b:1::/48\", \"IPv4-IPv6 Translat.\"},\n",
+          "replacement": ""
+        }
+      ]
+    },
+    {
+      "name": "N1 the guard applied to the resolved name rather than the dialed IP",
+      "test": "TestRebinding",
+      "command": [
+        "go",
+        "test",
+        "./hfsc/httpsrc",
+        "-run",
+        "^TestRebinding$",
+        "-count=1",
+        "-v"
+      ],
+      "cwd": "fleet",
+      "env": {
+        "GOWORK": "off"
+      },
+      "expect": {
+        "exit": "nonzero",
+        "line": "--- FAIL: TestRebinding"
+      },
+      "edits": [
+        {
+          "file": "fleet/hfsc/httpsrc/guard.go",
+          "anchor": "d := &net.Dialer{Timeout: f.timeouts.dial, ControlContext: f.control}",
+          "replacement": "d := &net.Dialer{Timeout: f.timeouts.dial}"
+        },
+        {
+          "file": "fleet/hfsc/httpsrc/guard.go",
+          "anchor": "\tips, err := f.resolve(ctx, host)\n",
+          "replacement": "\tif a, perr := netip.ParseAddr(host); perr == nil && !f.allowed(a.Unmap()) {\n\t\treturn nil, ErrBlocked\n\t}\n\tips, err := f.resolve(ctx, host)\n"
+        }
+      ]
+    },
+    {
+      "name": "N2 an https to http redirect allowed",
+      "test": "TestRedirectPolicy",
+      "command": [
+        "go",
+        "test",
+        "./hfsc/httpsrc",
+        "-run",
+        "^TestRedirectPolicy$",
+        "-count=1",
+        "-v"
+      ],
+      "cwd": "fleet",
+      "env": {
+        "GOWORK": "off"
+      },
+      "expect": {
+        "exit": "nonzero",
+        "line": "--- FAIL: TestRedirectPolicy"
+      },
+      "edits": [
+        {
+          "file": "fleet/hfsc/httpsrc/fetcher.go",
+          "anchor": "if req.URL.Scheme == \"http\" {",
+          "replacement": "if false {"
+        }
+      ]
+    },
+    {
+      "name": "N3 Repr-Digest ignored",
+      "test": "TestReprDigestMismatch",
+      "command": [
+        "go",
+        "test",
+        "./hfsc/httpsrc",
+        "-run",
+        "^TestReprDigestMismatch$",
+        "-count=1",
+        "-v"
+      ],
+      "cwd": "fleet",
+      "env": {
+        "GOWORK": "off"
+      },
+      "expect": {
+        "exit": "nonzero",
+        "line": "--- FAIL: TestReprDigestMismatch"
+      },
+      "edits": [
+        {
+          "file": "fleet/hfsc/httpsrc/body.go",
+          "anchor": "if b.wantSet && !bytes.Equal(b.sum.Sum(nil), b.want) {",
+          "replacement": "if false && b.wantSet && !bytes.Equal(b.sum.Sum(nil), b.want) {"
+        }
+      ]
+    },
+    {
+      "name": "N4 a weak ETag accepted for resume",
+      "test": "TestResumeRules",
+      "command": [
+        "go",
+        "test",
+        "./hfsc/httpsrc",
+        "-run",
+        "^TestResumeRules$",
+        "-count=1",
+        "-v"
+      ],
+      "cwd": "fleet",
+      "env": {
+        "GOWORK": "off"
+      },
+      "expect": {
+        "exit": "nonzero",
+        "line": "--- FAIL: TestResumeRules"
+      },
+      "edits": [
+        {
+          "file": "fleet/hfsc/httpsrc/body.go",
+          "anchor": "func strongETag(v string) string {\n",
+          "replacement": "func strongETag(v string) string {\n\tv = strings.TrimPrefix(v, \"W/\")\n"
+        }
+      ]
+    },
+    {
+      "name": "N4 the 200 body appended after the old prefix",
+      "test": "TestResumeRules",
+      "command": [
+        "go",
+        "test",
+        "./hfsc/httpsrc",
+        "-run",
+        "^TestResumeRules$",
+        "-count=1",
+        "-v"
+      ],
+      "cwd": "fleet",
+      "env": {
+        "GOWORK": "off"
+      },
+      "expect": {
+        "exit": "nonzero",
+        "line": "--- FAIL: TestResumeRules"
+      },
+      "edits": [
+        {
+          "file": "fleet/hfsc/httpsrc/body.go",
+          "anchor": "\tif resp.StatusCode == http.StatusOK {\n\t\tdiscard(resp.Body.Close())\n\t\treturn fmt.Errorf(\"resume: %w\", ErrRestart)\n\t}\n",
+          "replacement": "\tif resp.StatusCode == http.StatusOK {\n\t\tb.attach(resp)\n\t\treturn nil\n\t}\n"
+        }
+      ]
+    },
+    {
+      "name": "N4 ErrRestart replaced by an unwrapped error",
+      "test": "TestResumeRules",
+      "command": [
+        "go",
+        "test",
+        "./hfsc/httpsrc",
+        "-run",
+        "^TestResumeRules$",
+        "-count=1",
+        "-v"
+      ],
+      "cwd": "fleet",
+      "env": {
+        "GOWORK": "off"
+      },
+      "expect": {
+        "exit": "nonzero",
+        "line": "--- FAIL: TestResumeRules"
+      },
+      "edits": [
+        {
+          "file": "fleet/hfsc/httpsrc/body.go",
+          "anchor": "return fmt.Errorf(\"resume: %w\", ErrRestart)",
+          "replacement": "return errors.New(\"resume: the server restarted the transfer\")"
+        }
+      ]
+    },
+    {
+      "name": "N6 a text/html response stored as binary",
+      "test": "TestWatchPageNotMedia",
+      "command": [
+        "go",
+        "test",
+        "./hfsc/httpsrc",
+        "-run",
+        "^TestWatchPageNotMedia$",
+        "-count=1",
+        "-v"
+      ],
+      "cwd": "fleet",
+      "env": {
+        "GOWORK": "off"
+      },
+      "expect": {
+        "exit": "nonzero",
+        "line": "--- FAIL: TestWatchPageNotMedia"
+      },
+      "edits": [
+        {
+          "file": "fleet/hfsc/httpsrc/media.go",
+          "anchor": "return \"\", fmt.Errorf(\"%w: response refused: text/html\", hfsc.ErrNotMedia)",
+          "replacement": "essence = \"application/octet-stream\""
+        }
+      ]
+    },
+    {
+      "name": "N9 the userinfo check removed",
+      "test": "TestURLRules",
+      "command": [
+        "go",
+        "test",
+        "./hfsc/httpsrc",
+        "-run",
+        "^TestURLRules$",
+        "-count=1",
+        "-v"
+      ],
+      "cwd": "fleet",
+      "env": {
+        "GOWORK": "off"
+      },
+      "expect": {
+        "exit": "nonzero",
+        "line": "--- FAIL: TestURLRules"
+      },
+      "edits": [
+        {
+          "file": "fleet/hfsc/httpsrc/fetcher.go",
+          "anchor": "\tcase u.User != nil:\n\t\treturn invalid(step, \"userinfo\")\n",
+          "replacement": ""
+        }
+      ]
+    },
+    {
+      "name": "N9 the port check removed",
+      "test": "TestURLRules",
+      "command": [
+        "go",
+        "test",
+        "./hfsc/httpsrc",
+        "-run",
+        "^TestURLRules$",
+        "-count=1",
+        "-v"
+      ],
+      "cwd": "fleet",
+      "env": {
+        "GOWORK": "off"
+      },
+      "expect": {
+        "exit": "nonzero",
+        "line": "--- FAIL: TestURLRules"
+      },
+      "edits": [
+        {
+          "file": "fleet/hfsc/httpsrc/fetcher.go",
+          "anchor": "if err != nil || !f.ports[uint16(n)] {",
+          "replacement": "if err != nil || n == 0 {"
+        }
+      ]
+    },
+    {
+      "name": "N9 MaxResponseHeaderBytes left at Go's default",
+      "test": "TestURLRules",
+      "command": [
+        "go",
+        "test",
+        "./hfsc/httpsrc",
+        "-run",
+        "^TestURLRules$",
+        "-count=1",
+        "-v"
+      ],
+      "cwd": "fleet",
+      "env": {
+        "GOWORK": "off"
+      },
+      "expect": {
+        "exit": "nonzero",
+        "line": "--- FAIL: TestURLRules"
+      },
+      "edits": [
+        {
+          "file": "fleet/hfsc/httpsrc/fetcher.go",
+          "anchor": "\t\tMaxResponseHeaderBytes: maxHeaderBytes,\n",
+          "replacement": ""
+        }
+      ]
+    },
+    {
+      "name": "N10 CheckRedirect checking only N2's count and downgrade",
+      "test": "TestRedirectTargetsRevalidated",
+      "command": [
+        "go",
+        "test",
+        "./hfsc/httpsrc",
+        "-run",
+        "^TestRedirectTargetsRevalidated$",
+        "-count=1",
+        "-v"
+      ],
+      "cwd": "fleet",
+      "env": {
+        "GOWORK": "off"
+      },
+      "expect": {
+        "exit": "nonzero",
+        "line": "--- FAIL: TestRedirectTargetsRevalidated"
+      },
+      "edits": [
+        {
+          "file": "fleet/hfsc/httpsrc/fetcher.go",
+          "anchor": "return f.checkURL(req.URL, \"redirect\")",
+          "replacement": "return nil"
+        }
+      ]
+    },
+    {
+      "name": "N11 Transport.Proxy set to http.ProxyFromEnvironment",
+      "test": "TestNoProxyNoCookies",
+      "command": [
+        "go",
+        "test",
+        "./hfsc/httpsrc",
+        "-run",
+        "^TestNoProxyNoCookies$",
+        "-count=1",
+        "-v"
+      ],
+      "cwd": "fleet",
+      "env": {
+        "GOWORK": "off"
+      },
+      "expect": {
+        "exit": "nonzero",
+        "line": "--- FAIL: TestNoProxyNoCookies"
+      },
+      "edits": [
+        {
+          "file": "fleet/hfsc/httpsrc/fetcher.go",
+          "anchor": "Proxy:                  nil,",
+          "replacement": "Proxy:                  http.ProxyFromEnvironment,"
+        }
+      ]
+    },
+    {
+      "name": "N11 a cookie jar on the client",
+      "test": "TestNoProxyNoCookies",
+      "command": [
+        "go",
+        "test",
+        "./hfsc/httpsrc",
+        "-run",
+        "^TestNoProxyNoCookies$",
+        "-count=1",
+        "-v"
+      ],
+      "cwd": "fleet",
+      "env": {
+        "GOWORK": "off"
+      },
+      "expect": {
+        "exit": "nonzero",
+        "line": "--- FAIL: TestNoProxyNoCookies"
+      },
+      "edits": [
+        {
+          "file": "fleet/hfsc/httpsrc/fetcher.go",
+          "anchor": "\t\"net/http\"\n\t\"net/netip\"\n",
+          "replacement": "\t\"net/http\"\n\t\"net/http/cookiejar\"\n\t\"net/netip\"\n"
+        },
+        {
+          "file": "fleet/hfsc/httpsrc/fetcher.go",
+          "anchor": "client := &http.Client{Transport: tr, CheckRedirect: f.checkRedirect}",
+          "replacement": "jar, _ := cookiejar.New(nil)\n\tclient := &http.Client{Transport: tr, CheckRedirect: f.checkRedirect, Jar: jar}"
+        }
+      ]
+    },
+    {
+      "name": "N12 the no-progress timer not restarted on progress",
+      "test": "TestFetchTimeouts",
+      "command": [
+        "go",
+        "test",
+        "./hfsc/httpsrc",
+        "-run",
+        "^TestFetchTimeouts$",
+        "-count=1",
+        "-v"
+      ],
+      "cwd": "fleet",
+      "env": {
+        "GOWORK": "off"
+      },
+      "expect": {
+        "exit": "nonzero",
+        "line": "--- FAIL: TestFetchTimeouts"
+      },
+      "edits": [
+        {
+          "file": "fleet/hfsc/httpsrc/body.go",
+          "anchor": "\tb.timer.Stop()\n\tpr := &progress{",
+          "replacement": "\tpr := &progress{"
+        },
+        {
+          "file": "fleet/hfsc/httpsrc/body.go",
+          "anchor": "\tp.timer.Reset(p.bound)\n\tn, err := p.rc.Read(b)\n\tp.timer.Stop()\n",
+          "replacement": "\tn, err := p.rc.Read(b)\n"
+        }
+      ]
+    },
+    {
+      "name": "N12 http.Client.Timeout set to the headers bound",
+      "test": "TestFetchTimeouts",
+      "command": [
+        "go",
+        "test",
+        "./hfsc/httpsrc",
+        "-run",
+        "^TestFetchTimeouts$",
+        "-count=1",
+        "-v"
+      ],
+      "cwd": "fleet",
+      "env": {
+        "GOWORK": "off"
+      },
+      "expect": {
+        "exit": "nonzero",
+        "line": "--- FAIL: TestFetchTimeouts"
+      },
+      "edits": [
+        {
+          "file": "fleet/hfsc/httpsrc/fetcher.go",
+          "anchor": "client := &http.Client{Transport: tr, CheckRedirect: f.checkRedirect}",
+          "replacement": "client := &http.Client{Transport: tr, CheckRedirect: f.checkRedirect, Timeout: f.timeouts.headers}"
+        }
+      ]
+    },
+    {
+      "name": "N13 the length check removed",
+      "test": "TestContentLengthOverMax",
+      "command": [
+        "go",
+        "test",
+        "./hfsc/httpsrc",
+        "-run",
+        "^TestContentLengthOverMax$",
+        "-count=1",
+        "-v"
+      ],
+      "cwd": "fleet",
+      "env": {
+        "GOWORK": "off"
+      },
+      "expect": {
+        "exit": "nonzero",
+        "line": "--- FAIL: TestContentLengthOverMax"
+      },
+      "edits": [
+        {
+          "file": "fleet/hfsc/httpsrc/media.go",
+          "anchor": "if resp.ContentLength > pol.MaxSize {",
+          "replacement": "if false {"
+        }
+      ]
+    },
+    {
+      "name": "N14 compression left on with no Accept-Encoding header",
+      "test": "TestContentEncodingRefused",
+      "command": [
+        "go",
+        "test",
+        "./hfsc/httpsrc",
+        "-run",
+        "^TestContentEncodingRefused$",
+        "-count=1",
+        "-v"
+      ],
+      "cwd": "fleet",
+      "env": {
+        "GOWORK": "off"
+      },
+      "expect": {
+        "exit": "nonzero",
+        "line": "--- FAIL: TestContentEncodingRefused"
+      },
+      "edits": [
+        {
+          "file": "fleet/hfsc/httpsrc/fetcher.go",
+          "anchor": "DisableCompression:     true,",
+          "replacement": "DisableCompression:     false,"
+        },
+        {
+          "file": "fleet/hfsc/httpsrc/fetcher.go",
+          "anchor": "\treq.Header.Set(\"Accept-Encoding\", \"identity\")\n",
+          "replacement": ""
+        }
+      ]
+    },
+    {
+      "name": "N14 the Content-Encoding check removed",
+      "test": "TestContentEncodingRefused",
+      "command": [
+        "go",
+        "test",
+        "./hfsc/httpsrc",
+        "-run",
+        "^TestContentEncodingRefused$",
+        "-count=1",
+        "-v"
+      ],
+      "cwd": "fleet",
+      "env": {
+        "GOWORK": "off"
+      },
+      "expect": {
+        "exit": "nonzero",
+        "line": "--- FAIL: TestContentEncodingRefused"
+      },
+      "edits": [
+        {
+          "file": "fleet/hfsc/httpsrc/media.go",
+          "anchor": "\tif err := checkEncoding(resp.Header); err != nil {\n\t\treturn nil, err\n\t}\n",
+          "replacement": ""
+        }
+      ]
+    },
+    {
+      "name": "N15 InsecureSkipVerify set",
+      "test": "TestTLSVerificationAlwaysOn",
+      "command": [
+        "go",
+        "test",
+        "./hfsc/httpsrc",
+        "-run",
+        "^TestTLSVerificationAlwaysOn$",
+        "-count=1",
+        "-v"
+      ],
+      "cwd": "fleet",
+      "env": {
+        "GOWORK": "off"
+      },
+      "expect": {
+        "exit": "nonzero",
+        "line": "--- FAIL: TestTLSVerificationAlwaysOn"
+      },
+      "edits": [
+        {
+          "file": "fleet/hfsc/httpsrc/fetcher.go",
+          "anchor": "&tls.Config{MinVersion: tls.VersionTLS12, RootCAs: f.rootCAs}",
+          "replacement": "&tls.Config{MinVersion: tls.VersionTLS12, RootCAs: f.rootCAs, InsecureSkipVerify: true}"
+        }
+      ]
+    },
+    {
+      "name": "N15 MinVersion lowered to TLS 1.0",
+      "test": "TestTLSVerificationAlwaysOn",
+      "command": [
+        "go",
+        "test",
+        "./hfsc/httpsrc",
+        "-run",
+        "^TestTLSVerificationAlwaysOn$",
+        "-count=1",
+        "-v"
+      ],
+      "cwd": "fleet",
+      "env": {
+        "GOWORK": "off"
+      },
+      "expect": {
+        "exit": "nonzero",
+        "line": "--- FAIL: TestTLSVerificationAlwaysOn"
+      },
+      "edits": [
+        {
+          "file": "fleet/hfsc/httpsrc/fetcher.go",
+          "anchor": "&tls.Config{MinVersion: tls.VersionTLS12, RootCAs: f.rootCAs}",
+          "replacement": "&tls.Config{MinVersion: tls.VersionTLS10, RootCAs: f.rootCAs}"
+        }
+      ]
+    },
+    {
+      "name": "N16 the *url.Error returned as http.Client.Do gives it",
+      "test": "TestErrorsAndLogsCarryNoURL",
+      "command": [
+        "go",
+        "test",
+        "./hfsc/httpsrc",
+        "-run",
+        "^TestErrorsAndLogsCarryNoURL$",
+        "-count=1",
+        "-v"
+      ],
+      "cwd": "fleet",
+      "env": {
+        "GOWORK": "off"
+      },
+      "expect": {
+        "exit": "nonzero",
+        "line": "--- FAIL: TestErrorsAndLogsCarryNoURL"
+      },
+      "edits": [
+        {
+          "file": "fleet/hfsc/httpsrc/fetcher.go",
+          "anchor": "\tresp, err := c.Do(req)\n\tif err != nil {\n\t\treturn nil, scrub(ctx, err)\n\t}\n",
+          "replacement": "\tresp, err := c.Do(req)\n\tif err != nil {\n\t\treturn nil, err\n\t}\n"
+        }
+      ]
+    },
+    {
+      "name": "N17 an exported Options.AllowPrivate that the guard honours",
+      "test": "TestNoPrivateRangeOverride",
+      "command": [
+        "go",
+        "test",
+        "./hfsc/httpsrc",
+        "-run",
+        "^TestNoPrivateRangeOverride$",
+        "-count=1",
+        "-v"
+      ],
+      "cwd": "fleet",
+      "env": {
+        "GOWORK": "off"
+      },
+      "expect": {
+        "exit": "nonzero",
+        "line": "--- FAIL: TestNoPrivateRangeOverride"
+      },
+      "edits": [
+        {
+          "file": "fleet/hfsc/httpsrc/fetcher.go",
+          "anchor": "\tLogger *slog.Logger\n}\n",
+          "replacement": "\tLogger *slog.Logger\n\t// AllowPrivate admits private addresses.\n\tAllowPrivate bool\n}\n"
+        },
+        {
+          "file": "fleet/hfsc/httpsrc/fetcher.go",
+          "anchor": "\tif f.log == nil {\n",
+          "replacement": "\tif opts.AllowPrivate {\n\t\tf.dialGuard = func(netip.AddrPort) bool { return true }\n\t}\n\tif f.log == nil {\n"
+        }
+      ]
+    },
+    {
+      "name": "N18 an image fetch falling back to the sniff when the type is octet-stream or absent",
+      "test": "TestMisdeclaredMediaTypeRefused",
+      "command": [
+        "go",
+        "test",
+        "./hfsc/httpsrc",
+        "-run",
+        "^TestMisdeclaredMediaTypeRefused$",
+        "-count=1",
+        "-v"
+      ],
+      "cwd": "fleet",
+      "env": {
+        "GOWORK": "off"
+      },
+      "expect": {
+        "exit": "nonzero",
+        "line": "--- FAIL: TestMisdeclaredMediaTypeRefused"
+      },
+      "edits": [
+        {
+          "file": "fleet/hfsc/httpsrc/media.go",
+          "anchor": "\tessence, err := mediaEssence(resp.Header.Get(\"Content-Type\"), pol)\n",
+          "replacement": "\tct := resp.Header.Get(\"Content-Type\")\n\tif e, _, _ := mime.ParseMediaType(ct); pol.Class == hfsc.ClassImage && (ct == \"\" || e == \"application/octet-stream\") {\n\t\th, _ := br.Peek(sniffLen)\n\t\tct = http.DetectContentType(h)\n\t}\n\tessence, err := mediaEssence(ct, pol)\n"
+        }
+      ]
+    },
+    {
+      "name": "G47 httpsrc returning the raw Content-Disposition file name",
+      "test": "TestFetchedNameSanitized",
+      "command": [
+        "go",
+        "test",
+        "./hfsc/httpsrc",
+        "-run",
+        "^TestFetchedNameSanitized$",
+        "-count=1",
+        "-v"
+      ],
+      "cwd": "fleet",
+      "env": {
+        "GOWORK": "off"
+      },
+      "expect": {
+        "exit": "nonzero",
+        "line": "--- FAIL: TestFetchedNameSanitized"
+      },
+      "edits": [
+        {
+          "file": "fleet/hfsc/httpsrc/media.go",
+          "anchor": "return hfsc.NameFromOrigin(raw, class, essence)",
+          "replacement": "return raw"
+        }
+      ]
+    },
+    {
+      "name": "G48 one prefix removed from the committed generated table",
+      "test": "TestSpecialTableMatchesSnapshot",
+      "command": [
+        "go",
+        "test",
+        "./hfsc/httpsrc",
+        "-run",
+        "^TestSpecialTableMatchesSnapshot$",
+        "-count=1",
+        "-v"
+      ],
+      "cwd": "fleet",
+      "env": {
+        "GOWORK": "off"
+      },
+      "expect": {
+        "exit": "nonzero",
+        "line": "--- FAIL: TestSpecialTableMatchesSnapshot"
+      },
+      "edits": [
+        {
+          "file": "fleet/hfsc/httpsrc/special_table.go",
+          "anchor": "\t{\"198.18.0.0/15\", \"Benchmarking\"},\n",
+          "replacement": ""
+        }
+      ]
+    },
+    {
+      "name": "G48 one row of a scratch snapshot changed",
+      "test": "TestSpecialTableMatchesSnapshot",
+      "command": [
+        "go",
+        "test",
+        "./hfsc/httpsrc",
+        "-run",
+        "^TestSpecialTableMatchesSnapshot$",
+        "-count=1",
+        "-v"
+      ],
+      "cwd": "fleet",
+      "env": {
+        "GOWORK": "off"
+      },
+      "expect": {
+        "exit": "nonzero",
+        "line": "--- FAIL: TestSpecialTableMatchesSnapshot"
+      },
+      "edits": [
+        {
+          "file": "fleet/hfsc/httpsrc/testdata/iana-ipv4-special-registry-1.csv",
+          "anchor": "198.51.100.0/24,Documentation (TEST-NET-2)",
+          "replacement": "198.51.101.0/24,Documentation (TEST-NET-2)"
+        }
+      ]
+    },
+    {
+      "name": "P7 a watch-page URL accepted",
+      "test": "TestVideoDirectMediaOnly",
+      "command": [
+        "go",
+        "test",
+        "./hfsc/httpsrc",
+        "-run",
+        "^TestVideoDirectMediaOnly$",
+        "-count=1",
+        "-v"
+      ],
+      "cwd": "fleet",
+      "env": {
+        "GOWORK": "off"
+      },
+      "expect": {
+        "exit": "nonzero",
+        "line": "--- FAIL: TestVideoDirectMediaOnly"
+      },
+      "edits": [
+        {
+          "file": "fleet/hfsc/httpsrc/media.go",
+          "anchor": "\tif essence == \"text/html\" || essence == \"application/xhtml+xml\" {\n",
+          "replacement": "\tif pol.Class == hfsc.ClassVideo && essence == \"text/html\" {\n\t\treturn \"video/mp4\", nil\n\t}\n\tif essence == \"text/html\" || essence == \"application/xhtml+xml\" {\n"
+        },
+        {
+          "file": "fleet/hfsc/httpsrc/media.go",
+          "anchor": "if len(head) > 0 && strings.HasPrefix(http.DetectContentType(head), \"text/html\") {",
+          "replacement": "if pol.Class != hfsc.ClassVideo && len(head) > 0 && strings.HasPrefix(http.DetectContentType(head), \"text/html\") {"
+        }
+      ]
+    },
+    {
+      "name": "G51 admission checking poolOf(u.pol.Class) (the review's mutant)",
+      "test": "TestDeriveAdmitsInSourcePool",
+      "command": [
+        "go",
+        "test",
+        "./hfsc",
+        "-run",
+        "^TestDeriveAdmitsInSourcePool$",
+        "-count=1",
+        "-v"
+      ],
+      "cwd": "fleet",
+      "env": {
+        "GOWORK": "off"
+      },
+      "expect": {
+        "exit": "nonzero",
+        "line": "--- FAIL: TestDeriveAdmitsInSourcePool"
+      },
+      "edits": [
+        {
+          "file": "fleet/hfsc/upload.go",
+          "anchor": "\tpool := u.pool\n\tlimit := s.quota.poolCap(pool)\n\tif s.pools[pool]+need",
+          "replacement": "\tpool := poolOf(u.pol.Class)\n\tlimit := s.quota.poolCap(pool)\n\tif s.pools[pool]+need"
+        }
+      ]
+    },
+    {
+      "name": "G53 fit-1024 renamed thumb-256",
+      "test": "TestImagePresets",
+      "command": [
+        "go",
+        "test",
+        "./hfsc/media",
+        "-run",
+        "^TestImagePresets$",
+        "-count=1",
+        "-v"
+      ],
+      "cwd": "fleet",
+      "env": {
+        "GOWORK": "off"
+      },
+      "expect": {
+        "exit": "nonzero",
+        "line": "--- FAIL: TestImagePresets"
+      },
+      "edits": [
+        {
+          "file": "fleet/hfsc/media/derive.go",
+          "anchor": "PresetFit1024 = \"fit-1024\"",
+          "replacement": "PresetFit1024 = \"thumb-256\""
+        }
+      ]
+    },
+    {
+      "name": "G53 the fit-512 edge set to 256",
+      "test": "TestImagePresets",
+      "command": [
+        "go",
+        "test",
+        "./hfsc/media",
+        "-run",
+        "^TestImagePresets$",
+        "-count=1",
+        "-v"
+      ],
+      "cwd": "fleet",
+      "env": {
+        "GOWORK": "off"
+      },
+      "expect": {
+        "exit": "nonzero",
+        "line": "--- FAIL: TestImagePresets"
+      },
+      "edits": [
+        {
+          "file": "fleet/hfsc/media/derive.go",
+          "anchor": "\tcase PresetFit512:\n\t\treturn 512\n",
+          "replacement": "\tcase PresetFit512:\n\t\treturn 256\n"
+        }
+      ]
+    },
+    {
+      "name": "G54 the removal call deleted",
+      "test": "TestDeriveSourceRevokedMidway",
+      "command": [
+        "go",
+        "test",
+        "./hfsc",
+        "-run",
+        "^TestDeriveSourceRevokedMidway$",
+        "-count=1",
+        "-v"
+      ],
+      "cwd": "fleet",
+      "env": {
+        "GOWORK": "off"
+      },
+      "expect": {
+        "exit": "nonzero",
+        "line": "--- FAIL: TestDeriveSourceRevokedMidway"
+      },
+      "edits": [
+        {
+          "file": "fleet/hfsc/derive.go",
+          "anchor": "\t\ts.dropView(vd)\n",
+          "replacement": ""
+        }
+      ]
+    },
+    {
+      "name": "G55 the room computed as max-off+1 again",
+      "test": "TestPolicyBounds",
+      "command": [
+        "go",
+        "test",
+        "./hfsc/httpsrc",
+        "-run",
+        "^TestPolicyBounds$",
+        "-count=1",
+        "-v"
+      ],
+      "cwd": "fleet",
+      "env": {
+        "GOWORK": "off"
+      },
+      "expect": {
+        "exit": "nonzero",
+        "line": "--- FAIL: TestPolicyBounds"
+      },
+      "edits": [
+        {
+          "file": "fleet/hfsc/httpsrc/body.go",
+          "anchor": "\tif int64(len(p))-1 > b.max-b.off {\n\t\tp = p[:b.max-b.off+1]\n\t}",
+          "replacement": "\tif room := b.max - b.off + 1; int64(len(p)) > room {\n\t\tp = p[:room]\n\t}"
+        }
+      ]
+    },
+    {
+      "name": "G55 New's check removed",
+      "test": "TestPolicyBounds",
+      "command": [
+        "go",
+        "test",
+        "./hfsc/httpsrc",
+        "-run",
+        "^TestPolicyBounds$",
+        "-count=1",
+        "-v"
+      ],
+      "cwd": "fleet",
+      "env": {
+        "GOWORK": "off"
+      },
+      "expect": {
+        "exit": "nonzero",
+        "line": "--- FAIL: TestPolicyBounds"
+      },
+      "edits": [
+        {
+          "file": "fleet/hfsc/httpsrc/fetcher.go",
+          "anchor": "\t\tif p.MaxSize <= 0 || p.Deadline <= 0 {",
+          "replacement": "\t\tif false {"
+        }
+      ]
+    },
+    {
+      "name": "G56 DownloadOnly not set for a header that does not read",
+      "test": "TestUnreadableHeaderDownloadOnly",
+      "command": [
+        "go",
+        "test",
+        "./hfsc/media",
+        "-run",
+        "^TestUnreadableHeaderDownloadOnly$",
+        "-count=1",
+        "-v"
+      ],
+      "cwd": "fleet",
+      "env": {
+        "GOWORK": "off"
+      },
+      "expect": {
+        "exit": "nonzero",
+        "line": "--- FAIL: TestUnreadableHeaderDownloadOnly"
+      },
+      "edits": [
+        {
+          "file": "fleet/hfsc/media/validate.go",
+          "anchor": "\tprobe.DownloadOnly = err != nil\n",
+          "replacement": ""
+        }
+      ]
+    },
+    {
+      "name": "G56 Derive's download-only check removed",
+      "test": "TestUnreadableHeaderDownloadOnly",
+      "command": [
+        "go",
+        "test",
+        "./hfsc/media",
+        "-run",
+        "^TestUnreadableHeaderDownloadOnly$",
+        "-count=1",
+        "-v"
+      ],
+      "cwd": "fleet",
+      "env": {
+        "GOWORK": "off"
+      },
+      "expect": {
+        "exit": "nonzero",
+        "line": "--- FAIL: TestUnreadableHeaderDownloadOnly"
+      },
+      "edits": [
+        {
+          "file": "fleet/hfsc/derive.go",
+          "anchor": "\tif downloadOnly {",
+          "replacement": "\tif downloadOnly && false {"
+        }
+      ]
+    },
+    {
+      "name": "G57 the recover removed",
+      "test": "TestDerivePanicRecovered",
+      "command": [
+        "go",
+        "test",
+        "./hfsc/media",
+        "-run",
+        "^TestDerivePanicRecovered$",
+        "-count=1",
+        "-v"
+      ],
+      "cwd": "fleet",
+      "env": {
+        "GOWORK": "off"
+      },
+      "expect": {
+        "exit": "nonzero",
+        "line": "--- FAIL: TestDerivePanicRecovered"
+      },
+      "edits": [
+        {
+          "file": "fleet/hfsc/media/derive.go",
+          "anchor": "if recover() != nil {",
+          "replacement": "if false {"
+        }
+      ]
+    },
+    {
+      "name": "G57 ErrNotMedia not mapped to not_media by the engine",
+      "test": "TestDerivePanicRecovered",
+      "command": [
+        "go",
+        "test",
+        "./hfsc/media",
+        "-run",
+        "^TestDerivePanicRecovered$",
+        "-count=1",
+        "-v"
+      ],
+      "cwd": "fleet",
+      "env": {
+        "GOWORK": "off"
+      },
+      "expect": {
+        "exit": "nonzero",
+        "line": "--- FAIL: TestDerivePanicRecovered"
+      },
+      "edits": [
+        {
+          "file": "fleet/hfsc/derive.go",
+          "anchor": "\tcase errors.Is(err, ErrNotMedia):\n\t\treturn opErr(\"derive\", CodeNotMedia, err)\n",
+          "replacement": ""
+        }
+      ]
+    },
+    {
+      "name": "G57 the warning record dropped",
+      "test": "TestDerivePanicRecovered",
+      "command": [
+        "go",
+        "test",
+        "./hfsc/media",
+        "-run",
+        "^TestDerivePanicRecovered$",
+        "-count=1",
+        "-v"
+      ],
+      "cwd": "fleet",
+      "env": {
+        "GOWORK": "off"
+      },
+      "expect": {
+        "exit": "nonzero",
+        "line": "--- FAIL: TestDerivePanicRecovered"
+      },
+      "edits": [
+        {
+          "file": "fleet/hfsc/derive.go",
+          "anchor": "\t\t\ts.log.Warn(\"hfsc: derive: the source did not decode\", \"class\", obj.Descriptor().Class, \"preset\", preset)\n",
+          "replacement": ""
+        }
+      ]
+    },
+    {
+      "name": "G58 ErrBlocked returned as an unexported error",
+      "test": "TestRefusalClasses",
+      "command": [
+        "go",
+        "test",
+        "./hfsc/httpsrc",
+        "-run",
+        "^TestRefusalClasses$",
+        "-count=1",
+        "-v"
+      ],
+      "cwd": "fleet",
+      "env": {
+        "GOWORK": "off"
+      },
+      "expect": {
+        "exit": "nonzero",
+        "line": "--- FAIL: TestRefusalClasses"
+      },
+      "edits": [
+        {
+          "file": "fleet/hfsc/httpsrc/guard.go",
+          "anchor": "\tif !f.allowed(ap.Addr()) {\n\t\treturn ErrBlocked",
+          "replacement": "\tif !f.allowed(ap.Addr()) {\n\t\treturn errors.New(\"dial refused\")"
+        }
+      ]
+    },
+    {
+      "name": "G58 ErrTLS returned as an unexported error",
+      "test": "TestRefusalClasses",
+      "command": [
+        "go",
+        "test",
+        "./hfsc/httpsrc",
+        "-run",
+        "^TestRefusalClasses$",
+        "-count=1",
+        "-v"
+      ],
+      "cwd": "fleet",
+      "env": {
+        "GOWORK": "off"
+      },
+      "expect": {
+        "exit": "nonzero",
+        "line": "--- FAIL: TestRefusalClasses"
+      },
+      "edits": [
+        {
+          "file": "fleet/hfsc/httpsrc/guard.go",
+          "anchor": "\t\treturn ErrTLS\n",
+          "replacement": "\t\treturn errors.New(\"tls refused\")\n"
+        }
+      ]
+    },
+    {
+      "name": "G58 ErrStalled returned as an unexported error",
+      "test": "TestRefusalClasses",
+      "command": [
+        "go",
+        "test",
+        "./hfsc/httpsrc",
+        "-run",
+        "^TestRefusalClasses$",
+        "-count=1",
+        "-v"
+      ],
+      "cwd": "fleet",
+      "env": {
+        "GOWORK": "off"
+      },
+      "expect": {
+        "exit": "nonzero",
+        "line": "--- FAIL: TestRefusalClasses"
+      },
+      "edits": [
+        {
+          "file": "fleet/hfsc/httpsrc/body.go",
+          "anchor": "func() { cancel(ErrStalled) })",
+          "replacement": "func() { cancel(errors.New(\"body stalled\")) })"
+        }
+      ]
+    },
+    {
+      "name": "G58 ErrDowngrade returned as an unexported error",
+      "test": "TestRefusalClasses",
+      "command": [
+        "go",
+        "test",
+        "./hfsc/httpsrc",
+        "-run",
+        "^TestRefusalClasses$",
+        "-count=1",
+        "-v"
+      ],
+      "cwd": "fleet",
+      "env": {
+        "GOWORK": "off"
+      },
+      "expect": {
+        "exit": "nonzero",
+        "line": "--- FAIL: TestRefusalClasses"
+      },
+      "edits": [
+        {
+          "file": "fleet/hfsc/httpsrc/fetcher.go",
+          "anchor": "\t\t\t\treturn ErrDowngrade",
+          "replacement": "\t\t\t\treturn errors.New(\"redirect refused\")"
+        }
+      ]
+    },
+    {
+      "name": "G58 ErrEncoding returned as an unexported error",
+      "test": "TestRefusalClasses",
+      "command": [
+        "go",
+        "test",
+        "./hfsc/httpsrc",
+        "-run",
+        "^TestRefusalClasses$",
+        "-count=1",
+        "-v"
+      ],
+      "cwd": "fleet",
+      "env": {
+        "GOWORK": "off"
+      },
+      "expect": {
+        "exit": "nonzero",
+        "line": "--- FAIL: TestRefusalClasses"
+      },
+      "edits": [
+        {
+          "file": "fleet/hfsc/httpsrc/media.go",
+          "anchor": "\t\t\t\treturn ErrEncoding",
+          "replacement": "\t\t\t\treturn errors.New(\"response refused\")"
+        }
+      ]
+    },
+    {
+      "name": "G58 ErrStatus returned as an unexported error",
+      "test": "TestRefusalClasses",
+      "command": [
+        "go",
+        "test",
+        "./hfsc/httpsrc",
+        "-run",
+        "^TestRefusalClasses$",
+        "-count=1",
+        "-v"
+      ],
+      "cwd": "fleet",
+      "env": {
+        "GOWORK": "off"
+      },
+      "expect": {
+        "exit": "nonzero",
+        "line": "--- FAIL: TestRefusalClasses"
+      },
+      "edits": [
+        {
+          "file": "fleet/hfsc/httpsrc/media.go",
+          "anchor": "fmt.Errorf(\"%w %d\", ErrStatus, resp.StatusCode)",
+          "replacement": "fmt.Errorf(\"response refused: status %d\", resp.StatusCode)"
+        }
+      ]
+    },
+    {
+      "name": "G59 the timer left running after a read returns",
+      "test": "TestStallTimerPausedWhileUnread",
+      "command": [
+        "go",
+        "test",
+        "./hfsc/httpsrc",
+        "-run",
+        "^TestStallTimerPausedWhileUnread$",
+        "-count=1",
+        "-v"
+      ],
+      "cwd": "fleet",
+      "env": {
+        "GOWORK": "off"
+      },
+      "expect": {
+        "exit": "nonzero",
+        "line": "--- FAIL: TestStallTimerPausedWhileUnread"
+      },
+      "edits": [
+        {
+          "file": "fleet/hfsc/httpsrc/body.go",
+          "anchor": "\tn, err := p.rc.Read(b)\n\tp.timer.Stop()\n",
+          "replacement": "\tn, err := p.rc.Read(b)\n"
+        }
+      ]
+    },
+    {
+      "name": "N16 the Location case removed from scrubErr",
+      "test": "TestErrorsAndLogsCarryNoURL",
+      "command": [
+        "go",
+        "test",
+        "./hfsc/httpsrc",
+        "-run",
+        "^TestErrorsAndLogsCarryNoURL$",
+        "-count=1",
+        "-v"
+      ],
+      "cwd": "fleet",
+      "env": {
+        "GOWORK": "off"
+      },
+      "expect": {
+        "exit": "nonzero",
+        "line": "--- FAIL: TestErrorsAndLogsCarryNoURL"
+      },
+      "edits": [
+        {
+          "file": "fleet/hfsc/httpsrc/guard.go",
+          "anchor": "ue.Err != nil && strings.HasPrefix(ue.Err.Error(), locationPrefix):",
+          "replacement": "ue.Err != nil && strings.HasPrefix(ue.Err.Error(), locationPrefix) && false:"
+        }
+      ]
+    },
+    {
+      "name": "G57 the source's digest put back in the warning record (O1)",
+      "test": "TestDerivePanicRecovered",
+      "command": [
+        "go",
+        "test",
+        "./hfsc/media",
+        "-run",
+        "^TestDerivePanicRecovered$",
+        "-count=1",
+        "-v"
+      ],
+      "cwd": "fleet",
+      "env": {
+        "GOWORK": "off"
+      },
+      "expect": {
+        "exit": "nonzero",
+        "line": "--- FAIL: TestDerivePanicRecovered"
+      },
+      "edits": [
+        {
+          "file": "fleet/hfsc/derive.go",
+          "anchor": "\t\t\ts.log.Warn(\"hfsc: derive: the source did not decode\", \"class\", obj.Descriptor().Class, \"preset\", preset)\n",
+          "replacement": "\t\t\ts.log.Warn(\"hfsc: derive: the source did not decode\", \"class\", obj.Descriptor().Class, \"preset\", preset, \"digest\", string(obj.Descriptor().Digest))\n"
+        }
+      ]
+    },
+    {
+      "name": "G56 the download-only rule narrowed to JPEG and PNG",
+      "test": "TestUnreadableHeaderDownloadOnly",
+      "command": [
+        "go",
+        "test",
+        "./hfsc/media",
+        "-run",
+        "^TestUnreadableHeaderDownloadOnly$",
+        "-count=1",
+        "-v"
+      ],
+      "cwd": "fleet",
+      "env": {
+        "GOWORK": "off"
+      },
+      "expect": {
+        "exit": "nonzero",
+        "line": "--- FAIL: TestUnreadableHeaderDownloadOnly"
+      },
+      "edits": [
+        {
+          "file": "fleet/hfsc/media/validate.go",
+          "anchor": "\tprobe.DownloadOnly = err != nil\n",
+          "replacement": "\tprobe.DownloadOnly = err != nil && (ess == typeJPEG || ess == typePNG)\n"
+        }
+      ]
+    }
+  ]
+}

@@ -30,6 +30,8 @@ type upload struct {
 	reserve int64
 	noPub   bool
 	sp      *spool // the spool file of a CreateSpool upload (row G19), or nil
+	probe   Probe  // the validated type and probe, set at commit (row G52)
+	pool    string // the pool charged: its class's, or a view's source pool (row G51)
 
 	mu      sync.Mutex
 	state   State
@@ -38,7 +40,6 @@ type upload struct {
 	part    hash.Hash
 	partN   int64
 	parts   []string
-	head    []byte
 	receipt *Receipt
 	err     error
 	dedupEx bool
@@ -167,6 +168,15 @@ func (s *Store) admit(spec IngestSpec, pol Policy) (*upload, error) {
 // (the declared size, or the class MaxSize when unknown): 1 for an upload, 2
 // for a spool, whose file and copy coexist (row T14).
 func (s *Store) admitTimes(spec IngestSpec, pol Policy, times int64) (*upload, error) {
+	return s.admitPool(spec, pol, times, "")
+}
+
+// admitPool is admitTimes charged to pool: empty means the class's pool, and
+// a view passes its source's (row G51).
+func (s *Store) admitPool(spec IngestSpec, pol Policy, times int64, pool string) (*upload, error) {
+	if pool == "" {
+		pool = poolOf(pol.Class)
+	}
 	reserve := spec.Size
 	if reserve == 0 {
 		reserve = pol.MaxSize
@@ -181,7 +191,7 @@ func (s *Store) admitTimes(spec IngestSpec, pol Policy, times int64) (*upload, e
 		return nil, opErr("create", CodeQuotaExceeded, ErrQuota)
 	}
 	u := &upload{s: s, id: UploadID(newID()), op: spec.OperationKey, spec: spec, pol: pol, name: spec.Name,
-		epoch: newID(), created: s.clock(), reserve: reserve, state: StateReceiving, sum: sha256.New(), part: sha256.New()}
+		epoch: newID(), created: s.clock(), reserve: reserve, state: StateReceiving, sum: sha256.New(), part: sha256.New(), pool: pool}
 	s.mu.Lock()
 	if err := s.admitLocked(u); err != nil {
 		s.mu.Unlock()
@@ -191,7 +201,7 @@ func (s *Store) admitTimes(spec IngestSpec, pol Policy, times int64) (*upload, e
 	s.uploads[u.id] = u
 	s.byOp[u.op] = u
 	s.mu.Unlock()
-	f, err := s.r.OpenFile(filepath.FromSlash(stagingRel(u.id)), os.O_CREATE|os.O_EXCL|os.O_WRONLY, 0o600)
+	f, err := s.r.OpenFile(filepath.FromSlash(stagingRel(u.id)), os.O_CREATE|os.O_EXCL|os.O_RDWR, 0o600)
 	if err != nil {
 		s.forget(u)
 		return nil, err
@@ -216,7 +226,7 @@ func (s *Store) admitLocked(u *upload) error {
 		return opErr("create", CodeQuotaExceeded, ErrQuota)
 	}
 	need := max(u.spec.Size, 1)
-	pool := poolOf(u.pol.Class)
+	pool := u.pool
 	limit := s.quota.poolCap(pool)
 	if s.pools[pool]+need > limit || s.committed+need > s.quota.Total ||
 		s.poolAud[pool][u.spec.Audience]+need > limit*int64(s.quota.PerAudiencePercent)/100 {
@@ -252,7 +262,7 @@ func (s *Store) Ingest(ctx context.Context, r io.Reader, spec IngestSpec) (*Rece
 	if spec.SourceKey != "" {
 		return nil, s.refuse(fmt.Errorf("%w: a SourceKey needs IngestFrom", ErrInvalid), pol.Class)
 	}
-	return s.transfer(ctx, func(context.Context) (io.ReadCloser, error) { return io.NopCloser(r), nil }, spec, pol, false)
+	return s.transfer(ctx, func(context.Context) (io.ReadCloser, error) { return io.NopCloser(r), nil }, spec, pol, false, "")
 }
 
 // IngestFrom opens the source with open, stores everything it yields as one
@@ -274,13 +284,13 @@ func (s *Store) IngestFrom(ctx context.Context, open Source, spec IngestSpec) (*
 	if spec.SourceKey != "" {
 		return s.ingestShared(ctx, open, spec, pol)
 	}
-	return s.transfer(ctx, open, spec, pol, false)
+	return s.transfer(ctx, open, spec, pol, false, "")
 }
 
 // transfer admits an upload, then opens the source under ctx, reads it
 // through ContextReader, closes it, and commits.
-func (s *Store) transfer(ctx context.Context, open Source, spec IngestSpec, pol Policy, noPub bool) (*Receipt, error) {
-	u, err := s.admit(spec, pol)
+func (s *Store) transfer(ctx context.Context, open Source, spec IngestSpec, pol Policy, noPub bool, pool string) (*Receipt, error) {
+	u, err := s.admitPool(spec, pol, 1, pool)
 	if err != nil {
 		return nil, s.refuse(err, pol.Class)
 	}
@@ -337,7 +347,20 @@ func (s *Store) ingestShared(ctx context.Context, open Source, spec IngestSpec, 
 	ch := s.sf.DoChan(fl.key, func() (any, error) {
 		shared := spec
 		shared.OperationKey = OperationKey(newID())
-		return s.transfer(fl.ctx, open, shared, pol, true)
+		rec, err := s.transfer(fl.ctx, open, shared, pol, true, "")
+		if err != nil {
+			return nil, err
+		}
+		// The shared commit's journal record holds the type and probe the
+		// flight validated for the declared type its key includes (row G52).
+		res := &sharedResult{rec: rec}
+		s.mu.Lock()
+		if j := s.journal[shared.OperationKey]; j != nil {
+			res.probe = j.Pub.Probe
+			res.probe.MediaType = j.Pub.MediaType
+		}
+		s.mu.Unlock()
+		return res, nil
 	})
 	select {
 	case <-ctx.Done():
@@ -348,18 +371,26 @@ func (s *Store) ingestShared(ctx context.Context, open Source, spec IngestSpec, 
 		if res.Err != nil {
 			return nil, res.Err
 		}
-		rec, ok := res.Val.(*Receipt)
+		sr, ok := res.Val.(*sharedResult)
 		if !ok {
 			return nil, errors.New("hfsc: shared transfer returned no receipt")
 		}
-		return s.publishFor(spec, rec)
+		return s.publishFor(spec, sr.rec, sr.probe)
 	}
 }
 
-// publishFor gives one single-flight waiter its own publication and journal
-// record for its own operation key.
-func (s *Store) publishFor(spec IngestSpec, shared *Receipt) (*Receipt, error) {
-	p, err := s.newPublication(shared.Publication.Descriptor.Digest, spec.Name, spec.Audience, spec.TTL, "", spec.Annotations)
+// sharedResult is what a single-flight transfer gives its waiters: the
+// shared commit's receipt and the type and probe its flight validated.
+type sharedResult struct {
+	rec   *Receipt
+	probe Probe
+}
+
+// publishFor gives one single-flight waiter its own publication, carrying the
+// flight's validated type and probe (row G52), and a journal record for its
+// own operation key.
+func (s *Store) publishFor(spec IngestSpec, shared *Receipt, typed Probe) (*Receipt, error) {
+	p, err := s.newPublication(shared.Publication.Descriptor.Digest, spec.Name, spec.Audience, spec.TTL, "", spec.Annotations, &typed)
 	if err != nil {
 		return nil, err
 	}
@@ -453,9 +484,6 @@ func (u *upload) writeLocked(p []byte) (int, error) {
 func (u *upload) account(p []byte) {
 	u.n += int64(len(p))
 	u.sum.Write(p)
-	if len(u.head) < headBytes {
-		u.head = append(u.head, p[:min(len(p), headBytes-len(u.head))]...)
-	}
 	ps := u.s.partSize
 	for len(p) > 0 {
 		take := min(int64(len(p)), ps-u.partN)
@@ -588,6 +616,7 @@ func (s *Store) commit(ctx context.Context, u *upload) (*Receipt, error) {
 	if err != nil {
 		return nil, u.fail(err)
 	}
+	u.probe = probe
 	now := s.clock()
 	ttl := clampTTL(u.pol, u.spec.TTL)
 	pub := &pubRec{ID: PublicationID(newID()), Digest: d, Size: u.n, Class: u.pol.Class, MediaType: probe.MediaType,
@@ -659,7 +688,12 @@ func (s *Store) validate(ctx context.Context, u *upload) (Probe, error) {
 	if s.validator == nil {
 		return Probe{MediaType: u.spec.MediaType}, nil
 	}
-	p, err := s.validator.Validate(context.WithoutCancel(ctx), u.pol, u.spec.MediaType, u.head, u.n)
+	// The staging file is open read-write; the validator reads the bytes being
+	// committed through it, after the last write and before step 4 (row G45).
+	p, err := s.validator.Validate(context.WithoutCancel(ctx), u.pol, u.spec.MediaType, io.NewSectionReader(u.f, 0, u.n), u.n)
+	if errors.Is(err, ErrNotMedia) {
+		return Probe{}, opErr("commit", CodeNotMedia, err)
+	}
 	if err != nil {
 		return Probe{}, opErr("commit", CodeMediaType, fmt.Errorf("%w: %w", ErrMediaType, err))
 	}
@@ -692,16 +726,18 @@ func (s *Store) reserveCommit(u *upload, p *pubRec) error {
 	if o := s.objects[p.Digest]; o != nil && !o.corrupt {
 		o.committing++
 		u.dedupEx = true
+		p.Pool = o.pool
 		return nil
 	}
-	pool := poolOf(p.Class)
+	pool := u.pool
 	limit := s.quota.poolCap(pool)
 	if len(s.objects) >= s.quota.Objects || s.pools[pool]+p.Size > limit || s.committed+p.Size > s.quota.Total ||
 		s.poolAud[pool][p.Audience]+p.Size > limit*int64(s.quota.PerAudiencePercent)/100 {
 		return opErr("commit", CodeQuotaExceeded, ErrQuota)
 	}
-	o := &objRec{size: p.Size, pool: pool, audience: p.Audience, class: p.Class, committing: 1, parts: u.parts}
+	o := &objRec{size: p.Size, pool: pool, audience: p.Audience, class: p.Class, committing: 1, parts: u.parts, probe: u.probe}
 	s.objects[p.Digest] = o
+	p.Pool = pool
 	s.charge(o)
 	return nil
 }
@@ -779,11 +815,16 @@ func (s *Store) place(u *upload, d Digest) (bool, error) {
 		s.h.placeLinked(dedup)
 	}
 	if dedup {
-		if err := s.sameObject(d, u.n, u.parts); err != nil {
+		pr, err := s.sameObject(d, u.n, u.parts)
+		if err != nil {
+			return false, err
+		}
+		if err := s.typeObject(d, pr, u.probe); err != nil {
 			return false, err
 		}
 	} else {
-		if err := writeJSON(s.r, partsRel(d), partsRec{PartSize: s.partSize, Parts: u.parts}); err != nil {
+		probe := u.probe
+		if err := writeJSON(s.r, partsRel(d), partsRec{PartSize: s.partSize, Parts: u.parts, MediaType: probe.MediaType, Probe: &probe}); err != nil {
 			return false, err
 		}
 		if err := s.r.Chmod(obj, 0o400); err != nil {
@@ -797,21 +838,40 @@ func (s *Store) place(u *upload, d Digest) (bool, error) {
 }
 
 // sameObject compares an existing object's size and part digests with an
-// upload's.
-func (s *Store) sameObject(d Digest, size int64, parts []string) error {
+// upload's, and returns the object's .parts record.
+func (s *Store) sameObject(d Digest, size int64, parts []string) (partsRec, error) {
 	fi, err := s.r.Lstat(filepath.FromSlash(objectRel(d)))
 	if err != nil || !fi.Mode().IsRegular() || fi.Size() != size {
-		return opErr("commit", CodeIntegrityFailure, ErrIntegrity)
+		return partsRec{}, opErr("commit", CodeIntegrityFailure, ErrIntegrity)
 	}
 	var pr partsRec
 	if err := readJSON(s.r, partsRel(d), &pr, 64<<20); err != nil || pr.PartSize != s.partSize || len(pr.Parts) != len(parts) {
-		return opErr("commit", CodeIntegrityFailure, ErrIntegrity)
+		return partsRec{}, opErr("commit", CodeIntegrityFailure, ErrIntegrity)
 	}
 	for i := range parts {
 		if pr.Parts[i] != parts[i] {
-			return opErr("commit", CodeIntegrityFailure, ErrIntegrity)
+			return partsRec{}, opErr("commit", CodeIntegrityFailure, ErrIntegrity)
 		}
 	}
+	return pr, nil
+}
+
+// typeObject gives an untyped object the type and probe of a deduplicating
+// commit, in its .parts record and in memory; a typed object keeps its own
+// (row G52). It runs under the digest's place lock.
+func (s *Store) typeObject(d Digest, pr partsRec, probe Probe) error {
+	if pr.MediaType != "" || probe.MediaType == "" {
+		return nil
+	}
+	pr.MediaType, pr.Probe = probe.MediaType, &probe
+	if err := writeJSON(s.r, partsRel(d), pr); err != nil {
+		return err
+	}
+	s.mu.Lock()
+	if o := s.objects[d]; o != nil && o.probe.MediaType == "" {
+		o.probe = probe
+	}
+	s.mu.Unlock()
 	return nil
 }
 

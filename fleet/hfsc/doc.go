@@ -7,6 +7,13 @@
 // IDs; retention, quotas and lazy sweeping follow section 5, with the class
 // defaults of section 6 (DefaultPolicies, DefaultQuota).
 //
+// A host supplies media checking through Options: a Validator reads the staged
+// object through an io.ReaderAt and may refuse it with ErrNotMedia (reported as
+// not_media), and a Deriver makes views that (*Store).Derive caches per digest
+// and preset. Package media implements both; package httpsrc fetches URLs for
+// ingest. NameFromOrigin derives a sanitized display name from a URL path or a
+// Content-Disposition file name.
+//
 // Importing the package has no side effects. DefaultRoot reads the
 // environment only when the host calls it.
 package hfsc

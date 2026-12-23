@@ -226,11 +226,13 @@ type Options struct {
 	Policies []Policy
 	// Quota of nil means DefaultQuota().
 	Quota *Quota
-	// Validator inspects content heads; nil means declared-type-only, logged
-	// as a warning.
+	// Validator inspects each staged object before it is committed; nil means
+	// declared-type-only, logged as a warning.
 	Validator Validator
-	Derivers  []Deriver
-	Logger    *slog.Logger
+	// Derivers make views for (*Store).Derive, which uses the first entry
+	// whose Presets lists the preset asked for (row G46).
+	Derivers []Deriver
+	Logger   *slog.Logger
 	// Observer is called with events and must not block; the engine drops
 	// events rather than wait (row L4).
 	Observer func(Event)

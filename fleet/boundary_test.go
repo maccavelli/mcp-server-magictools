@@ -247,7 +247,8 @@ func scoped(path string) bool { return inScope(scopeOf(path)) }
 // imports go-mcp-lib, for one) is reached through it. golang.org/x/sys is for
 // hfsc and internal/ipc; github.com/Microsoft/go-winio for internal/ipc, in
 // files built only for Windows; golang.org/x/sync and, of golang.org/x/text,
-// only golang.org/x/text/unicode/norm for hfsc (row G1);
+// only golang.org/x/text/unicode/norm for hfsc (row G1); of golang.org/x/image,
+// only its webp and draw packages, for hfsc/media (MADR section 2, P4);
 // github.com/google/jsonschema-go for hfsc/wire's test files only, which hold
 // the schema generator and the golden test (0044 PLAN, Phase P2).
 func importRefused(rel, imp string, windowsOnly, testOnly bool) string {
@@ -280,6 +281,11 @@ func importRefused(rel, imp string, windowsOnly, testOnly bool) string {
 			return ""
 		}
 		return "golang.org/x/text/unicode/norm is named for hfsc only (row G1)"
+	case imp == "golang.org/x/image/webp" || imp == "golang.org/x/image/draw":
+		if rel == "hfsc/media" {
+			return ""
+		}
+		return "golang.org/x/image is named for hfsc/media only (webp and draw; P4)"
 	case imp == "github.com/google/jsonschema-go" || strings.HasPrefix(imp, "github.com/google/jsonschema-go/"):
 		if rel == "hfsc/wire" && testOnly {
 			return ""

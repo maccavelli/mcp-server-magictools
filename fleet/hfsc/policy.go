@@ -21,7 +21,6 @@ const (
 	maxPart     = int64(8 << 20)
 	retryAfter  = time.Second
 	maxAudience = 256
-	headBytes   = 4096
 	maxEndpoint = 4096
 	gib         = int64(1) << 30
 	layoutVer   = "1"
