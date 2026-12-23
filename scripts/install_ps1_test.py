@@ -24,7 +24,12 @@ Every case prints one line, `ok <case>`, `FAIL <case>: <why>` or
 case failed, 2 when the harness cannot run, and 0 otherwise.
 
     python3 scripts/install_ps1_test.py [--shell pwsh|powershell]
-                                         [--installer PATH] [--case NAME ...]
+                                         [--installer PATH] [--case NAME ...] [--work-pad N|LOW-HIGH]
+    python3 scripts/install_ps1_test.py --self-test
+
+PowerShell breaks a long message at the console width, so a phrase a case expects can arrive split over
+two lines; the checks match against the output unwrapped (unwrap(), 0059-MADR-ignore-console-wrapping-in-the-powershell-installer-test.md).
+--work-pad lengthens the scratch path, which moves where the break falls; --self-test checks the matching alone.
 """
 
 from __future__ import annotations
@@ -36,6 +41,7 @@ import shutil
 import subprocess
 import sys
 import tempfile
+import textwrap
 import time
 from collections.abc import Callable, Iterator
 from contextlib import contextmanager
@@ -69,6 +75,7 @@ WRONG_HASH = "0" * 64
 TOKEN = "fixture-token-must-not-be-printed"
 RUN_TIMEOUT_SECONDS = 180
 ANSI = re.compile(r"\x1b\[[0-9;?]*[A-Za-z]")
+GUTTER = re.compile(r"^[ \t]*(?:\d+[ \t]*)?\|[ \t]?")
 DECLARES_API_URL = re.compile(r"\[string\]\$ApiUrl\b")
 ON_WINDOWS = os.name == "nt"
 TOKEN_VARIABLES = ("GH_TOKEN", "GITHUB_TOKEN")
@@ -280,11 +287,12 @@ def check_common(case: Case, run: Run, binary: bytes) -> list[str]:
         want = PREEXISTING if case.preexisting else None
         if got != want:
             problems.append("the existing target changed" if case.preexisting else "something was installed")
+    flat = unwrap(run.output)
     for text in case.expect_text:
-        if text not in run.output:
+        if text not in flat:
             problems.append(f"output lacks {text!r}")
     for text in case.reject_text:
-        if text in run.output:
+        if text in flat:
             problems.append(f"output contains {text!r}")
     final = run.final_line()
     for text in case.final_must_not_contain:
@@ -302,6 +310,19 @@ def check_common(case: Case, run: Run, binary: bytes) -> list[str]:
     if case.extra:
         problems += case.extra(run)
     return problems
+
+
+def unwrap(output: str) -> str:
+    """The output as one line, so a phrase PowerShell wrapped at the console width is still found whole.
+
+    PowerShell's error view breaks a long message at the console width and puts a gutter (`| `, after
+    an optional line number) in front of each line; where it breaks depends on the console width and on
+    the length of the paths in the message, so a phrase can be split between any two words. The gutters
+    go, each line is trimmed and the lines join with one space. A phrase must still appear, word for word
+    and in order. 0059-MADR-ignore-console-wrapping-in-the-powershell-installer-test.md (W1 to W6).
+    """
+    lines = (GUTTER.sub("", line).strip() for line in output.splitlines())
+    return re.sub(r"\s+", " ", " ".join(line for line in lines if line))
 
 
 def with_output(problems: list[str], run: Run) -> list[str]:
@@ -587,12 +608,109 @@ def run_case(case: Case, shell: str, installer: Path, work: Path, binary: bytes)
     return "ok"
 
 
+WRAPPED_MESSAGE = ("cannot remove C:\\scratch\\install\\tool.exe.prev The previous tool is probably still running. "
+                   "End it (log off, or run 'tool service stop'), or update an installed service with "
+                   "'tool update'. Nothing was replaced.")
+# What PowerShell printed on a Windows laptop: the break fell between "service" and "stop'" (paths scrubbed).
+CAPTURED_WRAP = (
+    "       Exception: C:\\work\\scripts\\install.ps1:322\n"
+    "       Line |\n"
+    "        322 |                          throw @\"\n"
+    "            |                          ~~~~~~~~\n"
+    "            | cannot remove\n"
+    "            | C:\\scratch\\install\\tool.exe.prev The\n"
+    "            | previous tool is probably still running. End it (log off, or run 'tool service\n"
+    "            | stop'), or update an installed service with 'tool update'. Nothing was replaced.\n")
+PHRASES = ("still running", "service stop", "update")
+
+
+def wrapped_like_powershell(message: str, width: int) -> str:
+    """The message broken at width on word boundaries behind a `| ` gutter, as the error view prints it."""
+    body = textwrap.wrap(message, width=width, break_long_words=False, break_on_hyphens=False)
+    return "".join(f"            | {line}\n" for line in body)
+
+
+def self_test() -> int:
+    """W1 to W6 without PowerShell: unwrap() finds a wrapped phrase and still requires it."""
+    failures = 0
+
+    def check(name: str, ok: bool, why: str) -> None:
+        nonlocal failures
+        print(f"ok   {name}" if ok else f"FAIL {name}: {why}")
+        failures += 0 if ok else 1
+
+    lacking = [width for width in range(12, 140)
+               if not all(p in unwrap(wrapped_like_powershell(WRAPPED_MESSAGE, width)) for p in PHRASES)]
+    check("self-wrap-widths", not lacking, f"a phrase is lost at widths {lacking}")
+    broken = [width for width in range(12, 140)
+              if "service stop" not in wrapped_like_powershell(WRAPPED_MESSAGE, width).replace("\n", "|")]
+    check("self-wrap-splits", bool(broken), "no width in 12..139 splits 'service stop' across lines; the cases prove nothing")
+    flat = unwrap(CAPTURED_WRAP)
+    check("self-captured", all(p in flat for p in PHRASES), f"unwrapped: {flat!r}")
+    check("self-captured-was-split", "service stop" not in CAPTURED_WRAP, "the captured sample no longer splits the phrase")
+    check("self-absent-phrase", "service restart" not in flat and "stop service" not in flat,
+          "a phrase that is not in the message was found")
+    check("self-missing-phrase", not any(p in unwrap("install: done\n  | nothing here\n") for p in PHRASES),
+          "output without the phrases was found to hold them")
+    ordered = unwrap("  | zebra\n  | apple then\n  | apple\n  | zebra\n")
+    check("self-word-order-kept", "zebra apple then apple zebra" == ordered,
+          f"the words changed order or spacing: {ordered!r}")
+    with tempfile.TemporaryDirectory() as tmp:
+        wrapped = wrapped_like_powershell(WRAPPED_MESSAGE, 40) + "SESSION\n  | strict=on\n"
+        run = Run(0, wrapped, Path(tmp) / "install", Path(tmp) / "tmp", Path(tmp) / "marker", [], [])
+        run.temp_dir.mkdir()
+        want = Case("self", "W1", expect_text=list(PHRASES))
+        check("self-check-common-expect", check_common(want, run, b"") == [],
+              f"check_common did not find wrapped phrases: {check_common(want, run, b'')}")
+        reject = Case("self", "W3", reject_text=["SESSION strict=on"])
+        got = check_common(reject, run, b"")
+        check("self-check-common-reject", got == ["output contains 'SESSION strict=on'"],
+              f"check_common did not reject a wrapped phrase: {got}")
+        missing = Case("self", "W2", expect_text=["service restart"])
+        got = check_common(missing, run, b"")
+        check("self-check-common-missing", got == ["output lacks 'service restart'"], f"got {got}")
+    for spec, want_pads in (("3", [3]), ("3-5", [3, 4, 5])):
+        check(f"self-pad-{spec}", pad_list(spec) == want_pads, f"got {pad_list(spec)}")
+    for spec in ("5-3", "x", "1-"):
+        try:
+            pad_list(spec)
+            check(f"self-pad-refuses-{spec}", False, "no error")
+        except ValueError:
+            check(f"self-pad-refuses-{spec}", True, "")
+    check("self-pad-exit-2", main(["--work-pad", "5-3"]) == 2, "main did not exit 2 on --work-pad 5-3")
+    check("self-plain-lines-join", unwrap("install: a\ninstall: b\n") == "install: a install: b", "plain lines did not join")
+    check("self-reject-wrapped", "SESSION strict=on" in unwrap("  | SESSION\n  | strict=on\n"),
+          "a rejected phrase split over two lines was not found, so reject_text would pass on wrapped output")
+    print(f"\n{failures} failed")
+    return 1 if failures else 0
+
+
+def pad_list(spec: str) -> list[int]:
+    """`12` -> [12]; `0-30` -> [0, ..., 30]."""
+    low, dash, high = spec.partition("-")
+    first, last = int(low), int(high if dash else low)
+    if first > last or first < 0:
+        raise ValueError(spec)
+    return list(range(first, last + 1))
+
+
 def main(argv: list[str]) -> int:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("--shell", choices=("pwsh", "powershell"), default="pwsh")
     parser.add_argument("--installer", type=Path, default=Path(__file__).resolve().parent / "install.ps1")
     parser.add_argument("--case", action="append", default=[], help="run only this case (repeatable)")
+    parser.add_argument("--work-pad", default="0", metavar="N|LOW-HIGH",
+                        help="add N characters to the scratch path, so PowerShell wraps its messages at other words; "
+                             "a range runs every case once per value")
+    parser.add_argument("--self-test", action="store_true", help="test the wrapped-output matching; needs no PowerShell")
     args = parser.parse_args(argv)
+    if args.self_test:
+        return self_test()
+    try:
+        pads = pad_list(args.work_pad)
+    except ValueError:
+        print(f"FAIL harness: --work-pad {args.work_pad!r} is not N or LOW-HIGH with 0 <= LOW <= HIGH")
+        return 2
 
     cases = build_cases()
     unknown = set(args.case) - {c.name for c in cases}
@@ -610,7 +728,13 @@ def main(argv: list[str]) -> int:
     try:
         shell_argv(args.shell, installer)
         binary = build_fixture_binary(work)
-        results = [run_case(c, args.shell, installer, work, binary) for c in cases]
+        results: list[str] = []
+        for pad in pads:
+            base = work / ("p" * pad) if pad else work
+            base.mkdir(exist_ok=True)
+            if len(pads) > 1:
+                print(f"-- work-pad {pad}")
+            results += [run_case(c, args.shell, installer, base, binary) for c in cases]
     except HarnessError as exc:
         print(f"FAIL harness: {exc}")
         return 2
