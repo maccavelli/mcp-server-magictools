@@ -183,6 +183,36 @@ func TestRequirementsNotAboveRoot(t *testing.T) {
 	check(fleetIndirect, "indirect")
 }
 
+// TestImportRefusedGoMCPLib (row G62): go-mcp-lib, the module and its
+// packages, is allowed in fleet/hfsc/hfscmcp and in the test files of
+// fleet/hfsc/hfsctest only: refused in hfsctest's package code and in any
+// other scoped package's code or tests.
+func TestImportRefusedGoMCPLib(t *testing.T) {
+	cases := []struct {
+		rel, imp string
+		testOnly bool
+		allowed  bool
+	}{
+		{"hfsc/hfscmcp", "github.com/maccavelli/go-mcp-lib/mcp", false, true},
+		{"hfsc/hfscmcp", "github.com/maccavelli/go-mcp-lib/transport", true, true},
+		{"hfsc/hfsctest", "github.com/maccavelli/go-mcp-lib/mcp", true, true},
+		{"hfsc/hfsctest", "github.com/maccavelli/go-mcp-lib/protocol", true, true},
+		{"hfsc/hfsctest", "github.com/maccavelli/go-mcp-lib/mcp", false, false},
+		{"hfsc/hfsctest", "github.com/maccavelli/go-mcp-lib", false, false},
+		{"hfsc/media", "github.com/maccavelli/go-mcp-lib/mcp", true, false},
+		{"hfsc/media", "github.com/maccavelli/go-mcp-lib/mcp", false, false},
+		{"hfsc", "github.com/maccavelli/go-mcp-lib/protocol", true, false},
+		{"internal/frame", "github.com/maccavelli/go-mcp-lib/mcp", false, false},
+		{"hfsc/hfscmcp", "github.com/maccavelli/go-mcp-lib-fork/mcp", false, false},
+	}
+	for _, c := range cases {
+		why := importRefused(c.rel, c.imp, false, c.testOnly)
+		if (why == "") != c.allowed {
+			t.Errorf("importRefused(%q, %q, testOnly %v) = %q, want allowed %v", c.rel, c.imp, c.testOnly, why, c.allowed)
+		}
+	}
+}
+
 // TestIndirectExemptionIsGoSDKOnly fails when the exemption covers anything but
 // the exact go-sdk module path (row G14): a second entry, a prefix match, or a
 // path that merely contains go-sdk.
@@ -250,7 +280,9 @@ func scoped(path string) bool { return inScope(scopeOf(path)) }
 // only golang.org/x/text/unicode/norm for hfsc (row G1); of golang.org/x/image,
 // only its webp and draw packages, for hfsc/media (MADR section 2, P4);
 // github.com/google/jsonschema-go for hfsc/wire's test files only, which hold
-// the schema generator and the golden test (0044 PLAN, Phase P2).
+// the schema generator and the golden test (0044 PLAN, Phase P2);
+// github.com/maccavelli/go-mcp-lib for hfsc/hfscmcp, and for hfsc/hfsctest's
+// test files only, never its package code (row G62).
 func importRefused(rel, imp string, windowsOnly, testOnly bool) string {
 	imp, _, _ = strings.Cut(imp, " ") // go list's " [pkg.test]" variant suffix
 	switch {
@@ -291,6 +323,11 @@ func importRefused(rel, imp string, windowsOnly, testOnly bool) string {
 			return ""
 		}
 		return "github.com/google/jsonschema-go is named for hfsc/wire's schema generator and golden test only"
+	case imp == "github.com/maccavelli/go-mcp-lib" || strings.HasPrefix(imp, "github.com/maccavelli/go-mcp-lib/"):
+		if rel == "hfsc/hfscmcp" || rel == "hfsc/hfsctest" && testOnly {
+			return ""
+		}
+		return "go-mcp-lib is named for hfsc/hfscmcp and hfsc/hfsctest's test files only (row G62)"
 	}
 	return "not a direct dependency MADR section 2 names for this package"
 }

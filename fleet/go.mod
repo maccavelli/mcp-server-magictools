@@ -5,7 +5,7 @@ go 1.27.5
 require (
 	github.com/Microsoft/go-winio v0.6.4
 	github.com/google/jsonschema-go v0.4.3
-	github.com/maccavelli/go-mcp-lib v0.1.0
+	github.com/maccavelli/go-mcp-lib v0.2.0
 	github.com/shirou/gopsutil/v4 v4.26.3
 	golang.org/x/image v0.49.0
 	golang.org/x/sync v0.25.0

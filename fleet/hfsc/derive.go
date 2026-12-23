@@ -17,7 +17,8 @@ type viewKey struct {
 
 // Derive makes the view preset of the publication id through the first
 // Options.Derivers entry whose Presets(class) lists preset, and publishes it
-// under spec with DerivedFrom set to the source's digest. A view already made
+// under spec with DerivedFrom set to the source's digest, the audience of
+// publication id, and an expiry no later than id's (row G67). A view already made
 // for (source digest, preset) is published again without deriving. One
 // derivation runs per Store at a time; another gets ErrBusy (section 5). The
 // view's bytes are charged to the source's class pool (section 11). An
@@ -60,8 +61,10 @@ func (s *Store) Derive(ctx context.Context, id PublicationID, preset string, spe
 	}
 	defer s.deriving.Store(false)
 	key := viewKey{digest, preset}
+	// The view takes the audience and the expiry of id, the publication asked
+	// for, on both paths, never another publication of the same bytes (row G67).
 	if vd, ok := s.cachedView(key); ok {
-		p, err := s.newPublication(vd, spec.Name, spec.Audience, spec.TTL, digest, nil, nil)
+		p, err := s.newPublicationFrom(vd, spec.Name, spec.Audience, spec.TTL, digest, id, nil, nil)
 		if err != nil {
 			return Publication{}, err
 		}
@@ -71,7 +74,7 @@ func (s *Store) Derive(ctx context.Context, id PublicationID, preset string, spe
 	if err != nil {
 		return Publication{}, err
 	}
-	p, err := s.newPublication(vd, spec.Name, spec.Audience, spec.TTL, digest, nil, nil)
+	p, err := s.newPublicationFrom(vd, spec.Name, spec.Audience, spec.TTL, digest, id, nil, nil)
 	if err != nil {
 		s.dropView(vd)
 		return Publication{}, err

@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Tests for fleet_consumer_smoke.py (0048-MADR G7, P2), over a temporary stand-in module, never the tree.
 
-consumer-build runs the real go over a stand-in fleet module (the four package names, no dependencies) in a temporary
+consumer-build runs the real go over a stand-in fleet module (every package name, no dependencies) in a temporary
 directory. consumer-tagged runs against a stub go (GO_BIN), a Python script that answers from a scenario file and
 counts its calls, so no proxy is reached; the latest-version wait is injected, so no test sleeps.
 
@@ -26,7 +26,11 @@ from pathlib import Path
 SCRIPTS = Path(__file__).resolve().parent
 SMOKE = SCRIPTS / "fleet_consumer_smoke.py"
 FLEET_MODULE = "github.com/maccavelli/mcp-server-magictools/fleet"
-PACKAGES = ("diagnostics", "orchestrator", "stdio")
+PACKAGES = ("diagnostics", "orchestrator", "stdio", "hfsc", "hfsc/wire", "hfsc/broker", "hfsc/remote", "hfsc/media",
+            "hfsc/httpsrc", "hfsc/hfscmcp", "hfsc/hfsctest")
+# 0044-MADR row F4: the eight public HFSC packages the consumer smoke imports.
+HFSC_PACKAGES = ("hfsc", "hfsc/wire", "hfsc/broker", "hfsc/remote", "hfsc/media", "hfsc/httpsrc", "hfsc/hfscmcp",
+                 "hfsc/hfsctest")
 
 # The stub answers `go list -m`, `-retracted -json`, `@latest`, get, build, vet and `list -deps` from a scenario.
 STUB = """#!{python}
@@ -83,7 +87,8 @@ def stand_in(root: Path, packages: tuple[str, ...] = PACKAGES) -> Path:
     fleet = root / "fleet"
     write(fleet, "go.mod", f"module {FLEET_MODULE}\n\ngo 1.27.5\n")
     for name in packages:
-        write(fleet, f"{name}/{name}.go", f"// Package {name} is a stand-in.\npackage {name}\n")
+        base = name.rsplit("/", 1)[-1]
+        write(fleet, f"{name}/{base}.go", f"// Package {base} is a stand-in.\npackage {base}\n")
     return fleet
 
 
@@ -109,7 +114,7 @@ def calls(state_path: Path) -> list[list[str]]:
     return json.loads(state_path.read_text(encoding="utf-8"))["calls"]
 
 
-Test = Callable[[Path], str | None]
+Test = Callable[[Path], "str | None"]  # quoted: a runtime expression, and `|` on types needs Python 3.10
 
 
 def build_case(packages: tuple[str, ...], expect_ok: bool, reason: str = "", broken: bool = False) -> Test:
@@ -201,9 +206,19 @@ def default_wait(_work: Path) -> str | None:
     return None if smoke.LATEST_WAIT_SECONDS == 300 else f"wait is {smoke.LATEST_WAIT_SECONDS}, want 300"
 
 
+def hfsc_packages(_work: Path) -> str | None:
+    """Row F4: the smoke's PACKAGES names every public HFSC package, and every package this test stands in."""
+
+    smoke = load_smoke()
+    missing = [name for name in HFSC_PACKAGES if name not in smoke.PACKAGES]
+    if missing:
+        return f"PACKAGES lacks {missing}"
+    return None if tuple(smoke.PACKAGES) == PACKAGES else f"PACKAGES is {smoke.PACKAGES}, want {PACKAGES}"
+
+
 TESTS: dict[str, Test] = {
     "build-ok": build_case(PACKAGES, True),
-    "build-package-missing": build_case(PACKAGES[:2], False, "stdio"),
+    "build-package-missing": build_case(PACKAGES[:-1], False, PACKAGES[-1]),
     "build-broken-replace": build_case(PACKAGES, False, "holds no go.mod", broken=True),
     "tag-mapping": mapping,
     "refuse-bare-version": refused_before_go("v0.2.0"),
@@ -216,8 +231,9 @@ TESTS: dict[str, Test] = {
     "latest-stale-once": tagged_in_process({"latest": ["v0.1.0", "v0.2.0"]}, None, [300]),
     "latest-stale-twice": tagged_in_process({"latest": ["v0.1.0", "v0.1.0"]}, "on the second read", [300]),
     "latest-newer-ok": tagged_in_process({"latest": ["v0.3.0"]}, None, []),
-    "tagged-package-missing": tagged_in_process({"packages": list(PACKAGES[:2])}, "stdio", []),
+    "tagged-package-missing": tagged_in_process({"packages": list(PACKAGES[:-1])}, PACKAGES[-1], []),
     "wait-is-300": default_wait,
+    "packages-include-hfsc": hfsc_packages,
 }
 
 

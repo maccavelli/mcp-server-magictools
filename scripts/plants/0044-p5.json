@@ -1,0 +1,3642 @@
+{
+  "record": "docs/decisions/0044-PLAN-build-hfsc-into-fleet-as-the-large-content-engine.md phase P5, pass 2 (2026-12-22; MADR record pass 26). Go tests run in fleet/ with GOWORK=off. One case per plant of P5's rows in the rows-to-tests map: F7, A1, A20, M12, A6, A8, A11, M1 to M9, M11, M13 to M16, P2, P3, P5, P6, F4, K2, G4, G5, G7, G8, S17 and L1 (extended to hfscmcp and hfsctest), with record pass 26's twelve (G60's four, G61's two, G62's three, G63's three) and G64's one. Controls (G62's hfsctest test-file import, K2's empty list) are not plants: the tree itself and scripts/fleet_boundary_check_test.py's unreleased-control-empty hold them. Pass 6 (2026-12-23, MADR record pass 27): G65's two, G63's two tool plants and G66's one (goos linux), and the hang fixes' H1 to H4, each caught as a FAIL naming its cause (on the pass 5 code each hung). Pass 7 (2026-12-23, MADR record pass 28): G67's two (fleet/hfsc), G68's three, G69's two, G70's three, G71's four, G72's one (neutral: the table test runs on any host), M8's six, and the 33 of record review 2's 14 lines (G60, M14, M12, M9, A6, M6, M11, M7, M1, M4, G4); K2's three tag-read plants; the two K2 plants that edited the working tree's fleet/CHANGELOG.md are re-anchored onto the check, run through its test file, since the check now reads the tag; the G63 hfsc_find plant is re-anchored onto the single scan. Pass 8 (2026-12-23, MADR record pass 29): G73's three (the record naming the link URI, the skip not logged, a nil Logger falling back to the default logger), G75's one (the earliest-expiring publication taken) and G77's one (audio inlined). Pass 8 re-anchored two G68 plants (the whole-result check and the own-store condition) onto the code G73 moved. Pass 8 follow-up: G70's one (the wrapper from the raw pattern again).",
+  "cases": [
+    {
+      "name": "F7 fleet/go.mod left at go-mcp-lib v0.1.0 with hfscmcp calling the v0.2.0 helpers",
+      "test": "go build ./hfsc/hfscmcp",
+      "command": [
+        "go",
+        "build",
+        "./hfsc/hfscmcp"
+      ],
+      "cwd": "fleet",
+      "env": {
+        "GOWORK": "off",
+        "GOFLAGS": "-mod=mod"
+      },
+      "expect": {
+        "exit": "nonzero",
+        "line": "undefined: mcp\\.(ResourceLinkResult|ImageResult|ResourceError|RedactMeta|RedactedMeta)|has no field or method RedactMeta"
+      },
+      "edits": [
+        {
+          "file": "fleet/go.mod",
+          "anchor": "\tgithub.com/maccavelli/go-mcp-lib v0.2.0\n",
+          "replacement": "\tgithub.com/maccavelli/go-mcp-lib v0.1.0\n"
+        }
+      ]
+    },
+    {
+      "name": "F7 fleet/go.mod naming a go-mcp-lib pseudo-version",
+      "test": "requires-core-tag",
+      "command": [
+        "{python}",
+        "scripts/fleet_boundary_check.py",
+        "--case",
+        "requires-core-tag"
+      ],
+      "edits": [
+        {
+          "file": "fleet/go.mod",
+          "anchor": "\tgithub.com/maccavelli/go-mcp-lib v0.2.0\n",
+          "replacement": "\tgithub.com/maccavelli/go-mcp-lib v0.2.1-0.20261221191322-bc047aad5ce7\n"
+        }
+      ]
+    },
+    {
+      "name": "A1 the grant written into the tool arguments instead of Meta.Additional",
+      "test": "TestGrantRoundTripParamsMeta",
+      "command": [
+        "go",
+        "test",
+        "./hfsc/hfscmcp",
+        "-run",
+        "^TestGrantRoundTripParamsMeta$",
+        "-count=1",
+        "-v"
+      ],
+      "cwd": "fleet",
+      "env": {
+        "GOWORK": "off"
+      },
+      "expect": {
+        "exit": "nonzero",
+        "line": "--- FAIL: TestGrantRoundTripParamsMeta"
+      },
+      "edits": [
+        {
+          "file": "fleet/hfsc/hfscmcp/live_test.go",
+          "anchor": "\t\tMeta: p.RequestMetaObject{Additional: grantAdditional(g)}})\n\tmustf(t, err, \"produce\")\n\twant := grant{ID: g.ID, Secret: g.Secret, ExpiresAt: \"2026-12-22T10:00:00Z\"}\n",
+          "replacement": "\t\tArguments: p.Present(p.CallToolRequestParamsFieldsArguments{Additional: grantAdditional(g)})})\n\tmustf(t, err, \"produce\")\n\twant := grant{ID: g.ID, Secret: g.Secret, ExpiresAt: \"2026-12-22T10:00:00Z\"}\n"
+        }
+      ]
+    },
+    {
+      "name": "A20 the RedactMeta call removed, so the handler's Params carry the key",
+      "test": "TestChildHandlerCannotSeeGrant",
+      "command": [
+        "go",
+        "test",
+        "./hfsc/hfscmcp",
+        "-run",
+        "^TestChildHandlerCannotSeeGrant$",
+        "-count=1",
+        "-v"
+      ],
+      "cwd": "fleet",
+      "env": {
+        "GOWORK": "off"
+      },
+      "expect": {
+        "exit": "nonzero",
+        "line": "--- FAIL: TestChildHandlerCannotSeeGrant"
+      },
+      "edits": [
+        {
+          "file": "fleet/hfsc/hfscmcp/options.go",
+          "anchor": "\tif err := server.RedactMeta(grantKey); err != nil {\n\t\treturn err\n\t}\n",
+          "replacement": ""
+        }
+      ]
+    },
+    {
+      "name": "M12 progress not sent when the request carries a progressToken",
+      "test": "TestDeliverSendsProgress",
+      "command": [
+        "go",
+        "test",
+        "./hfsc/hfscmcp",
+        "-run",
+        "^TestDeliverSendsProgress$",
+        "-count=1",
+        "-v"
+      ],
+      "cwd": "fleet",
+      "env": {
+        "GOWORK": "off"
+      },
+      "expect": {
+        "exit": "nonzero",
+        "line": "--- FAIL: TestDeliverSendsProgress"
+      },
+      "edits": [
+        {
+          "file": "fleet/hfsc/hfscmcp/deliver.go",
+          "anchor": "\ttok, ok := req.Params.Meta.ProgressToken.Get()\n",
+          "replacement": "\ttok, ok := req.Params.Meta.ProgressToken.Get()\n\tok = false\n"
+        }
+      ]
+    },
+    {
+      "name": "A6 the audience check skipped on a resource read",
+      "test": "TestForeignAudienceUnavailable",
+      "command": [
+        "go",
+        "test",
+        "./hfsc/hfscmcp",
+        "-run",
+        "^TestForeignAudienceUnavailable$",
+        "-count=1",
+        "-v"
+      ],
+      "cwd": "fleet",
+      "env": {
+        "GOWORK": "off"
+      },
+      "expect": {
+        "exit": "nonzero",
+        "line": "--- FAIL: TestForeignAudienceUnavailable"
+      },
+      "edits": [
+        {
+          "file": "fleet/hfsc/hfscmcp/resources.go",
+          "anchor": "\tobj, err := s.open(ctx, tg.id)\n\tif err != nil {\n\t\treturn nil, refusal(uri, err)\n",
+          "replacement": "\tobj, err := s.opener.Open(ctx, tg.id)\n\tif err != nil {\n\t\treturn nil, refusal(uri, err)\n"
+        }
+      ]
+    },
+    {
+      "name": "A8 Deliver falls back to inline bytes when the broker handshake fails",
+      "test": "TestNoInlineFallbackOnAuthFailure",
+      "command": [
+        "go",
+        "test",
+        "./hfsc/hfscmcp",
+        "-run",
+        "^TestNoInlineFallbackOnAuthFailure$",
+        "-count=1",
+        "-v"
+      ],
+      "cwd": "fleet",
+      "env": {
+        "GOWORK": "off"
+      },
+      "expect": {
+        "exit": "nonzero",
+        "line": "--- FAIL: TestNoInlineFallbackOnAuthFailure"
+      },
+      "edits": [
+        {
+          "file": "fleet/hfsc/hfscmcp/deliver.go",
+          "anchor": "\t\tif err != nil {\n\t\t\treturn route{}, err\n\t\t}\n\t\treturn route{ing: c,",
+          "replacement": "\t\tif err != nil && o.Store != nil {\n\t\t\treturn route{ing: o.Store, opener: o.Store, release: noRelease, local: true}, nil\n\t\t}\n\t\tif err != nil {\n\t\t\treturn route{}, err\n\t\t}\n\t\treturn route{ing: c,"
+        }
+      ]
+    },
+    {
+      "name": "A11 a grant honoured with BrokerEndpoint empty, so a dial is attempted",
+      "test": "TestGrantIgnoredWithoutEndpoint",
+      "command": [
+        "go",
+        "test",
+        "./hfsc/hfscmcp",
+        "-run",
+        "^TestGrantIgnoredWithoutEndpoint$",
+        "-count=1",
+        "-v"
+      ],
+      "cwd": "fleet",
+      "env": {
+        "GOWORK": "off"
+      },
+      "expect": {
+        "exit": "nonzero",
+        "line": "--- FAIL: TestGrantIgnoredWithoutEndpoint"
+      },
+      "edits": [
+        {
+          "file": "fleet/hfsc/hfscmcp/deliver.go",
+          "anchor": "\tcase o.BrokerEndpoint != \"\" && granted:\n",
+          "replacement": "\tcase granted:\n"
+        }
+      ]
+    },
+    {
+      "name": "M1 Link builds the URI from the local Authority instead of Receipt.URI",
+      "test": "TestLinkShape",
+      "command": [
+        "go",
+        "test",
+        "./hfsc/hfscmcp",
+        "-run",
+        "^TestLinkShape$",
+        "-count=1",
+        "-v"
+      ],
+      "cwd": "fleet",
+      "env": {
+        "GOWORK": "off"
+      },
+      "expect": {
+        "exit": "nonzero",
+        "line": "--- FAIL: TestLinkShape"
+      },
+      "edits": [
+        {
+          "file": "fleet/hfsc/hfscmcp/deliver.go",
+          "anchor": "\tif rt.local {\n\t\tif o.Authority == \"\" {",
+          "replacement": "\tif true {\n\t\tif o.Authority == \"\" {"
+        }
+      ]
+    },
+    {
+      "name": "M2 the escaped length taken as the raw length",
+      "test": "TestTextReadEscapingBudget",
+      "command": [
+        "go",
+        "test",
+        "./hfsc/hfscmcp",
+        "-run",
+        "^TestTextReadEscapingBudget$",
+        "-count=1",
+        "-v"
+      ],
+      "cwd": "fleet",
+      "env": {
+        "GOWORK": "off"
+      },
+      "expect": {
+        "exit": "nonzero",
+        "line": "--- FAIL: TestTextReadEscapingBudget"
+      },
+      "edits": [
+        {
+          "file": "fleet/hfsc/hfscmcp/resources.go",
+          "anchor": "utf8.Valid(data) && escapedLen(data) <= budget",
+          "replacement": "utf8.Valid(data) && int64(len(data)) <= budget"
+        }
+      ]
+    },
+    {
+      "name": "M2 the scan counting <, >, &, U+2028 and U+2029 at their raw length",
+      "test": "TestTextReadEscapingBudget",
+      "command": [
+        "go",
+        "test",
+        "./hfsc/hfscmcp",
+        "-run",
+        "^TestTextReadEscapingBudget$",
+        "-count=1",
+        "-v"
+      ],
+      "cwd": "fleet",
+      "env": {
+        "GOWORK": "off"
+      },
+      "expect": {
+        "exit": "nonzero",
+        "line": "--- FAIL: TestTextReadEscapingBudget"
+      },
+      "edits": [
+        {
+          "file": "fleet/hfsc/hfscmcp/uri.go",
+          "anchor": "\t\tcase r < 0x20, r == '<', r == '>', r == '&', r == '\\u2028', r == '\\u2029':\n",
+          "replacement": "\t\tcase r < 0x20:\n"
+        }
+      ]
+    },
+    {
+      "name": "M3 an over-budget read returns -32602",
+      "test": "TestOversizeReadReturnsManifest",
+      "command": [
+        "go",
+        "test",
+        "./hfsc/hfscmcp",
+        "-run",
+        "^TestOversizeReadReturnsManifest$",
+        "-count=1",
+        "-v"
+      ],
+      "cwd": "fleet",
+      "env": {
+        "GOWORK": "off"
+      },
+      "expect": {
+        "exit": "nonzero",
+        "line": "--- FAIL: TestOversizeReadReturnsManifest"
+      },
+      "edits": [
+        {
+          "file": "fleet/hfsc/hfscmcp/resources.go",
+          "anchor": "\t}\n\treturn s.manifestItem(object, d)\n}\n",
+          "replacement": "\t}\n\treturn p.ReadResourceResultFieldsContentsItem{}, hfsc.ErrUnavailable\n}\n"
+        }
+      ]
+    },
+    {
+      "name": "M3 a truncated blob",
+      "test": "TestOversizeReadReturnsManifest",
+      "command": [
+        "go",
+        "test",
+        "./hfsc/hfscmcp",
+        "-run",
+        "^TestOversizeReadReturnsManifest$",
+        "-count=1",
+        "-v"
+      ],
+      "cwd": "fleet",
+      "env": {
+        "GOWORK": "off"
+      },
+      "expect": {
+        "exit": "nonzero",
+        "line": "--- FAIL: TestOversizeReadReturnsManifest"
+      },
+      "edits": [
+        {
+          "file": "fleet/hfsc/hfscmcp/resources.go",
+          "anchor": "\t}\n\treturn s.manifestItem(object, d)\n}\n",
+          "replacement": "\t}\n\tcut := make([]byte, s.readMax())\n\t_ = readAt(obj, cut, 0)\n\treturn blobItem(object, d.MediaType, cut, nil)\n}\n"
+        }
+      ]
+    },
+    {
+      "name": "M4 the manifest lists its parts",
+      "test": "TestManifestShape",
+      "command": [
+        "go",
+        "test",
+        "./hfsc/hfscmcp",
+        "-run",
+        "^TestManifestShape$",
+        "-count=1",
+        "-v"
+      ],
+      "cwd": "fleet",
+      "env": {
+        "GOWORK": "off"
+      },
+      "expect": {
+        "exit": "nonzero",
+        "line": "--- FAIL: TestManifestShape"
+      },
+      "edits": [
+        {
+          "file": "fleet/hfsc/hfscmcp/manifest.go",
+          "anchor": "\tExpiresAt       string              `json:\"expiresAt\"`\n}\n",
+          "replacement": "\tExpiresAt       string              `json:\"expiresAt\"`\n\tParts []int64 `json:\"parts\"`\n}\n"
+        },
+        {
+          "file": "fleet/hfsc/hfscmcp/manifest.go",
+          "anchor": "PartTemplate: uri + \"/parts/{index}\", ExpiresAt: stamp(d.ExpiresAt)}",
+          "replacement": "PartTemplate: uri + \"/parts/{index}\", ExpiresAt: stamp(d.ExpiresAt), Parts: []int64{0}}"
+        }
+      ]
+    },
+    {
+      "name": "M5 the part digest not verified before sending",
+      "test": "TestPartsConcatenate",
+      "command": [
+        "go",
+        "test",
+        "./hfsc/hfscmcp",
+        "-run",
+        "^TestPartsConcatenate$",
+        "-count=1",
+        "-v"
+      ],
+      "cwd": "fleet",
+      "env": {
+        "GOWORK": "off"
+      },
+      "expect": {
+        "exit": "nonzero",
+        "line": "--- FAIL: TestPartsConcatenate"
+      },
+      "edits": [
+        {
+          "file": "fleet/hfsc/object.go",
+          "anchor": "\tif idx >= int64(len(h.parts)) || hex.EncodeToString(sum[:]) != h.parts[idx] {\n",
+          "replacement": "\tif idx >= int64(len(h.parts)) || (false && hex.EncodeToString(sum[:]) != h.parts[idx]) {\n"
+        }
+      ]
+    },
+    {
+      "name": "M6 the shortening loop measures the raw slice, not its escaped form",
+      "test": "TestReadToolEncodedBound",
+      "command": [
+        "go",
+        "test",
+        "./hfsc/hfscmcp",
+        "-run",
+        "^TestReadToolEncodedBound$",
+        "-count=1",
+        "-v"
+      ],
+      "cwd": "fleet",
+      "env": {
+        "GOWORK": "off"
+      },
+      "expect": {
+        "exit": "nonzero",
+        "line": "--- FAIL: TestReadToolEncodedBound"
+      },
+      "edits": [
+        {
+          "file": "fleet/hfsc/hfscmcp/tools.go",
+          "anchor": "\tfor e := escapedLen(slice); e > readMaxLength; e = escapedLen(slice) {\n",
+          "replacement": "\tfor e := int64(len(slice)); e > readMaxLength; e = int64(len(slice)) {\n"
+        }
+      ]
+    },
+    {
+      "name": "M6 the scan counting <, >, &, U+2028 and U+2029 at their raw length",
+      "test": "TestReadToolEncodedBound",
+      "command": [
+        "go",
+        "test",
+        "./hfsc/hfscmcp",
+        "-run",
+        "^TestReadToolEncodedBound$",
+        "-count=1",
+        "-v"
+      ],
+      "cwd": "fleet",
+      "env": {
+        "GOWORK": "off"
+      },
+      "expect": {
+        "exit": "nonzero",
+        "line": "--- FAIL: TestReadToolEncodedBound"
+      },
+      "edits": [
+        {
+          "file": "fleet/hfsc/hfscmcp/uri.go",
+          "anchor": "\t\tcase r < 0x20, r == '<', r == '>', r == '&', r == '\\u2028', r == '\\u2029':\n",
+          "replacement": "\t\tcase r < 0x20:\n"
+        }
+      ]
+    },
+    {
+      "name": "M7 the isError names no view",
+      "test": "TestExportOversizeNamesViews",
+      "command": [
+        "go",
+        "test",
+        "./hfsc/hfscmcp",
+        "-run",
+        "^TestExportOversizeNamesViews$",
+        "-count=1",
+        "-v"
+      ],
+      "cwd": "fleet",
+      "env": {
+        "GOWORK": "off"
+      },
+      "expect": {
+        "exit": "nonzero",
+        "line": "--- FAIL: TestExportOversizeNamesViews"
+      },
+      "edits": [
+        {
+          "file": "fleet/hfsc/hfscmcp/tools.go",
+          "anchor": "msg = \"hfsc: too_large: over the export budget; ask for a view: \" + imageViews",
+          "replacement": "msg = \"hfsc: too_large: over the export budget\""
+        }
+      ]
+    },
+    {
+      "name": "M8 the inline pixel limit ignored in Auto",
+      "test": "TestDeliverAutoThresholds",
+      "command": [
+        "go",
+        "test",
+        "./hfsc/hfscmcp",
+        "-run",
+        "^TestDeliverAutoThresholds$",
+        "-count=1",
+        "-v"
+      ],
+      "cwd": "fleet",
+      "env": {
+        "GOWORK": "off"
+      },
+      "expect": {
+        "exit": "nonzero",
+        "line": "--- FAIL: TestDeliverAutoThresholds"
+      },
+      "edits": [
+        {
+          "file": "fleet/hfsc/hfscmcp/deliver.go",
+          "anchor": "\treturn edge > 0 && edge <= pol.InlineMaxEdge && slices.Contains(desc.Exports, exportImage)\n",
+          "replacement": "\treturn edge >= 0 && slices.Contains(desc.Exports, exportImage)\n"
+        }
+      ]
+    },
+    {
+      "name": "M9 an expired publication answered with another error (a -32602 without the uniform data, as -32002's form)",
+      "test": "TestResourceNotFoundUniform",
+      "command": [
+        "go",
+        "test",
+        "./hfsc/hfscmcp",
+        "-run",
+        "^TestResourceNotFoundUniform$",
+        "-count=1",
+        "-v"
+      ],
+      "cwd": "fleet",
+      "env": {
+        "GOWORK": "off"
+      },
+      "expect": {
+        "exit": "nonzero",
+        "line": "--- FAIL: TestResourceNotFoundUniform"
+      },
+      "edits": [
+        {
+          "file": "fleet/hfsc/hfscmcp/resources.go",
+          "anchor": "\tif absent(err) {\n\t\treturn mcp.ResourceError(uri)\n\t}\n",
+          "replacement": "\tif absent(err) {\n\t\treturn &mcp.TypedError{Kind: mcp.ErrProtocol, Msg: \"resource expired\"}\n\t}\n"
+        }
+      ]
+    },
+    {
+      "name": "M9 a reason member added to data",
+      "test": "TestResourceNotFoundUniform",
+      "command": [
+        "go",
+        "test",
+        "./hfsc/hfscmcp",
+        "-run",
+        "^TestResourceNotFoundUniform$",
+        "-count=1",
+        "-v"
+      ],
+      "cwd": "fleet",
+      "env": {
+        "GOWORK": "off"
+      },
+      "expect": {
+        "exit": "nonzero",
+        "line": "--- FAIL: TestResourceNotFoundUniform"
+      },
+      "edits": [
+        {
+          "file": "fleet/hfsc/hfscmcp/resources.go",
+          "anchor": "\tif absent(err) {\n\t\treturn mcp.ResourceError(uri)\n\t}\n",
+          "replacement": "\tif absent(err) {\n\t\treturn mcp.ResourceError(uri + \"#reason=unavailable\")\n\t}\n"
+        }
+      ]
+    },
+    {
+      "name": "M11 max_matches unbounded",
+      "test": "TestFindBounds",
+      "command": [
+        "go",
+        "test",
+        "./hfsc/hfscmcp",
+        "-run",
+        "^TestFindBounds$",
+        "-count=1",
+        "-v"
+      ],
+      "cwd": "fleet",
+      "env": {
+        "GOWORK": "off"
+      },
+      "expect": {
+        "exit": "nonzero",
+        "line": "--- FAIL: TestFindBounds"
+      },
+      "edits": [
+        {
+          "file": "fleet/hfsc/hfscmcp/tools.go",
+          "anchor": "\t\t\t\"max_matches\":   integer(1, findMax),\n",
+          "replacement": "\t\t\t\"max_matches\":   integer(1, 0),\n"
+        },
+        {
+          "file": "fleet/hfsc/hfscmcp/tools.go",
+          "anchor": "\tif maxMatches < 1 || maxMatches > findMax {\n",
+          "replacement": "\tif maxMatches < 1 {\n"
+        }
+      ]
+    },
+    {
+      "name": "M13 Deliver detaches the upload from the call's context",
+      "test": "TestHostCancelAbortsUpload",
+      "command": [
+        "go",
+        "test",
+        "./hfsc/hfscmcp",
+        "-run",
+        "^TestHostCancelAbortsUpload$",
+        "-count=1",
+        "-v"
+      ],
+      "cwd": "fleet",
+      "env": {
+        "GOWORK": "off"
+      },
+      "expect": {
+        "exit": "nonzero",
+        "line": "--- FAIL: TestHostCancelAbortsUpload"
+      },
+      "edits": [
+        {
+          "file": "fleet/hfsc/hfscmcp/deliver.go",
+          "anchor": "\tr, err := rt.ing.Ingest(ctx, withProgress(ctx, req, src, spec.Size), spec)\n",
+          "replacement": "\tr, err := rt.ing.Ingest(context.WithoutCancel(ctx), withProgress(ctx, req, src, spec.Size), spec)\n"
+        }
+      ]
+    },
+    {
+      "name": "M14 an owned child with no grant links to its own store",
+      "test": "TestOwnedNoGrantNoLocalLink",
+      "command": [
+        "go",
+        "test",
+        "./hfsc/hfscmcp",
+        "-run",
+        "^TestOwnedNoGrantNoLocalLink$",
+        "-count=1",
+        "-v"
+      ],
+      "cwd": "fleet",
+      "env": {
+        "GOWORK": "off"
+      },
+      "expect": {
+        "exit": "nonzero",
+        "line": "--- FAIL: TestOwnedNoGrantNoLocalLink"
+      },
+      "edits": [
+        {
+          "file": "fleet/hfsc/hfscmcp/deliver.go",
+          "anchor": "\t\treturn route{ing: o.Store, opener: o.Store, release: noRelease, local: true}, nil\n",
+          "replacement": "\t\treturn route{ing: o.Store, opener: o.Store, release: noRelease, linkable: true, local: true}, nil\n"
+        }
+      ]
+    },
+    {
+      "name": "M15 a per-result cache override added to the result _meta",
+      "test": "TestReadCacheFields",
+      "command": [
+        "go",
+        "test",
+        "./hfsc/hfscmcp",
+        "-run",
+        "^TestReadCacheFields$",
+        "-count=1",
+        "-v"
+      ],
+      "cwd": "fleet",
+      "env": {
+        "GOWORK": "off"
+      },
+      "expect": {
+        "exit": "nonzero",
+        "line": "--- FAIL: TestReadCacheFields"
+      },
+      "edits": [
+        {
+          "file": "fleet/hfsc/hfscmcp/resources.go",
+          "anchor": "return &p.ReadResourceResult{CacheScope: \"private\", ResultType: \"complete\", TTLMs: \"0\", Contents: items}",
+          "replacement": "return &p.ReadResourceResult{CacheScope: \"private\", ResultType: \"complete\", TTLMs: \"0\", Contents: items,\n\t\tMeta: p.Present(p.ResultMetaObject{Additional: map[string]jsontext.Value{metaKey + \"/cache\": jsontext.Value(`{\"ttlMs\":60000}`)}})}"
+        }
+      ]
+    },
+    {
+      "name": "M16 RegisterTools ignores a configured BrokerEndpoint",
+      "test": "TestNoChildHFSCTools",
+      "command": [
+        "go",
+        "test",
+        "./hfsc/hfscmcp",
+        "-run",
+        "^TestNoChildHFSCTools$",
+        "-count=1",
+        "-v"
+      ],
+      "cwd": "fleet",
+      "env": {
+        "GOWORK": "off"
+      },
+      "expect": {
+        "exit": "nonzero",
+        "line": "--- FAIL: TestNoChildHFSCTools"
+      },
+      "edits": [
+        {
+          "file": "fleet/hfsc/hfscmcp/tools.go",
+          "anchor": "\tif opts.BrokerEndpoint != \"\" {\n\t\treturn ErrBrokered\n\t}\n",
+          "replacement": ""
+        }
+      ]
+    },
+    {
+      "name": "P2 the fake producer under a grant uses Auto instead of Link",
+      "test": "TestDuckDuckGoConsumerContract",
+      "command": [
+        "go",
+        "test",
+        "./hfsc/hfsctest",
+        "-run",
+        "^TestDuckDuckGoConsumerContract$",
+        "-count=1",
+        "-v"
+      ],
+      "cwd": "fleet",
+      "env": {
+        "GOWORK": "off"
+      },
+      "expect": {
+        "exit": "nonzero",
+        "line": "--- FAIL: TestDuckDuckGoConsumerContract"
+      },
+      "edits": [
+        {
+          "file": "fleet/hfsc/hfsctest/producer.go",
+          "anchor": "\tif granted {\n\t\tmode = ModeLink\n\t}\n",
+          "replacement": "\tif granted {\n\t\tmode = ModeAuto\n\t}\n"
+        }
+      ]
+    },
+    {
+      "name": "P3 frame-plan row 3's window changed from 4 to 8",
+      "test": "TestDefaultsMatchRecord",
+      "command": [
+        "go",
+        "test",
+        "./hfsc/hfsctest",
+        "-run",
+        "^TestDefaultsMatchRecord$",
+        "-count=1",
+        "-v"
+      ],
+      "cwd": "fleet",
+      "env": {
+        "GOWORK": "off"
+      },
+      "expect": {
+        "exit": "nonzero",
+        "line": "--- FAIL: TestDefaultsMatchRecord"
+      },
+      "edits": [
+        {
+          "file": "fleet/hfsc/broker/plan.go",
+          "anchor": "\t\tp = plan{profile: profileRPC, part: largePart, window: maxWindow}\n",
+          "replacement": "\t\tp = plan{profile: profileRPC, part: largePart, window: 8}\n"
+        }
+      ]
+    },
+    {
+      "name": "P5 a standalone server inlines above InlineMax",
+      "test": "TestStandaloneDeliverLinksAboveInlineMax",
+      "command": [
+        "go",
+        "test",
+        "./hfsc/hfscmcp",
+        "-run",
+        "^TestStandaloneDeliverLinksAboveInlineMax$",
+        "-count=1",
+        "-v"
+      ],
+      "cwd": "fleet",
+      "env": {
+        "GOWORK": "off"
+      },
+      "expect": {
+        "exit": "nonzero",
+        "line": "--- FAIL: TestStandaloneDeliverLinksAboveInlineMax"
+      },
+      "edits": [
+        {
+          "file": "fleet/hfsc/hfscmcp/deliver.go",
+          "anchor": "\tif desc.Size > pol.InlineMax {\n",
+          "replacement": "\tif desc.Size > 2*pol.InlineMax {\n"
+        }
+      ]
+    },
+    {
+      "name": "P6 the URI built from the digest",
+      "test": "TestPublicationURIOpaque",
+      "command": [
+        "go",
+        "test",
+        "./hfsc/hfscmcp",
+        "-run",
+        "^TestPublicationURIOpaque$",
+        "-count=1",
+        "-v"
+      ],
+      "cwd": "fleet",
+      "env": {
+        "GOWORK": "off"
+      },
+      "expect": {
+        "exit": "nonzero",
+        "line": "--- FAIL: TestPublicationURIOpaque"
+      },
+      "edits": [
+        {
+          "file": "fleet/hfsc/hfscmcp/deliver.go",
+          "anchor": "\t\tr.URI = objectURI(o.Authority, r.Publication.ID)\n",
+          "replacement": "\t\tr.URI = objectURI(o.Authority, hfsc.PublicationID(string(r.Publication.Descriptor.Digest)[7:39]))\n"
+        }
+      ]
+    },
+    {
+      "name": "F4 one HFSC package dropped from the consumer's imports",
+      "test": "consumer-build",
+      "command": [
+        "{python}",
+        "scripts/fleet_consumer_smoke.py"
+      ],
+      "edits": [
+        {
+          "file": "scripts/fleet_consumer_smoke.py",
+          "anchor": "for name in PACKAGES)\n",
+          "replacement": "for name in PACKAGES[:-1])\n"
+        }
+      ]
+    },
+    {
+      "name": "F4 working-directory: fleet removed from a fleet step (0048 G11)",
+      "test": "fleet-vet-test",
+      "command": [
+        "{python}",
+        "scripts/ci_contract_check.py"
+      ],
+      "edits": [
+        {
+          "file": ".github/workflows/ci.yml",
+          "anchor": "      - name: Test (fleet, cgo-free)\n        working-directory: fleet\n",
+          "replacement": "      - name: Test (fleet, cgo-free)\n"
+        }
+      ]
+    },
+    {
+      "name": "K2 --engine hfsc: an omission not reported (re-anchored, pass 7)",
+      "test": "unreleased-hfsc-omits-cssa",
+      "command": [
+        "{python}",
+        "scripts/fleet_boundary_check_test.py",
+        "--case",
+        "unreleased-hfsc-omits-cssa"
+      ],
+      "edits": [
+        {
+          "file": "scripts/fleet_boundary_check.py",
+          "anchor": "for pkg in present if pkg not in listed]",
+          "replacement": "for pkg in present if pkg not in listed and False]"
+        }
+      ]
+    },
+    {
+      "name": "K2 --engine cssa: the engine filter inverted (re-anchored, pass 7)",
+      "test": "unreleased-cssa-omits-hfsc",
+      "command": [
+        "{python}",
+        "scripts/fleet_boundary_check_test.py",
+        "--case",
+        "unreleased-cssa-omits-hfsc"
+      ],
+      "edits": [
+        {
+          "file": "scripts/fleet_boundary_check.py",
+          "anchor": "        if other != engine:\n",
+          "replacement": "        if other == engine:\n"
+        }
+      ]
+    },
+    {
+      "name": "K2 a missing --engine",
+      "test": "changelog-unreleased",
+      "command": [
+        "{python}",
+        "scripts/fleet_boundary_check.py",
+        "--case",
+        "changelog-unreleased",
+        "--version",
+        "fleet/v0.3.0"
+      ],
+      "expect": {
+        "exit": "nonzero",
+        "line": "^FAIL changelog-unreleased: --engine is required"
+      },
+      "edits": []
+    },
+    {
+      "name": "K2 an unknown --engine",
+      "test": "changelog-unreleased",
+      "command": [
+        "{python}",
+        "scripts/fleet_boundary_check.py",
+        "--case",
+        "changelog-unreleased",
+        "--version",
+        "fleet/v0.3.0",
+        "--engine",
+        "hfsx"
+      ],
+      "expect": {
+        "exit": "nonzero",
+        "line": "^FAIL changelog-unreleased: --engine 'hfsx' is not one of"
+      },
+      "edits": []
+    },
+    {
+      "name": "G4 readMax clamped to the 4 MiB default frame's 3,096,576",
+      "test": "TestBudgetsFollowFrameBytes",
+      "command": [
+        "go",
+        "test",
+        "./hfsc/hfscmcp",
+        "-run",
+        "^TestBudgetsFollowFrameBytes$",
+        "-count=1",
+        "-v"
+      ],
+      "cwd": "fleet",
+      "env": {
+        "GOWORK": "off"
+      },
+      "expect": {
+        "exit": "nonzero",
+        "line": "--- FAIL: TestBudgetsFollowFrameBytes"
+      },
+      "edits": [
+        {
+          "file": "fleet/hfsc/hfscmcp/options.go",
+          "anchor": "\treturn (frame - envelope) * 3 / 4\n",
+          "replacement": "\treturn min((frame-envelope)*3/4, 3_096_576)\n"
+        }
+      ]
+    },
+    {
+      "name": "G5 a plain Go error for an expired publication (no data)",
+      "test": "TestResourceNotFoundUniform",
+      "command": [
+        "go",
+        "test",
+        "./hfsc/hfscmcp",
+        "-run",
+        "^TestResourceNotFoundUniform$",
+        "-count=1",
+        "-v"
+      ],
+      "cwd": "fleet",
+      "env": {
+        "GOWORK": "off"
+      },
+      "expect": {
+        "exit": "nonzero",
+        "line": "--- FAIL: TestResourceNotFoundUniform"
+      },
+      "edits": [
+        {
+          "file": "fleet/hfsc/hfscmcp/resources.go",
+          "anchor": "\tif absent(err) {\n\t\treturn mcp.ResourceError(uri)\n\t}\n",
+          "replacement": "\tif absent(err) {\n\t\treturn errors.New(\"hfscmcp: expired\")\n\t}\n"
+        }
+      ]
+    },
+    {
+      "name": "G7 hfscmcp taking its frame from a package constant instead of its option",
+      "test": "TestReaderFrameNotBelowSender",
+      "command": [
+        "go",
+        "test",
+        "./hfsc/hfscmcp",
+        "-run",
+        "^TestReaderFrameNotBelowSender$",
+        "-count=1",
+        "-v"
+      ],
+      "cwd": "fleet",
+      "env": {
+        "GOWORK": "off"
+      },
+      "expect": {
+        "exit": "nonzero",
+        "line": "--- FAIL: TestReaderFrameNotBelowSender"
+      },
+      "edits": [
+        {
+          "file": "fleet/hfsc/hfscmcp/options.go",
+          "anchor": "\tif o.FrameBytes == 0 {\n\t\treturn defaultFrame\n\t}\n\treturn o.FrameBytes\n",
+          "replacement": "\treturn defaultFrame\n"
+        }
+      ]
+    },
+    {
+      "name": "G8 the RedactMeta registration replaced by a deletion in the first user link",
+      "test": "TestGrantHiddenFromEveryLayer",
+      "command": [
+        "go",
+        "test",
+        "./hfsc/hfscmcp",
+        "-run",
+        "^TestGrantHiddenFromEveryLayer$",
+        "-count=1",
+        "-v"
+      ],
+      "cwd": "fleet",
+      "env": {
+        "GOWORK": "off"
+      },
+      "expect": {
+        "exit": "nonzero",
+        "line": "--- FAIL: TestGrantHiddenFromEveryLayer"
+      },
+      "edits": [
+        {
+          "file": "fleet/hfsc/hfscmcp/options.go",
+          "anchor": "\tif err := server.RedactMeta(grantKey); err != nil {\n\t\treturn err\n\t}\n",
+          "replacement": ""
+        },
+        {
+          "file": "fleet/hfsc/hfscmcp/options.go",
+          "anchor": "\t\"github.com/maccavelli/go-mcp-lib/mcp\"\n",
+          "replacement": "\t\"github.com/maccavelli/go-mcp-lib/mcp\"\n\tp \"github.com/maccavelli/go-mcp-lib/protocol\"\n"
+        },
+        {
+          "file": "fleet/hfsc/hfscmcp/options.go",
+          "anchor": "\t\t\treturn next(context.WithValue(ctx, optionsKey{}, &o), method, req)\n",
+          "replacement": "\t\t\tif call, ok := req.Parameters().(*p.CallToolRequestParams); ok {\n\t\t\t\tdelete(call.Meta.Additional, grantKey)\n\t\t\t}\n\t\t\treturn next(context.WithValue(ctx, optionsKey{}, &o), method, req)\n"
+        }
+      ]
+    },
+    {
+      "name": "G8 the RedactMeta call removed (every layer and the delivery path)",
+      "test": "TestGrantHiddenFromEveryLayer",
+      "command": [
+        "go",
+        "test",
+        "./hfsc/hfscmcp",
+        "-run",
+        "^TestGrantHiddenFromEveryLayer$",
+        "-count=1",
+        "-v"
+      ],
+      "cwd": "fleet",
+      "env": {
+        "GOWORK": "off"
+      },
+      "expect": {
+        "exit": "nonzero",
+        "line": "--- FAIL: TestGrantHiddenFromEveryLayer"
+      },
+      "edits": [
+        {
+          "file": "fleet/hfsc/hfscmcp/options.go",
+          "anchor": "\tif err := server.RedactMeta(grantKey); err != nil {\n\t\treturn err\n\t}\n",
+          "replacement": ""
+        }
+      ]
+    },
+    {
+      "name": "G60 Live's RedactMeta call removed (G8's layers)",
+      "test": "TestGrantHiddenFromEveryLayer",
+      "command": [
+        "go",
+        "test",
+        "./hfsc/hfscmcp",
+        "-run",
+        "^TestGrantHiddenFromEveryLayer$",
+        "-count=1",
+        "-v"
+      ],
+      "cwd": "fleet",
+      "env": {
+        "GOWORK": "off"
+      },
+      "expect": {
+        "exit": "nonzero",
+        "line": "--- FAIL: TestGrantHiddenFromEveryLayer"
+      },
+      "edits": [
+        {
+          "file": "fleet/hfsc/hfscmcp/options.go",
+          "anchor": "\tif err := server.RedactMeta(grantKey); err != nil {\n\t\treturn err\n\t}\n",
+          "replacement": "\t_ = grantKey\n"
+        }
+      ]
+    },
+    {
+      "name": "G60 the context link not added",
+      "test": "TestLiveConfiguresChild",
+      "command": [
+        "go",
+        "test",
+        "./hfsc/hfscmcp",
+        "-run",
+        "^TestLiveConfiguresChild$",
+        "-count=1",
+        "-v"
+      ],
+      "cwd": "fleet",
+      "env": {
+        "GOWORK": "off"
+      },
+      "expect": {
+        "exit": "nonzero",
+        "line": "--- FAIL: TestLiveConfiguresChild"
+      },
+      "edits": [
+        {
+          "file": "fleet/hfsc/hfscmcp/options.go",
+          "anchor": "\to := opts\n\treturn server.UseMiddleware(",
+          "replacement": "\to := opts\n\t_ = o\n\treturn nil\n\treturn server.UseMiddleware("
+        }
+      ]
+    },
+    {
+      "name": "G60 Deliver falling back to a zero Options when the context has none",
+      "test": "TestDeliverWithoutLiveFails",
+      "command": [
+        "go",
+        "test",
+        "./hfsc/hfscmcp",
+        "-run",
+        "^TestDeliverWithoutLiveFails$",
+        "-count=1",
+        "-v"
+      ],
+      "cwd": "fleet",
+      "env": {
+        "GOWORK": "off"
+      },
+      "expect": {
+        "exit": "nonzero",
+        "line": "--- FAIL: TestDeliverWithoutLiveFails"
+      },
+      "edits": [
+        {
+          "file": "fleet/hfsc/hfscmcp/deliver.go",
+          "anchor": "\to, ok := optionsFrom(ctx)\n\tif !ok {\n\t\treturn nil, ErrNotLive\n\t}\n\trt, err := choose(ctx, o)\n\tif err != nil {\n\t\treturn failure(err), nil\n",
+          "replacement": "\to, ok := optionsFrom(ctx)\n\tif !ok {\n\t\to = &Options{}\n\t}\n\trt, err := choose(ctx, o)\n\tif err != nil {\n\t\treturn failure(err), nil\n"
+        }
+      ]
+    },
+    {
+      "name": "G60 RegisterTools not calling Live (its leg of G8's test)",
+      "test": "TestGrantHiddenFromEveryLayer",
+      "command": [
+        "go",
+        "test",
+        "./hfsc/hfscmcp",
+        "-run",
+        "^TestGrantHiddenFromEveryLayer$",
+        "-count=1",
+        "-v"
+      ],
+      "cwd": "fleet",
+      "env": {
+        "GOWORK": "off"
+      },
+      "expect": {
+        "exit": "nonzero",
+        "line": "--- FAIL: TestGrantHiddenFromEveryLayer"
+      },
+      "edits": [
+        {
+          "file": "fleet/hfsc/hfscmcp/tools.go",
+          "anchor": "\tif err := Live(server, opts); err != nil {\n\t\treturn err\n\t}\n",
+          "replacement": ""
+        }
+      ]
+    },
+    {
+      "name": "G60 (M16) a child's Live registering the tools",
+      "test": "TestNoChildHFSCTools",
+      "command": [
+        "go",
+        "test",
+        "./hfsc/hfscmcp",
+        "-run",
+        "^TestNoChildHFSCTools$",
+        "-count=1",
+        "-v"
+      ],
+      "cwd": "fleet",
+      "env": {
+        "GOWORK": "off"
+      },
+      "expect": {
+        "exit": "nonzero",
+        "line": "--- FAIL: TestNoChildHFSCTools"
+      },
+      "edits": [
+        {
+          "file": "fleet/hfsc/hfscmcp/options.go",
+          "anchor": "\to := opts\n\treturn server.UseMiddleware(",
+          "replacement": "\to := opts\n\t_ = (&surface{o: o}).addTools(server)\n\treturn server.UseMiddleware("
+        }
+      ]
+    },
+    {
+      "name": "G61 descriptor() not filling Audience",
+      "test": "TestDescriptorCarriesAudience",
+      "command": [
+        "go",
+        "test",
+        "./hfsc",
+        "-run",
+        "^TestDescriptorCarriesAudience$",
+        "-count=1",
+        "-v"
+      ],
+      "cwd": "fleet",
+      "env": {
+        "GOWORK": "off"
+      },
+      "expect": {
+        "exit": "nonzero",
+        "line": "--- FAIL: TestDescriptorCarriesAudience"
+      },
+      "edits": [
+        {
+          "file": "fleet/hfsc/persist.go",
+          "anchor": ", Annotations: p.Annotations, Audience: p.Audience}",
+          "replacement": ", Annotations: p.Annotations}"
+        }
+      ]
+    },
+    {
+      "name": "G61 Options.Audience compared when Principal is set",
+      "test": "TestForeignAudienceUnavailable",
+      "command": [
+        "go",
+        "test",
+        "./hfsc/hfscmcp",
+        "-run",
+        "^TestForeignAudienceUnavailable$",
+        "-count=1",
+        "-v"
+      ],
+      "cwd": "fleet",
+      "env": {
+        "GOWORK": "off"
+      },
+      "expect": {
+        "exit": "nonzero",
+        "line": "--- FAIL: TestForeignAudienceUnavailable"
+      },
+      "edits": [
+        {
+          "file": "fleet/hfsc/hfscmcp/options.go",
+          "anchor": "\tif o.Principal != nil {\n",
+          "replacement": "\tif o.Principal != nil && o.Audience == \"\" {\n"
+        }
+      ]
+    },
+    {
+      "name": "P5 (builder's call) the own store's publication made without the reader's principal as its audience",
+      "test": "TestStandaloneDeliverLinksAboveInlineMax",
+      "command": [
+        "go",
+        "test",
+        "./hfsc/hfscmcp",
+        "-run",
+        "^TestStandaloneDeliverLinksAboveInlineMax$",
+        "-count=1",
+        "-v"
+      ],
+      "cwd": "fleet",
+      "env": {
+        "GOWORK": "off"
+      },
+      "expect": {
+        "exit": "nonzero",
+        "line": "--- FAIL: TestStandaloneDeliverLinksAboveInlineMax"
+      },
+      "edits": [
+        {
+          "file": "fleet/hfsc/hfscmcp/deliver.go",
+          "anchor": "\tif rt.local && spec.Audience == \"\" {\n",
+          "replacement": "\tif false && rt.local && spec.Audience == \"\" {\n"
+        }
+      ]
+    },
+    {
+      "name": "G62 a go-mcp-lib import in a non-test hfsctest file",
+      "test": "TestImportBoundaries",
+      "command": [
+        "go",
+        "test",
+        ".",
+        "-run",
+        "^TestImportBoundaries$",
+        "-count=1",
+        "-v"
+      ],
+      "cwd": "fleet",
+      "env": {
+        "GOWORK": "off"
+      },
+      "expect": {
+        "exit": "nonzero",
+        "line": "--- FAIL: TestImportBoundaries"
+      },
+      "edits": [
+        {
+          "file": "fleet/hfsc/hfsctest/zz_mcp.go",
+          "create": true,
+          "content": "package hfsctest\n\nimport _ \"github.com/maccavelli/go-mcp-lib/mcp\"\n"
+        }
+      ]
+    },
+    {
+      "name": "G62 a go-mcp-lib import in a fleet/hfsc/media test file",
+      "test": "TestImportBoundaries",
+      "command": [
+        "go",
+        "test",
+        ".",
+        "-run",
+        "^TestImportBoundaries$",
+        "-count=1",
+        "-v"
+      ],
+      "cwd": "fleet",
+      "env": {
+        "GOWORK": "off"
+      },
+      "expect": {
+        "exit": "nonzero",
+        "line": "--- FAIL: TestImportBoundaries"
+      },
+      "edits": [
+        {
+          "file": "fleet/hfsc/media/zz_mcp_test.go",
+          "create": true,
+          "content": "package media\n\nimport _ \"github.com/maccavelli/go-mcp-lib/mcp\"\n"
+        }
+      ]
+    },
+    {
+      "name": "G62 the go-mcp-lib case without its testOnly condition",
+      "test": "TestImportRefusedGoMCPLib",
+      "command": [
+        "go",
+        "test",
+        ".",
+        "-run",
+        "^TestImportRefusedGoMCPLib$",
+        "-count=1",
+        "-v"
+      ],
+      "cwd": "fleet",
+      "env": {
+        "GOWORK": "off"
+      },
+      "expect": {
+        "exit": "nonzero",
+        "line": "--- FAIL: TestImportRefusedGoMCPLib"
+      },
+      "edits": [
+        {
+          "file": "fleet/boundary_test.go",
+          "anchor": "rel == \"hfsc/hfsctest\" && testOnly {",
+          "replacement": "rel == \"hfsc/hfsctest\" {"
+        }
+      ]
+    },
+    {
+      "name": "G63 (M5's) the part digest not verified before sending",
+      "test": "TestCorruptPartReadFails",
+      "command": [
+        "go",
+        "test",
+        "./hfsc/hfscmcp",
+        "-run",
+        "^TestCorruptPartReadFails$",
+        "-count=1",
+        "-v"
+      ],
+      "cwd": "fleet",
+      "env": {
+        "GOWORK": "off"
+      },
+      "expect": {
+        "exit": "nonzero",
+        "line": "--- FAIL: TestCorruptPartReadFails"
+      },
+      "edits": [
+        {
+          "file": "fleet/hfsc/object.go",
+          "anchor": "\tif idx >= int64(len(h.parts)) || hex.EncodeToString(sum[:]) != h.parts[idx] {\n",
+          "replacement": "\tif idx >= int64(len(h.parts)) || (false && hex.EncodeToString(sum[:]) != h.parts[idx]) {\n"
+        }
+      ]
+    },
+    {
+      "name": "G63 the integrity failure mapped to mcp.ResourceError(uri)",
+      "test": "TestCorruptPartReadFails",
+      "command": [
+        "go",
+        "test",
+        "./hfsc/hfscmcp",
+        "-run",
+        "^TestCorruptPartReadFails$",
+        "-count=1",
+        "-v"
+      ],
+      "cwd": "fleet",
+      "env": {
+        "GOWORK": "off"
+      },
+      "expect": {
+        "exit": "nonzero",
+        "line": "--- FAIL: TestCorruptPartReadFails"
+      },
+      "edits": [
+        {
+          "file": "fleet/hfsc/hfscmcp/resources.go",
+          "anchor": "\t\treturn mcp.ResourceError(uri)\n\t}\n\treturn errReadFailed\n",
+          "replacement": "\t\treturn mcp.ResourceError(uri)\n\t}\n\treturn mcp.ResourceError(uri)\n"
+        }
+      ]
+    },
+    {
+      "name": "G63 a result returned with the parts read before the failure",
+      "test": "TestCorruptPartReadFails",
+      "command": [
+        "go",
+        "test",
+        "./hfsc/hfscmcp",
+        "-run",
+        "^TestCorruptPartReadFails$",
+        "-count=1",
+        "-v"
+      ],
+      "cwd": "fleet",
+      "env": {
+        "GOWORK": "off"
+      },
+      "expect": {
+        "exit": "nonzero",
+        "line": "--- FAIL: TestCorruptPartReadFails"
+      },
+      "edits": [
+        {
+          "file": "fleet/hfsc/hfscmcp/resources.go",
+          "anchor": "\t\tif err := readAt(obj, data, 0); err != nil {\n\t\t\treturn p.ReadResourceResultFieldsContentsItem{}, err\n\t\t}\n",
+          "replacement": "\t\tif n, err := obj.ReadAt(data, 0); err != nil && n < len(data) {\n\t\t\treturn blobItem(object, d.MediaType, data[:n], nil)\n\t\t}\n"
+        }
+      ]
+    },
+    {
+      "name": "G64 the second link replacing the context's options instead of failing the request",
+      "test": "TestLiveTwiceFailsRequest",
+      "command": [
+        "go",
+        "test",
+        "./hfsc/hfscmcp",
+        "-run",
+        "^TestLiveTwiceFailsRequest$",
+        "-count=1",
+        "-v"
+      ],
+      "cwd": "fleet",
+      "env": {
+        "GOWORK": "off"
+      },
+      "expect": {
+        "exit": "nonzero",
+        "line": "--- FAIL: TestLiveTwiceFailsRequest"
+      },
+      "edits": [
+        {
+          "file": "fleet/hfsc/hfscmcp/options.go",
+          "anchor": "\t\t\tif _, ok := optionsFrom(ctx); ok {\n\t\t\t\treturn nil, errLiveTwice\n\t\t\t}\n",
+          "replacement": ""
+        }
+      ]
+    },
+    {
+      "name": "S17 a doc comment promising a process object survives a restart",
+      "test": "TestDurabilityDocumentedMeaning",
+      "command": [
+        "go",
+        "test",
+        "./hfsc/hfscmcp",
+        "-run",
+        "^TestDurabilityDocumentedMeaning$",
+        "-count=1",
+        "-v"
+      ],
+      "cwd": "fleet",
+      "env": {
+        "GOWORK": "off"
+      },
+      "expect": {
+        "exit": "nonzero",
+        "line": "--- FAIL: TestDurabilityDocumentedMeaning"
+      },
+      "edits": [
+        {
+          "file": "fleet/hfsc/types.go",
+          "anchor": "// Durability says what survives: process (the cache root) or ephemeral (the\n",
+          "replacement": "// Durability says what survives: process (the cache root, which survives a restart) or ephemeral (the\n"
+        }
+      ]
+    },
+    {
+      "name": "L1 an init in hfscmcp that starts a goroutine",
+      "test": "TestNoImportSideEffects",
+      "command": [
+        "go",
+        "test",
+        "./hfsc",
+        "-run",
+        "^TestNoImportSideEffects$",
+        "-count=1",
+        "-v"
+      ],
+      "cwd": "fleet",
+      "env": {
+        "GOWORK": "off"
+      },
+      "expect": {
+        "exit": "nonzero",
+        "line": "--- FAIL: TestNoImportSideEffects"
+      },
+      "edits": [
+        {
+          "file": "fleet/hfsc/hfscmcp/zz_init.go",
+          "create": true,
+          "content": "package hfscmcp\n\nfunc init() { go func() {}() }\n"
+        }
+      ]
+    },
+    {
+      "name": "L1 a package-level environment read in hfsctest",
+      "test": "TestNoImportSideEffects",
+      "command": [
+        "go",
+        "test",
+        "./hfsc",
+        "-run",
+        "^TestNoImportSideEffects$",
+        "-count=1",
+        "-v"
+      ],
+      "cwd": "fleet",
+      "env": {
+        "GOWORK": "off"
+      },
+      "expect": {
+        "exit": "nonzero",
+        "line": "--- FAIL: TestNoImportSideEffects"
+      },
+      "edits": [
+        {
+          "file": "fleet/hfsc/hfsctest/zz_env.go",
+          "create": true,
+          "content": "package hfsctest\n\nimport \"os\"\n\nvar home = os.Getenv(\"HOME\")\n"
+        }
+      ]
+    },
+    {
+      "name": "P5 pass 6 hang fix H1 hfscmcp startBroker: ListenAndServe fails before it listens",
+      "test": "TestLinkShape",
+      "command": [
+        "go",
+        "test",
+        "./hfsc/hfscmcp",
+        "-run",
+        "^TestLinkShape$",
+        "-count=1",
+        "-v",
+        "-timeout",
+        "300s"
+      ],
+      "cwd": "fleet",
+      "env": {
+        "GOWORK": "off"
+      },
+      "expect": {
+        "exit": "nonzero",
+        "line": "broker did not listen: listen planted: permission denied \\(\\*fs\\.PathError\\)"
+      },
+      "edits": [
+        {
+          "file": "fleet/hfsc/broker/server.go",
+          "anchor": "\tinst := filepath.Dir(s.store.RunDir())\n",
+          "replacement": "\tif s.store != nil {\n\t\treturn &os.PathError{Op: \"listen\", Path: \"planted\", Err: os.ErrPermission}\n\t}\n\tinst := filepath.Dir(s.store.RunDir())\n"
+        }
+      ]
+    },
+    {
+      "name": "P5 pass 6 hang fix H2 hfsctest startBroker (contract test): ListenAndServe fails before it listens",
+      "test": "TestDuckDuckGoConsumerContract",
+      "command": [
+        "go",
+        "test",
+        "./hfsc/hfsctest",
+        "-run",
+        "^TestDuckDuckGoConsumerContract$",
+        "-count=1",
+        "-v",
+        "-timeout",
+        "300s"
+      ],
+      "cwd": "fleet",
+      "env": {
+        "GOWORK": "off"
+      },
+      "expect": {
+        "exit": "nonzero",
+        "line": "broker did not listen: listen planted: permission denied \\(\\*fs\\.PathError\\)"
+      },
+      "edits": [
+        {
+          "file": "fleet/hfsc/broker/server.go",
+          "anchor": "\tinst := filepath.Dir(s.store.RunDir())\n",
+          "replacement": "\tif s.store != nil {\n\t\treturn &os.PathError{Op: \"listen\", Path: \"planted\", Err: os.ErrPermission}\n\t}\n\tinst := filepath.Dir(s.store.RunDir())\n"
+        }
+      ]
+    },
+    {
+      "name": "P5 pass 6 hang fix H2b hfsctest startBroker (defaults test): ListenAndServe fails before it listens",
+      "test": "TestDefaultsMatchRecord",
+      "command": [
+        "go",
+        "test",
+        "./hfsc/hfsctest",
+        "-run",
+        "^TestDefaultsMatchRecord$",
+        "-count=1",
+        "-v",
+        "-timeout",
+        "300s"
+      ],
+      "cwd": "fleet",
+      "env": {
+        "GOWORK": "off"
+      },
+      "expect": {
+        "exit": "nonzero",
+        "line": "broker did not listen: listen planted: permission denied \\(\\*fs\\.PathError\\)"
+      },
+      "edits": [
+        {
+          "file": "fleet/hfsc/broker/server.go",
+          "anchor": "\tinst := filepath.Dir(s.store.RunDir())\n",
+          "replacement": "\tif s.store != nil {\n\t\treturn &os.PathError{Op: \"listen\", Path: \"planted\", Err: os.ErrPermission}\n\t}\n\tinst := filepath.Dir(s.store.RunDir())\n"
+        }
+      ]
+    },
+    {
+      "name": "P5 pass 6 hang fix H3 contract test: decoding the video result fails",
+      "test": "TestDuckDuckGoConsumerContract",
+      "command": [
+        "go",
+        "test",
+        "./hfsc/hfsctest",
+        "-run",
+        "^TestDuckDuckGoConsumerContract$",
+        "-count=1",
+        "-v",
+        "-timeout",
+        "300s"
+      ],
+      "cwd": "fleet",
+      "env": {
+        "GOWORK": "off"
+      },
+      "expect": {
+        "exit": "nonzero",
+        "line": "planted decode failure on the video result"
+      },
+      "edits": [
+        {
+          "file": "fleet/hfsc/hfsctest/consumer_contract_test.go",
+          "anchor": "\tvar r result\n\tif err := json.Unmarshal(b, &r); err != nil {\n",
+          "replacement": "\tif bytes.Contains(b, []byte(\"clip.mp4\")) {\n\t\tt.Fatal(\"planted decode failure on the video result\")\n\t}\n\tvar r result\n\tif err := json.Unmarshal(b, &r); err != nil {\n"
+        }
+      ]
+    },
+    {
+      "name": "P5 pass 6 hang fix H4 M13: the host's cancel never reaches the handler (the test's cancel() not called)",
+      "test": "TestHostCancelAbortsUpload",
+      "command": [
+        "go",
+        "test",
+        "./hfsc/hfscmcp",
+        "-run",
+        "^TestHostCancelAbortsUpload$",
+        "-count=1",
+        "-v",
+        "-timeout",
+        "300s"
+      ],
+      "cwd": "fleet",
+      "env": {
+        "GOWORK": "off"
+      },
+      "expect": {
+        "exit": "nonzero",
+        "line": "FAIL the host's cancel did not reach the tool handler within 30 s"
+      },
+      "edits": [
+        {
+          "file": "fleet/hfsc/hfscmcp/deliver_test.go",
+          "anchor": "\tcase <-src.started:\n\t\tcancel()\n",
+          "replacement": "\tcase <-src.started:\n\t\t_ = cancel\n"
+        }
+      ]
+    },
+    {
+      "name": "G65 the comparison back to plain inequality (an empty audience restricts)",
+      "test": "TestEmptyAudienceUnrestricted",
+      "command": [
+        "go",
+        "test",
+        "./hfsc/hfscmcp",
+        "-run",
+        "^TestEmptyAudienceUnrestricted$",
+        "-count=1",
+        "-v"
+      ],
+      "cwd": "fleet",
+      "env": {
+        "GOWORK": "off"
+      },
+      "expect": {
+        "exit": "nonzero",
+        "line": "--- FAIL: TestEmptyAudienceUnrestricted"
+      },
+      "edits": [
+        {
+          "file": "fleet/hfsc/hfscmcp/resources.go",
+          "anchor": "\tif aud := obj.Descriptor().Audience; aud != \"\" && aud != s.o.principal(ctx) {\n",
+          "replacement": "\tif aud := obj.Descriptor().Audience; aud != s.o.principal(ctx) {\n"
+        }
+      ]
+    },
+    {
+      "name": "G65 the exemption widened to an empty principal",
+      "test": "TestEmptyAudienceUnrestricted",
+      "command": [
+        "go",
+        "test",
+        "./hfsc/hfscmcp",
+        "-run",
+        "^TestEmptyAudienceUnrestricted$",
+        "-count=1",
+        "-v"
+      ],
+      "cwd": "fleet",
+      "env": {
+        "GOWORK": "off"
+      },
+      "expect": {
+        "exit": "nonzero",
+        "line": "--- FAIL: TestEmptyAudienceUnrestricted"
+      },
+      "edits": [
+        {
+          "file": "fleet/hfsc/hfscmcp/resources.go",
+          "anchor": "\tif aud := obj.Descriptor().Audience; aud != \"\" && aud != s.o.principal(ctx) {\n",
+          "replacement": "\tif aud := obj.Descriptor().Audience; aud != \"\" && s.o.principal(ctx) != \"\" && aud != s.o.principal(ctx) {\n"
+        }
+      ]
+    },
+    {
+      "name": "G63 hfsc_find ignoring its read error",
+      "test": "TestCorruptPartFindFails",
+      "command": [
+        "go",
+        "test",
+        "./hfsc/hfscmcp",
+        "-run",
+        "^TestCorruptPartFindFails$",
+        "-count=1",
+        "-v"
+      ],
+      "cwd": "fleet",
+      "env": {
+        "GOWORK": "off"
+      },
+      "expect": {
+        "exit": "nonzero",
+        "line": "--- FAIL: TestCorruptPartFindFails"
+      },
+      "edits": [
+        {
+          "file": "fleet/hfsc/hfscmcp/tools.go",
+          "anchor": "\t\tstart, end, found, err := sc.next(pos)\n\t\tif err != nil {\n\t\t\treturn failure(err), findOutput{}, nil\n\t\t}\n",
+          "replacement": "\t\tstart, end, found, _ := sc.next(pos)\n"
+        }
+      ]
+    },
+    {
+      "name": "G63 hfsc_export sending the bytes read before the failure",
+      "test": "TestCorruptPartExportFails",
+      "command": [
+        "go",
+        "test",
+        "./hfsc/hfscmcp",
+        "-run",
+        "^TestCorruptPartExportFails$",
+        "-count=1",
+        "-v"
+      ],
+      "cwd": "fleet",
+      "env": {
+        "GOWORK": "off"
+      },
+      "expect": {
+        "exit": "nonzero",
+        "line": "--- FAIL: TestCorruptPartExportFails"
+      },
+      "edits": [
+        {
+          "file": "fleet/hfsc/hfscmcp/tools.go",
+          "anchor": "\tdata := make([]byte, d.Size)\n\tif err := readAt(obj, data, 0); err != nil {\n\t\treturn failure(err), exportOutput{}, nil\n\t}\n",
+          "replacement": "\tdata := make([]byte, d.Size)\n\t_ = readAt(obj, data, 0)\n"
+        }
+      ]
+    },
+    {
+      "name": "G66 pathLimit back to 108 on Linux",
+      "test": "TestSocketPathAtPlatformLimit",
+      "command": [
+        "go",
+        "test",
+        "./internal/ipc",
+        "-run",
+        "^TestSocketPathAtPlatformLimit$",
+        "-count=1",
+        "-v"
+      ],
+      "cwd": "fleet",
+      "env": {
+        "GOWORK": "off"
+      },
+      "expect": {
+        "exit": "nonzero",
+        "line": "--- FAIL: TestSocketPathAtPlatformLimit"
+      },
+      "edits": [
+        {
+          "file": "fleet/internal/ipc/listen_unix.go",
+          "anchor": "\treturn 107\n}\n",
+          "replacement": "\treturn 108\n}\n"
+        }
+      ],
+      "goos": "linux"
+    },
+    {
+      "name": "G67 newPublication taking the digest's latest publication again",
+      "test": "TestDerivedViewTakesRequestedPublication",
+      "command": [
+        "go",
+        "test",
+        "./hfsc",
+        "-run",
+        "^TestDerivedViewTakesRequestedPublication$",
+        "-count=1",
+        "-v"
+      ],
+      "cwd": "fleet",
+      "env": {
+        "GOWORK": "off"
+      },
+      "expect": {
+        "exit": "nonzero",
+        "line": "--- FAIL: TestDerivedViewTakesRequestedPublication"
+      },
+      "edits": [
+        {
+          "file": "fleet/hfsc/store.go",
+          "anchor": "\tif src := s.sourceOf(derived, from); derived != \"\" {\n",
+          "replacement": "\tif src := s.latestOf(derived); derived != \"\" {\n"
+        }
+      ]
+    },
+    {
+      "name": "G67 the times clamped to the latest publication while the audience is the requested one's",
+      "test": "TestDerivedViewTakesRequestedPublication",
+      "command": [
+        "go",
+        "test",
+        "./hfsc",
+        "-run",
+        "^TestDerivedViewTakesRequestedPublication$",
+        "-count=1",
+        "-v"
+      ],
+      "cwd": "fleet",
+      "env": {
+        "GOWORK": "off"
+      },
+      "expect": {
+        "exit": "nonzero",
+        "line": "--- FAIL: TestDerivedViewTakesRequestedPublication"
+      },
+      "edits": [
+        {
+          "file": "fleet/hfsc/store.go",
+          "anchor": "\t\tp.Audience = src.Audience\n",
+          "replacement": "\t\tp.Audience = src.Audience\n\t\tif l := s.latestOf(derived); l != nil {\n\t\t\tsrc = l\n\t\t}\n"
+        }
+      ]
+    },
+    {
+      "name": "G68 a preview failure answered isError",
+      "test": "TestDeliverPreview",
+      "command": [
+        "go",
+        "test",
+        "./hfsc/hfscmcp",
+        "-run",
+        "^TestDeliverPreview$",
+        "-count=1",
+        "-v"
+      ],
+      "cwd": "fleet",
+      "env": {
+        "GOWORK": "off"
+      },
+      "expect": {
+        "exit": "nonzero",
+        "line": "--- FAIL: TestDeliverPreview"
+      },
+      "edits": [
+        {
+          "file": "fleet/hfsc/hfscmcp/deliver.go",
+          "anchor": "\t\tif !fitsFrame(o.frame(), res) {\n",
+          "replacement": "\t\tif t := noteText(res.Content[len(res.Content)-1]); t != \"\" {\n\t\t\treturn mcp.ErrorResult(t), nil\n\t\t}\n\t\tif !fitsFrame(o.frame(), res) {\n"
+        },
+        {
+          "file": "fleet/hfsc/hfscmcp/zz_plant_note.go",
+          "create": true,
+          "content": "package hfscmcp\n\nimport p \"github.com/maccavelli/go-mcp-lib/protocol\"\n\nfunc noteText(b p.ContentBlock) string {\n\tif tc, err := b.AsTextContent(); err == nil {\n\t\treturn tc.Text\n\t}\n\treturn \"\"\n}\n"
+        }
+      ]
+    },
+    {
+      "name": "G68 the whole-result check removed",
+      "test": "TestDeliverPreview",
+      "command": [
+        "go",
+        "test",
+        "./hfsc/hfscmcp",
+        "-run",
+        "^TestDeliverPreview$",
+        "-count=1",
+        "-v"
+      ],
+      "cwd": "fleet",
+      "env": {
+        "GOWORK": "off"
+      },
+      "expect": {
+        "exit": "nonzero",
+        "line": "--- FAIL: TestDeliverPreview"
+      },
+      "edits": [
+        {
+          "file": "fleet/hfsc/hfscmcp/deliver.go",
+          "anchor": "\t\t\tres.Content = append(res.Content, preview(ctx, o, r))\n\t\t\tif !fitsFrame(o.frame(), res) {\n\t\t\t\tres.Content[len(res.Content)-1] = noteBlock(\"preview unavailable: too_large\")\n\t\t\t}\n",
+          "replacement": "\t\t\tres.Content = append(res.Content, preview(ctx, o, r))\n"
+        }
+      ]
+    },
+    {
+      "name": "G68 the own-store condition removed (a preview on the broker route)",
+      "test": "TestDeliverPreview",
+      "command": [
+        "go",
+        "test",
+        "./hfsc/hfscmcp",
+        "-run",
+        "^TestDeliverPreview$",
+        "-count=1",
+        "-v"
+      ],
+      "cwd": "fleet",
+      "env": {
+        "GOWORK": "off"
+      },
+      "expect": {
+        "exit": "nonzero",
+        "line": "--- FAIL: TestDeliverPreview"
+      },
+      "edits": [
+        {
+          "file": "fleet/hfsc/hfscmcp/deliver.go",
+          "anchor": "\t\tif !rt.local {\n",
+          "replacement": "\t\tif false {\n"
+        }
+      ]
+    },
+    {
+      "name": "G69 a malformed grant read as no grant",
+      "test": "TestMalformedGrantRefused",
+      "command": [
+        "go",
+        "test",
+        "./hfsc/hfscmcp",
+        "-run",
+        "^TestMalformedGrantRefused$",
+        "-count=1",
+        "-v"
+      ],
+      "cwd": "fleet",
+      "env": {
+        "GOWORK": "off"
+      },
+      "expect": {
+        "exit": "nonzero",
+        "line": "--- FAIL: TestMalformedGrantRefused"
+      },
+      "edits": [
+        {
+          "file": "fleet/hfsc/hfscmcp/deliver.go",
+          "anchor": "\tcase o.BrokerEndpoint != \"\" && !granted && grantSent(ctx):\n\t\treturn route{}, errMalformedGrant\n",
+          "replacement": ""
+        }
+      ]
+    },
+    {
+      "name": "G69 an unparseable expiresAt dialled as the zero time",
+      "test": "TestMalformedGrantRefused",
+      "command": [
+        "go",
+        "test",
+        "./hfsc/hfscmcp",
+        "-run",
+        "^TestMalformedGrantRefused$",
+        "-count=1",
+        "-v"
+      ],
+      "cwd": "fleet",
+      "env": {
+        "GOWORK": "off"
+      },
+      "expect": {
+        "exit": "nonzero",
+        "line": "--- FAIL: TestMalformedGrantRefused"
+      },
+      "edits": [
+        {
+          "file": "fleet/hfsc/hfscmcp/grant.go",
+          "anchor": "\tif _, err := time.Parse(time.RFC3339, g.ExpiresAt); err != nil {\n\t\treturn grant{}, false\n\t}\n",
+          "replacement": ""
+        },
+        {
+          "file": "fleet/hfsc/hfscmcp/grant.go",
+          "anchor": "\tif err != nil {\n\t\treturn remote.Grant{}, err\n\t}\n",
+          "replacement": "\t_ = err\n"
+        }
+      ]
+    },
+    {
+      "name": "G70 each restart without context",
+      "test": "TestFindSingleScan",
+      "command": [
+        "go",
+        "test",
+        "./hfsc/hfscmcp",
+        "-run",
+        "^TestFindSingleScan$",
+        "-count=1",
+        "-v"
+      ],
+      "cwd": "fleet",
+      "env": {
+        "GOWORK": "off"
+      },
+      "expect": {
+        "exit": "nonzero",
+        "line": "--- FAIL: TestFindSingleScan"
+      },
+      "edits": [
+        {
+          "file": "fleet/hfsc/hfscmcp/tools.go",
+          "anchor": "\tif pos == 0 {\n\t\ter := &errReader{r: io.NewSectionReader(sc.obj, 0, sc.size)}\n\t\tloc := sc.first.FindReaderIndex(bufio.NewReader(er))\n\t\tif er.err != nil || loc == nil {\n\t\t\treturn 0, 0, false, er.err\n\t\t}\n\t\treturn int64(loc[0]), int64(loc[1]), true, nil\n\t}\n",
+          "replacement": "\t{\n\t\ter := &errReader{r: io.NewSectionReader(sc.obj, pos, sc.size-pos)}\n\t\tloc := sc.first.FindReaderIndex(bufio.NewReader(er))\n\t\tif er.err != nil || loc == nil {\n\t\t\treturn 0, 0, false, er.err\n\t\t}\n\t\treturn pos + int64(loc[0]), pos + int64(loc[1]), true, nil\n\t}\n"
+        }
+      ]
+    },
+    {
+      "name": "G70 an empty match advancing one byte, its restart not re-aligned to a rune",
+      "test": "TestFindSingleScan",
+      "command": [
+        "go",
+        "test",
+        "./hfsc/hfscmcp",
+        "-run",
+        "^TestFindSingleScan$",
+        "-count=1",
+        "-v"
+      ],
+      "cwd": "fleet",
+      "env": {
+        "GOWORK": "off"
+      },
+      "expect": {
+        "exit": "nonzero",
+        "line": "--- FAIL: TestFindSingleScan"
+      },
+      "edits": [
+        {
+          "file": "fleet/hfsc/hfscmcp/tools.go",
+          "anchor": "\t_, w := utf8.DecodeRune(b)\n\treturn int64(w), nil\n",
+          "replacement": "\treturn 1, nil\n"
+        },
+        {
+          "file": "fleet/hfsc/hfscmcp/tools.go",
+          "anchor": "\tif pos == 0 {\n\t\ter := &errReader{r: io.NewSectionReader(sc.obj, 0, sc.size)}\n\t\tloc := sc.first.FindReaderIndex(bufio.NewReader(er))\n\t\tif er.err != nil || loc == nil {\n\t\t\treturn 0, 0, false, er.err\n\t\t}\n\t\treturn int64(loc[0]), int64(loc[1]), true, nil\n\t}\n",
+          "replacement": "\t{\n\t\ter := &errReader{r: io.NewSectionReader(sc.obj, pos, sc.size-pos)}\n\t\tloc := sc.first.FindReaderIndex(bufio.NewReader(er))\n\t\tif er.err != nil || loc == nil {\n\t\t\treturn 0, 0, false, er.err\n\t\t}\n\t\treturn pos + int64(loc[0]), pos + int64(loc[1]), true, nil\n\t}\n"
+        }
+      ]
+    },
+    {
+      "name": "G70 an empty match at the previous match's end reported",
+      "test": "TestFindSingleScan",
+      "command": [
+        "go",
+        "test",
+        "./hfsc/hfscmcp",
+        "-run",
+        "^TestFindSingleScan$",
+        "-count=1",
+        "-v"
+      ],
+      "cwd": "fleet",
+      "env": {
+        "GOWORK": "off"
+      },
+      "expect": {
+        "exit": "nonzero",
+        "line": "--- FAIL: TestFindSingleScan"
+      },
+      "edits": [
+        {
+          "file": "fleet/hfsc/hfscmcp/tools.go",
+          "anchor": "\t\t\taccept = start != prevEnd\n",
+          "replacement": "\t\t\t_ = prevEnd\n"
+        }
+      ]
+    },
+    {
+      "name": "G71 the pre-fix code: the view opened into the source's variable, with the latest publication's audience",
+      "test": "TestExportView",
+      "command": [
+        "go",
+        "test",
+        "./hfsc/hfscmcp",
+        "-run",
+        "^TestExportView$",
+        "-count=1",
+        "-v"
+      ],
+      "cwd": "fleet",
+      "env": {
+        "GOWORK": "off"
+      },
+      "expect": {
+        "exit": "nonzero",
+        "line": "--- FAIL: TestExportView"
+      },
+      "edits": [
+        {
+          "file": "fleet/hfsc/hfscmcp/tools.go",
+          "anchor": "\t\tview, err := s.open(ctx, pub.ID)\n\t\tif err != nil {\n\t\t\treturn failure(err), exportOutput{}, nil\n\t\t}\n\t\tdiscard(obj.Close())\n\t\tobj = view\n",
+          "replacement": "\t\tdiscard(obj.Close())\n\t\tif obj, err = s.open(ctx, pub.ID); err != nil {\n\t\t\treturn failure(err), exportOutput{}, nil\n\t\t}\n"
+        },
+        {
+          "file": "fleet/hfsc/store.go",
+          "anchor": "\tif src := s.sourceOf(derived, from); derived != \"\" {\n",
+          "replacement": "\tif src := s.latestOf(derived); derived != \"\" {\n"
+        }
+      ]
+    },
+    {
+      "name": "G71 Derive's error ignored",
+      "test": "TestExportView",
+      "command": [
+        "go",
+        "test",
+        "./hfsc/hfscmcp",
+        "-run",
+        "^TestExportView$",
+        "-count=1",
+        "-v"
+      ],
+      "cwd": "fleet",
+      "env": {
+        "GOWORK": "off"
+      },
+      "expect": {
+        "exit": "nonzero",
+        "line": "--- FAIL: TestExportView"
+      },
+      "edits": [
+        {
+          "file": "fleet/hfsc/hfscmcp/tools.go",
+          "anchor": "\t\tpub, err := s.o.Store.Derive(ctx, id, in.View, hfsc.PublishSpec{Name: d.Name})\n\t\tif err != nil {\n\t\t\treturn failure(err), exportOutput{}, nil\n\t\t}\n",
+          "replacement": "\t\tpub, _ := s.o.Store.Derive(ctx, id, in.View, hfsc.PublishSpec{Name: d.Name})\n"
+        }
+      ]
+    },
+    {
+      "name": "G71 the Store-nil check removed",
+      "test": "TestExportView",
+      "command": [
+        "go",
+        "test",
+        "./hfsc/hfscmcp",
+        "-run",
+        "^TestExportView$",
+        "-count=1",
+        "-v"
+      ],
+      "cwd": "fleet",
+      "env": {
+        "GOWORK": "off"
+      },
+      "expect": {
+        "exit": "nonzero",
+        "line": "--- FAIL: TestExportView"
+      },
+      "edits": [
+        {
+          "file": "fleet/hfsc/hfscmcp/tools.go",
+          "anchor": "\t\tif in.Mode != exportImage || s.o.Store == nil {\n",
+          "replacement": "\t\tif in.Mode != exportImage {\n"
+        }
+      ]
+    },
+    {
+      "name": "G71 the source closed before the view opens",
+      "test": "TestExportView",
+      "command": [
+        "go",
+        "test",
+        "./hfsc/hfscmcp",
+        "-run",
+        "^TestExportView$",
+        "-count=1",
+        "-v"
+      ],
+      "cwd": "fleet",
+      "env": {
+        "GOWORK": "off"
+      },
+      "expect": {
+        "exit": "nonzero",
+        "line": "--- FAIL: TestExportView"
+      },
+      "edits": [
+        {
+          "file": "fleet/hfsc/hfscmcp/tools.go",
+          "anchor": "\t\tview, err := s.open(ctx, pub.ID)\n\t\tif err != nil {\n\t\t\treturn failure(err), exportOutput{}, nil\n\t\t}\n\t\tdiscard(obj.Close())\n\t\tobj = view\n",
+          "replacement": "\t\tdiscard(obj.Close())\n\t\tview, err := s.open(ctx, pub.ID)\n\t\tif err != nil {\n\t\t\treturn failure(err), exportOutput{}, nil\n\t\t}\n\t\tobj = view\n"
+        }
+      ]
+    },
+    {
+      "name": "G72 FreeBSD's limit back to 107",
+      "test": "TestPathLimitPerGOOS",
+      "command": [
+        "go",
+        "test",
+        "./internal/ipc",
+        "-run",
+        "^TestPathLimitPerGOOS$",
+        "-count=1",
+        "-v"
+      ],
+      "cwd": "fleet",
+      "env": {
+        "GOWORK": "off"
+      },
+      "expect": {
+        "exit": "nonzero",
+        "line": "--- FAIL: TestPathLimitPerGOOS"
+      },
+      "edits": [
+        {
+          "file": "fleet/internal/ipc/listen_unix.go",
+          "anchor": "\tcase \"darwin\", \"ios\", \"dragonfly\", \"freebsd\", \"netbsd\", \"openbsd\":\n",
+          "replacement": "\tcase \"darwin\", \"ios\", \"dragonfly\", \"netbsd\", \"openbsd\":\n"
+        }
+      ]
+    },
+    {
+      "name": "M8 Inline falling through to Auto's rule",
+      "test": "TestDeliverInline",
+      "command": [
+        "go",
+        "test",
+        "./hfsc/hfscmcp",
+        "-run",
+        "^TestDeliverInline$",
+        "-count=1",
+        "-v"
+      ],
+      "cwd": "fleet",
+      "env": {
+        "GOWORK": "off"
+      },
+      "expect": {
+        "exit": "nonzero",
+        "line": "--- FAIL: TestDeliverInline"
+      },
+      "edits": [
+        {
+          "file": "fleet/hfsc/hfscmcp/deliver.go",
+          "anchor": "\tcase d.Mode == ModeInline:\n\t\tinline = true\n",
+          "replacement": "\tcase d.Mode == ModeInline:\n\t\tinline = withinInline(desc, policyOf(o, desc.Class))\n"
+        }
+      ]
+    },
+    {
+      "name": "M8 an Inline failure turned into a link",
+      "test": "TestDeliverInline",
+      "command": [
+        "go",
+        "test",
+        "./hfsc/hfscmcp",
+        "-run",
+        "^TestDeliverInline$",
+        "-count=1",
+        "-v"
+      ],
+      "cwd": "fleet",
+      "env": {
+        "GOWORK": "off"
+      },
+      "expect": {
+        "exit": "nonzero",
+        "line": "--- FAIL: TestDeliverInline"
+      },
+      "edits": [
+        {
+          "file": "fleet/hfsc/hfscmcp/deliver.go",
+          "anchor": "\tif ok || d.Mode == ModeInline || !rt.linkable {\n",
+          "replacement": "\tif ok || !rt.linkable {\n"
+        }
+      ]
+    },
+    {
+      "name": "M8 an Auto read-back failure returned as isError",
+      "test": "TestDeliverInline",
+      "command": [
+        "go",
+        "test",
+        "./hfsc/hfscmcp",
+        "-run",
+        "^TestDeliverInline$",
+        "-count=1",
+        "-v"
+      ],
+      "cwd": "fleet",
+      "env": {
+        "GOWORK": "off"
+      },
+      "expect": {
+        "exit": "nonzero",
+        "line": "--- FAIL: TestDeliverInline"
+      },
+      "edits": [
+        {
+          "file": "fleet/hfsc/hfscmcp/deliver.go",
+          "anchor": "\tif ok || d.Mode == ModeInline || !rt.linkable {\n",
+          "replacement": "\tif true {\n"
+        }
+      ]
+    },
+    {
+      "name": "M8 the readMax check removed",
+      "test": "TestDeliverInline",
+      "command": [
+        "go",
+        "test",
+        "./hfsc/hfscmcp",
+        "-run",
+        "^TestDeliverInline$",
+        "-count=1",
+        "-v"
+      ],
+      "cwd": "fleet",
+      "env": {
+        "GOWORK": "off"
+      },
+      "expect": {
+        "exit": "nonzero",
+        "line": "--- FAIL: TestDeliverInline"
+      },
+      "edits": [
+        {
+          "file": "fleet/hfsc/hfscmcp/deliver.go",
+          "anchor": "\tif desc.Size > readMaxOf(o.frame()) {\n\t\treturn mcp.ErrorResult(\"hfsc: too_large: over the inline budget\"), false\n\t}\n",
+          "replacement": ""
+        }
+      ]
+    },
+    {
+      "name": "M8 the no-inline-form check removed",
+      "test": "TestDeliverInline",
+      "command": [
+        "go",
+        "test",
+        "./hfsc/hfscmcp",
+        "-run",
+        "^TestDeliverInline$",
+        "-count=1",
+        "-v"
+      ],
+      "cwd": "fleet",
+      "env": {
+        "GOWORK": "off"
+      },
+      "expect": {
+        "exit": "nonzero",
+        "line": "--- FAIL: TestDeliverInline"
+      },
+      "edits": [
+        {
+          "file": "fleet/hfsc/hfscmcp/deliver.go",
+          "anchor": "\tif desc.Class != hfsc.ClassImage && !textual {\n\t\treturn mcp.ErrorResult(\"hfsc: no inline form for a \" + string(desc.Class) + \" object\"), false\n\t}\n",
+          "replacement": ""
+        }
+      ]
+    },
+    {
+      "name": "M8 the UTF-8 check removed",
+      "test": "TestDeliverInline",
+      "command": [
+        "go",
+        "test",
+        "./hfsc/hfscmcp",
+        "-run",
+        "^TestDeliverInline$",
+        "-count=1",
+        "-v"
+      ],
+      "cwd": "fleet",
+      "env": {
+        "GOWORK": "off"
+      },
+      "expect": {
+        "exit": "nonzero",
+        "line": "--- FAIL: TestDeliverInline"
+      },
+      "edits": [
+        {
+          "file": "fleet/hfsc/hfscmcp/deliver.go",
+          "anchor": "\t\tif !utf8.Valid(data) || escapedLen(data) > o.frame()-envelope {\n",
+          "replacement": "\t\tif !utf8.Valid(data[:0]) || escapedLen(data) > o.frame()-envelope {\n"
+        }
+      ]
+    },
+    {
+      "name": "G60 IngesterFor's linkable check removed",
+      "test": "TestIngesterForRoutes",
+      "command": [
+        "go",
+        "test",
+        "./hfsc/hfscmcp",
+        "-run",
+        "^TestIngesterForRoutes$",
+        "-count=1",
+        "-v"
+      ],
+      "cwd": "fleet",
+      "env": {
+        "GOWORK": "off"
+      },
+      "expect": {
+        "exit": "nonzero",
+        "line": "--- FAIL: TestIngesterForRoutes"
+      },
+      "edits": [
+        {
+          "file": "fleet/hfsc/hfscmcp/deliver.go",
+          "anchor": "\tif !rt.linkable {\n\t\treturn nil, nil, &hfsc.Error{Op: opDeliver, Code: hfsc.CodeUnavailable, Err: hfsc.ErrUnavailable}\n\t}\n",
+          "replacement": ""
+        }
+      ]
+    },
+    {
+      "name": "G60 Deliver's authority check removed",
+      "test": "TestDeliverNoAuthority",
+      "command": [
+        "go",
+        "test",
+        "./hfsc/hfscmcp",
+        "-run",
+        "^TestDeliverNoAuthority$",
+        "-count=1",
+        "-v"
+      ],
+      "cwd": "fleet",
+      "env": {
+        "GOWORK": "off"
+      },
+      "expect": {
+        "exit": "nonzero",
+        "line": "--- FAIL: TestDeliverNoAuthority"
+      },
+      "edits": [
+        {
+          "file": "fleet/hfsc/hfscmcp/deliver.go",
+          "anchor": "\t\tif o.Authority == \"\" {\n\t\t\treturn mcp.ErrorResult(\"hfsc: unavailable: no authority configured\"), nil\n\t\t}\n",
+          "replacement": ""
+        }
+      ]
+    },
+    {
+      "name": "G60 RegisterTools' authority check removed",
+      "test": "TestRegisterToolsNeedsAuthority",
+      "command": [
+        "go",
+        "test",
+        "./hfsc/hfscmcp",
+        "-run",
+        "^TestRegisterToolsNeedsAuthority$",
+        "-count=1",
+        "-v"
+      ],
+      "cwd": "fleet",
+      "env": {
+        "GOWORK": "off"
+      },
+      "expect": {
+        "exit": "nonzero",
+        "line": "--- FAIL: TestRegisterToolsNeedsAuthority"
+      },
+      "edits": [
+        {
+          "file": "fleet/hfsc/hfscmcp/tools.go",
+          "anchor": "\tif opts.Authority == \"\" {\n\t\treturn errors.New(\"hfscmcp: RegisterTools needs an Authority\")\n\t}\n",
+          "replacement": ""
+        }
+      ]
+    },
+    {
+      "name": "M14 linkResult's linkable check removed",
+      "test": "TestOwnedNoGrantEdgeOver",
+      "command": [
+        "go",
+        "test",
+        "./hfsc/hfscmcp",
+        "-run",
+        "^TestOwnedNoGrantEdgeOver$",
+        "-count=1",
+        "-v"
+      ],
+      "cwd": "fleet",
+      "env": {
+        "GOWORK": "off"
+      },
+      "expect": {
+        "exit": "nonzero",
+        "line": "--- FAIL: TestOwnedNoGrantEdgeOver"
+      },
+      "edits": [
+        {
+          "file": "fleet/hfsc/hfscmcp/deliver.go",
+          "anchor": "\tif !rt.linkable {\n\t\treturn mcp.ErrorResult(\"hfsc: unavailable: no broker grant for a link\"), nil\n\t}\n\tlink, err := Link(r)\n",
+          "replacement": "\tlink, err := Link(r)\n"
+        }
+      ]
+    },
+    {
+      "name": "M14 classOfType ignoring spec.Class",
+      "test": "TestNoGrantInlineClassChoice",
+      "command": [
+        "go",
+        "test",
+        "./hfsc/hfscmcp",
+        "-run",
+        "^TestNoGrantInlineClassChoice$",
+        "-count=1",
+        "-v"
+      ],
+      "cwd": "fleet",
+      "env": {
+        "GOWORK": "off"
+      },
+      "expect": {
+        "exit": "nonzero",
+        "line": "--- FAIL: TestNoGrantInlineClassChoice"
+      },
+      "edits": [
+        {
+          "file": "fleet/hfsc/hfscmcp/deliver.go",
+          "anchor": "\tif spec.Class != \"\" {\n\t\treturn spec.Class, true\n\t}\n",
+          "replacement": ""
+        }
+      ]
+    },
+    {
+      "name": "M14 essence keeping the parameters",
+      "test": "TestNoGrantInlineClassChoice",
+      "command": [
+        "go",
+        "test",
+        "./hfsc/hfscmcp",
+        "-run",
+        "^TestNoGrantInlineClassChoice$",
+        "-count=1",
+        "-v"
+      ],
+      "cwd": "fleet",
+      "env": {
+        "GOWORK": "off"
+      },
+      "expect": {
+        "exit": "nonzero",
+        "line": "--- FAIL: TestNoGrantInlineClassChoice"
+      },
+      "edits": [
+        {
+          "file": "fleet/hfsc/hfscmcp/deliver.go",
+          "anchor": "\t\tif mediaType[i] == ';' || mediaType[i] == ' ' {\n",
+          "replacement": "\t\tif false {\n"
+        }
+      ]
+    },
+    {
+      "name": "M12 total never set",
+      "test": "TestDeliverProgressTotalAndIntegerToken",
+      "command": [
+        "go",
+        "test",
+        "./hfsc/hfscmcp",
+        "-run",
+        "^TestDeliverProgressTotalAndIntegerToken$",
+        "-count=1",
+        "-v"
+      ],
+      "cwd": "fleet",
+      "env": {
+        "GOWORK": "off"
+      },
+      "expect": {
+        "exit": "nonzero",
+        "line": "--- FAIL: TestDeliverProgressTotalAndIntegerToken"
+      },
+      "edits": [
+        {
+          "file": "fleet/hfsc/hfscmcp/deliver.go",
+          "anchor": "\t\tif r.total > 0 {\n\t\t\tparams.Total = r.total\n\t\t}\n",
+          "replacement": ""
+        }
+      ]
+    },
+    {
+      "name": "M12 an integer token dropped",
+      "test": "TestDeliverProgressTotalAndIntegerToken",
+      "command": [
+        "go",
+        "test",
+        "./hfsc/hfscmcp",
+        "-run",
+        "^TestDeliverProgressTotalAndIntegerToken$",
+        "-count=1",
+        "-v"
+      ],
+      "cwd": "fleet",
+      "env": {
+        "GOWORK": "off"
+      },
+      "expect": {
+        "exit": "nonzero",
+        "line": "--- FAIL: TestDeliverProgressTotalAndIntegerToken"
+      },
+      "edits": [
+        {
+          "file": "fleet/hfsc/hfscmcp/deliver.go",
+          "anchor": "\t} else if n, err := tok.AsInteger(); err == nil {\n\t\ttoken = n\n\t} else {\n",
+          "replacement": "\t} else {\n"
+        }
+      ]
+    },
+    {
+      "name": "M9 an unknown tail read as the object",
+      "test": "TestURIParseRejects",
+      "command": [
+        "go",
+        "test",
+        "./hfsc/hfscmcp",
+        "-run",
+        "^TestURIParseRejects$",
+        "-count=1",
+        "-v"
+      ],
+      "cwd": "fleet",
+      "env": {
+        "GOWORK": "off"
+      },
+      "expect": {
+        "exit": "nonzero",
+        "line": "--- FAIL: TestURIParseRejects"
+      },
+      "edits": [
+        {
+          "file": "fleet/hfsc/hfscmcp/uri.go",
+          "anchor": "\tdefault:\n\t\treturn target{}, false\n\t}\n\treturn tg, true\n",
+          "replacement": "\tdefault:\n\t\ttg.kind = kindObject\n\t}\n\treturn tg, true\n"
+        }
+      ]
+    },
+    {
+      "name": "M9 uppercase hexadecimal accepted",
+      "test": "TestURIParseRejects",
+      "command": [
+        "go",
+        "test",
+        "./hfsc/hfscmcp",
+        "-run",
+        "^TestURIParseRejects$",
+        "-count=1",
+        "-v"
+      ],
+      "cwd": "fleet",
+      "env": {
+        "GOWORK": "off"
+      },
+      "expect": {
+        "exit": "nonzero",
+        "line": "--- FAIL: TestURIParseRejects"
+      },
+      "edits": [
+        {
+          "file": "fleet/hfsc/hfscmcp/uri.go",
+          "anchor": "if c := s[i]; (c < '0' || c > '9') && (c < 'a' || c > 'f') {",
+          "replacement": "if c := s[i]; (c < '0' || c > '9') && (c < 'a' || c > 'f') && (c < 'A' || c > 'F') {"
+        }
+      ]
+    },
+    {
+      "name": "M9 a tool given a manifest or part URI opens its object",
+      "test": "TestToolTargetsAndBusyOpen",
+      "command": [
+        "go",
+        "test",
+        "./hfsc/hfscmcp",
+        "-run",
+        "^TestToolTargetsAndBusyOpen$",
+        "-count=1",
+        "-v"
+      ],
+      "cwd": "fleet",
+      "env": {
+        "GOWORK": "off"
+      },
+      "expect": {
+        "exit": "nonzero",
+        "line": "--- FAIL: TestToolTargetsAndBusyOpen"
+      },
+      "edits": [
+        {
+          "file": "fleet/hfsc/hfscmcp/tools.go",
+          "anchor": "\treturn tg.id, ok && tg.kind == kindObject\n",
+          "replacement": "\treturn tg.id, ok\n"
+        }
+      ]
+    },
+    {
+      "name": "A6 every open failure answered unavailable",
+      "test": "TestToolTargetsAndBusyOpen",
+      "command": [
+        "go",
+        "test",
+        "./hfsc/hfscmcp",
+        "-run",
+        "^TestToolTargetsAndBusyOpen$",
+        "-count=1",
+        "-v"
+      ],
+      "cwd": "fleet",
+      "env": {
+        "GOWORK": "off"
+      },
+      "expect": {
+        "exit": "nonzero",
+        "line": "--- FAIL: TestToolTargetsAndBusyOpen"
+      },
+      "edits": [
+        {
+          "file": "fleet/hfsc/hfscmcp/tools.go",
+          "anchor": "\t\treturn nil, failure(err)\n\t}\n\treturn obj, nil\n",
+          "replacement": "\t\treturn nil, mcp.ErrorResult(\"hfsc: unavailable\")\n\t}\n\treturn obj, nil\n"
+        }
+      ]
+    },
+    {
+      "name": "M6 the class check removed",
+      "test": "TestReadToolEdges",
+      "command": [
+        "go",
+        "test",
+        "./hfsc/hfscmcp",
+        "-run",
+        "^TestReadToolEdges$",
+        "-count=1",
+        "-v"
+      ],
+      "cwd": "fleet",
+      "env": {
+        "GOWORK": "off"
+      },
+      "expect": {
+        "exit": "nonzero",
+        "line": "--- FAIL: TestReadToolEdges"
+      },
+      "edits": [
+        {
+          "file": "fleet/hfsc/hfscmcp/tools.go",
+          "anchor": "\tif !textual(d) {\n\t\treturn mcp.ErrorResult(\"hfsc: hfsc_read serves text and json objects only\"), readOutput{}, nil\n\t}\n",
+          "replacement": ""
+        }
+      ]
+    },
+    {
+      "name": "M6 the rune skip removed",
+      "test": "TestReadToolEdges",
+      "command": [
+        "go",
+        "test",
+        "./hfsc/hfscmcp",
+        "-run",
+        "^TestReadToolEdges$",
+        "-count=1",
+        "-v"
+      ],
+      "cwd": "fleet",
+      "env": {
+        "GOWORK": "off"
+      },
+      "expect": {
+        "exit": "nonzero",
+        "line": "--- FAIL: TestReadToolEdges"
+      },
+      "edits": [
+        {
+          "file": "fleet/hfsc/hfscmcp/tools.go",
+          "anchor": "\tfor skip < len(window) && skip < utf8.UTFMax-1 && !utf8.RuneStart(window[skip]) {\n",
+          "replacement": "\tfor skip < 0 {\n"
+        }
+      ]
+    },
+    {
+      "name": "M6 the UTF-8 check removed",
+      "test": "TestReadToolEdges",
+      "command": [
+        "go",
+        "test",
+        "./hfsc/hfscmcp",
+        "-run",
+        "^TestReadToolEdges$",
+        "-count=1",
+        "-v"
+      ],
+      "cwd": "fleet",
+      "env": {
+        "GOWORK": "off"
+      },
+      "expect": {
+        "exit": "nonzero",
+        "line": "--- FAIL: TestReadToolEdges"
+      },
+      "edits": [
+        {
+          "file": "fleet/hfsc/hfscmcp/tools.go",
+          "anchor": "\tif !utf8.Valid(slice) {\n\t\treturn mcp.ErrorResult(\"hfsc: the object is not valid UTF-8 at this offset\"), readOutput{}, nil\n\t}\n",
+          "replacement": ""
+        }
+      ]
+    },
+    {
+      "name": "M11 the class check removed",
+      "test": "TestFindEdges",
+      "command": [
+        "go",
+        "test",
+        "./hfsc/hfscmcp",
+        "-run",
+        "^TestFindEdges$",
+        "-count=1",
+        "-v"
+      ],
+      "cwd": "fleet",
+      "env": {
+        "GOWORK": "off"
+      },
+      "expect": {
+        "exit": "nonzero",
+        "line": "--- FAIL: TestFindEdges"
+      },
+      "edits": [
+        {
+          "file": "fleet/hfsc/hfscmcp/tools.go",
+          "anchor": "\tif !textual(d) {\n\t\treturn mcp.ErrorResult(\"hfsc: hfsc_find serves text and json objects only\"), findOutput{}, nil\n\t}\n",
+          "replacement": ""
+        }
+      ]
+    },
+    {
+      "name": "M11 the context check removed",
+      "test": "TestFindEdges",
+      "command": [
+        "go",
+        "test",
+        "./hfsc/hfscmcp",
+        "-run",
+        "^TestFindEdges$",
+        "-count=1",
+        "-v"
+      ],
+      "cwd": "fleet",
+      "env": {
+        "GOWORK": "off"
+      },
+      "expect": {
+        "exit": "nonzero",
+        "line": "--- FAIL: TestFindEdges"
+      },
+      "edits": [
+        {
+          "file": "fleet/hfsc/hfscmcp/tools.go",
+          "anchor": "\t\tif err := ctx.Err(); err != nil {\n\t\t\treturn failure(err), findOutput{}, nil\n\t\t}\n\t\tstart, end, found, err := sc.next(pos)\n",
+          "replacement": "\t\tstart, end, found, err := sc.next(pos)\n"
+        }
+      ]
+    },
+    {
+      "name": "M11 the snippet's rune trims removed",
+      "test": "TestFindEdges",
+      "command": [
+        "go",
+        "test",
+        "./hfsc/hfscmcp",
+        "-run",
+        "^TestFindEdges$",
+        "-count=1",
+        "-v"
+      ],
+      "cwd": "fleet",
+      "env": {
+        "GOWORK": "off"
+      },
+      "expect": {
+        "exit": "nonzero",
+        "line": "--- FAIL: TestFindEdges"
+      },
+      "edits": [
+        {
+          "file": "fleet/hfsc/hfscmcp/tools.go",
+          "anchor": "\tfor len(b) > 0 && !utf8.RuneStart(b[0]) {\n\t\tb = b[1:]\n\t}\n\treturn strings.ToValidUTF8(string(trimRune(b)), \"\"), nil\n",
+          "replacement": "\treturn strings.Clone(string(b)), nil\n"
+        }
+      ]
+    },
+    {
+      "name": "M11 the result check removed",
+      "test": "TestFindEdges",
+      "command": [
+        "go",
+        "test",
+        "./hfsc/hfscmcp",
+        "-run",
+        "^TestFindEdges$",
+        "-count=1",
+        "-v"
+      ],
+      "cwd": "fleet",
+      "env": {
+        "GOWORK": "off"
+      },
+      "expect": {
+        "exit": "nonzero",
+        "line": "--- FAIL: TestFindEdges"
+      },
+      "edits": [
+        {
+          "file": "fleet/hfsc/hfscmcp/tools.go",
+          "anchor": "\tif !s.fits(res) {\n\t\treturn mcp.ErrorResult(\"hfsc: too_large: the matches are over the result budget; narrow the pattern\"), findOutput{}, nil\n\t}\n",
+          "replacement": ""
+        }
+      ]
+    },
+    {
+      "name": "M7 the mode check removed",
+      "test": "TestExportRefusals",
+      "command": [
+        "go",
+        "test",
+        "./hfsc/hfscmcp",
+        "-run",
+        "^TestExportRefusals$",
+        "-count=1",
+        "-v"
+      ],
+      "cwd": "fleet",
+      "env": {
+        "GOWORK": "off"
+      },
+      "expect": {
+        "exit": "nonzero",
+        "line": "--- FAIL: TestExportRefusals"
+      },
+      "edits": [
+        {
+          "file": "fleet/hfsc/hfscmcp/tools.go",
+          "anchor": "\tcase string(d.Class) != in.Mode:\n\t\treturn mcp.ErrorResult(\"hfsc: mode \" + in.Mode + \" does not match a \" + string(d.Class) + \" object\"), exportOutput{}, nil\n",
+          "replacement": ""
+        }
+      ]
+    },
+    {
+      "name": "M7 (G56) the download-only check removed",
+      "test": "TestExportRefusals",
+      "command": [
+        "go",
+        "test",
+        "./hfsc/hfscmcp",
+        "-run",
+        "^TestExportRefusals$",
+        "-count=1",
+        "-v"
+      ],
+      "cwd": "fleet",
+      "env": {
+        "GOWORK": "off"
+      },
+      "expect": {
+        "exit": "nonzero",
+        "line": "--- FAIL: TestExportRefusals"
+      },
+      "edits": [
+        {
+          "file": "fleet/hfsc/hfscmcp/tools.go",
+          "anchor": "\tcase !slices.Contains(d.Exports, in.Mode):\n",
+          "replacement": "\tcase false && !slices.Contains(d.Exports, in.Mode):\n"
+        }
+      ]
+    },
+    {
+      "name": "M7 the export result check removed",
+      "test": "TestExportRefusals",
+      "command": [
+        "go",
+        "test",
+        "./hfsc/hfscmcp",
+        "-run",
+        "^TestExportRefusals$",
+        "-count=1",
+        "-v"
+      ],
+      "cwd": "fleet",
+      "env": {
+        "GOWORK": "off"
+      },
+      "expect": {
+        "exit": "nonzero",
+        "line": "--- FAIL: TestExportRefusals"
+      },
+      "edits": [
+        {
+          "file": "fleet/hfsc/hfscmcp/tools.go",
+          "anchor": "\tif err != nil || !s.fits(res) {\n\t\treturn mcp.ErrorResult(\"hfsc: too_large: over the export budget\"), exportOutput{}, nil\n",
+          "replacement": "\tif err != nil {\n\t\treturn mcp.ErrorResult(\"hfsc: too_large: over the export budget\"), exportOutput{}, nil\n"
+        }
+      ]
+    },
+    {
+      "name": "M1 the document title changed",
+      "test": "TestLinkTitles",
+      "command": [
+        "go",
+        "test",
+        "./hfsc/hfscmcp",
+        "-run",
+        "^TestLinkTitles$",
+        "-count=1",
+        "-v"
+      ],
+      "cwd": "fleet",
+      "env": {
+        "GOWORK": "off"
+      },
+      "expect": {
+        "exit": "nonzero",
+        "line": "--- FAIL: TestLinkTitles"
+      },
+      "edits": [
+        {
+          "file": "fleet/hfsc/hfscmcp/link.go",
+          "anchor": "\tcase hfsc.ClassDocument:\n\t\treturn \"Document\"\n",
+          "replacement": "\tcase hfsc.ClassDocument:\n\t\treturn \"Doc\"\n"
+        }
+      ]
+    },
+    {
+      "name": "M1 the JSON title changed",
+      "test": "TestLinkTitles",
+      "command": [
+        "go",
+        "test",
+        "./hfsc/hfscmcp",
+        "-run",
+        "^TestLinkTitles$",
+        "-count=1",
+        "-v"
+      ],
+      "cwd": "fleet",
+      "env": {
+        "GOWORK": "off"
+      },
+      "expect": {
+        "exit": "nonzero",
+        "line": "--- FAIL: TestLinkTitles"
+      },
+      "edits": [
+        {
+          "file": "fleet/hfsc/hfscmcp/link.go",
+          "anchor": "\t\treturn \"JSON\"\n",
+          "replacement": "\t\treturn \"Json\"\n"
+        }
+      ]
+    },
+    {
+      "name": "M4 the part size check removed",
+      "test": "TestParseManifestRejects",
+      "command": [
+        "go",
+        "test",
+        "./hfsc/hfscmcp",
+        "-run",
+        "^TestParseManifestRejects$",
+        "-count=1",
+        "-v"
+      ],
+      "cwd": "fleet",
+      "env": {
+        "GOWORK": "off"
+      },
+      "expect": {
+        "exit": "nonzero",
+        "line": "--- FAIL: TestParseManifestRejects"
+      },
+      "edits": [
+        {
+          "file": "fleet/hfsc/hfscmcp/manifest.go",
+          "anchor": "\tcase m.PartSize < minPartSize || m.PartSize > 8<<20 || m.PartSize&(m.PartSize-1) != 0:\n\t\treturn nil, fmt.Errorf(\"hfscmcp: manifest part size %d\", m.PartSize)\n",
+          "replacement": ""
+        }
+      ]
+    },
+    {
+      "name": "M4 the size check removed",
+      "test": "TestParseManifestRejects",
+      "command": [
+        "go",
+        "test",
+        "./hfsc/hfscmcp",
+        "-run",
+        "^TestParseManifestRejects$",
+        "-count=1",
+        "-v"
+      ],
+      "cwd": "fleet",
+      "env": {
+        "GOWORK": "off"
+      },
+      "expect": {
+        "exit": "nonzero",
+        "line": "--- FAIL: TestParseManifestRejects"
+      },
+      "edits": [
+        {
+          "file": "fleet/hfsc/hfscmcp/manifest.go",
+          "anchor": "\tcase m.Descriptor.Size < 0 || m.Descriptor.Size >= 1<<53:\n\t\treturn nil, fmt.Errorf(\"hfscmcp: manifest size %d\", m.Descriptor.Size)\n",
+          "replacement": ""
+        }
+      ]
+    },
+    {
+      "name": "M4 the part template check removed",
+      "test": "TestParseManifestRejects",
+      "command": [
+        "go",
+        "test",
+        "./hfsc/hfscmcp",
+        "-run",
+        "^TestParseManifestRejects$",
+        "-count=1",
+        "-v"
+      ],
+      "cwd": "fleet",
+      "env": {
+        "GOWORK": "off"
+      },
+      "expect": {
+        "exit": "nonzero",
+        "line": "--- FAIL: TestParseManifestRejects"
+      },
+      "edits": [
+        {
+          "file": "fleet/hfsc/hfscmcp/manifest.go",
+          "anchor": "\tcase m.PartTemplate != m.URI+\"/parts/{index}\":\n\t\treturn nil, errors.New(\"hfscmcp: manifest part template\")\n",
+          "replacement": ""
+        }
+      ]
+    },
+    {
+      "name": "M4 the time check removed",
+      "test": "TestParseManifestRejects",
+      "command": [
+        "go",
+        "test",
+        "./hfsc/hfscmcp",
+        "-run",
+        "^TestParseManifestRejects$",
+        "-count=1",
+        "-v"
+      ],
+      "cwd": "fleet",
+      "env": {
+        "GOWORK": "off"
+      },
+      "expect": {
+        "exit": "nonzero",
+        "line": "--- FAIL: TestParseManifestRejects"
+      },
+      "edits": [
+        {
+          "file": "fleet/hfsc/hfscmcp/manifest.go",
+          "anchor": "\tcase !utcStamp(m.ExpiresAt) || !utcStamp(m.Descriptor.CreatedAt) || !utcStamp(m.Descriptor.ExpiresAt):\n\t\treturn nil, errors.New(\"hfscmcp: manifest time\")\n",
+          "replacement": ""
+        }
+      ]
+    },
+    {
+      "name": "M4 the descriptor check removed",
+      "test": "TestParseManifestRejects",
+      "command": [
+        "go",
+        "test",
+        "./hfsc/hfscmcp",
+        "-run",
+        "^TestParseManifestRejects$",
+        "-count=1",
+        "-v"
+      ],
+      "cwd": "fleet",
+      "env": {
+        "GOWORK": "off"
+      },
+      "expect": {
+        "exit": "nonzero",
+        "line": "--- FAIL: TestParseManifestRejects"
+      },
+      "edits": [
+        {
+          "file": "fleet/hfsc/hfscmcp/manifest.go",
+          "anchor": "\tcase m.Descriptor.MediaType == \"\" || !strings.HasPrefix(m.Descriptor.Digest, \"sha256:\"):\n\t\treturn nil, errors.New(\"hfscmcp: manifest descriptor\")\n",
+          "replacement": ""
+        }
+      ]
+    },
+    {
+      "name": "M4 manifestURI's scheme check removed",
+      "test": "TestParseManifestRejects",
+      "command": [
+        "go",
+        "test",
+        "./hfsc/hfscmcp",
+        "-run",
+        "^TestParseManifestRejects$",
+        "-count=1",
+        "-v"
+      ],
+      "cwd": "fleet",
+      "env": {
+        "GOWORK": "off"
+      },
+      "expect": {
+        "exit": "nonzero",
+        "line": "--- FAIL: TestParseManifestRejects"
+      },
+      "edits": [
+        {
+          "file": "fleet/hfsc/hfscmcp/manifest.go",
+          "anchor": "\trest, ok := strings.CutPrefix(uri, \"mcp://\")\n\tif !ok {\n\t\treturn false\n\t}\n",
+          "replacement": "\trest, _ := strings.CutPrefix(uri, \"mcp://\")\n"
+        }
+      ]
+    },
+    {
+      "name": "G4 the FrameBytes range check removed",
+      "test": "TestOptionsValidate",
+      "command": [
+        "go",
+        "test",
+        "./hfsc/hfscmcp",
+        "-run",
+        "^TestOptionsValidate$",
+        "-count=1",
+        "-v"
+      ],
+      "cwd": "fleet",
+      "env": {
+        "GOWORK": "off"
+      },
+      "expect": {
+        "exit": "nonzero",
+        "line": "--- FAIL: TestOptionsValidate"
+      },
+      "edits": [
+        {
+          "file": "fleet/hfsc/hfscmcp/options.go",
+          "anchor": "\tif o.FrameBytes < 0 || o.FrameBytes > maxFrame {\n\t\treturn fmt.Errorf(\"hfscmcp: FrameBytes %d is outside 0 to %d\", o.FrameBytes, maxFrame)\n\t}\n",
+          "replacement": ""
+        }
+      ]
+    },
+    {
+      "name": "G4 the part-size check removed",
+      "test": "TestOptionsValidate",
+      "command": [
+        "go",
+        "test",
+        "./hfsc/hfscmcp",
+        "-run",
+        "^TestOptionsValidate$",
+        "-count=1",
+        "-v"
+      ],
+      "cwd": "fleet",
+      "env": {
+        "GOWORK": "off"
+      },
+      "expect": {
+        "exit": "nonzero",
+        "line": "--- FAIL: TestOptionsValidate"
+      },
+      "edits": [
+        {
+          "file": "fleet/hfsc/hfscmcp/options.go",
+          "anchor": "\tif o.FrameBytes != 0 && partSizeOf(o.FrameBytes) < minPartSize {\n\t\treturn fmt.Errorf(\"hfscmcp: FrameBytes %d leaves a part below %d bytes\", o.FrameBytes, minPartSize)\n\t}\n",
+          "replacement": ""
+        }
+      ]
+    },
+    {
+      "name": "G4 the Authority check removed",
+      "test": "TestOptionsValidate",
+      "command": [
+        "go",
+        "test",
+        "./hfsc/hfscmcp",
+        "-run",
+        "^TestOptionsValidate$",
+        "-count=1",
+        "-v"
+      ],
+      "cwd": "fleet",
+      "env": {
+        "GOWORK": "off"
+      },
+      "expect": {
+        "exit": "nonzero",
+        "line": "--- FAIL: TestOptionsValidate"
+      },
+      "edits": [
+        {
+          "file": "fleet/hfsc/hfscmcp/options.go",
+          "anchor": "\tfor _, r := range o.Authority {\n\t\tif (r < 'a' || r > 'z') && (r < '0' || r > '9') && r != '.' && r != '-' {\n\t\t\treturn fmt.Errorf(\"hfscmcp: Authority %q is not a lowercase host name\", o.Authority)\n\t\t}\n\t}\n",
+          "replacement": ""
+        }
+      ]
+    },
+    {
+      "name": "K2 the entry read from the working tree",
+      "test": "unreleased-reads-tagged-changelog",
+      "command": [
+        "{python}",
+        "scripts/fleet_boundary_check_test.py",
+        "--case",
+        "unreleased-reads-tagged-changelog"
+      ],
+      "edits": [
+        {
+          "file": "scripts/fleet_boundary_check.py",
+          "anchor": "    text = tagged_changelog(root, commit)\n",
+          "replacement": "    text = read(root / \"fleet\" / \"CHANGELOG.md\")\n"
+        }
+      ]
+    },
+    {
+      "name": "K2 the packages walked from the working tree",
+      "test": "unreleased-ignores-untagged-package",
+      "command": [
+        "{python}",
+        "scripts/fleet_boundary_check_test.py",
+        "--case",
+        "unreleased-ignores-untagged-package"
+      ],
+      "edits": [
+        {
+          "file": "scripts/fleet_boundary_check.py",
+          "anchor": "    done = run_git(root, [\"ls-tree\", \"-r\", \"--name-only\", \"-z\", commit, \"--\", f\"fleet/{directory}/\"])\n",
+          "replacement": "    done = run_git(root, [\"ls-files\", \"-z\", \"--cached\", \"--others\", \"--\", f\"fleet/{directory}/\"])\n"
+        }
+      ]
+    },
+    {
+      "name": "K2 an absent tag read as the working tree",
+      "test": "unreleased-tag-absent",
+      "command": [
+        "{python}",
+        "scripts/fleet_boundary_check_test.py",
+        "--case",
+        "unreleased-tag-absent"
+      ],
+      "edits": [
+        {
+          "file": "scripts/fleet_boundary_check.py",
+          "anchor": "    return done.stdout.strip() if done.returncode == 0 and done.stdout.strip() else None\n",
+          "replacement": "    return done.stdout.strip() if done.returncode == 0 and done.stdout.strip() else \"HEAD\"\n"
+        }
+      ]
+    },
+    {
+      "name": "G73 the skip record names the link URI",
+      "test": "TestPreviewSkipLogged",
+      "command": [
+        "go",
+        "test",
+        "./hfsc/hfscmcp",
+        "-run",
+        "^TestPreviewSkipLogged$",
+        "-count=1",
+        "-v"
+      ],
+      "cwd": "fleet",
+      "env": {
+        "GOWORK": "off"
+      },
+      "expect": {
+        "exit": "nonzero",
+        "line": "--- FAIL: TestPreviewSkipLogged"
+      },
+      "edits": [
+        {
+          "file": "fleet/hfsc/hfscmcp/deliver.go",
+          "anchor": "\t\t\to.logSkip(ctx, \"hfscmcp: preview skipped: the delivery goes through the broker\")\n",
+          "replacement": "\t\t\to.logSkip(ctx, \"hfscmcp: preview skipped: \"+link.URI)\n"
+        }
+      ]
+    },
+    {
+      "name": "G73 the skip not logged",
+      "test": "TestPreviewSkipLogged",
+      "command": [
+        "go",
+        "test",
+        "./hfsc/hfscmcp",
+        "-run",
+        "^TestPreviewSkipLogged$",
+        "-count=1",
+        "-v"
+      ],
+      "cwd": "fleet",
+      "env": {
+        "GOWORK": "off"
+      },
+      "expect": {
+        "exit": "nonzero",
+        "line": "--- FAIL: TestPreviewSkipLogged"
+      },
+      "edits": [
+        {
+          "file": "fleet/hfsc/hfscmcp/deliver.go",
+          "anchor": "\t\t\to.logSkip(ctx, \"hfscmcp: preview skipped: the delivery goes through the broker\")\n",
+          "replacement": "\t\t\t_ = ctx\n"
+        }
+      ]
+    },
+    {
+      "name": "G73 a nil Logger falls back to the default logger",
+      "test": "TestPreviewSkipLogged",
+      "command": [
+        "go",
+        "test",
+        "./hfsc/hfscmcp",
+        "-run",
+        "^TestPreviewSkipLogged$",
+        "-count=1",
+        "-v"
+      ],
+      "cwd": "fleet",
+      "env": {
+        "GOWORK": "off"
+      },
+      "expect": {
+        "exit": "nonzero",
+        "line": "--- FAIL: TestPreviewSkipLogged"
+      },
+      "edits": [
+        {
+          "file": "fleet/hfsc/hfscmcp/options.go",
+          "anchor": "\tif o.Logger == nil {\n\t\treturn\n\t}\n\to.Logger.LogAttrs(ctx, slog.LevelInfo, msg)\n",
+          "replacement": "\tl := o.Logger\n\tif l == nil {\n\t\tl = slog.Default()\n\t}\n\tl.LogAttrs(ctx, slog.LevelInfo, msg)\n"
+        }
+      ]
+    },
+    {
+      "name": "G75 Publish with DerivedFrom takes the earliest-expiring publication, not the latest",
+      "test": "TestPublishDerivedFromTakesLatest",
+      "command": [
+        "go",
+        "test",
+        "./hfsc",
+        "-run",
+        "^TestPublishDerivedFromTakesLatest$",
+        "-count=1",
+        "-v"
+      ],
+      "cwd": "fleet",
+      "env": {
+        "GOWORK": "off"
+      },
+      "expect": {
+        "exit": "nonzero",
+        "line": "--- FAIL: TestPublishDerivedFromTakesLatest"
+      },
+      "edits": [
+        {
+          "file": "fleet/hfsc/store.go",
+          "anchor": "(best == nil || p.ExpiresAt.After(best.ExpiresAt))",
+          "replacement": "(best == nil || p.ExpiresAt.Before(best.ExpiresAt))"
+        }
+      ]
+    },
+    {
+      "name": "G77 Inline mode inlines an audio object",
+      "test": "TestDeliverInline",
+      "command": [
+        "go",
+        "test",
+        "./hfsc/hfscmcp",
+        "-run",
+        "^TestDeliverInline$",
+        "-count=1",
+        "-v"
+      ],
+      "cwd": "fleet",
+      "env": {
+        "GOWORK": "off"
+      },
+      "expect": {
+        "exit": "nonzero",
+        "line": "--- FAIL: TestDeliverInline"
+      },
+      "edits": [
+        {
+          "file": "fleet/hfsc/hfscmcp/deliver.go",
+          "anchor": "case desc.Class == hfsc.ClassVideo || desc.Class == hfsc.ClassAudio:",
+          "replacement": "case desc.Class == hfsc.ClassVideo:"
+        }
+      ]
+    },
+    {
+      "name": "G70 the restart wrapper built from the raw pattern text again (an unterminated \\Q swallows its closing parenthesis)",
+      "test": "TestFindSingleScan",
+      "command": [
+        "go",
+        "test",
+        "./hfsc/hfscmcp",
+        "-run",
+        "^TestFindSingleScan$",
+        "-count=1",
+        "-v"
+      ],
+      "cwd": "fleet",
+      "env": {
+        "GOWORK": "off"
+      },
+      "expect": {
+        "exit": "nonzero",
+        "line": "--- FAIL: TestFindSingleScan"
+      },
+      "edits": [
+        {
+          "file": "fleet/hfsc/hfscmcp/tools.go",
+          "anchor": "`(?s:.)(` + parsed.String() + `)`",
+          "replacement": "`(?s:.)(` + in.Pattern + `)`"
+        },
+        {
+          "file": "fleet/hfsc/hfscmcp/tools.go",
+          "anchor": "\tparsed, err := syntax.Parse(in.Pattern, syntax.Perl)\n",
+          "replacement": "\tparsed, err := syntax.Parse(in.Pattern, syntax.Perl)\n\t_ = parsed\n"
+        }
+      ]
+    }
+  ]
+}

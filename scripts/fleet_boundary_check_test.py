@@ -4,8 +4,13 @@
 Each test builds a small stand-in repository in a temporary directory (a root module, a fleet module with the four
 package names, a Makefile with the fleet legs of 0048-MADR section 11, and fleet/CHANGELOG.md), applies one break,
 runs the check on it with --case, and wants `FAIL <case>` carrying the expected reason, with exit 1. The unbroken
-tree passes every case. No test reads or writes this repository's tree. The stand-in fleet module requires go-mcp-lib
-v0.1.0, as the real one does, so `go list` reads that module's go.mod from the module cache or the proxy.
+tree passes every case. The unreleased-* tests (0044-MADR row K2) run changelog-unreleased with its --version and
+--engine options over stand-in hfsc and cssa packages, for both engines, with the control of a tree that holds no
+package of the other engine and an empty list; each stand-in is committed and tagged fleet/v0.3.0 in its own scratch
+repository, since the check reads the tag (0044-MADR record pass 28), and three tests change the working tree after
+the tag. No test reads or writes this repository's tree. The stand-in fleet module requires go-mcp-lib v0.1.0, a
+released tag (the real one has required v0.2.0 since 0044's P5), so `go list` reads that module's go.mod from the
+module cache or the proxy.
 
 Each test prints `ok <name>` or `FAIL <name>: <why>` and the run goes on; exit 1 on any FAIL.
 
@@ -47,8 +52,8 @@ MAKEFILE = (
     "FLEET_LINT_CFG := .golangci.yml\n\n"
     "test:\n\tgo test -v -tags magictoolstestseam ./...\n"
     "\tcd fleet && GOWORK=off go test -v -tags magictoolstestseam ./...\n\n"
-    "race:\n\tCGO_ENABLED=1 go test -race -count=1 -tags magictoolstestseam ./...\n"
-    "\tcd fleet && CGO_ENABLED=1 GOWORK=off go test -race -count=1 -tags magictoolstestseam ./...\n\n"
+    "race:\n\tCGO_ENABLED=1 go test -race -count=1 -timeout 30m -tags magictoolstestseam ./...\n"
+    "\tcd fleet && CGO_ENABLED=1 GOWORK=off go test -race -count=1 -timeout 30m -tags magictoolstestseam ./...\n\n"
     "fmt:\n\tgo fmt ./...\n\tcd fleet && GOWORK=off go fmt ./...\n\n"
     "vet:\n\tgo vet ./...\n\tcd fleet && GOWORK=off go vet ./...\n\n"
     "lint:\n\t@if [ ! -x \"$(GOLANGCI_LINT)\" ]; then exit 1; fi\n"
@@ -147,7 +152,7 @@ def run_check(root: Path, cases: list[str]) -> subprocess.CompletedProcess[str]:
     return subprocess.run(argv, capture_output=True, text=True, check=False, timeout=900)
 
 
-Test = Callable[[Path], str | None]
+Test = Callable[[Path], "str | None"]  # quoted: a runtime expression, and `|` on types needs Python 3.10
 
 
 def wants_fail(case: str, mutate: Callable[[Path], None], reason: str) -> Test:
@@ -270,8 +275,129 @@ def describe_nearer_fleet_tag(work: Path) -> str | None:
     return None
 
 
+UNRELEASED = "changelog-unreleased"
+ENTRY_V030 = "## v0.3.0\n\nNew packages. The other engine's packages present are unstable, unreleased:\n\n"
+
+
+def with_entry(root: Path, listed: list[str]) -> None:
+    """A fleet/v0.3.0 entry above v0.2.0 whose unstable, unreleased list names listed."""
+
+    items = "".join(f"* `{p}`\n" for p in listed)
+    text = (root / "fleet/CHANGELOG.md").read_text(encoding="utf-8")
+    write(root, "fleet/CHANGELOG.md", text.replace("## v0.2.0", ENTRY_V030 + items + "\n## v0.2.0", 1))
+
+
+def engine_packages(root: Path, engine: str, rels: list[str]) -> None:
+    for rel in rels:
+        base = rel.rsplit("/", 1)[-1]
+        write(root, f"fleet/{engine}/{rel}/{base}.go" if rel else f"fleet/{engine}/{engine}.go",
+              f"package {base if rel else engine}\n")
+
+
+def commit_and_tag(root: Path, tag: bool) -> None:
+    """Commit the whole stand-in tree and, when tag is true, tag it fleet/v0.3.0: plumbing only, so no hook runs."""
+
+    git(root, "init", "-q")
+    git(root, "add", "-A")
+    tree = git(root, "write-tree")
+    commit = git(root, "commit-tree", tree, stdin="stand-in\n")
+    git(root, "update-ref", "refs/heads/main", commit)
+    git(root, "symbolic-ref", "HEAD", "refs/heads/main")
+    if tag:
+        git(root, "tag", "fleet/v0.3.0", commit)
+
+
+def unreleased(args: list[str], mutate: Callable[[Path], None], want_ok: bool, reason: str = "",
+               after: Callable[[Path], None] | None = None, tag: bool = True) -> Test:
+    """K2 (0044-MADR): run changelog-unreleased with args over a mutated stand-in tree, committed and tagged
+    fleet/v0.3.0 (record pass 28: the check reads the tag), then changed in the working tree only by after."""
+
+    def run(work: Path) -> str | None:
+        root = work / "repo"
+        good_tree(root)
+        mutate(root)
+        commit_and_tag(root, tag)
+        if after is not None:
+            after(root)
+        argv = [sys.executable, str(CHECK), "--root", str(root), "--case", UNRELEASED, *args]
+        done = subprocess.run(argv, capture_output=True, text=True, check=False, timeout=900)
+        lines = done.stdout.splitlines()
+        if want_ok:
+            if done.returncode != 0 or f"ok {UNRELEASED}" not in lines:
+                return f"exit {done.returncode}, want 0 and ok {UNRELEASED}: {done.stdout.strip()!r}"
+            return None
+        fails = [line for line in lines if line.startswith(f"FAIL {UNRELEASED}:")]
+        if done.returncode != 1 or not any(reason in line for line in fails):
+            return f"exit {done.returncode}, want 1 and a FAIL {UNRELEASED} line with {reason!r}: {done.stdout.strip()!r}"
+        return None
+
+    return run
+
+
+def cssa_present(root: Path) -> None:
+    engine_packages(root, "cssa", ["", "logs", "internal/core"])
+
+
+def hfsc_present(root: Path) -> None:
+    engine_packages(root, "hfsc", ["", "wire"])
+
+
+CSSA_ALL = ["fleet/cssa", "fleet/cssa/internal/core", "fleet/cssa/logs"]
+
+
+def rewrite_entry(root: Path, listed: list[str]) -> None:
+    """The working tree's fleet/CHANGELOG.md, rewritten with a fleet/v0.3.0 entry that lists listed."""
+
+    write(root, "fleet/CHANGELOG.md", CHANGELOG)
+    with_entry(root, listed)
+
+
+def unreleased_default_skips(work: Path) -> str | None:
+    """The default run (CI's, no options) neither fails nor claims the case: it prints a skip line for it."""
+
+    root = work / "repo"
+    good_tree(root)
+    cssa_present(root)
+    done = run_check(root, [])
+    skips = [line for line in done.stdout.splitlines() if line.startswith(f"skip {UNRELEASED}:")]
+    if done.returncode != 0 or len(skips) != 1 or f"ok {UNRELEASED}" in done.stdout.splitlines():
+        return f"exit {done.returncode}, want 0 and one skip line: {done.stdout.strip()!r}"
+    return None
+
+
+TAG = ["--version", "fleet/v0.3.0"]
+
 TESTS: dict[str, Test] = {
     "good-tree": good,
+    "unreleased-hfsc-omits-cssa": unreleased(
+        [*TAG, "--engine", "hfsc"], lambda r: (cssa_present(r), with_entry(r, ["fleet/cssa", "fleet/cssa/logs"])),
+        False, "fleet/cssa/internal/core"),
+    "unreleased-hfsc-ok": unreleased(
+        [*TAG, "--engine", "hfsc"],
+        lambda r: (cssa_present(r), with_entry(r, ["fleet/cssa", "fleet/cssa/internal/core", "fleet/cssa/logs"])), True),
+    "unreleased-cssa-omits-hfsc": unreleased(
+        [*TAG, "--engine", "cssa"], lambda r: (hfsc_present(r), cssa_present(r), with_entry(r, ["fleet/hfsc"])),
+        False, "fleet/hfsc/wire"),
+    "unreleased-cssa-ok": unreleased(
+        [*TAG, "--engine", "cssa"], lambda r: (hfsc_present(r), with_entry(r, ["fleet/hfsc", "fleet/hfsc/wire"])), True),
+    "unreleased-control-empty": unreleased([*TAG, "--engine", "hfsc"], lambda r: with_entry(r, []), True),
+    "unreleased-engine-missing": unreleased(TAG, lambda r: with_entry(r, []), False, "--engine"),
+    "unreleased-engine-unknown": unreleased([*TAG, "--engine", "abc"], lambda r: with_entry(r, []), False, "--engine"),
+    "unreleased-version-missing": unreleased(["--engine", "hfsc"], lambda r: with_entry(r, []), False, "--version"),
+    "unreleased-version-malformed": unreleased(["--version", "v0.3.0", "--engine", "hfsc"], lambda r: with_entry(r, []),
+                                               False, "--version"),
+    "unreleased-no-heading": unreleased([*TAG, "--engine", "hfsc"], cssa_present, False, "no heading for fleet/v0.3.0"),
+    "unreleased-default-skips": unreleased_default_skips,
+    # Record pass 28 (0044-MADR row K2): the tagged commit decides, never the working tree.
+    "unreleased-reads-tagged-changelog": unreleased(
+        [*TAG, "--engine", "hfsc"], lambda r: (cssa_present(r), with_entry(r, ["fleet/cssa", "fleet/cssa/logs"])),
+        False, "fleet/cssa/internal/core", after=lambda r: rewrite_entry(r, CSSA_ALL)),
+    "unreleased-ignores-untagged-package": unreleased(
+        [*TAG, "--engine", "hfsc"], lambda r: (cssa_present(r), with_entry(r, CSSA_ALL)), True,
+        after=lambda r: engine_packages(r, "cssa", ["export"])),
+    "unreleased-tag-absent": unreleased(
+        [*TAG, "--engine", "hfsc"], lambda r: (cssa_present(r), with_entry(r, CSSA_ALL)), False,
+        "the tag fleet/v0.3.0 does not resolve", tag=False),
     "module-path-old": wants_fail("module-path", lambda r: edit(r, "fleet/go.mod", FLEET_MODULE, OLD_PATH),
                                   OLD_PATH),
     "module-path-missing": wants_fail("module-path", lambda r: (r / "fleet/go.mod").unlink(), "fleet/go.mod is absent"),

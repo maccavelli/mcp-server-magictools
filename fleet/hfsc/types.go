@@ -104,6 +104,10 @@ type Descriptor struct {
 	DerivedFrom   Digest
 	Exports       []string
 	Annotations   map[string]string
+	// Audience is optional: the publication's audience, which the Store's Stat
+	// and Open fill so an adapter can check a reader against it (row G61). A
+	// remote.Client leaves it empty, because the wire descriptor carries none.
+	Audience string
 }
 
 // Probe is what a Validator found in the head of the content.

@@ -21,11 +21,21 @@ github.com/maccavelli/mcp-server-magictools/fleet lives in fleet/ with its own g
   no-go-work                no go.work or go.work.sum is tracked or present (G17)
   changelog-source          fleet/CHANGELOG.md's v0.2.0 entry names the copy source commit by its full SHA (C9)
   fleet-go-line             fleet/go.mod's go line equals the root go.mod's, and it has no toolchain line (G21)
+  changelog-unreleased      (--version fleet/vX.Y.Z --engine hfsc|cssa; 0044-MADR row K2, 0046-MADR Y6) the tag's
+                            fleet/CHANGELOG.md entry names, in the bullet list after its line saying "unstable,
+                            unreleased", every package directory of every other engine present in the tree (ENGINES:
+                            hfsc is fleet/hfsc, cssa is fleet/cssa). It reads the tagged commit with git, never the
+                            working tree: the entry from the tag's fleet/CHANGELOG.md, the packages from the tag's
+                            tree (0044-MADR record pass 28); a tag that does not resolve is a FAIL naming it. A
+                            missing or unknown option is a FAIL naming it.
+                            A run that names no case and gives neither option prints `skip changelog-unreleased`
+                            for it: the tag step runs it with both options.
 
 Every go command runs with GOWORK=off and GOFLAGS=-mod=readonly. Each case prints `ok <case>` or
 `FAIL <case>: <why>` and the run goes on; exit 1 on any FAIL, else 0.
 
     python3 scripts/fleet_boundary_check.py [--root DIR] [--case NAME ...]
+    python3 scripts/fleet_boundary_check.py --case changelog-unreleased --version fleet/v0.3.0 --engine hfsc
 """
 
 from __future__ import annotations
@@ -57,8 +67,8 @@ SHA_AFTER = re.compile(r"([0-9a-f]+)(?![0-9A-Za-z])")
 MAKEFILE_LEGS: dict[str, tuple[str, str]] = {
     "test": ("go test -v -tags magictoolstestseam ./...",
              "cd fleet && GOWORK=off go test -v -tags magictoolstestseam ./..."),
-    "race": ("CGO_ENABLED=1 go test -race -count=1 -tags magictoolstestseam ./...",
-             "cd fleet && CGO_ENABLED=1 GOWORK=off go test -race -count=1 -tags magictoolstestseam ./..."),
+    "race": ("CGO_ENABLED=1 go test -race -count=1 -timeout 30m -tags magictoolstestseam ./...",
+             "cd fleet && CGO_ENABLED=1 GOWORK=off go test -race -count=1 -timeout 30m -tags magictoolstestseam ./..."),
     "fmt": ("go fmt ./...", "cd fleet && GOWORK=off go fmt ./..."),
     "vet": ("go vet ./...", "cd fleet && GOWORK=off go vet ./..."),
     "lint": ("$(GOLANGCI_LINT) run -c $(FLEET_LINT_CFG) ./...",
@@ -355,11 +365,11 @@ def check_no_go_work(root: Path) -> list[str]:
     return sorted(set(problems))
 
 
-def changelog_section(text: str) -> list[str] | None:
+def changelog_section(text: str, version: str = "v0.2.0") -> list[str] | None:
     lines = text.splitlines()
     for index, line in enumerate(lines):
         match = re.match(r"^(#+)\s", line)
-        if match and re.search(r"\bv0\.2\.0\b", line):
+        if match and re.search(r"\b" + re.escape(version) + r"\b", line):
             level = len(match.group(1))
             section = []
             for follower in lines[index + 1:]:
@@ -393,6 +403,102 @@ def check_changelog_source(root: Path) -> list[str]:
     elif text.count(sha) != 1:
         problems.append(f"the SHA {sha} appears {text.count(sha)} times, want once")
     return problems
+
+
+# K2 (0044-MADR; 0046-MADR Y6): each engine's packages, by the directory under fleet/ that holds them. A tag of one
+# engine lists every package of the others present in its tree as "unstable, unreleased".
+ENGINES = {"hfsc": "hfsc", "cssa": "cssa"}
+UNRELEASED_PHRASE = "unstable, unreleased"
+FLEET_TAG = re.compile(r"^fleet/(v\d+\.\d+\.\d+)$")
+LISTED = re.compile(r"`(fleet/[^`]+)`")
+
+
+def run_git(root: Path, args: list[str]) -> subprocess.CompletedProcess[str]:
+    try:
+        return subprocess.run(["git", *args], cwd=root, capture_output=True, text=True, check=False, timeout=GO_TIMEOUT)
+    except (OSError, subprocess.SubprocessError) as exc:
+        return subprocess.CompletedProcess(["git", *args], 127, stdout="", stderr=f"cannot run git: {exc}")
+
+
+def tag_commit(root: Path, version: str) -> str | None:
+    """The commit the tag names, or None when it does not resolve (0044-MADR row K2, record pass 28)."""
+
+    done = run_git(root, ["rev-parse", "--verify", "--quiet", f"refs/tags/{version}^{{commit}}"])
+    return done.stdout.strip() if done.returncode == 0 and done.stdout.strip() else None
+
+
+def tagged_changelog(root: Path, commit: str) -> str | None:
+    """fleet/CHANGELOG.md as the tagged commit holds it, never the working tree's."""
+
+    done = run_git(root, ["show", f"{commit}:fleet/CHANGELOG.md"])
+    return done.stdout if done.returncode == 0 else None
+
+
+def engine_packages(root: Path, directory: str, commit: str) -> tuple[list[str], str | None]:
+    """Every package directory under fleet/<directory> in the tagged commit's tree: a directory holding a .go file,
+    testdata skipped. A file only in the working tree is not at the tag, so it is never counted."""
+
+    done = run_git(root, ["ls-tree", "-r", "--name-only", "-z", commit, "--", f"fleet/{directory}/"])
+    if done.returncode != 0:
+        return [], f"`git ls-tree` of the tag exited {done.returncode}: {last_line(done.stderr)}"
+    found = set()
+    for path in done.stdout.split("\0"):
+        parts = path.split("/")
+        if not path.endswith(".go") or any(p in SKIP_DIRS or p == "testdata" for p in parts[:-1]):
+            continue
+        found.add("/".join(parts[:-1]))
+    return sorted(found), None
+
+
+def unreleased_list(section: list[str]) -> list[str]:
+    """The package paths of the entry's list: the bullet items after the first line that says unstable, unreleased."""
+
+    listed: list[str] = []
+    started = False
+    for line in section:
+        if not started:
+            started = UNRELEASED_PHRASE in " ".join(line.split())
+            continue
+        stripped = line.strip()
+        if not stripped:
+            if listed:
+                break
+            continue
+        if not stripped.startswith(("* ", "- ")):
+            break
+        listed.extend(LISTED.findall(stripped))
+    return listed
+
+
+def check_changelog_unreleased(root: Path, version: str | None, engine: str | None) -> list[str]:
+    if engine is None:
+        return ["--engine is required (one of " + ", ".join(sorted(ENGINES)) + ")"]
+    if engine not in ENGINES:
+        return [f"--engine {engine!r} is not one of " + ", ".join(sorted(ENGINES))]
+    if version is None:
+        return ["--version is required (the tag, fleet/vX.Y.Z)"]
+    match = FLEET_TAG.match(version)
+    if not match:
+        return [f"--version {version!r} is not a tag of the form fleet/vX.Y.Z"]
+    # Record pass 28 (0044-MADR row K2): the tagged commit decides, never the working tree.
+    commit = tag_commit(root, version)
+    if commit is None:
+        return [f"the tag {version} does not resolve to a commit in this repository"]
+    text = tagged_changelog(root, commit)
+    if text is None:
+        return [f"the tag {version} holds no fleet/CHANGELOG.md"]
+    section = changelog_section(text, match.group(1))
+    if section is None:
+        return [f"fleet/CHANGELOG.md has no heading for {version}"]
+    listed = set(unreleased_list(section))
+    present: list[str] = []
+    for other, directory in sorted(ENGINES.items()):
+        if other != engine:
+            packages, why = engine_packages(root, directory, commit)
+            if why:
+                return [why]
+            present.extend(packages)
+    return [f"the {version} entry does not list {pkg} as {UNRELEASED_PHRASE}" for pkg in present if pkg not in listed]
 
 
 def go_lines(text: str) -> list[str]:
@@ -437,15 +543,28 @@ CASES: dict[str, Check] = {
 }
 
 
+TAG_CASE = "changelog-unreleased"
+
+
 def main(argv: list[str]) -> int:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("--root", type=Path, default=Path(__file__).resolve().parents[1])
-    parser.add_argument("--case", action="append", choices=sorted(CASES), help="run only this case (repeatable)")
+    parser.add_argument("--case", action="append", choices=sorted([*CASES, TAG_CASE]),
+                        help="run only this case (repeatable)")
+    parser.add_argument("--version", help=f"{TAG_CASE}: the tag, fleet/vX.Y.Z")
+    parser.add_argument("--engine", help=f"{TAG_CASE}: the engine whose tag it is ({', '.join(sorted(ENGINES))})")
     args = parser.parse_args(argv)
     root = args.root.resolve()
     failed = False
-    for name in args.case or CASES:
-        problems = CASES[name](root)
+    names = args.case or [*CASES, TAG_CASE]
+    for name in names:
+        if name == TAG_CASE:
+            if not args.case and args.version is None and args.engine is None:
+                print(f"skip {TAG_CASE}: needs --version and --engine; the tag step runs it")
+                continue
+            problems = check_changelog_unreleased(root, args.version, args.engine)
+        else:
+            problems = CASES[name](root)
         for why in problems:
             print(f"FAIL {name}: {why}")
         if problems:

@@ -616,8 +616,17 @@ func (s *Store) Publish(ctx context.Context, d Digest, spec PublishSpec) (Public
 // newPublication creates, persists and indexes one publication of a stored
 // object. Its media type and probe are typed when given (a single-flight
 // waiter's own, validated by its flight), else the object's (row G52); they
-// are never copied from another publication.
+// are never copied from another publication. A derived publication's source
+// is the latest publication of the derived digest (Publish with DerivedFrom
+// set names no publication); Derive names its own with newPublicationFrom.
 func (s *Store) newPublication(d Digest, name, audience string, ttl time.Duration, derived Digest, ann map[string]string, typed *Probe) (*pubRec, error) {
+	return s.newPublicationFrom(d, name, audience, ttl, derived, "", ann, typed)
+}
+
+// newPublicationFrom is newPublication with the source publication named: a
+// view takes the audience of from, the publication it was asked for, and
+// expires no later than from (row G67).
+func (s *Store) newPublicationFrom(d Digest, name, audience string, ttl time.Duration, derived Digest, from PublicationID, ann map[string]string, typed *Probe) (*pubRec, error) {
 	s.mu.Lock()
 	o := s.objects[d]
 	if o == nil || o.corrupt || o.removing {
@@ -634,7 +643,7 @@ func (s *Store) newPublication(d Digest, name, audience string, ttl time.Duratio
 	p := &pubRec{ID: PublicationID(newID()), Digest: d, Size: o.size, Class: o.class, Audience: audience,
 		CreatedAt: now, ExpiresAt: now.Add(ttl), MaxExpiry: now.Add(pol.MaxTTL), TTLSeconds: int64(ttl / time.Second),
 		DerivedFrom: derived, Annotations: ann, Pool: o.pool}
-	if src := s.latestOf(derived); derived != "" {
+	if src := s.sourceOf(derived, from); derived != "" {
 		if src == nil {
 			s.mu.Unlock()
 			return nil, unavailable("publish")
@@ -674,6 +683,20 @@ func minTime(a, b time.Time) time.Time {
 		return b
 	}
 	return a
+}
+
+// sourceOf returns a derived publication's source under s.mu: the publication
+// from when it is given, still readable and of the digest d (row G67), else
+// the latest publication of d. Nil when there is none.
+func (s *Store) sourceOf(d Digest, from PublicationID) *pubRec {
+	if from == "" {
+		return s.latestOf(d)
+	}
+	p := s.pubs[from]
+	if p == nil || p.Digest != d || p.Revoked || !s.clock().Before(p.ExpiresAt) {
+		return nil
+	}
+	return p
 }
 
 func (s *Store) latestOf(d Digest) *pubRec {

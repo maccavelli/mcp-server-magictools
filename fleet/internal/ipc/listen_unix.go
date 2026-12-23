@@ -38,11 +38,21 @@ func removeFile(name string) {
 	}
 }
 
-func pathLimit() int {
-	if runtime.GOOS == "darwin" {
+// pathLimit is the longest socket path name this platform binds.
+func pathLimit() int { return pathLimitFor(runtime.GOOS) }
+
+// pathLimitFor is the longest socket path name goos binds: sun_path less its
+// terminating NUL, as Go's syscall package checks it. sun_path is 104 bytes on
+// Darwin and the BSDs, where Go refuses a name of 104 bytes or more
+// (syscall_bsd.go), and 108 on Linux and Solaris, where Go refuses a 108-byte
+// name too (0044 rows G66, G72). AIX binds longer names; 107 only moves its
+// temp fallback earlier.
+func pathLimitFor(goos string) int {
+	switch goos {
+	case "darwin", "ios", "dragonfly", "freebsd", "netbsd", "openbsd":
 		return 103
 	}
-	return 108
+	return 107
 }
 
 func bindEndpoint(cfg Config) (*Listener, error) {

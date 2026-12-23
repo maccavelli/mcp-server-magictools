@@ -3,11 +3,55 @@
 All notable changes to the module `github.com/maccavelli/mcp-server-magictools/fleet`. The module is pre-1.0: a
 minor version may break its API. Each tag `fleet/vX.Y.Z` has an entry here.
 
-## Unreleased
+## v0.3.0
+
+Adds HFSC, the fleet's large-content engine
+(0044-MADR-build-hfsc-into-fleet-as-the-large-content-engine.md), as eight public packages:
+
+- `fleet/hfsc`: the engine, a content-addressed, TTL-bounded object store with publications.
+- `fleet/hfsc/wire`: the `hfsc/1` wire messages, error catalog and JSON Schemas.
+- `fleet/hfsc/broker`: a server that serves a store to producers over a local endpoint, under per-call grants.
+- `fleet/hfsc/remote`: a producer's client of a broker.
+- `fleet/hfsc/media`: media validation, and the image views.
+- `fleet/hfsc/httpsrc`: a safe, resumable, streaming HTTP source.
+- `fleet/hfsc/hfscmcp`: the go-mcp-lib adapter: links, the resource templates, the four `hfsc_` tools, `Live` and
+  `Deliver`.
+- `fleet/hfsc/hfsctest`: the test kit: a fake producer and the wire fixtures.
+
+It also adds the internal packages `fleet/internal/ipc`, `fleet/internal/frame` and `fleet/internal/handshake`, which
+HFSC and CSSA share.
+
+New direct requirements: `golang.org/x/sys v0.51.0`, `github.com/Microsoft/go-winio v0.6.4` (Windows only),
+`golang.org/x/sync v0.25.0`, `golang.org/x/text v0.45.0`, `golang.org/x/image v0.49.0`,
+`github.com/google/jsonschema-go v0.4.3` (the schema generator's tests only), and, for CSSA's runtime metrics,
+`github.com/shirou/gopsutil/v4 v4.26.3`. `github.com/maccavelli/go-mcp-lib` moves from `v0.1.0` to `v0.2.0`.
 
 Removed the package `fleet/recall`, the client for mcp-server-recall, which `fleet/v0.2.0` carries
 (0056-MADR-remove-the-execute-pipeline-and-dag-orchestration.md, row D18). It had no importer in this repository. A
-consumer that imports it stays on `fleet/v0.2.0` or drops the import. `go.mod` and `go.sum` are unchanged.
+consumer that imports it stays on `fleet/v0.2.0` or drops the import. The removal changed no requirement.
+
+Comment-only fixes since `fleet/v0.2.0`: the comments that cited go-mcp-lib's record 0016 by number now name it by
+repository and full filename (0048-MADR-relocate-the-fleet-module-from-go-mcp-lib-into-magictools.md, rows AF5 and
+AF6).
+
+The packages of the other engine, CSSA (0046-MADR-build-cssa-into-fleet-as-the-telemetry-and-logging-engine.md),
+that are present at this tag promise nothing about their API, which may change in any version. They are
+unstable, unreleased:
+
+- `fleet/cssa`
+- `fleet/cssa/dashboard`
+- `fleet/cssa/internal/core`
+- `fleet/cssa/internal/ring`
+- `fleet/cssa/internal/schema`
+- `fleet/cssa/internal/state`
+- `fleet/cssa/internal/window`
+- `fleet/cssa/logs`
+- `fleet/cssa/metric`
+- `fleet/cssa/query`
+- `fleet/cssa/redact`
+- `fleet/cssa/runtimemetrics`
+- `fleet/cssa/runtimemetrics/hostcpu`
+- `fleet/cssa/wire`
 
 ## v0.2.0
 

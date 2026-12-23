@@ -44,7 +44,7 @@ func (p *pubRec) descriptor() Descriptor {
 	d := Descriptor{MediaType: p.MediaType, Digest: p.Digest, Size: p.Size, Name: p.Name, Class: p.Class,
 		CreatedAt: p.CreatedAt, ExpiresAt: p.ExpiresAt, Width: p.Probe.Width, Height: p.Probe.Height,
 		Duration: p.Probe.Duration, Pages: p.Probe.Pages, Codec: p.Probe.Codec, Charset: p.Probe.Charset,
-		DerivedFrom: p.DerivedFrom, Annotations: p.Annotations}
+		DerivedFrom: p.DerivedFrom, Annotations: p.Annotations, Audience: p.Audience}
 	if !p.Probe.DownloadOnly {
 		switch p.Class {
 		case ClassImage:

@@ -1,6 +1,6 @@
 ---
 status: accepted
-date: 2026-12-15
+date: 2026-12-23
 decision-makers: repository owner
 consulted: "0043-REPORT (experiments E1-E6, packaging N1, removal and landing inventories, owner direction 2026-12-11); 0036-REPORT (feasibility); 0044-MADR rows P11, P12 and L8 and section 15; 0046-MADR section 14 and row Q27; 0047-MADR; 0045-MADR and PLAN (ci.yml and Makefile as rewritten at 2f795ed); 0042-MADR rows S2, S5, S18, S19, S29 and S35 and scripts/go_pin_check.py; 0010-MADR and internal/testsafety; 0033-MADR row U10; go-mcp-lib fleet/, scripts/gate_common.py, scripts/library_layout.py and docs/decisions/0016-MADR-adopt-go-mcp-lib-in-first-fleet-consumers.md at 8df5892; this repository at 7196cf1; a read-only migration assessment of 2026-12-13 (session scratch, not committed); the owner rulings of 2026-12-13 quoted in Context"
 informed: "mcp-server-duckduckgo, the one known importer of github.com/maccavelli/go-mcp-lib/fleet; the go-mcp-lib stream, which removes its copy under its own record after fleet/v0.2.0 exists; the HFSC (0044) and CSSA (0046) records, whose first prerequisite this is"
@@ -492,7 +492,7 @@ covers `fleet/` unless a line below names it. Each `Makefile` fleet line is the 
 | Gate | Root line now | Fleet leg, exact | Row |
 | :--- | :--- | :--- | :--- |
 | `Makefile` `test` | `:64` `go test -v -tags magictoolstestseam ./...` | `cd fleet && GOWORK=off go test -v -tags magictoolstestseam ./...` | G4, G17 |
-| `Makefile` `race` | `:67` `CGO_ENABLED=1 go test -race -count=1 -tags magictoolstestseam ./...` | `cd fleet && CGO_ENABLED=1 GOWORK=off go test -race -count=1 -tags magictoolstestseam ./...` | G5, G17 |
+| `Makefile` `race` | ~~`:67` `CGO_ENABLED=1 go test -race -count=1 -tags magictoolstestseam ./...`~~ *amended 2026-12-23 (section 16):* `:68` `CGO_ENABLED=1 go test -race -count=1 -timeout 30m -tags magictoolstestseam ./...` | ~~`cd fleet && CGO_ENABLED=1 GOWORK=off go test -race -count=1 -tags magictoolstestseam ./...`~~ *amended 2026-12-23 (section 16):* `cd fleet && CGO_ENABLED=1 GOWORK=off go test -race -count=1 -timeout 30m -tags magictoolstestseam ./...` | G5, G17 |
 | `Makefile` `fmt` | `:70` `go fmt ./...` | `cd fleet && GOWORK=off go fmt ./...` | G17 |
 | `Makefile` `vet` | `:73` `go vet ./...` | `cd fleet && GOWORK=off go vet ./...` | G17 |
 | `Makefile` `lint` | `:81` `$(GOLANGCI_LINT) run -c $(FLEET_LINT_CFG) ./...` | `cd fleet && GOWORK=off $(GOLANGCI_LINT) run -c ../$(FLEET_LINT_CFG) ./...` | G4, G12, G17 |
@@ -739,6 +739,64 @@ considered, recommended first:
 3. **Fix the three "0016" lines now and the `FA17` lines in the next record that edits those files** (0044 or 0046).
    Cost: the defect waits for unrelated work and must be carried in that record's scope.
 
+### 16. Amendment, 2026-12-23: one measured `-timeout` on both `race` lines (0044 P5)
+
+An amendment made under another record's phase:
+[0044-PLAN-build-hfsc-into-fleet-as-the-large-content-engine.md](0044-PLAN-build-hfsc-into-fleet-as-the-large-content-engine.md),
+Phase P5, passes 4 and 5. Rows G5 and G20 and section 11's "Fleet legs" table are annotated. No other row changes.
+
+**Why.** P5 adds `fleet/hfsc/hfscmcp`, whose G4 and G7 tests (rows of
+[0044-MADR-build-hfsc-into-fleet-as-the-large-content-engine.md](0044-MADR-build-hfsc-into-fleet-as-the-large-content-engine.md))
+move objects up to 12.5 MB. The owner ruled on 2026-12-23 that those transfers are bounded only by `go test
+-timeout` ("Bound large transfers by go test -timeout (Recommended)"). `make race` set no `-timeout`, so the bound was
+`go test`'s default of 10 minutes per test binary. Under `-race` on the Linux machine, G4 alone took 417.63 s and the
+`hfscmcp` binary hit that default.
+
+**Owner rulings, 2026-12-23, verbatim.**
+
+* "Explicit -timeout on the fleet race line": an explicit `-timeout` on `make race`'s fleet line, sized from a measured
+  `-timeout 0` run on the Linux machine. 0044's PLAN lists "a widened timeout" among the workarounds that are never
+  offered, and the owner chose this knowing it. It is the owner's decision.
+* "Same -timeout on both race lines (Recommended)". The option read: "The root and fleet race lines (Makefile:68 and
+  :69) both get the measured -timeout, so the fleet line stays 'the root line run in fleet/'. Dated amendment to
+  0048's G5/G20 and section 11; update the check's table, its fixture and two 0048 plant anchors. The root race run's
+  bound changes too." The second ruling followed from G20. A `-timeout` on the fleet line alone fails
+  `makefile-modules`, because G20 wants each fleet line to be the root line run in `fleet/`, exactly.
+
+**Decided.** Both `race` lines carry `-timeout 30m`, after `-count=1`:
+
+* `Makefile:68`: `CGO_ENABLED=1 go test -race -count=1 -timeout 30m -tags magictoolstestseam ./...`
+* `Makefile:69`: `cd fleet && CGO_ENABLED=1 GOWORK=off go test -race -count=1 -timeout 30m -tags magictoolstestseam ./...`
+
+The value is one for both lines, sized with clear headroom from a measured `-timeout 0` run of both lines under
+`-race` on the Linux machine. ~~*Not yet set, 2026-12-23:* the measuring run in 0044 PLAN P5 pass 5 found `hfscmcp`'s
+`TestLinkShape` hung, so nothing was measured and the `Makefile` is unchanged. The value goes here and into rows G5
+and G20 when a measurement completes.~~ *Set 2026-12-23 (0044 PLAN P5 pass 6):* measured with `-timeout 0` under
+`-race` on the Linux machine, the root line took 122.5 s and the fleet line 616.5 s; the slowest test binary was
+`fleet/hfsc/hfscmcp` at 558.2 s, after G4 and G7 were trimmed by the owner's ruling "Trim G7 and G4 (Recommended)".
+`go test -timeout` bounds each test binary, so 30 minutes is about 3.2 times that binary, and both lines together
+stay far inside `run-heavy`'s 7,200 s job limit.
+
+The fleet line is still the root line, run in `fleet/` with `GOWORK=off`. G20's rule and `makefile-modules`' exact
+comparison stay as they were. Only the two strings in `MAKEFILE_LEGS` (`scripts/fleet_boundary_check.py`), the
+`MAKEFILE` fixture of `scripts/fleet_boundary_check_test.py` and the G5 plant's anchor in
+`scripts/plants/0048-fleet-move.json` change with the lines. ~~The G17 plant's anchor, `cd fleet && CGO_ENABLED=1
+GOWORK=off go test -race`, is a prefix of the new line and still matches once, so it is unchanged.~~ *2026-12-23 (0044
+PLAN P5 pass 6):* the G17 plant's anchor also carries `-count=1 -timeout 30m`, as the ruling's "two 0048 plant
+anchors" says; its plant is unchanged in meaning (`GOWORK=off` dropped from the fleet line). CI is unchanged.
+The `race` job still runs exactly `make race` (`ci_contract_check.py` CC7), so it picks up the bound.
+
+**Consequences.**
+
+* Good, because no wall-clock bound shorter than the measured run decides `make race`, and the fleet line stays the
+  root line run in `fleet/`.
+* Bad, because a hang anywhere under `make race`, in the root module or in `fleet/`, is now reported at the new bound
+  instead of at 10 minutes. The root race run's bound changes with the fleet's, as the ruling says.
+* Neutral, because two records outside this one quote the root race command without a `-timeout`:
+  [0037-MADR-retire-the-proxy-call-history-writer-and-gate-data-races-in-ci.md](0037-MADR-retire-the-proxy-call-history-writer-and-gate-data-races-in-ci.md)
+  row G1, and `docs/guides/testing-and-process-safety.md:65`. Neither is in 0044 P5's files, so both are left as
+  follow-ups for the owner.
+
 ### State table
 
 Every decided row names its test or check. The PLAN sees each fail on a planted defect, in a scratch copy, before it
@@ -770,7 +828,7 @@ counts. An open row keeps this record `proposed`.
 | G2 | Tidy check in CI | decided — a second step in `fleet/` | `fleet-tidy`; plant: the step removed |
 | G3 | Vet and test in the `go` job | decided — both run in `fleet/`, cgo-free | `fleet-vet-test`; plant: the test step's `working-directory` removed |
 | G4 | Lint under three GOOS | decided — the `lint` target's second line, reached by the existing three `make lint` calls | `makefile-modules`; plant: the `lint` target's fleet line removed; Phase 2 `make lint` exit 0 under linux, windows and darwin |
-| G5 | Race | decided — the `race` target's second line | `makefile-modules`; plant: the `race` target's fleet line removed; Phase 2 race run through `run-on-host --race` exit 0 |
+| G5 | Race | decided — the `race` target's second line. *Amended 2026-12-23 (section 16; owner ruling "Same -timeout on both race lines (Recommended)"):* both `race` lines carry the same measured `-timeout 30m`, and the second is still the first run in `fleet/` with `GOWORK=off` | `makefile-modules`; plant: the `race` target's fleet line removed; Phase 2 race run through `run-on-host --race` exit 0. *2026-12-23:* the plant's anchor carries the `-timeout`; a fleet line whose `-timeout` differs from the root line's fails `makefile-modules` (0044 PLAN, P5 pass 5); `make race` on the Linux machine exits 0 under the new bound |
 | G6 | `go-native` on macOS and Windows | decided — build, vet and test in `fleet/` on both runners | `fleet-native`; plant: the fleet test step removed from `go-native`; Phase 3 CI green on both legs |
 | G7 | The `smoke` job | decided — unchanged for the binary (B3); the library's smoke is the consumer build in the `go` and `go-native` jobs | `fleet-consumer-smoke`; `fleet_consumer_smoke.py` case `consumer-build`; plants: a fleet package dropped from the consumer's imports (the case asserts all four), a broken `replace` target |
 | G8 | `release`, `installer-check`, `publish`, and a `fleet/v*` tag | decided — unchanged; a fleet tag starts no run and publishes nothing | `tags-v-only` (`on.push.tags` is exactly `v*`); existing `publish-tag-only`; plant: `fleet/v*` added to the tags list |
@@ -801,7 +859,7 @@ counts. An open row keeps this record `proposed`.
 | H1 | Test hosts (record pass 2, owner WSL ruling, section 9) | decided — WSL is out of test rotation pending a separate analysis. This plan's runs go to this Mac, the Linux machine and the Windows laptop in native Windows only: `run-on-host` with `--need darwin`, `--need windows` or `--need linux --race` (`--race` keeps placement off WSL), never `--distro` or a bare `--need any` | each execution entry lists the `run-on-host` command lines; none names `--distro` or lacks `--need` |
 | G18 | A new CI job for the module (record pass 4) | decided — none. `release`'s `if:` is pinned exactly (`ci_contract_check.py:45-49`, case `release-tag-needs-smoke` `:297`), so a job added to `release.needs` needs a 0045 contract change; a job with its own setup-go breaks `ci-go-source`'s 4 (`go_pin_check.py:36`, 0042 S2). Fleet steps go into `go`, `go-native` and `release` (G20) | `ci_contract_check.py` exit 0 with every existing case unchanged; `go_pin_check.py` `ci-go-source` ok; plants: a scratch `ci.yml` with a `fleet` job added to `release.needs` and its result added to the `if:` (`release-tag-needs-smoke` FAIL); a fifth setup-go step (G9's plant) |
 | G19 | What "green" means for E2 and P1, and a `fleet/v*` tag beside the root `v*` tag-only smoke (0045 T1) (record pass 4) | decided — the CI run whose `headSha` is the commit concluded `success`, with `smoke` and `publish` `skipped`, as every branch push since `7a49155`; a `fleet/v*` tag push starts no run (`ci.yml:4-7`); the move cuts no root `v*` tag and `v1.7.0` stays 0042's; a later root tag smokes a binary with no fleet code (B3) and `--match 'v[0-9]*'` keeps the local version on the root tag (G10). *Record pass 5 (P8, E7):* the tagged SHA is the peeled commit, and it equals the `headSha` of the run, which is Phase 2's commit | Phase 0 and Phase 3: the `gh run list` read of E2 for the SHA; Phase 3 step 2: `gh run list --limit 5` shows no run created by the tag push; *record pass 5:* `git rev-parse fleet/v0.2.0^{commit}` equals the run's `headSha` and passes `git merge-base --is-ancestor <it> origin/main`; plants: E2's, and P8's tag on the parent commit |
-| G20 | The exact fleet legs in CI and the `Makefile` (record pass 4) | decided — section 11, table "Fleet legs": five `Makefile` lines (`test`, `race`, `fmt`, `vet`, `lint`, each the root line run in `fleet/` with `GOWORK=off`), `Makefile:25`'s `--match`, and the CI steps it names; no loop, no new job, no new setup-go step | `makefile-modules` (the five lines, exactly); G11's contract cases (each fleet step, its `working-directory` and `GOWORK`); plants: each named in G1 to G7, G16, G17 |
+| G20 | The exact fleet legs in CI and the `Makefile` (record pass 4) | decided — section 11, table "Fleet legs": five `Makefile` lines (`test`, `race`, `fmt`, `vet`, `lint`, each the root line run in `fleet/` with `GOWORK=off`), `Makefile:25`'s `--match`, and the CI steps it names; no loop, no new job, no new setup-go step. *Amended 2026-12-23 (section 16; owner ruling "Same -timeout on both race lines (Recommended)"):* the `race` root and fleet lines both carry `-timeout 30m`, so the fleet line is still the root line run in `fleet/`; the other four pairs are unchanged | `makefile-modules` (the five lines, exactly); G11's contract cases (each fleet step, its `working-directory` and `GOWORK`); plants: each named in G1 to G7, G16, G17 |
 | G21 | A CI check of `fleet/go.mod`'s `go` line (record pass 4) | ~~**open**~~ decided (owner ruling, record pass 5: "fleet-go-line case (Recommended)") — option (a): the boundary case `fleet-go-line` compares `fleet/go.mod`'s `go` line with the root `go.mod`'s line as read (not a literal) and refuses a `toolchain` line in `fleet/go.mod`; it lives in `scripts/fleet_boundary_check.py` with the other boundary cases and runs in CI's "Fleet boundary check" step. Options (b) and (c) are not taken. ~~(a) a boundary case `fleet-go-line`; (b) `go_pin_check.py --toolchain` reads `fleet/go.mod` too; (c) local only~~ | `fleet-go-line`, tested in `scripts/fleet_boundary_check_test.py`; plants, each in a scratch copy: fleet at a newer patch than the root (`go 1.27.6` against `go 1.27.5`); a `toolchain go1.27.6` line in `fleet/go.mod`; the root raised to `go 1.27.6` while `fleet/go.mod` stays at `go 1.27.5`; each prints `FAIL fleet-go-line` naming the two lines |
 | C11 | Import order of 4 moved test files after the path rewrite (record pass 5) | decided (owner ruling, record pass 5: "Let gofmt re-sort (Recommended)") — after the rewrite, `gofmt -w` runs over `fleet/diagnostics/tool_test.go`, `fleet/orchestrator/orchestrator_test.go`, `fleet/recall/recall_test.go` and `fleet/stdio/stdio_test.go`, so each rewritten `fleet/<pkg>` import line moves to the end of its block; C4's copy review accepts exactly those moved lines | `gofmt -l fleet` prints nothing (exit 0 and empty output, status captured before any filter); C4's `git diff --no-index` names, in those 4 files, only the moved import line and the rewrite; plant: in a scratch copy, one of the 4 blocks restored to the unsorted order, so that `gofmt -l fleet` lists that file |
 | E7 | Another stream pushes to `main` while the move's run is in flight (record pass 5) | decided (owner ruling, record pass 5: "Freeze other streams (Recommended)") — from Phase 1's commit until `fleet/v0.2.0` is pushed, the coordinator holds every other stream's commits and pushes on this repository's `main`; 0045 Phases 12 to 14 and 0049 wait. Reason: `ci.yml` `cancel-in-progress` per ref (`:14-15`), and Phase 1's commit alone is red at "Workflow contract" (`:125-129`) | Phase 3: `git log <Phase 0 head>..origin/main` names only the move's commits (Phase 1's and Phase 2's), and the G19 run's `headSha` equals Phase 2's commit; plant: a scratch clone where one other commit sits between Phase 0 head and the move's commits makes the comparison print `FAIL` naming it |
@@ -950,3 +1008,9 @@ moved-test case (N1, N2) and AF4's residual risk, so no row is open. Passes 1 to
 and the PLAN's Phase 5 waits for `do phase 5`.
 
 *Later note, 2026-12-22 (0056-MADR-remove-the-execute-pipeline-and-dag-orchestration.md, "Slice acceptance: D18"):* the package `fleet/recall` was deleted from the module after `fleet/v0.2.0`. The rows that cite it are historical and stay true of that tag, and no row is rewritten: C1 and C11 (its `recall_test.go` import line), C7 (its legacy test and fixture, never carried), C12 sites 2 to 4 and 6 (its `ignoreErr` and `chainMentions` fixes), G13 and G14 (no allowlist entry, no `stray-version` allowance). What changes at HEAD: `PACKAGES` in the consumer smoke and the boundary test lost `recall`; the copy-diff check keeps its table, since it proves the copy at the tag; two of its test fixtures and two plants (`C12 a site fixed another way`, `C12 (b) G12 one lint site restored`) moved from `recall.go` to C12 site 1, `diagnostics/buffer.go`, with their line numbers in `scripts/plants/0048-fleet-move.json` kept.
+
+*Amendment, 2026-12-23 (section 16; 0044 PLAN P5, owner rulings "Explicit -timeout on the fleet race line" and "Same
+-timeout on both race lines (Recommended)"):* both `race` lines carry one measured `-timeout`. ~~Its value is not yet
+set, because the measuring run stopped (section 16).~~ *Set 2026-12-23 (0044 PLAN P5 pass 6):* `-timeout 30m`, from a
+measured run (section 16). Rows G5 and G20 and
+section 11's "Fleet legs" table are annotated, and no row is open. The record stays `accepted`.

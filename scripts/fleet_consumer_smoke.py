@@ -2,17 +2,19 @@
 """Build an external consumer of the fleet module, from the checkout or from a published tag (0048-MADR G7, P2).
 
 docs/decisions/0048-MADR-relocate-the-fleet-module-from-go-mcp-lib-into-magictools.md, section 4 (G7) and section 7
-(P2). The consumer is a temporary module outside the tree that imports all four fleet packages. Cases:
+(P2). The consumer is a temporary module outside the tree that imports every fleet package in PACKAGES (from
+docs/decisions/0044-MADR-build-hfsc-into-fleet-as-the-large-content-engine.md row F4, the eight public HFSC packages
+too). Cases:
 
   consumer-build   (default) the consumer requires the fleet module with a replace to the checkout's fleet/
                    (--fleet-dir), then `go mod tidy`, `go build ./...` and `go vet ./...` succeed, and
-                   `go list -deps .` names all four packages
+                   `go list -deps .` names every package
   consumer-tagged  (--version fleet/vX.Y.Z) the tag is mapped to the module version vX.Y.Z (any other form is
                    refused before go runs); with no replace and no workspace, through the public proxy:
                    `go list -m <module>@vX.Y.Z` prints exactly `<module> vX.Y.Z`; `go list -m -retracted -json`
                    has no Retracted field; `go list -m -json <module>@latest` names vX.Y.Z or later, read once
                    and, when stale, once more after one wait of 300 seconds (stale twice is a FAIL); then the
-                   consumer gets the version, builds, vets and lists all four packages
+                   consumer gets the version, builds, vets and lists every package
 
 Every go command runs with GOWORK=off and GOFLAGS=-mod=mod; consumer-tagged also pins GOPROXY=https://proxy.golang.org,
 GOSUMDB=sum.golang.org and empties GOPRIVATE, GONOPROXY and GONOSUMDB. GO_BIN names the go binary (default go). The
@@ -37,7 +39,10 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 FLEET_MODULE = "github.com/maccavelli/mcp-server-magictools/fleet"
-PACKAGES = ("diagnostics", "orchestrator", "stdio")
+# The fleet packages the consumer imports: the moved three, and from 0044's Phase P5 (its row F4) the eight public HFSC
+# packages.
+PACKAGES = ("diagnostics", "orchestrator", "stdio", "hfsc", "hfsc/wire", "hfsc/broker", "hfsc/remote", "hfsc/media",
+            "hfsc/httpsrc", "hfsc/hfscmcp", "hfsc/hfsctest")
 CONSUMER = "example.com/fleetconsumer"
 TAG = re.compile(r"^fleet/(v(\d+)\.(\d+)\.(\d+))$")
 SEMVER = re.compile(r"^v(\d+)\.(\d+)\.(\d+)$")
