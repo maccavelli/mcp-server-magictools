@@ -226,7 +226,7 @@ Facts this PLAN rests on, read at `96fd6ba`:
 | :--- | :--- | :--- | :--- |
 | LR1 | This PLAN approved, and the owner says `proceed` or `do phase LV0` | LV0 | ~~not yet~~ **met 2026-12-22** (owner selected "0047 LV0" to start now; see the execution record) |
 | LR2 | 0046's PLAN accepted, and its CS0 run with LV0 | LV0 | PLAN accepted 2026-12-15; ~~CS0 not yet run~~ **met**: CS0 pass 1 ran 2026-12-20 (0046's PLAN, "Phase CS0, pass 1"; the cell was stale at drafting, noted 2026-12-22) |
-| LR3 | 0046's CS1 and CS2 landed (`fleet/cssa/wire`, the log exporter, `collect`), and CS3 started after CS2 and 0044's P1 (0046 PR5, PR6) | LV1 | not yet |
+| LR3 | 0046's CS1 and CS2 landed (`fleet/cssa/wire`, the log exporter, `collect`), and CS3 started after CS2 and 0044's P1 (0046 PR5, PR6) | LV1 | not yet. *Blocked, ruled 2026-12-22:* LV1 waits until 0046's CS2 lands and CS3 starts |
 | LR4 | The collector-side plumbing landed in LV1, inside CS3, before CSSA's tag (ruled 2026-12-16, "In LV1, inside CS3 (Recommended)"; see [LR4, ruled](#lr4-ruled-the-collector-side-plumbing)) | LV2 (landed); LV1's plumbing step builds it | ruled 2026-12-16; not yet built |
 | LR5 | The S4 change landed (0046 PR9: the runtime move, the root `require` and `replace => ./fleet`, 0044's P6, the go-sdk log handler's deletion), then 0046's CS4 | LV2 | not yet written |
 | LR6 | 0046's CS5 step 2 done on CS5's tree: the primary-only collector, the fleet log file and its sink (0046 L14), the spawn environment with `MCP_CSSA_LOG_LEVEL` (0046 L15) | LV2 | not yet |
@@ -1201,7 +1201,7 @@ Nothing else is a finding. No citation is `gone`.
 citation (F1), so the exit criterion "no `changed` citation" is not met until the owner rules F1**; Y1's read passes with
 its plant caught; LR4's state recorded.
 
-*Resolved 2026-12-22:* F1 and F2 resolved by the owner's ruling, 2026-12-22, quoted: "One dated MADR note (Recommended)". The note is the MADR's "LV0 re-ground, 2026-12-22" entry, with the corrections annotated in place. LV0's exit criterion is met: no `changed` or `moved` citation remains uncorrected, no `gone` citation, and the owner's ruling is recorded. Re-acceptance of the MADR rides the next approval.
+*Resolved 2026-12-22:* F1 and F2 resolved by the owner's ruling, 2026-12-22, quoted: "One dated MADR note (Recommended)". The note is the MADR's "LV0 re-ground, 2026-12-22" entry, with the corrections annotated in place. LV0's exit criterion is met: no `changed` or `moved` citation remains uncorrected, no `gone` citation, and the owner's ruling is recorded. ~~Re-acceptance of the MADR rides the next approval.~~ *Done 2026-12-22 (owner: "Re-accept now (Recommended)"): the MADR's re-acceptance is recorded in its own dated entry of the same day.*
 
 **Checks** (this macOS machine; no heavy run; each exit code captured before any filter).
 
