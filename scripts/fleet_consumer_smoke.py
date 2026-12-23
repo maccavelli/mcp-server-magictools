@@ -37,7 +37,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 FLEET_MODULE = "github.com/maccavelli/mcp-server-magictools/fleet"
-PACKAGES = ("diagnostics", "orchestrator", "recall", "stdio")
+PACKAGES = ("diagnostics", "orchestrator", "stdio")
 CONSUMER = "example.com/fleetconsumer"
 TAG = re.compile(r"^fleet/(v(\d+)\.(\d+)\.(\d+))$")
 SEMVER = re.compile(r"^v(\d+)\.(\d+)\.(\d+)$")

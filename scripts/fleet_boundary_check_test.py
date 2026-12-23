@@ -32,7 +32,7 @@ CHECK = SCRIPTS / "fleet_boundary_check.py"
 ROOT_MODULE = "github.com/maccavelli/mcp-server-magictools"
 FLEET_MODULE = f"{ROOT_MODULE}/fleet"
 OLD_PATH = "github.com/maccavelli/go-mcp-lib/fleet"
-PACKAGES = ("diagnostics", "orchestrator", "recall", "stdio")
+PACKAGES = ("diagnostics", "orchestrator", "stdio")
 SHA = "ce43c6728f33e2293aef3927bf221a194060f0b0"
 # G21's plants name a patch above the pin. It is written apart from the word go, so that go_pin_check.py's
 # stray-version sweep, which reads this file and allows it nothing (0042 S19), finds no second Go version here.

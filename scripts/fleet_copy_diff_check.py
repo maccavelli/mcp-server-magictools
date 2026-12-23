@@ -19,6 +19,9 @@ so a CRLF line is a difference. A table text missing from the source is `FAIL ta
 commit). `ok copy-diff: <target> against source <source>` when nothing differs beyond the table, both paths
 resolved. Exit 1 on any FAIL, 2 when a directory cannot be read.
 
+The table describes the copy as tagged at fleet/v0.2.0, which carries fleet/recall; the package was deleted from the
+module after that tag (0056-MADR D18), so its rows stay for the tag and no later tree is compared.
+
 It needs go-mcp-lib's source, so it runs by hand (0048-PLAN Phase 0 step 5, Phases 1 and 2), not in CI.
 
     python3 scripts/fleet_copy_diff_check.py --source <dir> --target fleet

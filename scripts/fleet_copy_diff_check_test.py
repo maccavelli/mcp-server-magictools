@@ -188,10 +188,11 @@ def unrelated_comment(_source: Path, target: Path) -> None:
 
 
 def fixed_another_way(_source: Path, target: Path) -> None:
-    entry = next(e for e in table() if e[1] == "C12 site 4")
-    revert(target, entry[0], entry[3],
-           "\tc.withdraw(session)\n\tif err := session.Close(); err != nil {\n"
-           "\t\tc.logger.Debug(\"recall session close\", \"error\", err)\n\t}\n\treturn served.Load()\n}\n")
+    """C12 site 1 fixed some way other than the table's: the unreachable panic replaced by a log call. (It was
+    site 4 of fleet/recall, deleted by 0056 D18; the table keeps that row because the check proves the v0.2.0 tag.)"""
+
+    entry = next(e for e in table() if e[1] == "C12 site 1")
+    revert(target, entry[0], entry[3], entry[3].replace("panic(err)", "log.Print(err)"))
 
 
 def import_not_moved(_source: Path, target: Path) -> None:
@@ -223,8 +224,8 @@ def crlf_go_sum(_source: Path, target: Path) -> None:
 
 
 def source_drifted(source: Path, _target: Path) -> None:
-    entry = next(e for e in table() if e[1] == "C12 site 3")
-    revert(source / "fleet", entry[0], entry[2], entry[2].replace("Wait(ctx)", "Wait(context.Background())"))
+    entry = next(e for e in table() if e[1] == "C12 site 1")
+    revert(source / "fleet", entry[0], entry[2], entry[2].replace("BufferOptions{}", "BufferOptions{Size: 1}"))
 
 
 TESTS: dict[str, Test] = {
@@ -235,7 +236,7 @@ TESTS: dict[str, Test] = {
     **{f"fix-missing-{row.split()[-1]}": site_missing(row)
        for row in ("C12 site 1", "C12 site 2", "C12 site 3", "C12 site 4", "C12 site 5", "C12 site 6")},
     "unrelated-comment-edit": wants(unrelated_comment, "copy-diff", f"fleet/{UNCHANGED}:3"),
-    "site-fixed-another-way": wants(fixed_another_way, "copy-diff", "fleet/recall/recall.go:"),
+    "site-fixed-another-way": wants(fixed_another_way, "copy-diff", "fleet/diagnostics/buffer.go:"),
     "import-not-moved": wants(import_not_moved, "copy-diff", "fleet/stdio/stdio_test.go:"),
     "replace-kept": wants(replace_kept, "copy-diff", "fleet/go.mod:"),
     "carried-file-missing": wants(lambda s, t: (t / UNCHANGED).unlink(), "copy-diff", f"fleet/{UNCHANGED} is missing"),
@@ -246,7 +247,7 @@ TESTS: dict[str, Test] = {
     "go-sum-other-line": wants(lambda s, t: write(t, "go.sum", GO_SUM_SOURCE + GO_SUM_ADDED + "example.com/x v1.0.0 h1:x=\n"),
                                "copy-diff", "fleet/go.sum:5"),
     "go-sum-line-dropped": wants(lambda s, t: write(t, "go.sum", GO_SUM_ADDED), "copy-diff", "fleet/go.sum"),
-    "source-not-c9": wants(source_drifted, "table", "recall/recall.go"),
+    "source-not-c9": wants(source_drifted, "table", "diagnostics/buffer.go"),
     "crlf-carried-file": wants(crlf_file, "copy-diff", f"fleet/{UNCHANGED}:"),
     "crlf-one-line": wants(crlf_one_line, "copy-diff", f"fleet/{UNCHANGED}:3"),
     "crlf-go-sum": wants(crlf_go_sum, "copy-diff", "fleet/go.sum:"),

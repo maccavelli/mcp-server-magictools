@@ -26,7 +26,7 @@ from pathlib import Path
 SCRIPTS = Path(__file__).resolve().parent
 SMOKE = SCRIPTS / "fleet_consumer_smoke.py"
 FLEET_MODULE = "github.com/maccavelli/mcp-server-magictools/fleet"
-PACKAGES = ("diagnostics", "orchestrator", "recall", "stdio")
+PACKAGES = ("diagnostics", "orchestrator", "stdio")
 
 # The stub answers `go list -m`, `-retracted -json`, `@latest`, get, build, vet and `list -deps` from a scenario.
 STUB = """#!{python}
@@ -203,7 +203,7 @@ def default_wait(_work: Path) -> str | None:
 
 TESTS: dict[str, Test] = {
     "build-ok": build_case(PACKAGES, True),
-    "build-package-missing": build_case(PACKAGES[:3], False, "stdio"),
+    "build-package-missing": build_case(PACKAGES[:2], False, "stdio"),
     "build-broken-replace": build_case(PACKAGES, False, "holds no go.mod", broken=True),
     "tag-mapping": mapping,
     "refuse-bare-version": refused_before_go("v0.2.0"),
@@ -216,7 +216,7 @@ TESTS: dict[str, Test] = {
     "latest-stale-once": tagged_in_process({"latest": ["v0.1.0", "v0.2.0"]}, None, [300]),
     "latest-stale-twice": tagged_in_process({"latest": ["v0.1.0", "v0.1.0"]}, "on the second read", [300]),
     "latest-newer-ok": tagged_in_process({"latest": ["v0.3.0"]}, None, []),
-    "tagged-package-missing": tagged_in_process({"packages": list(PACKAGES[:3])}, "stdio", []),
+    "tagged-package-missing": tagged_in_process({"packages": list(PACKAGES[:2])}, "stdio", []),
     "wait-is-300": default_wait,
 }
 

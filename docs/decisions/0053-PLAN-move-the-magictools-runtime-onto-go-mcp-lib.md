@@ -73,7 +73,7 @@ S0 does not wait on G3. S1 does. A tree where `fleet/go.mod` still requires `v0.
 2. Re-read every line the MADR cites. Record HELD, MOVED or CHANGED.
 3. Re-count Go files importing go-sdk and mcplib, excluding `internal/forks`. Record the counts beside 38, 54, 7 and 2.
 4. Confirm ~~`transport.Command`'s parameters~~ *(record pass 2)* `transport.IO`'s parameters and its close contract ("Their Close methods must unblock pending IO; processes remain caller-owned") at the commit 0024 will tag, once that commit exists. Until G3, record them at go-mcp-lib's HEAD and do not treat them as the tag's.
-5. List the eight Recall call sites and the `fleet/recall` method each will use. A site with no expression is reported. It does not get a shim.
+5. ~~List the eight Recall call sites and the `fleet/recall` method each will use. A site with no expression is reported. It does not get a shim.~~ *Struck 2026-12-22 (deviation 1).*
 6. Record `.github/workflows/ci.yml:530` and whether W1 has been ruled.
 
 Files: none in the tree, other than this execution record.
@@ -85,12 +85,12 @@ Exit: the citation table is in the execution record, and no decided row was cont
 Rows R1, R2, R6, R7, R8, R9, R10, R11. Not R3: the root does not require fleet until S2, so this phase's scratch module uses a `replace` only in the test module, not in the root `go.mod`.
 
 1. Write `TestNoDirectGoSDKImports` and `TestNoMcplibImports` in `internal/testsafety`. See them fail on this tree.
-2. Write `TestChildStdoutFirewallStillDropsBleed`, *(record pass 2)* `TestChildIOCloseUnblocksRead`, `TestChildIOClosedOnHandshakeFailure`, `TestStdioModeUsesTransportStdio`, `TestRecallCallsUseFleetClient`, `TestDiagnosticToolUsesFleetBuffer`, `TestOptionalTelemetryFieldsUnchanged` and `TestStringValueLocalOrAbsent`. See each fail on its plant, in a scratch copy.
+2. Write `TestChildStdoutFirewallStillDropsBleed`, *(record pass 2)* `TestChildIOCloseUnblocksRead`, `TestChildIOClosedOnHandshakeFailure`, `TestStdioModeUsesTransportStdio`, ~~`TestRecallCallsUseFleetClient`~~ *(struck 2026-12-22, deviation 1)*, `TestDiagnosticToolUsesFleetBuffer`, `TestOptionalTelemetryFieldsUnchanged` and `TestStringValueLocalOrAbsent`. See each fail on its plant, in a scratch copy.
 3. Port production files off go-sdk and mcplib until those tests pass:
    - the server at `main.go:407` becomes `go-mcp-lib/mcp.NewServer`;
    - ~~child sessions use `transport.Command` only if the firewall and the log filter still sit on the child's stdout (R6). If the tagged constructor has no such place, stop. Do not delete `newJsonRPCFirewall`;~~ *record pass 2:* the host keeps spawning the child (`lifecycle.go:540-578`); `DecoderTransport` is replaced by `transport.IO(firewall, stdin, &limits)`, with the log filter and `newJsonRPCFirewall` kept on the child's stdout, the firewall's `Close` closing the stdout pipe, and the failure paths closing the pair once and reaping the child (R6). Do not delete `newJsonRPCFirewall`;
    - stdio mode uses `transport.Stdio` (R7);
-   - Recall call sites use `fleet/recall` (R8);
+   - ~~Recall call sites use `fleet/recall` (R8);~~ *(struck 2026-12-22, deviation 1)*
    - `GlobalLogBuffer` becomes `diagnostics.NewBuffer`, and `get_internal_logs` becomes `diagnostics.RegisterTool` (R9);
    - the four optional-field names move to `internal/client` (R10);
    - `StringValue` becomes local, or is absent if `generate_audit_report.go` is already gone (R11).
@@ -161,5 +161,9 @@ A revert after 0046's CS4 has landed is not this plan's rollback. CS4's own plan
 - The status moves to `complete` only when all of the above hold.
 
 ## Execution record
+
+*Note, 2026-12-22:* Prerequisite step 5 ("the `fleet/recall` method each will use") and the "Recall call sites use `fleet/recall` (R8)" bullet have no target: `fleet/recall` was deleted by the "D18 slice" of `0056-PLAN-remove-the-execute-pipeline-and-dag-orchestration.md`. The MADR's R8 note held the open question.
+
+**Deviation 1 (2026-12-22).** Found: the Recall rewrite targets a deleted package. Decision (owner, verbatim): "Keep mcplib's RecallClient, drop R8 (Recommended)". Effect: prerequisite step 5, the `TestRecallCallsUseFleetClient` test and the "Recall call sites use `fleet/recall` (R8)" bullet are struck; the eight Recall call sites are not touched by this PLAN, and the Goal line that lists Recall among what stops using mcplib is read without Recall. The PLAN's status is unchanged (`proposed`).
 
 Passes are numbered as they run: `Phase <name>, pass <n> (<date>)`, each with the commands, exit codes and output that verify it, the plants' `CAUGHT` lines, and a dated deviation entry for every departure from this PLAN.

@@ -1371,3 +1371,5 @@ Follow-ups from this plan's run, all outside its rows:
 * `fleet/orchestrator/orchestrator.go:5` and `fleet/recall/recall_test.go:572,645` cite go-mcp-lib's "0016".
 
 **Phase 4 exit:** met. Both hand-offs are made and the PLAN's status is updated.
+
+*Later note, 2026-12-22:* `fleet/recall`, which every phase above moved and fixed, was deleted after the tag by the "D18 slice" of `0056-PLAN-remove-the-execute-pipeline-and-dag-orchestration.md`. The execution record above describes the tag and is not rewritten; see the matching note at the end of `0048-MADR-relocate-the-fleet-module-from-go-mcp-lib-into-magictools.md` for what changed in the checks and plants.

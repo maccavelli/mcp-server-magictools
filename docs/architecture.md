@@ -74,7 +74,6 @@ require it and imports none of its packages.
 | `fleet/hfsc/media` | the media `Validator` (class allowlist, sniff check, probes; a non-media body is `not_media`) and the image deriver; the only package that imports `golang.org/x/image` |
 | `fleet/hfsc/httpsrc` | the safe HTTP source: the dial guard against special-purpose addresses (a committed IANA snapshot), redirect, timeout and size rules, always-verified TLS, and URL-free errors |
 | `fleet/orchestrator` | detection of orchestrator-owned processes, and the orchestrator signal on tool results |
-| `fleet/recall` | the client for mcp-server-recall |
 | `fleet/stdio` | the classification of how a stdio MCP server's run ended |
 
 Versioning. The module is tagged on its own, as `fleet/vX.Y.Z`, starting at `fleet/v0.2.0`; it is pre-1.0, so a minor
