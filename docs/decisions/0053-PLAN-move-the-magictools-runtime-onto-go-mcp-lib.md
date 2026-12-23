@@ -24,7 +24,7 @@ Replaced text is struck through, not deleted. The status stays `proposed`.
 - The root `go.mod` requires the published fleet tag and replaces it with `./fleet`, and requires the same go-mcp-lib tag `fleet/go.mod` requires (R3, R14).
 - go-sdk stays indirect through that tag (R4).
 - The log filter and the JSON-RPC firewall still drop a non-JSON child line (R6).
-- Recall, the log buffer, stdio mode and the optional-field predicate no longer use mcplib (R7 to R11).
+- ~~Recall,~~ The log buffer, stdio mode and the optional-field predicate no longer use mcplib (R7 to R11). *(2026-12-23: Recall struck; R8 is out of scope by the owner's ruling "Keep mcplib's RecallClient, drop R8 (Recommended)", Deviation 1, so Recall keeps mcplib's client.)*
 - 0044's P6 has landed in the same change, including the one deletion of `LoggingMessageHandler` (R5).
 - 0048's `root-not-requiring-fleet` case asserts R3, and F5's release check exists.
 
