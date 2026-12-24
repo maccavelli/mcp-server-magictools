@@ -863,7 +863,12 @@ dashboard.
   pressure floor; the dial stays recorded, with its TTL running. When the
   policy recovers, the admission floor returns to the dial floor then in
   force: the dial's, if it has not ended, else the configured level. 0046
-  owns when pressure starts and stops.
+  owns when pressure starts and stops. *Record pass 11, 2026-12-22 (0046
+  record pass 25; owner ruling, verbatim: "Floor in logs.Handler"):* the
+  producer's admission floor lives in `logs.Handler`, which reads an
+  engine-held `core.AdmissionFloor` (0046 rows P9, P10). LV1 writes the
+  configured floor and the dial into that state; the pressure floor is
+  0046's. The rule above is unchanged.
 * The collector audits `cause: expired` when its estimate of a dial's end
   passes or the dialed instance exits, whichever comes first, and removes the
   dial from its table. *Record pass 5 (owner ruling U33; row V14):* the
@@ -2547,3 +2552,14 @@ copy.
 *LV0 re-ground, 2026-12-22:* PLAN Phase LV0's read of the cited lines at the PLAN's HEAD (`reground.json`, the moved and changed entries). The moved citations are corrected in place: `internal/client/lifecycle.go` 767-779 is now 772-784 (the "(G) Legacy spawn level" row); `internal/client/lifecycle.go` 776 is now 781 (the "Readers of the in-memory sub-server level" row, the citation at the spawn in section 2, and row V43's body); go-mcp-lib `go.mod` 6 is now 8 under v0.1.0 (the "`jsonschema-go` in the graph" row). Two findings were ruled on by the owner, 2026-12-22, quoted: "One dated MADR note (Recommended)". F1: `fleet/go.mod:12` is now `:7`, and `jsonschema-go` is a direct requirement there, not indirect; this is the end state row U44 intended (direct since CS1), and the grounding row above is annotated. F2: row V65's "section 6's Manifests" is 0046 section 11 (0046 MADR, line ~2030); the content still supports the row, and the citation is annotated. No decided row was rewritten. Re-acceptance of this record rides the next approval; status stays `accepted` until then.
 
 *Re-accepted 2026-12-22 (owner: "Re-accept now (Recommended)"): the re-acceptance of LV0's note above, the dated "LV0 re-ground, 2026-12-22" entry with the F1 and F2 corrections, is recorded; no row's outcome changes and status stays `accepted`.*
+
+*Record pass 11, 2026-12-22 (0046's record pass 25).* The owner ruled on 0046's CS2 part (a) pass 3, verbatim, "Floor
+in logs.Handler": 0046's pressure floor is applied in `logs.Handler`, where records are made, so a floored record takes
+no `seq`. 0046 row P9 puts the floor in force in `logs.Handler`, read from an engine-held `core.AdmissionFloor`, with
+no public signature change. Row P10 moves into 0046's CS2 the part of this record's U13 rule that needs no dial: the
+quieter of a level floor and the pressure floor, with the handler's own `Level` as the level floor. This record's
+LV1 keeps the configured floor from `LogExportOptions.InitialFloor`, the dial, `cssa.logs.setLevel` and its replies'
+`admissionFloor`, the TTL, and `TestPressureComposesWithDial`. LV1 writes the configured floor and the dial into the
+same `core.AdmissionFloor`. Section 8's "Pressure" bullet gains a dated note, and the PLAN's LV1 steps 1 and 4 and its
+Files are annotated. No row is added and no row's outcome changes: 128 rows, 126 decided, 2 out of scope, 0 open.
+Status stays `accepted`. Re-acceptance rides 0046's record pass 25 approval.

@@ -18,6 +18,7 @@ package core
 import (
 	"context"
 	"sync"
+	"sync/atomic"
 	"time"
 
 	"github.com/maccavelli/mcp-server-magictools/fleet/cssa/internal/ring"
@@ -74,6 +75,24 @@ type Collector[R any] interface {
 	Collect(ctx context.Context, now time.Time) []R
 }
 
+// Exporter is the producer exporter attached to an engine through
+// Engine.AttachExporter (0046 record pass 24): fleet/cssa/export implements
+// it. R is cssa.Record, so this package holds no cssa type (row X5).
+type Exporter[R any] interface {
+	// Start starts the exporter's workers; the engine calls it once, at Run.
+	// diag records one of the exporter's own diagnostics, which bypass the
+	// closed caller gate until the exporters have drained (row X2).
+	Start(diag func(severity int, msg string))
+	// Enqueue takes one admitted record. It never blocks (row D9).
+	Enqueue(r R, errClass bool)
+	// Drain is section 12's step 3: the telemetry channel, then the log
+	// channel, within ctx.
+	Drain(ctx context.Context) error
+	// Upstream is the export state (A.7's UpstreamState) and the time of the
+	// last acknowledged batch.
+	Upstream() (state string, lastSuccess time.Time)
+}
+
 // SeriesInfo describes one window series key.
 type SeriesInfo struct {
 	Key          string
@@ -93,11 +112,31 @@ type Stores struct {
 	Windows     *window.Store
 	State       *state.Store
 	Now         func() time.Time
-	Started     time.Time
+	// Clock is the engine's cssa.Clock (Options.Clock), held as any so this
+	// package names no cssa type; the exporter's timers run on it.
+	Clock   any
+	Started time.Time
 	// Series lists the window series with their descriptor and dimensions.
 	Series func() []SeriesInfo
 	// Attached holds values the fleet/cssa packages keep per engine, such
 	// as the log volume counters: they live as long as the engine, so no
 	// package-level map keeps a closed engine reachable (row X7).
 	Attached *sync.Map
+	// Floor is the engine's one admission floor (row P9): every Stores of an
+	// engine carries the same pointer.
+	Floor *AdmissionFloor
 }
+
+// AdmissionFloor is an engine's pressure floor (0046 rows P9 and P10, record
+// pass 25): a severity number below which logs.Handler admits no record, or
+// 0 for none. The exporter (fleet/cssa/export) is its only writer; every
+// logs.Handler of the engine reads it on each call. The floor in force is the
+// quieter of a handler's level floor and this one. Safe for concurrent use.
+type AdmissionFloor struct{ pressure atomic.Int64 }
+
+// SetPressure sets the pressure floor to severity, a severity number (row
+// L11); 0 clears it.
+func (f *AdmissionFloor) SetPressure(severity int) { f.pressure.Store(int64(severity)) }
+
+// Pressure is the pressure floor's severity number, or 0 when none is set.
+func (f *AdmissionFloor) Pressure() int { return int(f.pressure.Load()) }

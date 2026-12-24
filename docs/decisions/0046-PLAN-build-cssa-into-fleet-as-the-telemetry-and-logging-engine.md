@@ -1,6 +1,6 @@
 ---
 status: in-progress
-date: 2026-12-22
+date: 2026-12-23
 associated-madr: "0046-MADR-build-cssa-into-fleet-as-the-telemetry-and-logging-engine.md"
 ---
 
@@ -489,7 +489,7 @@ rulings follow the phase rows; out-of-scope rows close the table.
 | L6 | CS1 | `TestLogVolumeCounter` | `cssa.log.records` incremented for ERROR only |
 | L9 | CS1 | `TestDenyListMatching` | the `_` suffix rule removed, so `auth_token` is kept; a descriptor dimension named `token` dropped |
 | L10 | CS1 | `TestSlogKindConversion` | an out-of-bound `uint64` encoded as a JSON number; `KindDuration` encoded as nanoseconds |
-| L11 | CS1 | `TestSeverityMapping` | the nearest-range-floor mapping, so `Info+2` maps to 9 |
+| L11 | CS1; *record pass 26, 2026-12-23:* the test changes in CS2 part (a) pass 5 | `TestSeverityMapping` | the nearest-range-floor mapping, so `Info+2` maps to 9 |
 | L12 | CS1 | `TestRedactPEMBody` | `fleet/diagnostics.Redact`'s header-only pattern copied unchanged |
 | R1 | CS1 | `TestRingCursorExpired` | an overwritten cursor read from the wrapped position; a read starting mid-record |
 | R2 | CS1 | `TestRingCorruption` (CRC32C mismatch through the test-only hook) | the checksum check skipped on read |
@@ -515,7 +515,7 @@ rulings follow the phase rows; out-of-scope rows close the table.
 | B4 | CS1 | `TestDerivedSeriesOnce` | each panel computes its own error rate, `cancelled` in the denominator |
 | B5 | CS1 (*record pass 14, 2026-12-21; owner ruling "Refuse undeclared dims (Recommended)"*) | `TestManifestValidation`'s undeclared-dimension case | a dimension with no declared values accepted in `groupBy` |
 | B6 | CS1 (*record pass 14, 2026-12-21; owner ruling "Refuse non-monotonic (Recommended)"*) | `TestManifestValidation`'s non-monotonic cases | `rate` over a non-monotonic sum accepted; a derived series over a non-monotonic sum accepted |
-| P1 | CS1 (control-traffic case in CS2) | `TestLogStormReservations` | the ERROR reservation removed; drops counted only in total; (CS2) control and catalog traffic share the log budget |
+| P1 | CS1 (control-traffic case in CS2) | `TestLogStormReservations`; *record pass 28:* `TestErrorReserveOnLogLaneOnly`'s log-lane case (`fleet/cssa/export`) | the ERROR reservation removed; drops counted only in total; (CS2) control and catalog traffic share the log budget; *record pass 28:* P14's "no reserve on the log lane" |
 | P4 | CS1 (collector case in CS2) | `TestCardinalityCaps` | series 2,001 accepted; entity 501 accepted |
 | P6 | CS1 | `TestWindowBudget` | the window byte budget not checked |
 | P8 | CS1 (*record pass 11, 2026-12-20*) | `TestEntityCapEviction` | a new entity refused at the cap with an expired one present; a live entity evicted; the newest candidate evicted first |
@@ -542,9 +542,9 @@ rulings follow the phase rows; out-of-scope rows close the table.
 | W10 | CS2 | `TestProfileMethodScoping` | `cssa.export` accepted on a log session |
 | W11 | CS2 | `TestLogBurstDoesNotDelayTelemetry` | log appends written on the default connection, so heartbeats miss their cadence during a 10,000-record burst |
 | W12 | CS2 | `TestLogResourceStampedByCollector`, `TestExportRefusesStoredMembers` | a log batch's `source` accepted and stored; `managedServer` on an export record accepted |
-| W13 | CS2 | `TestProducerReportsGapReasons` | a coalesced `seq` not reported, so readers see `unknown`; a range reported twice |
+| W13 | CS2 (*record pass 28, 2026-12-23:* its burst 4,200 records, past the default lane's 4,096, P14) | `TestProducerReportsGapReasons` | a coalesced `seq` not reported, so readers see `unknown`; a range reported twice |
 | W14 | CS2 | `TestAuthLimitsHeartbeatSeconds` | a log session's `heartbeatSeconds` set to the interval, and the exporter heartbeats on it |
-| W15 | CS2 | `TestLogGapsOnlyAppend` | no gaps-only append sent after a trailing shed; an append with both `records` and `gaps` empty accepted |
+| W15 | CS2; *record pass 26:* the test fixed in part (a) pass 5 (it waits for `gapsSince`; assertions unchanged) | `TestLogGapsOnlyAppend` | no gaps-only append sent after a trailing shed; an append with both `records` and `gaps` empty accepted |
 | W16 | CS2 | `TestLogEntryCorrelationMembers` | `sessionId` dropped on the log channel |
 | W17 | CS2 | `TestProducerGapEdges` | a range including a `seq` of the same batch accepted; a gaps-only range reaching `firstSeq` accepted; a later report removes records already accepted |
 | A1 | CS2 | `TestCSSAHandshakeVectors` (C1 to C3, with 0044's V1 reproduced as the control); *2026-12-22 (MADR record pass 22):* the vectors of record pass 22, through the committed `handshake.Transcript`, CSSA's `Protocol.Extend` and `handshake.MAC` | one byte of `"cssa/1 server proof"` changed, so C1 differs; `expectedIntervalSeconds` left out of `T`; *2026-12-22:* X spliced in before the result's members (the superseded order), so C1's TH is `f3786f25…`; *record pass 23, 2026-12-22:* `TestHandshakeLabelsDistinct` (`fleet/cssa/wire`; 0044 G35): a CSSA label set to `"hfsc/1 server proof"`; a CSSA label left empty |
@@ -589,10 +589,27 @@ rulings follow the phase rows; out-of-scope rows close the table.
 | D13 | CS2 | `TestGatewayRingCapEviction` | the smallest ring trimmed first; an error partition trimmed |
 | D14 | CS2 | `TestSourceStatusSkewed` | `Skewed` stays true after a later batch within 5 s |
 | D15 | CS2 | `TestDedupPerInstance` | the window keyed without `instanceId`, so a respawn's `seq` is `too_old`; the hash taken over the frame, so a re-stamped replay is a conflict |
-| P2 | CS2 (dial cases in CS3, with 0047's LV1) | `TestAdaptivePressurePolicy`, `TestPressureComposesWithDial` | shedding before DEBUG admission is lowered; the policy not restored after recovery; (CS3) the dial's floor wins under pressure; a dial that ended during the pressure is restored at recovery |
+| P2 | CS2 (dial cases in CS3, with 0047's LV1); *record pass 26:* built in part (a) pass 5, with P11, P12 and P13 | `TestAdaptivePressurePolicy`, `TestPressureComposesWithDial` | shedding before DEBUG admission is lowered; the policy not restored after recovery; (CS3) the dial's floor wins under pressure; a dial that ended during the pressure is restored at recovery. *Record pass 25, 2026-12-22:* the DEBUG step is P9's floor in `logs.Handler`; `TestAdaptivePressurePolicy` ~~waits for P11 and P12~~ is built in CS2 part (a) pass 4 with P11's and P12's cases (ruled the same day) |
 | P3 | CS2 | `TestPerSourceFairness` | one ingress budget shared by every source |
 | P5 | CS2 | `TestSlowReader` | a lagging subscription blocks the producer; `resnapshot` never set |
 | P7 | CS2 | `TestReaderCaps` | a seventeenth subscription accepted |
+| P9 | CS2 part (a) pass 4 (*record pass 25, 2026-12-22*); *record pass 26, 2026-12-23:* `Handle` reverted to check both in pass 5 | `TestHandlerPressureFloor` (`fleet/cssa/logs`), `TestFloorRecordsNeedNoGap` (`fleet/cssa/export`) | `Handle` without the floor check; the louder of the two floors taken; the pressure floor copied as a value at construction; a floored record counted in `cssa.log.records`; *record pass 26:* `Handle` without the handler's level check |
+| P10 | CS2 part (a) pass 4 (*record pass 25*; 0047's LV1 keeps its own map rows) | via P9 | P9's |
+| P11 | ~~CS2 part (a) pass 4~~ CS2 part (a) pass 5 (*record pass 25*; ~~**open**~~ ruled the same day; *record pass 26:* the event's fields) | `TestAdaptivePressurePolicy` (`fleet/cssa/export`) | recovery at the high-water mark (no hysteresis); high water at 50 %; the floor raised by the default lane's queue; *record pass 26:* `shedding` taken from the high-water mark instead of the full queue; `exportIntervalSeconds` read from the log lane's cadence |
+| P12 | ~~CS2 part (a) pass 4~~ CS2 part (a) pass 5 (*record pass 25*; ~~**open**~~ ruled the same day) | `TestAdaptivePressurePolicy`, its frequency cases | the cadence doubled on the log lane; no cap (60 s reached); the cadence not reset at recovery; the cadence stepped without the event |
+| P13 | CS2 part (a) pass 5 (*record pass 26, 2026-12-23*) | `TestPolicyEventRegistration` (`fleet/cssa/export`) | `New` without the registration, so the event is refused as having no registered schema; a conflicting document ignored; the same document treated as a conflict |
+| D16 | CS2 part (a) pass 4 (*record pass 25*) | `TestUpstreamIsDefaultSession` (`fleet/cssa/export`) | the default-lane guard dropped at connect; `Upstream` read from the log lane |
+| D17 | CS2 part (a) pass 4 (*record pass 25*) | `TestExpectedIntervalWholeSeconds` (`fleet/cssa/export`) | the interval rounded to whole seconds and accepted; the whole-second check removed |
+| D18 | CS2 part (a) pass 4 (*record pass 25*; ~~**open**~~ ruled the same day) | `TestLastExportSuccessIsDefaultSession` (`fleet/cssa/export`) | the store at `lane.go:574` on either lane, as built at pass 3 |
+| D19 | CS2 part (a) pass 6 (*record pass 27, 2026-12-23*) | `TestNoBusyWaitWithoutSession` (`fleet/cssa/export`) | the export tick counted with no session; the log flush timer counted with no session; the default lane judged at its tick with no session |
+| D20 | CS2 part (a) pass 6 (*record pass 27*) | `TestCatalogPutDeadline` (`fleet/cssa/export`) | the call waits with no deadline; a 20 s deadline |
+| D21 | CS2 part (a) pass 6 (*record pass 27*) | `TestLostBeforeInstallKeepsUnavailable` (`fleet/cssa/export`) | `onLost` sets `connecting` for any session |
+| X9 | CS2 part (a) pass 6 (*record pass 27*) | `TestShutdownReturnsByItsContext` (`fleet/cssa/export`) | the drain waits for the sender before it closes the session (pass 5's order); the session being opened is not closed by the drain |
+| P14 | ~~**open** (*record pass 27*): not built until it is ruled~~ CS2 part (a) pass 7 (*record pass 28, 2026-12-23*) | `TestErrorReserveOnLogLaneOnly` (`fleet/cssa/export`) | the reserve applied on the default lane (pass 6's `enqueue`); no reserve on the log lane |
+| D22 | CS2 part (a) pass 7 (*record pass 28*) | `TestNoBusyWaitWithSession` (`fleet/cssa/export`), its heartbeat case | the heartbeat's wake counted with a request in flight (pass 6's code); the heartbeat's wake never counted |
+| D23 | CS2 part (a) pass 7 (*record pass 28*) | `TestNoBusyWaitWithSession`, its flush cases | the flush's wake counted with no room (pass 6's code); room counted in records only; the flush's wake never counted |
+| D24 | CS2 part (a) pass 8 (*record pass 29, 2026-12-23*) | `TestLogRecordWithScopeShed`, `TestLogShedNeedsNoOutboxRoom` (`fleet/cssa/export`) | the shed test without the scope's bytes (pass 7's condition); room ignores the shed |
+| A30 | CS2 part (a) pass 4 (*record pass 25*) | `TestExporterOptionsFromEnvNeedsBoth` (`fleet/cssa`) | only one present returns `(nil, false, nil)`; the pair check moved before `CredentialFromEnv` |
 | T1 | CS3 (the gateway's outbound `_meta` in CS4) | `TestTraceparentPropagation`, `TestInboundTraceContinued`; CS0's seam check (shared with 0044 A1) | the key written as `io.github.maccavelli/traceparent`; an inbound `traceparent` ignored, so a new trace starts; (CS4) the gateway's outbound call carries no `traceparent` |
 | T2 | CS3 (gated by CS0's check, PR6) | `TestToolCallSignals`, `TestObservationSlotNotReplaced` | the middleware installed with `UseMiddleware`, so a gate rejection records no `protocol_error`; `cssamcp.Install` replaces an installed observer |
 | T4 | CS3 (MagicTools' wiring in CS4) | `TestHFSCObserverMapping` | an event's digest copied into a payload field; a URI used as a dimension; (CS4) MagicTools' `hfsc.Store` built with no `Observer` |
@@ -814,7 +831,11 @@ X2, A7 and A9; L1, X1, X3, K4 at exit. *Deviation 2026-12-22 (MADR record pass 2
 to G42, under 0044's PS amendment; ~~A27 is open, and CS2 does not resume until it is ruled.~~ *Record pass 23,
 2026-12-22 (owner ruling, verbatim: "Accept all seven (Recommended)"):* A27 is decided, and CS2 also builds A28 and
 A29 (63), A24's `null` case and agreement test, A1's label test, and 0044's G44 with G35's, G37's and G38's new tests
-(0044 record pass 21), under the PS amendment.
+(0044 record pass 21), under the PS amendment. *Record pass 25, 2026-12-22 (owner rulings, verbatim: "Floor in
+logs.Handler" and "Make them rows + tests (Recommended)"):* CS2 also builds P9, P10, D16, D17 and A30 (68); ~~P11, P12
+and D18 are open, and P2's `TestAdaptivePressurePolicy` waits for P11 and P12.~~ *Same day (owner rulings, verbatim:
+"75% high water, recover below 50% (Recommended)" and "Default session only (Recommended)"):* and P11, P12 and D18
+(71), with P2's `TestAdaptivePressurePolicy`. *Record pass 26, 2026-12-23 (owner rulings, verbatim: "export.New registers it (Recommended)", "Fix the test (Recommended)" and "Handle checks both"):* and P13 (72); P2, P11 and P12 move from part (a) pass 4 to its pass 5, with P9's `Handle` reverted to check both, L11's test changed and W15's test fixed. *Record pass 27, 2026-12-23 (owner rulings, verbatim: "Pass 6: fix both + tests (Recommended)" and "Pass error class through"):* and D19, D20, D21 and X9 (76), in part (a) pass 6; ~~P14 is open and is not built until it is ruled.~~ *Record pass 28, 2026-12-23 (owner rulings, verbatim: "No reserve on the default lane (Recommended)" and "Rows + loop-count tests (Recommended)"):* and P14, D22 and D23 (79), in part (a) pass 7.
 
 Starts after 0044's PS has landed (PR4). *2026-12-22:* the owner's word "start HFSC P4 alongside CS2" is CS2's go,
 read by the coordinator as such once record pass 23 is recorded and the records check passes (see the execution
@@ -831,7 +852,7 @@ Steps:
    That means rows G34 to G42, tests red first, their plants in `scripts/plants/0046-cs2.json`, and the A.6.1 list of
    HFSC's tests run unchanged and green. That work is part (a)'s, and part (b) starts on it.
 2. Write each package's tests from the map, red, then:
-   - `cssa/internal/export`: the outbox with its record and byte caps, deadlines and jittered backoff, immutable sent
+   - `cssa/internal/export` (*record pass 24, 2026-12-22:* `cssa/export`, public): the outbox with its record and byte caps, deadlines and jittered backoff, immutable sent
      batches with `sentAt` re-stamped, coalescing before sending only, producer gap reports, the default and log
      exporters, log batching and the four-append window, heartbeats, `cssa.closing` back-off.
    - `collect`: the listener on `fleet/internal/ipc` with CSSA's settings (256 KiB frame, 16 pre-auth slots and a
@@ -854,7 +875,15 @@ and no file under `fleet/hfsc/`, changes. *Record pass 23, 2026-12-22:* the new
 `fleet/cssa/internal/schema/hello_agree_test.go` (A24's agreement test, package `schema_test`, where X3 allows
 `jsonschema-go`); `CSSAProtocol()` and `TestHandshakeLabelsDistinct` (A28, A1) in `fleet/cssa/wire/**`; A28's and
 A29's tests in `fleet/cssa/collect/**`; G44's test in `fleet/internal/handshake/extension_test.go`. No other file is
-added. `fleet/go.mod` and `fleet/go.sum` change only by a re-tidy after a rebase (Y2).
+added. `fleet/go.mod` and `fleet/go.sum` change only by a re-tidy after a rebase (Y2). *Record pass 24, 2026-12-22
+(owner ruling, verbatim: "Public cssa/export package (Recommended)"; MADR section 2, A.7, row X5):* ~~`fleet/cssa/internal/export/**`~~
+becomes `fleet/cssa/export/**`, a public package that imports `cssa` and `wire`; `fleet/cssa/engine.go` gains the gated
+`AttachExporter` (the hand-off after the sinks, the start at `Run`, step 3's drain and `Health.Upstream`), and
+`fleet/cssa/internal/core/core.go` the `Exporter` interface it takes and the engine's clock in `Stores`. No other
+`fleet/cssa` file outside part (a)'s list changes for it. *Record pass 25, 2026-12-22 (row P9):*
+`fleet/cssa/logs/logs.go` (`Enabled` and `Handle` read the engine's floor) and a test file beside it,
+`fleet/cssa/internal/core/core.go` (`AdmissionFloor` and `Stores.Floor`) and the engine file that makes `Stores`. No
+other `fleet/cssa/logs` file changes.
 
 *Merge order with 0044's P4, 2026-12-22 (owner: "start HFSC P4 alongside CS2").* P4 builds beside CS2. The two phases
 share `fleet/go.mod` and `fleet/go.sum` and no other file: P4's are `fleet/hfsc/media/**`, `fleet/hfsc/httpsrc/**`,
@@ -870,7 +899,7 @@ timer tests at `-race -count=50`.
 Exit and stop rule: as above.
 
 *Row split for the two delegated parts, 2026-12-22 (written before any CS2 code; see [Delegation](#delegation)).* Part
-(a) is `fleet/cssa/internal/export` with the shared `fleet/cssa/*.go` and `fleet/cssa/wire/**` changes the exporter
+(a) is `fleet/cssa/internal/export` (*record pass 24:* `fleet/cssa/export`) with the shared `fleet/cssa/*.go` and `fleet/cssa/wire/**` changes the exporter
 needs; part (b) is `fleet/cssa/collect/**` and its `*_windows.go`. A row with a producer half and a collector half is
 split by its plants: each plant goes to the part whose code it breaks, and the row's test gets one case in each part's
 package. The phase's exit is still checked once, over both parts.
@@ -890,6 +919,9 @@ go to part (b): the collector decodes the hello, answers 3002 (as W3 does) and r
 and goes to neither part. *Record pass 23, 2026-12-22:* A27 is decided and needs no build. Part (a) builds 0044's
 G44 and G37's and G38's new tests with the rest of A.6.1, `CSSAProtocol()` in `fleet/cssa/wire` without `Authorize`,
 and A1's label test. Part (b) builds A28's start check and test, A29, and A24's `null` case and agreement test.
+*Record pass 25, 2026-12-22:* P9, P10, D16, D17 and A30 are part (a)'s, in its pass 4. ~~P2, with P11 and P12, stays
+part (a)'s once they are ruled; D18 goes to part (a) when ruled.~~ *Same day:* P2, P11, P12 and D18 are part (a)'s too,
+in its pass 4. *Record pass 26, 2026-12-23:* P2, P11 and P12 are built in pass 5, and P13 is part (a)'s, in pass 5. *Record pass 27, 2026-12-23:* D19, D20, D21 and X9 are part (a)'s, in pass 6; P14, when ruled, is part (a)'s. *Record pass 28, 2026-12-23:* P14, D22 and D23 are part (a)'s, in pass 7.
 
 ### Phase CS3: adapters, the version 2 signal, and the tag
 
@@ -2499,3 +2531,1146 @@ resumes at step 1's deviation: 0044's A.6.1 additions with G34 to G42 and G44, t
 
 **Hosts.** A29's `TestConcurrentAuthsAtCap` is a new goroutine test: `-race -count=50` with `GOMAXPROCS=2` on this
 macOS machine before the owner's commit, and on the Linux machine in the pre-push run.
+
+### Phase CS2, part (a), pass 2 (2026-12-22)
+
+**Verdict: step 2 built; stopped before step 3 on a missing case.** 0044's A.6.1 additions to
+`fleet/internal/handshake` (0044 rows G34 to G42 and G44, with G37's and G38's record pass 21 tests) are built, red
+first, every plant caught, and the A.6.1 list of HFSC's 17 tests passes before and after. The exporter (step 3) was not
+started: as section 2 places it, it cannot import `fleet/cssa/wire`, which it needs (below). Nothing is staged or
+committed. Evidence: `<scratch>/cssa-cs2a-p2/`.
+
+**Owner's word.** "start HFSC P4 alongside CS2" (2026-12-22), read by the coordinator as CS2's go once record pass 23
+was recorded ([Record pass 23 and CS2's go](#record-pass-23-and-cs2s-go-2026-12-22)). Records: 0044 A.6.1 and rows
+G34 to G47; the MADR's A.9 and rows A1 to A29, record pass 23, no row open.
+
+**Step 1: cited lines re-grounded.** At `4c021b2`, and again at `fb8a3a2` (HFSC P4's records commit, which landed
+during this pass and changes `docs/` only: 0044's MADR and PLAN and `docs/README.md`), `git diff --stat c5d832d` is
+empty for `fleet/internal/`, `fleet/hfsc/broker/conn.go`, `fleet/hfsc/wire/schema/` and `fleet/cssa/wire/schema/`, so
+every A.6.1 citation holds: `transcript.go:90-96` (the hook), `client.go:40` (the subset check), `machine.go:111-117`
+(the decode), `:173` (`Verify` and `usable`), `:181` and `:267-270` (the auth result), `:202` (`usable`),
+`:285-297` (`selectOffer`), `types.go:116-121` (the HFSC rule), and `conn.go:142` and `:146-151` (HFSC's broker
+closes on `closeConn` without writing; `authenticate`). Follow-up 7's `engine.go:662-664` holds (`engine.go` unchanged
+since `c43562c`).
+
+**Rows built (red, then green).**
+
+| Row | Test (`fleet/internal/handshake`) | Red at `4c021b2` |
+| :--- | :--- | :--- |
+| G34 | `TestProtocolDefaultsAreHFSC` | build failed: `p.Selection undefined` |
+| G35 | `TestExtensionAppendedAfterServerNonce`, `TestExtensionElementBound` | build failed: `undefined: AppendLP` |
+| G36 | `TestProtocolDecodesHello` | build failed: `h.Ext undefined` |
+| G37 | `TestUsableSeesHelloAndProfile`, `TestUnknownCredentialNeverUsable` | build failed: `unknown field Ext in struct literal of type Grant` |
+| G38 | `TestSelectEchoesOffer`, `TestSelectEchoRefusesUnlistedOrRepeated` | build failed (`Selection` undefined) |
+| G39 | `TestClientRequiresEchoedProfiles` | build failed (`Selection` undefined) |
+| G40 | `TestPreLookupRefusalBeforeLookup` | build failed: `undefined: Refusal` |
+| G41 | `TestAuthorizeShapesResultAfterProof`, `TestRefusalOnlyAfterProof` | build failed: `undefined: AuthContext`, `undefined: Admission` |
+| G42 | `TestProtocolSchemasConform` (`schema_test.go`) | `FAIL schema.json: open schema.json: no such file or directory` |
+| G44 | `TestHookPanicClosesSilently` | build failed (the hooks undefined) |
+
+Red logs: `red-handshake-build.out` (the new tests against `4c021b2`'s package) and `red-schema.out`. Green:
+`hs-green.out`, all 25 of the package's tests and fuzz seeds `--- PASS`. `TestProtocolSchemasConform` makes the 24
+member checks of the A.6.1 draft's script, plus: every `$defs` message, `Refusal` included, defines what it requires;
+`HelloParams` names its credential slot; and no `type` in `schema.json` admits `null` (G42, record pass 21).
+
+**What changed, by A.6.1's file list.** `types.go`: `Hello.Ext` (`json:"-"`), `Grant.Ext`, `Selection`
+(`SelectIntersect`, `SelectEcho`), `Refusal`, `AuthContext`, `Admission`, and the `Protocol` fields `Selection`,
+`DecodeHello`, `PreLookup`, `UsableHello` and `Authorize`, each zero in `HFSCProtocol()`. `machine.go`: `onHello`
+decodes (the protocol's `DecodeHello`, else HFSC's decode; A.6's common bounds, `validateHello`, hold for both), runs
+`PreLookup`, then the selection, the lookup and `usable := found && UsableHello(found, g, h, r, now)` (`g` zero when
+not found); `onAuth` calls `Authorize` once, only after `Verify` and `usable`; a refusal is a JSON-RPC error reply with
+the request's `id` and `closeConn` true; every hook runs behind one `recover` (G44). `client.go`: equality, by a loop,
+under `SelectEcho`. `transcript.go`: `AppendLP` and `AppendList` only; `Transcript`'s body is unchanged. `doc.go`: the
+package comment names A.6.1. Added: `schema.json` (the A.6.1 draft of record pass 18, its comment updated),
+`extension_test.go`, `schema_test.go`. Unchanged: `proof.go`, `handshake_test.go`, `fuzz_test.go` (`git diff --stat`
+empty).
+
+**Builder's calls (no decided row changes).** A hook gets copies of the hello's and the result's lists, so it cannot
+change T. A refusal to a request with no `id` closes with no response (no reply can name it). An `Admission` with
+neither a `Result` nor a `Refusal` closes with no response. `TestUnknownCredentialNeverUsable` uses a lookup that
+answers "not found" while returning a grant with a valid secret: only `found &&` then keeps the key from being
+selected, which is how its plant is caught (with a zero grant, the secret's decode would refuse it anyway).
+
+**HFSC unchanged (A.6.1's list, row G34).** The 17 named tests (`TestHandshakeVectors`, `TestTranscriptInjective`,
+`TestProofLabelsDistinct`, `TestReplayAcrossSessions`, `TestClientVerifiesServerFirst`,
+`TestProofCompareConstantTime`, `TestSecretFormat`, `TestPreAuthStateMachine`, `TestDummyKeyOracle`, `FuzzHello`,
+`FuzzAuth`; `TestGrantUnknownIndistinguishable`, `TestUnknownGrantSameCodePath`, `TestNewestSessionWins`,
+`TestAttachCountAfterVerifiedProof`; `TestClientFailureMapping`; `TestSchemasMatchAppendixA`), each `--- PASS`, exit
+0, in a scratch copy of `fleet/` from `git archive 4c021b2` (`hfsc-head.out`) and in the same copy with this pass's
+`fleet/internal/handshake` files (`hfsc-after.out`). V1 and V2 are unchanged: `TestHandshakeVectors` is unchanged and
+passes.
+
+**Gates.**
+
+| Gate | Host | Result |
+| :--- | :--- | :--- |
+| `gofmt -l`, `go vet` and `golangci-lint run -c ../.golangci.yml` over `./internal/handshake`, GOOS linux, darwin, windows | this macOS machine, `run-heavy` | exit 0 each; `0 issues.` ×3 (`lint.out`, `lint/`) |
+| `python3 scripts/fleet_boundary_check.py` | this macOS machine | exit 0 (`fleet_boundary.out`) |
+| `TestImportBoundaries` (fleet root package), scratch copy | this macOS machine | `--- PASS`, exit 0 (`fleet-boundary-test.out`) |
+| Race: `go -C fleet test -race -count=1 ./internal/handshake ./hfsc/broker ./hfsc/remote ./hfsc/wire` | the Linux machine, `run-on-host --need linux --no-wsl --race` | exit 0, four `ok` (`race-linux.out`) |
+| Native: `go -C fleet test -count=1` over the same four packages | the Windows laptop, `run-on-host --need windows` | exit 0, four `ok` (`windows.out`) |
+| Plants: `python3 scripts/plant.py scripts/plants/0046-cs2.json` | the Linux machine, `run-on-host --need linux --no-wsl` | first run 21 of 23 (`plants-linux.out`; two plants did not compile, below); the full re-run, cancelled by the owner's hold, ran in pass 3 at `8d9cf57` with this pass's files: 23 of 23 `CAUGHT`, exit 0 (`<scratch>/cssa-cs2a-p3/plants23-linux.out`) |
+| `FuzzHello`, `FuzzAuth`, 10 minutes each (deviation 1's host line) | the Linux machine, `run-on-host --need linux --no-wsl` | `FuzzHello`: `PASS`, exit 0, 10m0s, 26,679,274 execs, no failing input (`fuzz-hello.out`, finished after the hold). `FuzzAuth`, cancelled by the hold, ran in pass 3: `PASS`, exit 0, 10m1s, 24,903,419 execs, no failing input (`<scratch>/cssa-cs2a-p3/fuzz-auth.out`) |
+| Records: `make check-records`, `markdownlint-cli2` on this PLAN | this macOS machine | `check_records.py --check-all` exit 0 (`check-records.out`); `markdownlint-cli2`: 0 issues in this PLAN; the run's 2 issues are in the untracked `0056-PLAN-remove-the-execute-pipeline-and-dag-orchestration.md`, not this stream's (`markdownlint.out`) |
+
+No new goroutine or timer test was added, so no `-race -count=50` repeat applies to this pass.
+
+**Plants (`scripts/plants/0046-cs2.json`, 23 cases).** One per plant 0044's rows name: G34 (2), G35 (2), G36 (1),
+G37 (3), G38 (3), G39 (2; the `slices.Equal` plant is caught by `TestProofCompareConstantTime`), G40 (2), G41 (2),
+G42 (4) and G44 (2). The first run caught 21 of 23 (`plants-linux.out`): two plants did not compile (the repeat-check
+plant left `i` unused; the dropped-reply plant left `out` unused), so neither tested anything. Both were rewritten to
+compile (`|| i < 0`; `_ = out`), seen caught in a local two-case run (`two-plants.out`), and the whole file re-run
+(*pass 3:* 23 of 23 `CAUGHT`, the Gates table).
+
+**The missing case (stop).** Section 2 has `cssa` import the exporter, `cssa/internal/export`, which "holds no `cssa`
+type" and "sends encoded batches", and row X5 holds `cssa` to importing "only `redact` and its internal stores". The
+exporter needs `fleet/cssa/wire`: `CSSAProtocol()`, which row A28 says "the exporter's `Client` uses as it is", the
+`schemaHash` its hello offers (`wire.SchemaHash`, over the documents `wire` embeds), and A.4's DTOs (`HelloParams`,
+`AuthResult`, `ExportParams`, `LogsAppendParams`). `wire` imports `cssa` (`wire/dto.go`), so `cssa` → `export` →
+`wire` → `cssa` is a cycle Go refuses. Probe, in a scratch copy from `git archive 4c021b2` (`cycle.out`): a
+`cssa/internal/export` that calls `wire.SchemaHash`, imported from a `cssa` file, gives `import cycle not allowed`
+(`cssa` imports `export` from `zz_export_probe.go`, `export` imports `wire` from `export.go`, `wire` imports `cssa`
+from `dto.go`), exit 1. No record row decides which side gives way. For the owner (one prompt, three options):
+
+1. *Recommended:* the exporter imports `cssa` and `wire`, and `cssa` does not import it. It becomes a public package,
+   `fleet/cssa/export` (as `collect` is public, because a host's `main` must reach it); the host calls its
+   constructor with the `*cssa.ExporterOptions` that `cssa.ExporterOptionsFromEnv` returns, and it attaches to the
+   engine through a `core.Key`-gated method, the `AddCollector` pattern, so section 12's order holds (the engine
+   drains it at step 3 and reports it in `Health.Upstream`). `CSSAProtocol()` stays in `wire` as A28 has it. Cost:
+   amends section 2 (the tree, the import paragraph, R38's public surface), A.7 (`Options.Exporter` replaced by the
+   export constructor), section 12's "`Run` starts ... the exporter", and this PLAN's CS2 Files and row split; one
+   more public package before CSSA's tag.
+2. Keep `cssa/internal/export` imported by `cssa` and give it what it needs without `wire`: `CSSAProtocol()`'s
+   machinery in a new package that imports neither `cssa` nor `wire` (with `wire` re-exporting the constructor), the
+   schema bundle and hash in a Go package beside the documents in `fleet/cssa/wire/schema/` (`go:embed` cannot reach a
+   parent directory), and the export and log-append envelopes encoded a second time from pre-encoded records, held to
+   `wire`'s DTOs by a test. Cost: CS1's reviewed `wire` restructured, a public `wire/schema` package anyway, two
+   encodings of the same envelopes, and A28's wording amended.
+3. The host injects: `cssa.ExporterOptions` gains the handshake protocol and the schema hash, which a host's `main`
+   sets from `wire` after `ExporterOptionsFromEnv` (which cannot), with the envelopes encoded as in 2. Cost: an A.7 API
+   that compiles and fails only at run time when a host forgets the line; every adopter's `main` gains it; the same
+   duplicated envelopes.
+
+Doing nothing leaves every exporter row unbuildable: W5 to W9, W11, W13 to W16, A2, A8, A9, D4, D9 to D11, P1, P2 and
+X2's exporter cases. Part (b)'s collector does not need the exporter, and the package it needs first is built.
+
+**Not done.** Step 3, every exporter row and its plants. `CSSAProtocol()` in `wire`, with A1's
+`TestCSSAHandshakeVectors` (C1 to C3 and V1 as the control), A12's `TestHelloMembersInTranscript`, A14's client
+case, A16's vector plant and A1's `TestHandshakeLabelsDistinct`: their home is what option 2 or 3 would move, so they
+wait for the ruling; under option 1 they are unaffected and come first in the next pass. No `fleet/go.mod` or
+`fleet/go.sum` change, so `TestRequirementsNotAboveRoot` needs no re-run. `docs/README.md` is not edited: the row
+patch against HEAD is `<scratch>/cssa-cs2a-p2/readme-row.patch`.
+
+### Phase CS2, part (a), pass 3 (2026-12-22)
+
+**Verdict: part (a) built but for row P2; stopped on P2's missing case.** `CSSAProtocol()` (A28) and its vector, label
+and transcript tests (A1, A12, A16), the credential helpers (A2) and the public exporter `fleet/cssa/export` with
+every other exporter row are built, each test red first, each plant caught. Row P2 (`TestAdaptivePressurePolicy`) is
+not built: no record decides its thresholds (below). Nothing is staged or committed. Evidence:
+`<scratch>/cssa-cs2a-p3/`.
+
+**Owner's word.** The pause's rulings, verbatim: "Hold all of CS2 (Recommended)" (the handshake half stays
+uncommitted until HFSC P4 lands), and "Public cssa/export package (Recommended)" (MADR record pass 24). HFSC P4 landed
+at `8d9cf57`; the coordinator's brief resumed part (a) there. Pass 1 stopped at step 1 with no code, so this is the
+second pass that builds; whether it counts as the phase's third pass (Stop rules) is the coordinator's reading.
+
+**Step 1: rebase onto HFSC P4.** At `8d9cf57`, `git diff --stat c5d832d HEAD` is empty for `fleet/internal/`,
+`fleet/hfsc/broker/conn.go`, `fleet/hfsc/wire/schema/` and `fleet/cssa/`, so every A.6.1 citation of pass 2 holds.
+HFSC P4 changed `fleet/go.mod` (`x/sys v0.51.0`, `x/text v0.45.0`, `x/image v0.49.0`) and `fleet/go.sum`; this pass
+changes neither: `go mod tidy -diff` exits 0 with no output in `fleet/` (`GOWORK=off`) and in the root, at the start
+and after the build. `TestRequirementsNotAboveRoot` and `TestImportBoundaries`: `--- PASS`, exit 0
+(`req-boundary.out`). The A.6.1 list of HFSC's 17 tests, run in the tree at `8d9cf57` with pass 2's handshake
+files: 17 `--- PASS`, 0 `--- FAIL`, four packages `ok` (`hfsc17.out`).
+
+**Records changed.** The MADR's record pass 24: section 2 (the tree, the import paragraph, the public surface), section
+12's first sentence, A.7 (`Options.Exporter` struck; `export.New` and `(*Engine).AttachExporter` added), row X5 (a
+dated note), the state table's note, the amendment and `consulted`; no row's outcome changes, 220 rows, none open. This
+PLAN: CS2's Files (`fleet/cssa/export/**`, the engine's gated method and `core`'s interface), step 2's bullet and the
+row split, each a dated note; pass 2's three gate placeholders filled.
+
+**Rows built (red, then green).** Red: the new tests against `8d9cf57` with pass 2's handshake files and without this
+pass's code, in a scratch copy (`red.py`, `red.out`): each package's build fails (`undefined: CSSAProtocol`,
+`undefined: HelloExt`; `undefined: cssa.CredentialFromEnv`; `undefined: Exporter`, `undefined: lane`). Green:
+`go test -count=1 ./cssa/... ./internal/handshake`, every package `ok` (`green-local.out`); `./cssa/export`
+`-count=20`, exit 0 (`export-count20.out`).
+
+| Row | Test | Package |
+| :--- | :--- | :--- |
+| A1, A16 (vector half), A28 (`CSSAProtocol()` without `Authorize`) | `TestCSSAHandshakeVectors` (C1 to C3 and V1 as the control, through `handshake.Transcript`, CSSA's `Extend` and `handshake.MAC`) | `fleet/cssa/wire` |
+| A1 (label rule; 0044 G35) | `TestHandshakeLabelsDistinct` | `fleet/cssa/wire` |
+| A12 | `TestHelloMembersInTranscript` | `fleet/cssa/wire` |
+| A2, Q1 | `TestCredentialFromEnvUnsets` | `fleet/cssa` |
+| W5 (producer half) | `TestBatchSplitsAtEitherLimit` | `fleet/cssa/export` |
+| W6 (producer half) | `TestLogProfileSeparateSession` | `fleet/cssa/export` |
+| W7 | `TestLogBatchFlush` | `fleet/cssa/export` |
+| W8 | `TestLogPipelineWindow` | `fleet/cssa/export` |
+| W9 | `TestLogPartialRejectionNotRetried` | `fleet/cssa/export` |
+| W11 | `TestLogBurstDoesNotDelayTelemetry` | `fleet/cssa/export` |
+| W13 (producer half; its ranges also checked against section 8's bound and same-batch edges) | `TestProducerReportsGapReasons` | `fleet/cssa/export` |
+| W14 (producer half) | `TestAuthLimitsHeartbeatSeconds` | `fleet/cssa/export` |
+| W15 (producer half) | `TestLogGapsOnlyAppend` | `fleet/cssa/export` |
+| W16 | `TestLogEntryCorrelationMembers` | `fleet/cssa/export` |
+| A8, Q12 | `TestNoFallbackCarrier` | `fleet/cssa/export` |
+| A9 (producer half) | `TestCSSACredentialCanaryAbsent` | `fleet/cssa/export` |
+| A14 (client case) | `TestCSSAProfileSelectionCredentialIndependent` | `fleet/cssa/export` |
+| D4 | `TestOutboxFitsWindow` | `fleet/cssa/export` |
+| D9 | `TestBusinessUnaffectedByTelemetry` | `fleet/cssa/export` |
+| D10 | `TestCoalesceOnlyUnsent` | `fleet/cssa/export` |
+| D11 (producer half) | `TestIdleProducerStaysLive` | `fleet/cssa/export` |
+| P1 (producer half) | `TestLogStormReservations` | `fleet/cssa/export` |
+| X2 (exporter case) | `TestShutdownOrdering` | `fleet/cssa/export` |
+
+The exporter's tests run the engine and the exporter over `net.Pipe` against a fake collector built on
+`fleet/internal/handshake` with `CSSAProtocol()` and an `Authorize`, on the engine's fake clock. A wait for the
+exporter's own goroutines is bounded by a 20 s guard that decides nothing: a test that reaches it has hung, and
+fails. An absence ("no fifth append", "no heartbeat on the log session") is read from the sender's own trace after it
+has run at the clock's time, never from a wall-clock wait.
+
+**What was built.** `fleet/cssa/wire/protocol.go`: `CSSAProtocol()`, the labels, `SelectEcho`, `Extend` (A.9's X),
+`DecodeHello` (A.4's `HelloParams`; unknown, duplicate and `null` members refused, the interval an integer literal
+2–30), `PreLookup` (3002 for a hash outside the accepted set: the current release's; no previous release yet) and
+`UsableHello` (A.9 step 2d, in full). Their decode, 3002 and role-fit tests are part (b)'s (A24, W3, A16's
+`TestHelloRoleFit`), as the row split has it. `fleet/cssa/credential.go`: `Secret` (every `fmt` verb, `String`,
+`LogValue` and JSON print `[REDACTED]`), `Credential`, `ParseCredential`, `CredentialFromEnv`, `LogExportOptions`,
+`ExporterOptions`, `ExporterOptionsFromEnv`. `fleet/cssa/engine.go` and `internal/core`: `AttachExporter`,
+`core.Exporter`, the hand-off after the sinks, the start at `Run`, step 3's drain, `Health.Upstream` and
+`LastExportSuccess`, and the engine's clock in `core.Stores`. `fleet/cssa/export`: `New`, the default and log lanes
+(queue, outbox, gap reports, coalescing, batching, the four-append window, heartbeats, backoff, `cssa.closing`, the
+catalog put before samples, the drain).
+
+**Builder's calls (no decided row changes; for the review).** New exported names: `wire.CSSAProtocol`,
+`wire.HelloExt`, `wire.CredentialEntry`, `wire.Role` and its three constants, `wire.MinIntervalSeconds`,
+`wire.MaxIntervalSeconds`; `cssa.EnvEndpoint`, `cssa.EnvCredential`, `cssa.EnvLogLevel`, `(Secret).Key()` (the
+handshake needs the key); `export.Exporter` and its `core.Exporter` methods. Each lane's queue holds 4,096 unsent
+records, 10 % reserved for ERROR and FATAL as the sinks' queues are; a request unanswered for 10 s on the engine's
+clock ends its session, and its batches replay. At auth the oldest unacknowledged batches are dropped first (row D4),
+their numbers reported as shed. The default lane batches on the 1 s export cadence from its session's start; the
+catalog is put at every session start and again before a batch when the engine's encoded catalog changed. A
+non-retryable error on a whole batch drops it, with a diagnostic. Records reach the log lane only with
+`ExporterOptions.Logs`; without it log records are not exported (a default session accepts none). The exporter's own
+diagnostics, log records too, travel the log channel like any other until its drain begins (row X2).
+
+**Missing cases (stop; for the owner).**
+
+1. *Row P2, the pressure policy's thresholds.* Section 8's "Above the high-water mark" names the three steps (lower
+   DEBUG admission, then the export frequency, then shed) but no record gives the high-water mark, the recovery point,
+   how far the export frequency drops, or where the admission floor applies (an exported log record below it already
+   holds a `seq`, and a record no batch carries needs a gap reason, of which only `superseded` and `shed` exist).
+   `LogExportOptions.InitialFloor` is read but not yet applied, for the same reason. Options: (1, recommended) amend
+   section 8 and P2: high water at 75 % of a lane's queue, recovery below 50 %; the DEBUG step raises the log lane's
+   floor to INFO, applied before a record is queued and reported as `shed`; the frequency step doubles the 1 s
+   cadence up to A.8's 30 s; shedding is the queue's own; cost: one record pass and one build pass for P2 alone.
+   (2) The floor applies in `logs.Handler` (records below it never take a `seq`), and the exporter only reports it;
+   cost: a `logs` API change and CS3's 0047 work moves forward. (3) Defer P2 to CS3 with 0047's dial (its
+   `TestPressureComposesWithDial` is there already); cost: CS2's exit leaves P2 unbuilt and part (a) is not complete.
+2. *Undecided follow-ups the code now meets* (MADR "Full review follow-ups"), each built the strictest way and not
+   tested as a row: F34, one `Health.Upstream` for two sessions (built: the default session's state); delta follow-up
+   4, `ExporterOptionsFromEnv` with only one of the endpoint and the credential (built: `ErrInvalid`, nothing
+   exported); F39, a non-integer `ExpectedInterval` (built: `ErrInvalid` at `export.New`).
+
+**Gates** (outputs under `<scratch>/cssa-cs2a-p3/`, `ci/` and `ci-light/`).
+
+| Gate | Host | Result |
+| :--- | :--- | :--- |
+| Plants, `python3 scripts/plant.py scripts/plants/0046-cs2.json` (pass 2's 23 and this pass's 33) | the Linux machine, `run-on-host --need linux --no-wsl` | 56 of 56 `CAUGHT`, exit 0 (`ci/plants-56.out`). Locally, W8's "fifth append" first escaped (the test compared against the constant the plant changes); the test now pins 4 and the plant is caught (`two-plants.out`) |
+| Race repeat, `GOMAXPROCS=2 go -C fleet test -race -count=50 ./cssa/export` | the Linux machine (`--race`) and this macOS machine (`run-heavy`) | **exit 1 on both**: `TestLogBurstDoesNotDelayTelemetry` `FAIL no heartbeat on the idle default session during the burst` (`logs_test.go:307`), then the 10-minute binary timeout. The test advances the clock before the last export's reply is read, so the heartbeat rule (no request in flight) can see one in flight: a test defect, open for the next pass, with a `-timeout` large enough for 50 counts (`ci/race-repeat-export*.out`) |
+| Race, `./cssa ./cssa/wire ./internal/handshake` `-count=1`; `make race` (both modules) | the Linux machine (`--race`) | exit 0; exit 0 (`./cssa/export` `ok` in `make race`) |
+| CI test steps: root and fleet `go test ./...`, `CGO_ENABLED=0` | the Linux machine; this macOS machine; the Windows laptop (`--need windows`) | exit 0 on each of the six runs (Windows: 24 and 28 packages `ok`) |
+| CI lint, `make lint` with GOOS linux, windows, darwin | this macOS machine, `run-heavy` | exit 0, `0 issues.` ×3 |
+| CI test fault scan, `scripts/test_fault_scan.py` (under strace) | the Linux machine | **exit 1**: `fleet/recall` `TestClose` fails under strace (`ci/fault-scan.out`); `fleet/recall` is untouched by this stream (last change `f26781a`) and passes in the plain and race runs above; not reproduced at HEAD, for the coordinator |
+| CI steps on the Windows laptop: `install_ps1_test.py` with pwsh and with Windows PowerShell 5.1; `fleet_consumer_smoke.py` | the Windows laptop | exit 0 each (the first attempts exited 2 on a wrong host alias, nothing run) |
+| CI light steps: `go_pin_check.py --toolchain`, `gofmt -l cmd internal fleet`, `go mod tidy -diff` both modules, `go vet` both, `fleet_consumer_smoke.py`, `sh -n` and `shellcheck` on `install.sh`, `install_test.sh`, `install_ps1_test.py --shell pwsh`, `release_install_check_test.py`, `ci_contract_check.py` and its test, `fleet_boundary_check.py` and its test, `test_fault_scan.py` test and `--static`, `govulncheck ./...` both modules | this macOS machine | exit 0 each; govulncheck: no vulnerabilities (`ci-light/`) |
+| Records: `check_records.py --check-all`; `markdownlint-cli2` | this macOS machine | exit 0; exit 1 on 2 issues, both in the untracked `0056-PLAN-remove-the-execute-pipeline-and-dag-orchestration.md`; 0 in 0046's records |
+
+The release-asset steps (build, smokes, asset scans) were not run: they build and run release binaries.
+
+**Not done.** P2 (`TestAdaptivePressurePolicy`) and its plants; part (b); follow-up 7 needs no code here (the exporter
+encodes each record at `Enqueue` and keeps its own decoded copy). `docs/README.md` is not edited: the rows' patch
+against HEAD is `<scratch>/cssa-cs2a-p3/readme-rows.patch`.
+
+### Deviation 2 of Phase CS2 (2026-12-22): record pass 25 and a fourth pass of part (a)
+
+**Found.** Pass 3 (above) stopped on two missing cases: P2's thresholds and where its admission floor applies, and
+three built behaviours with no row (F34, delta follow-up 4, F39). Its gates failed twice. The `-race -count=50` repeat
+of `./cssa/export` failed on the Linux machine and on this macOS machine in `TestLogBurstDoesNotDelayTelemetry`
+(`logs_test.go:307`, then the 10-minute binary timeout). The strace fault scan failed `TestClose` in `fleet/recall`,
+which this stream does not touch.
+
+**Owner rulings, 2026-12-22, verbatim.**
+
+| Question | Ruling | Applied |
+| :--- | :--- | :--- |
+| P2's export pressure | "Floor in logs.Handler" | MADR record pass 25, rows P9 and P10 (decided), P11 and P12 (open); P2 annotated |
+| The three built behaviours | "Make them rows + tests (Recommended)" | MADR rows D16, D17 and A30 (decided); D18 (open), found while writing D16 |
+| A further pass | "Allow a fourth pass (Recommended)" | this entry |
+| `fleet/recall`'s `TestClose` | "Delete it now as a slice of 0056 (Recommended)" | below, gate failure 2 |
+
+**Why a fourth pass.** The Stop rules make a third build pass a deviation. Pass 1 stopped at step 1 and built nothing,
+so pass 3 was the second pass that built and pass 4 is the third; the owner allowed it. Pass 4's scope is P9, P10, D16,
+D17 and A30, and gate failure 1. ~~P2, P11, P12 and D18 are not in it while they are open.~~ *Same day (owner
+rulings, verbatim: "75% high water, recover below 50% (Recommended)" and "Default session only
+(Recommended)"):* P2, P11, P12 and D18 are in it too. Part (b) is not in it.
+
+**Gate failure 2 is not CS2's.** `fleet/recall` is untouched by this stream (last change `f26781a`). It passes in the
+plain and race runs (pass 3's Gates table). The owner ruled that it is deleted now, as a slice of
+`0056-MADR-remove-the-execute-pipeline-and-dag-orchestration.md` (its row D18; that record is untracked and `proposed`
+at `8d9cf57`, so it is cited by name, not linked). That deletion resolves the failure. CS2 changes nothing for it. CS2's exit takes its fault scan from a
+run on a tree where that deletion has landed. A pass 4 scan run before then is recorded as it ran, with its
+`fleet/recall` result named as 0056's.
+
+**Pass 4 steps** (part (a); a fresh agent; this macOS machine and one host from `pick-host` for heavy runs; evidence in
+the session scratch directory).
+
+1. Re-ground at pass 4's start. Cite the pass 3 tree lines that rows D16, D17, D18, A30 and P9 name:
+   `fleet/cssa/export/lane.go:442-480`, `:534` and `:574`, `export.go:92-97` and `:229-241`,
+   `fleet/cssa/credential.go:149-160`, `fleet/cssa/internal/core/core.go:77-93`. Also cite `fleet/cssa/logs/logs.go`'s
+   `Enabled` and `Handle` at `8d9cf57`, unchanged by pass 3. A cited line that moved is annotated; one whose meaning
+   changed stops the pass.
+2. P9 and P10, red first. Write `TestHandlerPressureFloor` (`fleet/cssa/logs`) and `TestFloorRecordsNeedNoGap`
+   (`fleet/cssa/export`) and see them fail to build or fail. Then add `core.AdmissionFloor` with `SetPressure` and
+   `Pressure`, and `Stores.Floor`, one per engine, made with `Stores`. `logs.Handler` takes the pointer at construction;
+   `Enabled` and `Handle` use the floor in force. The exporter writes the floor only through `Stores(core.Mint())`;
+   ~~until P11 is ruled, nothing in the exporter calls `SetPressure`, and P9's export test sets it through `Stores`.~~
+   *Same day:* the exporter calls `SetPressure` only from P11's log-lane step (step 2a); P9's export test still sets
+   it through `Stores`.
+   `InitialFloor` stays unapplied (P10). The L1 tests in `fleet/cssa/logs` (`TestHandlerSlogtest`,
+   `TestReservedFields`, `TestHandlerLevelAndEnabled`) stay green.
+   2a. *Same day:* P2, P11 and P12, red first. Write `TestAdaptivePressurePolicy` (`fleet/cssa/export`) with P2's,
+   P11's and P12's cases as the MADR rows name them, and see it fail. Then build each lane's high water (3,072 of
+   4,096 unsent records) and recovery (below 2,048), with no change between them. On the log lane, the pressure floor
+   goes to INFO. On the default lane, the cadence doubles at each export tick up to 30 s. Recovery restores the lane
+   at once. Each change emits one `cssa.policy.changed`. Liveness under the step holds (section 8; D11).
+3. D16, D17 and A30. Their code was built in pass 3, before the rows, so a test cannot be red against the tree. Each
+   test's red evidence is each of its plants caught in a scratch copy, with the failure line quoted. A test that passes
+   on a plant is a finding, not a loosened plant. *Same day:* D18 is a code change: `TestLastExportSuccessIsDefaultSession`
+   is written red against pass 3's `lane.go:574`, then the store is guarded to the default lane.
+4. Gate failure 1, W11's test. `TestLogBurstDoesNotDelayTelemetry` reads the last export's reply before it advances
+   the fake clock, so the heartbeat rule ("no request in flight") cannot see one in flight. Its assertions do not
+   change. Then rerun `GOMAXPROCS=2 go -C fleet test -race -count=50 -timeout <T> ./cssa/export` on the Linux machine
+   (`run-on-host --need linux --no-wsl --race`) and on this macOS machine (`run-heavy`). `<T>` is the binary's total,
+   sized from a measured `-race -count=1` run of the package times 50, with margin; both measurements are recorded.
+   This is not the "widened timeout" the Stop rules forbid. The defect is fixed first, and no test's own deadline or
+   the 20 s hang guard changes. A failure of the repeat after the fix stops the pass.
+5. Plants. Add pass 4's plants to `scripts/plants/0046-cs2.json`: P9 (4), D16 (2), D17 (2) and A30 (2); *same day:*
+   P2 (2), P11 (3), P12 (4) and D18 (1), 20 in all. Run the whole
+   file once on one host: `python3 scripts/plant.py scripts/plants/0046-cs2.json`, through
+   `run-on-host --need linux --no-wsl`. Every plant must be `CAUGHT`.
+6. Gates, as pass 3's for the packages changed (`./cssa ./cssa/logs ./cssa/export ./cssa/internal/core`): `gofmt`,
+   `go vet` and `golangci-lint` for GOOS linux, darwin and windows; `fleet_boundary_check.py` and
+   `TestImportBoundaries`; `-race -count=1` on the Linux machine. `TestFloorRecordsNeedNoGap` is a new exporter
+   goroutine test, so it joins step 4's `-count=50` repeat. *Same day:* so do `TestAdaptivePressurePolicy` and
+   `TestLastExportSuccessIsDefaultSession`. Records: `check_records.py --check-all` and markdownlint.
+   No three-host or full-module run: that is the coordinator's, before a push.
+
+**Exit of pass 4.** No blocker. P9, P10, D16, D17 and A30 each tested, with their plants caught. W11's repeat passes
+50 counts on both hosts. ~~Part (a) is still not complete: P2, P11, P12 and D18 wait for the owner, and the phase exits
+once, over both parts.~~ *Same day:* P2, P11, P12 and D18 are tested too, with their plants caught. That completes
+part (a)'s rows. The phase exits once, over both parts.
+
+~~**For the owner** (one prompt; the coordinator puts it). P11 and P12, the thresholds, the recovery and the
+export-frequency step. The ruling set none of them, and this pass did not choose them. D18 asks which session's time
+`LastExportSuccess` reports.~~ *Ruled 2026-12-22, verbatim:* "75% high water, recover below 50% (Recommended)" (P11,
+P12) and "Default session only (Recommended)" (D18); the MADR's record pass 25 amendment, "Ruled the same day".
+No row is open.
+
+**Changed in this PLAN.** Phase CS2's Rows, Files and row split (dated notes); the map (P2 annotated; P9 to P12, D16
+to D18 and A30 added); this entry.
+
+### Phase CS2, part (a), pass 4 (2026-12-22)
+
+**Verdict: P9, P10, D16, D17, A30 and D18 built, and W11's test fixed; stopped on a missing case in P2, P11 and P12
+(`cssa.policy.changed` cannot be emitted as the rows stand), so those three are not built. The Linux fleet run also
+found a pre-existing intermittent failure in W15's test, outside this pass's rows.** Each new test was seen red. All 67
+plants were caught. W11's repeat passed 50 counts on both hosts. Nothing is staged or committed. Evidence:
+`<scratch>/cssa-cs2a-p4/`.
+
+**Owner's word.** "Allow a fourth pass (Recommended)", with the rulings quoted in Deviation 2 above. Stop rule, as the
+coordinator's brief gives it: "an unexpected state, or the same step failing twice, ends your task; return the state
+and evidence. A missing case is a stop: report it with three options, the recommended one first. Never loosen a test."
+
+**Base.** The coordinator committed the `fleet/recall` deletion (0056 row D18) during this pass: HEAD moved from
+`d9a2463` to `8c00030`. `git diff --stat d9a2463 8c00030` is empty for `fleet/cssa`, `fleet/internal`, `fleet/go.mod`
+and `fleet/go.sum`. Every gate below ran in a scratch clone of `8c00030` with only CS2's paths applied (the staging
+list) and the README row patch.
+
+**Step 1: re-ground.** Against the pass 3 tree, each cited line holds with the meaning the rows give it:
+`fleet/cssa/export/lane.go:442-480` (`connect`: `setState` at `:445`, `:467` and `:480`, each under `!l.logs`), `:534`
+(`onLost`'s `setState`, under `!l.logs`) and `:574` (`l.x.last.Store(now.UnixNano())`, on either lane);
+`export.go:92-97` (the interval check) and `:229-241` (`Upstream`); `fleet/cssa/credential.go:149-160`
+(`ExporterOptionsFromEnv`'s pair check after `CredentialFromEnv`); `fleet/cssa/internal/core/core.go:77-93` (the
+`Exporter` interface). `fleet/cssa/logs/logs.go` is unchanged from `8d9cf57` to `8c00030` (`git log 8d9cf57..8c00030`
+touches no `fleet/cssa` file); `Enabled` at `:66-73` and `Handle` at `:87-111`. No line moved.
+
+**Rows built (red, then green).**
+
+| Row | Test | Package | Red |
+| :--- | :--- | :--- | :--- |
+| P9, P10 | `TestHandlerPressureFloor` | `fleet/cssa/logs` | build failed: `e.Stores(core.Mint()).Floor undefined (type *core.Stores has no field or method Floor)` (`red.out`) |
+| P9 | `TestFloorRecordsNeedNoGap` | `fleet/cssa/export` | build failed, the same line (`red.out`) |
+| D18 | `TestLastExportSuccessIsDefaultSession` | `fleet/cssa/export` | against pass 3's `lane.go:574`: `FAIL LastExportSuccess 2026-12-22 06:00:01.04 -0600 CST after a log append acknowledged with the default session down, want 2026-12-22 06:00:01 -0600 CST` (`red3.out`, 3 of 3 counts) |
+| D16 | `TestUpstreamIsDefaultSession` | `fleet/cssa/export` | built at pass 3, so red is its plants (step 3): `FAIL Upstream "connecting" after the log session reconnected, the default session live`; `FAIL Upstream "live" with the default session down and the log session live` |
+| D17 | `TestExpectedIntervalWholeSeconds` | `fleet/cssa/export` | its plants: `FAIL ExpectedInterval 2.5s: exporter true, err <nil>; want ErrInvalid`; `FAIL after ExpectedInterval 2.5s was refused, a valid New on the engine: cssa: attach exporter: cssa: conflict: an exporter is already attached` |
+| A30 | `TestExporterOptionsFromEnvNeedsBoth` | `fleet/cssa` | its plants: `FAIL endpoint without credential: err=<nil>, want ErrInvalid`; `FAIL credential without endpoint: MCP_CSSA_CREDENTIAL still set after the read (A2)` |
+
+Green: `go test -count=1 ./cssa/... ./internal/handshake`, every package `ok`, exit 0 (`green-local.out`); the L1 and
+L11 tests in `fleet/cssa/logs` (`TestHandlerSlogtest`, `TestReservedFields`, `TestHandlerLevelAndEnabled`,
+`TestSeverityMapping`) among them.
+
+**What was built.** `core.AdmissionFloor` (an `atomic.Int64`; `SetPressure(severity int)`, 0 clears; `Pressure() int`)
+and `core.Stores.Floor`; the engine allocates one at `New` and every `Stores` carries the same pointer.
+`logs.NewHandler` takes the pointer; `Enabled` admits a level at or above the handler's level floor and not below the
+pressure floor (the quieter of the two); `Handle` returns nil first for a record below the pressure floor, before the
+volume count, so it takes no `seq`. `NewHandler`, `NewLogger` and `HandlerOptions` keep their signatures;
+`LogExportOptions.InitialFloor` stays unapplied (P10). Nothing in the exporter calls `SetPressure` yet: its only caller
+is P11's log-lane step, not built. D18: the store at `lane.go:574` runs only on the default lane. W11:
+`TestLogBurstDoesNotDelayTelemetry` waits, after each export reaches the collector, until the default lane's outbox
+is empty (the reply read) before the clock moves; its assertions are unchanged. D16, D17 and A30 needed no code.
+
+**Builder's call, for the owner (no decided row changed).** *Ruled 2026-12-23, verbatim:* "Handle checks both", not the recommended option: P9 stands as written, `Handle` checks both, and pass 5 reverts the floor-only build (Deviation 3). P9 says `Handle` "makes the same check first" as
+`Enabled`. Built literally, a direct `Handle` of a record below the handler's own level would return nil, and
+`TestSeverityMapping` (row L11; `logs_test.go:144`, "Handle is called directly: no floor filters the extremes")
+fails on its TRACE and DEBUG cases with a default INFO handler. The pass built the reading that keeps L11's decided
+test: `Handle` checks the pressure floor only; `Enabled` checks both. Every case P9's test names holds under it.
+
+**Missing case (stop; for the owner).** P2, P11 and P12 each say a policy change "emits one `cssa.policy.changed`"
+(A.8). The exporter can only emit it as an event record through `Engine.Emit`, and Emit refuses an event whose schema
+is not registered (`fleet/cssa/engine.go`, `validate`: "event %q has no registered schema"). No row says who registers
+CSSA's own event: the engine pre-registers only the metric templates (`catalog.go`, `newCatalog`), and
+`wire.FleetEventSchemas` serves the documents "for registration" with no caller. Three details of the event go with
+it: its `admissionFloor` when no pressure floor holds and, before 0047's LV1, no engine-wide level floor exists (each
+handler has its own `Level`); what `shedding` reports; and which cadence a log-lane event's `exportIntervalSeconds`
+carries. Options:
+
+1. *(Recommended)* `export.New` registers wire's committed `cssa.policy.changed` document in the engine's catalog (the
+   same document already registered is a no-op; another document under that name makes `New` return `ErrConflict`).
+   The event's `admissionFloor` is `info` while the pressure floor holds and, until LV1, `info` otherwise (the
+   handler default; LV1 reports the configured or dial floor instead); `shedding` is whether the lane's queue is full;
+   `exportIntervalSeconds` is the default lane's cadence at the change. Cost: one record pass (P11 amended, one row for
+   the registration and its conflict), then a pass 5 for P2, P11 and P12 with their 9 plants; every exporter's catalog
+   put carries the schema.
+2. The engine pre-registers CSSA's own A.8 events at `cssa.New`, protected like the metric templates (S12). Cost: a
+   record pass touching the S rows; `fleet/cssa/catalog.go` joins CS2's files; catalog tests re-run; every engine's
+   catalog grows, exporter or not.
+3. Build P11's thresholds and P12's cadence now and emit `cssa.policy.changed` with 0047's LV1. Cost: P2, P11 and P12
+   lose their event cases until CS3, and part (a) is not complete at CS2.
+
+Doing nothing leaves P2, P11 and P12 unbuilt, and nothing raises the pressure floor in production: `SetPressure` has
+no caller.
+
+*Ruled 2026-12-23, verbatim:* "export.New registers it (Recommended)" (option 1; Deviation 3 below; MADR record pass 26, row P13 and P11's amendment).
+
+**Plants.** `scripts/plants/0046-cs2.json` gains 11 (P9 4, D16 2, D17 2, A30 2, D18 1); it holds 67. The P2 (2), P11
+(3) and P12 (4) plants are not written, for the stop above. Each new plant's failure line is in `plant-lines.out`.
+
+**Gates** (outputs under `<scratch>/cssa-cs2a-p4/`, `ci/` and `ci-light/`; every run in the scratch clone of
+`8c00030` with CS2's paths).
+
+| Gate | Host | Result |
+| :--- | :--- | :--- |
+| Race repeat, `GOMAXPROCS=2 go -C fleet test -race -count=50 -timeout <T> ./cssa/export` (W11's fix; with `TestFloorRecordsNeedNoGap`, `TestUpstreamIsDefaultSession`, `TestLastExportSuccessIsDefaultSession`) | this macOS machine (`run-heavy`); the Linux machine (`run-on-host --need linux --no-wsl --race`, pinned to that host) | measured `-race -count=1`: 13.960 s (macOS), 21.804 s (Linux, cold cache). `<T>` 1800 s and 2700 s. Both `ok`, exit 0: 624.903 s and 1056.598 s (`ci/race-repeat-export-*.out`) |
+| Plants, `python3 scripts/plant.py scripts/plants/0046-cs2.json` (pass 2's 23, pass 3's 33, this pass's 11) | the Linux machine | `67/67 plants caught`, exit 0 (`ci/plants-67.out`); the 11 new also on this macOS machine, 11/11 (`plants-new-local.out`) |
+| Race, `-count=1`, `./cssa ./cssa/logs ./cssa/export ./cssa/internal/core ./cssa/wire ./internal/handshake`; `make race` (both modules) | the Linux machine (`--race`) | exit 0; exit 0 |
+| CI lint, `make lint` with GOOS linux, windows, darwin | this macOS machine, `run-heavy` | exit 0, `0 issues.` on each |
+| CI vet and test, root `go vet ./...` and `CGO_ENABLED=0 go test ./...`; fleet the same with `GOWORK=off` | the Linux machine | root vet 0, root test 0, fleet vet 0; **fleet test exit 1**: `TestLogGapsOnlyAppend` (W15, pass 3's), `logs_test.go:237: FAIL the last append carries 103 records and 0 gaps; want a gaps-only append` (`ci/test-fleet-linux.out`); see the finding below |
+| CI native, `go build`, `go vet`, `go test` of both modules | this macOS machine; the Windows laptop (`run-on-host --need windows`, pinned to that host) | exit 0 on each of the 12 runs |
+| CI fault scan: `test_fault_scan_test.py`, `--static`, then the strace scan of both modules | the Linux machine | exit 0, exit 0, exit 0 (`ci/fault-scan*.out`); `fleet/recall` is gone at `8c00030` |
+| Fleet consumer smoke | the Linux machine; this macOS machine; the Windows laptop | exit 0 each (`ok consumer-build`) |
+| Installers: `sh -n` and `shellcheck -s sh` on `install.sh`; `install_test.sh`; `install_ps1_test.py --shell pwsh`; `release_install_check_test.py` | the Linux machine; this macOS machine | Linux: `install_test.sh` exit 0; the pwsh harness exit 2 and `release_install_check_test.py` exit 1, each on `pwsh is not on PATH`, the host's tooling, not this change. This macOS machine: all five exit 0 (`ci-light/`) |
+| Installers on Windows: `install_ps1_test.py` with pwsh and with Windows PowerShell 5.1 | the Windows laptop | exit 0 each |
+| Light CI steps: `go_pin_check.py --toolchain`, `gofmt -l cmd internal fleet` (no output), `go mod tidy -diff` root and fleet (no output), `go vet` both, `ci_contract_check.py` and its test, `fleet_boundary_check.py` and its test, `TestImportBoundaries` and `TestRequirementsNotAboveRoot`, `govulncheck ./...` both modules (no vulnerabilities) | this macOS machine | exit 0 each (`ci-light/`) |
+| Records: `check_records.py --check-all`; `markdownlint-cli2` | this macOS machine, in the clone with this entry and the README patch | exit 0; exit 0, `0 issues in 0 files` over 139 files (`ci-light/check-records.out`, `ci-light/markdownlint.out`) |
+
+The release-asset steps (build, smokes, asset scans) were not run: they build and run release binaries (K3).
+
+**Finding outside the pass's rows (stop; for the owner).** `TestLogGapsOnlyAppend` (row W15, pass 3's test, not
+changed by this pass) fails intermittently: once in the Linux fleet run; 5 of 300 at `-count=300` on this macOS machine
+with this pass's code, and 3 of 300 with pass 3's exporter code (`w15-count300.out`, `w15-pass3-count300.out`). It is
+pre-existing. As read: after the 30 flush advances, `r.empty` can return as soon as `onReply` empties the outbox,
+before the lane's next pump starts the 200 ms gaps-only timer (`gapsSince`). The final `advance(logFlush)` then only
+starts that timer, and no gaps-only append is sent before the test reads the appends. The 50-count race repeats did
+not hit it. Options:
+
+1. *(Recommended)* Fix the test: before the final advance, wait until the log lane has started the trailing shed's
+   timer (`gapsSince` set), as W11's fix waits for the reply. Its assertions do not change. Cost: a fifth part (a)
+   pass, which can carry P2, P11 and P12 too, and a `-count=300` check.
+2. Start the gaps-only timer from `onReply` when the outbox empties, so the timer no longer waits for a later pump.
+   Cost: an exporter behaviour change for a test-timing defect, with a W15 note and a plant.
+3. Leave it. Cost: the fleet CI test step fails about 1 run in 60, on any host.
+
+*Ruled 2026-12-23, verbatim:* "Fix the test (Recommended)" (option 1; a step of pass 5).
+
+**Linux host interruptions.** The Linux machine refused the first two attempts before running anything: "free space
+below the floor on /data (holding /data/cache/go/build): 9.8 GiB free, floor 10 GiB; ... nothing run" (exit 75). No
+other host stood in. The coordinator had space freed there (79 GiB free), and the Linux runs then went ahead. Later,
+a network outage dropped ssh to the Linux machine after the plant run (`Could not resolve hostname`;
+`RUN-ON-HOST-RESULT ... "ran":false`). The 13 legs it stopped had not started, and were run again. The run that
+`fleet/recall` failed in pass 3 has nothing left to fail on: HEAD `8c00030` no longer has the package.
+
+**Not done.** P2, P11 and P12 (`TestAdaptivePressurePolicy`) and their 9 plants; part (b).
+`docs/README.md` is not edited: the rows' patch is `<scratch>/cssa-recpass25/readme-rows.patch`, updated for this entry.
+
+**Changed in this PLAN.** This entry.
+
+### Deviation 3 of Phase CS2 (2026-12-23): record pass 26 and a fifth pass of part (a)
+
+**Found.** Pass 4 stopped on a missing case: P2, P11 and P12 each emit `cssa.policy.changed`, `Engine.Emit` refuses an
+event whose schema is not registered (`fleet/cssa/engine.go:573`, pass 4's tree), and no row said who registers it. It
+also found W15's test intermittent (3 of 300 on pass 3's code, 5 of 300 on pass 4's) and built P9's `Handle` against its
+wording to keep L11's test green.
+
+**Owner rulings, 2026-12-23, verbatim.**
+
+| Question | Ruling | Applied |
+| :--- | :--- | :--- |
+| The missing case | "export.New registers it (Recommended)": "export.New registers the event's schema (a different document under that name returns ErrConflict); the floor reads 'info' until LV1; shedding means the queue is full; the interval is the default lane's. One record pass, then pass 5 with 9 planted bugs." | MADR record pass 26: row P13 added, P11 amended, P2 annotated |
+| W15's test | "Fix the test (Recommended)" | MADR W15 note; pass 5 step 5 |
+| P9's wording | "Handle checks both" (not the recommended option) | MADR P9 note and L11 note; pass 5 step 2 |
+| A fifth pass | the option named "then pass 5" | this entry |
+
+**Why a fifth pass.** The Stop rules make a third build pass a deviation, and pass 4 was the third that built. The owner
+allowed pass 5 by choosing the option that named it. Pass 5's scope is P2, P11, P12 and P13, P9's `Handle` revert, L11's
+and W15's tests. Part (b) is not in it. No row is open: 229 rows, 227 decided, 2 out of scope.
+
+**Pass 5 steps** (part (a); a fresh agent; this macOS machine, and one host from `pick-host` for heavy runs; evidence in
+the session scratch directory).
+
+1. Re-ground at pass 5's start. Cite `fleet/cssa/wire/schema.go:116` at the HEAD then (`b885a26` when this entry was
+   written) and, in the tree pass 4 left, `fleet/cssa/engine.go:473-475` and `:573`, `fleet/cssa/catalog.go:285`,
+   `fleet/cssa/export/export.go:66-75`, `fleet/cssa/export/lane.go:395-396`, `fleet/cssa/logs/logs.go:74`, `:83` and
+   `:105`, `fleet/cssa/logs/logs_test.go:139-175` and `fleet/cssa/export/logs_test.go:215-250`. A moved line is annotated;
+   one whose meaning changed stops the pass.
+2. P9 and L11, red first. Change `TestSeverityMapping` to build its handler with `HandlerOptions{Level:
+   slog.Level(math.MinInt)}` (cases and assertions unchanged; it stays green on both builds). Add to
+   `TestHandlerPressureFloor` the case row P9 now names (a direct `Handle` of a DEBUG record on a default handler, with no
+   pressure floor, emits nothing, leaves `cssa.log.records` unchanged and takes no `seq`; at a DEBUG handler it is
+   admitted) and see it fail against pass 4's floor-only `Handle`. Then make `Handle` check what `Enabled` checks. The
+   L1 tests stay green.
+3. P13, red first. Write `TestPolicyEventRegistration` (`fleet/cssa/export`) with the cases the row names and see it
+   fail. Then have `export.New` register `wire.FleetEventSchemas`'s `cssa.policy.changed` document, that one only,
+   through `Engine.Register` before `AttachExporter`; a failure attaches nothing.
+4. P2, P11 and P12, red first. Write `TestAdaptivePressurePolicy` with P2's, P11's (including the event's four members:
+   `admissionFloor` `info`, `shedding` the full queue, `exportIntervalSeconds` the default lane's cadence) and P12's
+   cases, and see it fail. Then build each lane's high water (3,072 of 4,096 unsent records) and recovery (below 2,048),
+   with no change between them: the log lane's step calls `SetPressure(cssa.LevelInfoNumber)` and clears it at recovery;
+   the default lane's cadence doubles at each export tick up to 30 s and returns to 1 s at recovery; each change emits
+   one `cssa.policy.changed` through `Engine.Emit` with scope name `cssa`. Liveness under the step holds (section 8;
+   D11).
+5. W15's test. In `TestLogGapsOnlyAppend`, before the final `advance`, wait until the log lane has started the
+   gaps-only timer (`gapsSince` set), as W11's fix waits for the reply. Its assertions do not change. Record `-count=300`
+   on this macOS machine before the fix (the failures pass 4 saw) and after it (none).
+6. Plants. Add 15 to `scripts/plants/0046-cs2.json`, which holds 67: P2 (2), P11 (5), P12 (4), P13 (3), P9 (1, `Handle`
+   without the handler's level check). The 9 for P2, P11 and P12 as the owner's option counted them are P2 2, P11 3 and
+   P12 4; P11's other 2 (the event's `shedding` and interval) and P13's 3 are this record pass's. The file then holds 82.
+   Run it once on one host: `python3 scripts/plant.py scripts/plants/0046-cs2.json`, through `run-on-host --need linux
+   --no-wsl`. Every plant must be `CAUGHT`; each new one's failure line is quoted.
+7. Gates, as pass 4's for the packages changed (`./cssa ./cssa/logs ./cssa/export ./cssa/internal/core`): `gofmt`,
+   `go vet` and `golangci-lint` for GOOS linux, darwin and windows; `fleet_boundary_check.py` and
+   `TestImportBoundaries`; `-race -count=1` on the Linux machine; `GOMAXPROCS=2 go -C fleet test -race -count=50
+   -timeout <T> ./cssa/export` on the Linux machine and this macOS machine (`<T>` from a measured `-race -count=1` run
+   times 50, with margin), which now covers `TestAdaptivePressurePolicy`, `TestPolicyEventRegistration` and
+   `TestLogGapsOnlyAppend`. Records: `check_records.py --check-all` and markdownlint. No three-host or full-module run:
+   that is the coordinator's, before a push.
+
+**Exit of pass 5.** No blocker. P2, P9, P11, P12, P13, L11 and W15 each tested; the 82 plants caught; the repeats pass.
+That completes part (a)'s rows. The phase exits once, over both parts.
+
+**Not done in this record pass.** No source was written, and nothing is staged. 0047's records are unchanged: no row of
+its moved.
+
+**Changed in this PLAN.** Front matter date; the map (L11, W15, P2, P9, P11, P12 annotated; P13 added); Phase CS2's Rows
+and row split (dated notes); the pass 4 entry (three rulings noted); this entry.
+
+### Phase CS2, part (a), pass 5 (2026-12-23)
+
+**Verdict: P2, P11, P12 and P13 built; P9's `Handle` checks both floors again; L11's and W15's tests changed. Every
+new row's test was seen red. All 82 plants were caught on the Linux machine. W15: 9 of 300 runs failed before the
+change, 0 of 300 after.** Two test-only deviations, below: W15's wait also ends when no shed range is pending, and W13's
+test reads its last seq from the ring. Nothing is staged or committed. Evidence: `<scratch>/cssa-cs2a-p5/`.
+
+**Owner's word.** The option named "then pass 5" (Deviation 3), with the rulings quoted there: "export.New registers
+it (Recommended)", "Fix the test (Recommended)" (W15) and "Handle checks both" (P9). Stop rule, as the coordinator's
+brief gives it: "an unexpected state, or the same step failing twice, ends your task; return the state and the
+evidence. A missing case is a stop: report it with three options, the recommended one first. Never loosen a test."
+
+**Base.** HEAD `b885a26` (the coordinator's README commit since pass 4; `git log 8c00030..b885a26` touches no
+`fleet/` file). Passes 3 and 4 uncommitted in the tree. Every gate ran in a scratch clone of `b885a26` with only CS2's
+paths applied (the staging list) and the README row patch.
+
+**Step 1: re-ground.** Each cited line holds with the meaning the rows give it: `fleet/cssa/wire/schema.go:116`
+(`FleetEventSchemas`) at `b885a26`; in pass 4's tree, `fleet/cssa/engine.go:473-475` (`diag`'s record, scope name
+`cssa` at `:474`) and `:573` (`event %q has no registered schema`), `fleet/cssa/catalog.go:285` (`schema %s already
+registered with another document`), `fleet/cssa/export/export.go:66-75` (`New`: `build`, then `AttachExporter`),
+`fleet/cssa/export/lane.go:395-396` (`gapsSince` set), `fleet/cssa/logs/logs.go:74` (`Enabled`), `:83` (`floored`) and
+`:105` (`Handle`, pressure floor only), `fleet/cssa/logs/logs_test.go:139-175` (`TestSeverityMapping`, a default
+handler) and `fleet/cssa/export/logs_test.go:215-250` (`TestLogGapsOnlyAppend`). No line moved.
+
+**Rows built (red, then green).**
+
+| Row | Test | Package | Red |
+| :--- | :--- | :--- | :--- |
+| P9 | `TestHandlerPressureFloor`, the record pass 26 case | `fleet/cssa/logs` | against pass 4's floor-only `Handle`: `FAIL the log ring holds ["below the handler's level" "debug handler" "first" "second" "through Emit" "after"], want ["debug handler" "first" "second" "through Emit" "after"]` (`red-p9.out`) |
+| L11 | `TestSeverityMapping` at `HandlerOptions{Level: slog.Level(math.MinInt)}` | `fleet/cssa/logs` | green on pass 4's build and on this one; the test as it was fails on this pass's `Handle`: `got 9 records, want 14` (`l11-unchanged-test.out`), which is why it changes |
+| P13 | `TestPolicyEventRegistration` | `fleet/cssa/export` | against pass 4's exporter: `FAIL a valid cssa.policy.changed refused after New: ... event "cssa.policy.changed" has no registered schema`; `FAIL New with another cssa.policy.changed document registered: exporter true, err <nil>; want ErrConflict`; `FAIL Health.Upstream "connecting" after the refused New, want "disabled"` (`red-p13.out`) |
+| P2, P11, P12 | `TestAdaptivePressurePolicy` (subtests: log lane marks, shedding at 4,095 and 4,096, default lane cadence) | `fleet/cssa/export` | against pass 4's exporter: build failed, `r.x.pressure undefined`, `undefined: triggerHighWater`, `undefined: highWater`, `r.x.logs.every undefined` (`red-p2-p11-p12.out`); its behaviour is red under each of its 11 plants (below) |
+| W15 | `TestLogGapsOnlyAppend` | `fleet/cssa/export` | `-count=300` on this macOS machine, before the change (pass 4's code and test): 9 failures, each `FAIL the last append carries 103 records and 0 gaps; want a gaps-only append` (`w15-before-count300.out`); after (this pass's code and test): `ok`, 0 failures (`w15-after2-count300.out`) |
+
+Green: `go test -count=1 ./cssa/export ./cssa/logs ./cssa ./cssa/internal/core ./cssa/wire`, every package `ok`
+(`green-export-2.out`); the L1 tests (`TestHandlerSlogtest`, `TestReservedFields`) and `TestHandlerLevelAndEnabled`
+among them.
+
+**What was built.**
+
+- P9: `logs.Handler.admits` is the one check `Enabled` and `Handle` make: the level at or above the handler's level
+  floor (default INFO) and not below the pressure floor. `Handle` returns nil, emitted and counted nowhere, for a
+  record that fails it. Pass 4's floor-only `Handle` is reverted.
+- P13: `export.New` calls `attach`, which registers wire's `cssa.policy.changed` document (that one only, from
+  `wire.FleetEventSchemas`) through `Engine.Register`, then calls `AttachExporter`. The catalog makes the same document
+  a no-op and another document `ErrConflict`, which `New` returns with nothing attached. The test rig attaches through
+  the same `attach`.
+- P11: each lane judges its own queue (`len(l.queue)`, capacity 4,096) at its ticks: high water at 3,072 or more,
+  recovery below 2,048, no change between (`judgeLocked`). On the log lane high water calls
+  `SetPressure(cssa.LevelInfoNumber)` on the engine's floor and recovery `SetPressure(0)`. Each change emits one
+  `cssa.policy.changed` through `Engine.Emit`, scope name `cssa`, outside the lane's lock: `trigger` `high_water` or
+  `recovered`; `admissionFloor` `info`; `shedding` whether the queue holds 4,096; `exportIntervalSeconds` the default
+  lane's cadence (an atomic, read from either lane). An `Emit` refusal (an engine shutting down) is a WARN diagnostic.
+- P12: on the default lane, each export tick at high water doubles the cadence (1, 2, 4, 8, 16, then 30 s), each change
+  one event; recovery returns it to 1 s at once. The next export tick is the cadence after this one; a reconnect
+  schedules its first tick one cadence on. The log lane's cadence is 1 s and never changes.
+
+**Builder's reading, for the owner (no decided row changed).** The rows say what the marks are, not when a queue is
+judged. Judged at every enqueue, a high-water event always carries a queue of 3,072, so P11's case "with the queue one
+short of full and at full" could never occur. The build judges at the lane's ticks:
+
+- the log lane once a cadence (1 s) while records are queued or it is at high water, whether or not its session is up,
+  so the floor holds while the collector is away;
+- the default lane at its export tick, before the tick forms its batch, and, at high water, also with an empty queue so
+  recovery is judged; it needs its session, as an export tick does;
+- neither lane judges while draining.
+
+With these ticks the test's intervals are 1, 2, 4, 8, 16, 30 and 30 s: the first is the tick that found high water,
+and the last tick, at the 30 s cap, changes nothing and emits nothing.
+
+**Deviations (test-only; assertions unchanged).**
+
+1. *W15's wait (2026-12-23).* The wait the record names, until `gapsSince` is set, hung in 8 of 300 runs
+   (`FAIL timed out waiting for logs the gaps-only timer`; `w15-after-count300.out`): when the drain ends early, the
+   timer starts and fires within the 30 advances, the gaps-only append is sent, and `gapsSince` returns to zero. The
+   wait now ends when the timer has started or no shed range is pending (`len(l.gaps) == 0`, the report sent). With
+   it, 300 of 300 pass. The MADR's W15 test cell carries a dated note.
+2. *W13's test (2026-12-23).* `TestProducerReportsGapReasons` named its last record's seq as 4003. The exporter's own
+   `cssa.policy.changed` now takes default-channel seqs (its queue passes high water in that test), so the test reads
+   the seq from the ring after the emit (`lastDefaultSeq`). Its assertions are unchanged. Without the change it timed
+   out: `FAIL timed out waiting for the last record exported` (`green-export-1.out`).
+3. *Lint.* `TestAdaptivePressurePolicy` first failed `gocognit` (55 > 50); its three subtests are now functions.
+
+**Findings outside this pass's rows (for the owner; nothing changed for them).**
+
+1. *A pre-existing busy loop (pass 3's code).* With the default session lost, records queued and the export tick
+   passed, `nextWakeLocked` returns `now` until the retry time, and the lane's loop spins: a scratch probe on pass 4's
+   code counted 404,281 passes in 100 ms (`spin-probe-pass4.out`; `now 1.01s; nextTick 1s; retryAt 1.068s`). The
+   backoff reaches 30 s, so a real host can spin up to 30 s per attempt. This pass's default tick widens the same path
+   to a lane at high water with an empty queue. Options: (1, recommended) wake for `nextTick` only while a session is
+   up, with a test that counts passes while disconnected and a plant; cost: one row and one pass. (2) Advance
+   `nextTick` on every pass without a session; cost: the same, and the first export after a reconnect waits a cadence.
+   (3) Leave it; cost: a CPU-bound loop for up to 30 s per reconnect attempt while the collector is away.
+2. *The default lane's high-water event can be shed.* The default lane admits non-ERROR records only up to 3,687
+   (P1's 10 % reserve), and none of its records is ERROR class, so it never reaches 4,096 and its `shedding` is always
+   false. When the tick finds the queue at 3,687, the event itself is shed upstream and reported as a `shed` gap; it
+   stays in the local ring and sinks (W13's test shows it). Options: (1, recommended) a row that records this as the
+   outcome; cost: a record pass, no code. (2) Admit CSSA's own events into the reserve; cost: a P1 change and a pass.
+   (3) Leave it unrecorded.
+
+**Plants.** `scripts/plants/0046-cs2.json` gains 15 and holds 82: P2 (2), P11 (5), P12 (4), P13 (3), P9 (1). Three
+pass 4 plants are re-anchored to this pass's lines, each mutation unchanged: W11's (now on the default tick line) and
+P9's two `Handle` plants. Each new plant's failure line is in `plant-lines.out`.
+
+**Gates** (outputs under `<scratch>/cssa-cs2a-p5/`, `ci/` and `ci-light/`; every run in the scratch clone of `b885a26`
+with CS2's paths; the PowerShell legs on the Windows laptop, per the owner's ruling of 2026-12-23).
+
+| Gate | Host | Result |
+| :--- | :--- | :--- |
+| Plants, `python3 scripts/plant.py scripts/plants/0046-cs2.json` | the Linux machine | `82/82 plants caught`, exit 0 (`ci/plants-82-linux.out`) |
+| Race repeat, `GOMAXPROCS=2 go -C fleet test -race -count=50 -timeout <T> ./cssa/export` (`TestAdaptivePressurePolicy`, `TestPolicyEventRegistration`, `TestLogGapsOnlyAppend` among them) | this macOS machine (`run-heavy`); the Linux machine (`run-on-host --host`, `--race`) | measured `-race -count=1`: 26.021 s (macOS), 39.592 s (Linux). `<T>` 2700 s and 4000 s. Both `ok`, exit 0: 1244.991 s and 2019.888 s (`ci/race-repeat-export-*.out`) |
+| Race, `-count=1`, `./cssa ./cssa/logs ./cssa/export ./cssa/internal/core ./cssa/wire ./internal/handshake`; `make race` | the Linux machine | exit 0 (every package `ok`); exit 0 |
+| CI lint, `make lint` with GOOS linux, windows, darwin | this macOS machine, `run-heavy` | exit 0, `0 issues.` on each module for each GOOS (`ci/lint-*.out`); the first linux run, before the subtests became functions, exit 2 on `gocognit` (deviation 3) |
+| CI vet and test, root `go vet ./...` and `CGO_ENABLED=0 go test ./...`; fleet the same with `GOWORK=off` | the Linux machine | exit 0 on each of the four |
+| CI native, `go build`, `go vet`, `go test` of both modules | the Windows laptop; this macOS machine | Windows: exit 0 on each of the six, and the export and logs packages again after the lint change, `ok`; macOS: exit 0 on each of the six |
+| CI fault scan: `test_fault_scan_test.py`, `--static`, then the strace scan of both modules | the Linux machine | exit 0, exit 0, exit 0 |
+| Fleet consumer smoke | the Linux machine; this macOS machine; the Windows laptop | exit 0 each |
+| Installers: `sh -n`, `shellcheck -s sh` and the last line of `install.sh`; `install_test.sh` | this macOS machine; the Linux machine | exit 0 each; `install_test.sh` exit 0 on both |
+| Installers, PowerShell: `install_ps1_test.py --shell pwsh` and `--shell powershell`; `release_install_check_test.py` | the Windows laptop | `38 passed, 0 failed` (pwsh), exit 0; exit 0; exit 0 |
+| Light CI steps: `go_pin_check.py --toolchain`, `gofmt -l cmd internal fleet` (no output), `go mod tidy -diff` root and fleet (no output), `go vet` both, `ci_contract_check.py` and its test, `fleet_boundary_check.py` and its test, `TestImportBoundaries` and `TestRequirementsNotAboveRoot`, `govulncheck ./...` both modules (no vulnerabilities) | this macOS machine | exit 0 each (`ci-light/`) |
+| Records: `check_records.py --check-all`; `markdownlint-cli2` | this macOS machine, in the clone with this entry and the README patch | exit 0; exit 0, `0 issues in 0 files` over 139 files (`ci-light/check-records.out`, `ci-light/markdownlint.out`) |
+
+The release-asset steps (build, smokes, asset scans) were not run: they build and run release binaries (K3).
+
+**Not done.** Part (b). The two findings above. `docs/README.md` is not edited: the row's patch is
+`<scratch>/cssa-recpass25/readme-rows.patch`, updated for this entry; `git apply --check` against HEAD is clean.
+
+**Changed in this PLAN.** This entry. The MADR: a dated note in W15's test cell (deviation 1).
+
+### Deviation 4 of Phase CS2 (2026-12-23): record pass 27 and a sixth pass of part (a)
+
+**Found.** A full code review of pass 5 (above) returned FIX REQUIRED. With no session, both lanes' senders loop
+without waiting until the next connection attempt (`lane.go:829-836` and `:843-845`, with `pump` at `:719-722`, in
+pass 5's tree; the review's probe counted 388,031 passes in 100 ms on the log lane). A `cssa.catalog.put` has no
+deadline (`conn.go:139-146`), and the drain waits for the sender before closing the session (`lane.go:903-907`), so
+`Shutdown` can hang past its context (the review's probe: still blocked 5 s after a 300 ms context). `onLost` sets
+`connecting` for a session never installed (`lane.go:638-640`). The default lane's `shedding` is always false (pass 5's
+finding 2). Open question 5: the default lane is not judged while its session is down.
+
+**Owner rulings, 2026-12-23, verbatim.**
+
+| Question | Ruling | Applied |
+| :--- | :--- | :--- |
+| The review's two exporter bugs | "Pass 6: fix both + tests (Recommended)"; the option read: "Wake for export ticks only while a session is up; bound catalog requests by the 10 s request deadline and close the lane's connection before waiting on shutdown. Each red first on a planted bug, with a CPU-spin test. Also fix the minor 'connecting' state race." | MADR record pass 27: rows D19, D20, D21 and X9 (decided); P11 and P12 notes (open question 5, derived from P12) |
+| The default lane's shedding (pass 5's finding 2) | "Pass error class through" (not the recommended option); the option read: "Let error-class records use the 10% reserve so the lane can reach 4,096; shedding then means truly full. Behaviour change in export.go." | MADR record pass 27: row P14, **open**: the premise does not hold (no default-channel record is error class; see the row and pass 6's stop) |
+
+**Why a sixth pass.** The Stop rules make a third build pass a deviation. The owner allowed pass 6 by choosing the
+option that named it. Pass 6's scope is D19, D20, D21 and X9 and their plants, red first; the 82 plants and the new ones
+re-run on the Linux machine; the 50-run race repeats of `./cssa/export` on the Linux machine and this macOS machine;
+and the CI steps the pass touches, the PowerShell legs on the Windows laptop. P14 is not built while it is open. Part
+(b) is not in it.
+
+**Pass 6 steps** (part (a); a fresh agent; heavy runs pinned with `run-on-host --host`; evidence in the session scratch
+directory).
+
+1. Re-ground at pass 6's start: the review's lines in pass 5's tree (`lane.go:269-270`, `:638-640`, `:719-722`,
+   `:829-836`, `:843-845`, `:881`, `:903-907`; `conn.go:139-146`; `export.go:184-195` and `:204`;
+   `fleet/cssa/engine.go:650-653`). A moved line is annotated; one whose meaning changed stops the pass.
+2. D19, red first. Write `TestNoBusyWaitWithoutSession` and see its loop-pass count fail on pass 5's code. Then, with
+   no session, the next wake is the connection attempt and, on the log lane, the pressure tick only.
+3. D20, red first. Write `TestCatalogPutDeadline` and see it fail on pass 5's code. Then bound the catalog put by the
+   request deadline on the engine's clock; on expiry the session closes.
+4. X9, red first. Write `TestShutdownReturnsByItsContext` and see it hang to its guard on pass 5's code. Then the drain,
+   once its batches are acknowledged or its context ends, cancels the lane's context (a dial or handshake in progress),
+   closes the lane's session and any session being opened, and then waits for its sender.
+5. D21, red first. Write `TestLostBeforeInstallKeepsUnavailable` and see it fail on pass 5's code. Then `onLost` sets
+   `connecting` only for the installed session.
+6. Plants. Add D19 (3), D20 (2), X9 (2) and D21 (1), 8 in all, to `scripts/plants/0046-cs2.json`, which holds 82; it
+   then holds 90. Run the file once on the Linux machine; every plant must be `CAUGHT`; each new one's failure line is
+   quoted.
+7. Gates: `gofmt`, `go vet` and `golangci-lint` for GOOS linux, darwin and windows; `-race -count=1` of the CS2 packages
+   on the Linux machine; `GOMAXPROCS=2 go -C fleet test -race -count=50 -timeout <T> ./cssa/export` on the Linux
+   machine and this macOS machine (`<T>` from a measured `-race -count=1` run times 50, with margin); the CI steps
+   pass 5 ran, on their OS; records: `check_records.py --check-all` and markdownlint. No three-host or full-module run
+   beyond those CI steps: the coordinator's, before a push.
+
+**Exit of pass 6.** No blocker. D19, D20, D21 and X9 each tested, their plants and the 82 caught, the repeats pass.
+Part (a) is not complete while P14 is open.
+
+**Changed in this PLAN.** The map (D19, D20, D21, X9 and P14 added); Phase CS2's Rows and row split (dated notes); this
+entry.
+
+### Phase CS2, part (a), pass 6 (2026-12-23)
+
+**Verdict: D19, D20, D21 and X9 built, each seen red on pass 5's code and green after; stopped on a missing case in
+P14 (the shedding ruling's premise does not hold), so P14 is not built. All 90 plants were caught. The probe for D19's
+test found two more busy loops, both with a session up, outside this pass's rows (findings below). The 50-run race repeats passed on the Linux machine and this macOS
+machine, and every CI step passed but one: the pwsh installer harness on the second Windows laptop, which this pass does
+not touch (below).** Nothing is staged or committed. Evidence: `<scratch>/cssa-cs2a-p6/`.
+
+*Resumed.* The first pass 6 agent was stopped by a usage limit after the plants, this macOS machine's run and the light
+steps, with its Linux and Windows runs cancelled in their queues. A second agent, on the same day, found the tree's CS2
+code byte-identical to the scratch clone those runs used (`compare.py`), re-ran the Linux and Windows steps, and wrote
+this entry. No code changed on resumption.
+
+**Owner's word.** "Pass 6: fix both + tests (Recommended)" and "Pass error class through", quoted with their options in
+Deviation 4. Stop rule, as the coordinator's brief gives it: "an unexpected state, or the same step failing twice, ends
+your task; return the state and evidence. A missing case is a stop: report it with three options, the recommended one
+first. Never loosen a test."
+
+**Base.** HEAD `b885a26`; passes 3 to 5 uncommitted in the tree. Every gate ran in a scratch clone of `b885a26` with
+only CS2's paths applied (the staging list) and the README row patch. *Host routing (the coordinator, 2026-12-23):*
+plants and OS-neutral gates on the second Windows laptop or this macOS machine, only the Linux race repeat, the Linux CI
+steps and the strace fault scan on the Linux machine, the PowerShell legs on the Windows laptop. So the 90 plants ran
+on the second Windows laptop, not on the Linux machine as step 6 has it.
+
+**Step 1: re-ground.** In pass 5's tree each cited line holds with the meaning Deviation 4 gives it:
+`fleet/cssa/export/lane.go:269-270` (the 10 % reserve), `:638-640` (`onLost`'s `setState`, any session), `:719-722`
+(`pump` returns with no session), `:829-836` and `:843-845` (`nextWakeLocked`'s tick and flush wakes, and `now`
+returned for a past wake), `:881` (`run`'s `t.Reset`), `:903-907` (`drain`: `close(l.stop)`, then `<-l.done`, before
+the session is closed); `conn.go:139-146` (`call`, `r := <-ch`); `export.go:184-195` (log records to the log lane)
+and `:204` (the default lane's `item` with no `errClass`); `fleet/cssa/engine.go:650-653` (error class only for a log
+record at ERROR or above). No line moved.
+
+**Rows built (red, then green).** `red.out`: the four tests against pass 5's exporter code, with this pass's test
+helpers.
+
+| Row | Test | Red on pass 5's code |
+| :--- | :--- | :--- |
+| D19 | `TestNoBusyWaitWithoutSession` | `FAIL the log lane, never connected, made 3 loop passes with the clock fixed (bound 2): it does not wait`; `FAIL the default lane, its session lost, made 290 loop passes with the clock fixed (bound 2): it does not wait` (the count stops once it passes the bound). Its third case (the default lane at high water while down) is green on pass 5, which already did not judge without a session; it pins open question 5 and is red under its plant |
+| D20 | `TestCatalogPutDeadline` | `FAIL timed out waiting for the unanswered session closed` (at connect); `FAIL timed out waiting for the unanswered session lost` (at an export tick) |
+| X9 | `TestShutdownReturnsByItsContext` | `FAIL Shutdown still blocked 20s after its context ended, a catalog put unanswered at connect`; the same `at an export tick` |
+| D21 | `TestLostBeforeInstallKeepsUnavailable` | `FAIL Upstream "connecting" after a session lost before it was installed, want "unavailable"` |
+
+Green: `go test -count=1 -v ./cssa/export`, every test `PASS`, `ok` in 14.163 s (`green-1.out`); the failure messages
+were then reworded ("over the bound of 2"), and the plants' runs show the new wording.
+
+**What was built.**
+
+- D19: `nextWakeLocked` counts the request deadlines, the export tick, the log flush and gaps-only timers and the
+  heartbeat only while a session is up. With no session the lane waits for `retryAt` and, on the log lane, its
+  pressure tick (`policyAt`, which advances each time it is judged), or for a signal. `pump` was already a no-op
+  without a session, so open question 5 needed no code: the default lane is judged only at an export tick of a session.
+- D20: `lane.call` replaces `conn.call`. It starts a timer of `requestDeadline` on the engine's clock before it sends,
+  and on expiry closes the session and returns `errTransport`; both callers (`connect`, `pump`) already close the
+  session and back off on an error.
+- X9: each lane holds a context, cancelled by its drain, which bounds `connect`'s dial and handshake; `connect`
+  records the session it is opening (`opening`) once its reader runs. The drain, once its batches are acknowledged or
+  its context ends, cancels the context, sets `halted` under the lane's lock, closes the installed and the opening
+  session, then closes `stop` and waits for the sender and for both readers. After `halted`, `connect` installs
+  nothing.
+- D21: `onLost` sets `connecting` only when the lost session was the installed one.
+
+**Test seams added** (`helpers_test.go`): the fake collector refuses dials (`setRefuse`) and holds `cssa.catalog.put`
+replies (`setHoldCatalog`), which `hold` never did; the rig's cleanup releases them, so a red run's cleanup cannot
+hang. The tracer counts events from a mark (`countFrom`). `TestLostBeforeInstallKeepsUnavailable` wraps the
+exporter's clock (`gatedClock`) so the reader's end, which reads the clock first, runs after the failed connect's
+diagnostic; on pass 5's code that order makes the race certain, not occasional.
+
+**Missing case (stop; for the owner): P14.** The ruling "Pass error class through" chose "Let error-class records use
+the 10% reserve so the lane can reach 4,096; shedding then means truly full. Behaviour change in export.go." Its
+premise does not hold. The engine marks a record error class only when it is a log record at ERROR or above
+(`fleet/cssa/engine.go:650-653`), and `Enqueue` sends log records to the log lane only (`export.go:184-195`). No
+default-channel record is ever error class, so passing the flag through at `export.go:204` changes nothing: the
+default lane still sheds every record at 3,687 (`lane.go:269-270`), and its `shedding` stays false. The brief's red
+check ("the default lane must reach 4,096 with error-class records") can only be met by a test that hands the
+exporter a flag the engine never sets. Options:
+
+1. *(Recommended)* No reserve on the default lane. P1's 10 % reserve is for ERROR and FATAL log records, which only the
+   log lane carries; the default lane admits to 4,096, so its `shedding` means truly full, as the ruling intends.
+   Cost: a record pass (P14 decided, notes on P1 and W13), a change in `lane.go`'s `enqueue`, W13's test re-read (its
+   shed point moves from 3,687 to 4,096), two plants, and a seventh pass.
+2. Mark CSSA's own `cssa.policy.changed` events error class on the default lane, so they use the reserve and are never
+   shed before the queue is full. Other records still stop at 3,687, so the lane reaches 4,096 only through those
+   events, and `shedding` is true only then. Cost: an engine change (`engine.go:650-653` or the exporter's emit
+   path), a record pass, and a seventh pass.
+3. Pass the flag through as ruled, and record that the default lane's `shedding` stays false (P11's `shedding` is the
+   log lane's only). Cost: a record note; the review's finding stays.
+
+Doing nothing leaves P14 open, part (a) incomplete, and the default lane's policy event reporting `shedding: false`
+while it sheds.
+
+**Findings outside this pass's rows (for the owner; nothing changed for them).** A scratch probe of pass 6's code
+(`probe-connected.out`; the probe test is not in the tree) counted the lane's loop passes with the clock fixed and a
+session up:
+
+1. *Heartbeat due with a request in flight.* With a 2 s interval and an export unanswered for longer than 2 s, the
+   heartbeat's wake (`lastSend` + interval) passes, but no heartbeat is sent while a request is in flight, so
+   `nextWakeLocked` returns `now` until the reply or the 10 s request deadline: 337,110 passes in 100 ms.
+2. *A log record past its 200 ms flush behind a full outbox.* With the outbox at its record limit and the collector
+   slow, the queue's oldest record cannot be batched, and its flush wake returns `now` until a reply frees room:
+   269,181 passes in 100 ms.
+
+Options: (1, recommended) one row for each, the wake counted only when it can do work (the heartbeat wake only with
+nothing in flight; the flush wake only with outbox room), each with D19's loop-count test and a plant; cost: a record
+pass and a seventh pass, which can carry P14. (2) Clamp every wake to a minimum step (for example 1 ms); cost: a
+smaller spin remains, and every timer is late by up to that step. (3) Leave them; cost: a CPU-bound sender, holding
+`l.mu` on every pass, while the collector is slow.
+
+*The pwsh installer harness on the second Windows laptop (not this pass's code).* `install_ps1_test.py --shell pwsh`
+failed one case, `prev-running` (R12): `output lacks 'service stop'`. The installer threw the right message, but pwsh
+printed it wrapped at the console width, `... run 'mcp-server-magictools service` / `stop'), ...`, and the harness
+matches the phrase on one line (`scripts/install_ps1_test.py:509-510`). The scratch path on that laptop's work drive is
+longer than on the first Windows laptop, which moves the wrap; pass 5's run there passed, and Windows PowerShell 5.1
+passed here. Options: (1, recommended) a record for the installer harness so its text checks ignore console wrapping
+(set a wide `$Host` buffer, or join wrapped lines before matching), with a test seen failing on a narrow width; cost: a
+small pair outside 0046 and one Windows run. (2) Run the pwsh legs only on the first Windows laptop until then; cost: the
+harness stays width-dependent. (3) Leave it; cost: a red pwsh leg on any host with a longer scratch path.
+
+**Plants.** `scripts/plants/0046-cs2.json` gains 8 and holds 90: D19 (3), D20 (2), X9 (2), D21 (1). Two D16 plants are
+re-anchored to this pass's lines, each mutation unchanged (`connect`'s first `setState` now follows the context check;
+`onLost`'s guard reads `installed && !l.logs`). Each new plant's own failure lines (`plant-lines.out`):
+
+| Plant | Failure |
+| :--- | :--- |
+| D19 the export tick counted with no session | `FAIL the default lane, its session lost, made 16 loop passes with the clock fixed, over the bound of 2: it does not wait` |
+| D19 the log flush timer counted with no session | `FAIL the log lane, never connected, made 72 loop passes with the clock fixed, over the bound of 2: it does not wait` |
+| D19 the default lane judged at its tick with no session | `FAIL while the default session is down: 3 cssa.policy.changed events [...], want 0 []` |
+| D20 the catalog put waits with no deadline | `FAIL timed out waiting for the unanswered session closed`; `... session lost` |
+| D20 a 20 s catalog put deadline | the same two |
+| X9 the drain waits for the sender before it closes the session | `FAIL Shutdown still blocked 20s after its context ended, a catalog put unanswered at connect`; the same `at an export tick` |
+| X9 the session being opened not closed by the drain | the same, `at connect` |
+| D21 onLost sets connecting for any session | `FAIL Upstream "connecting" after a session lost before it was installed, want "unavailable"` |
+
+**Gates.** Every run on a scratch clone of `b885a26` with CS2's paths applied (`ci_steps.py`, `race_and_ci.py` and
+`linux_all.py` in `<scratch>/cssa-cs2a-p6/`; logs in its `ci/` and `ci-light/`).
+
+| Gate | Host | Result |
+| :--- | :--- | :--- |
+| Plants: `scripts/plant.py scripts/plants/0046-cs2.json` (82 and pass 6's 8) | the second Windows laptop | `90/90 plants caught`, exit 0 (`ci/plants-90.out`) |
+| `GOMAXPROCS=2 go test -race -count=1 ./cssa/export`, then `-count=50 -timeout 2900s` | this macOS machine | 28.6 s; then exit 0 in 1,330 s (`ci/darwin-all.out`) |
+| `GOMAXPROCS=2 go test -race -count=1 ./cssa/export`, then `-count=50 -timeout 4900s` | the Linux machine | 48.1 s; then exit 0 in 2,256 s (`ci/linux-all-2.out`) |
+| Darwin CI steps: `go build`, `go vet`, `go test ./...` in both modules; `fleet_consumer_smoke.py`; `sh -n`, last line and `shellcheck -s sh` on `install.sh`; `install_test.sh`; `make lint` for GOOS linux, windows and darwin | this macOS machine | exit 0 each; `golangci-lint`: 0 issues in both modules for each GOOS (`ci/darwin-all.out`) |
+| Linux CI steps: `go vet` and `go test ./...` (CGO off) in both modules; `fleet_consumer_smoke.py`; the four `install.sh` steps; `test_fault_scan_test.py`, `test_fault_scan.py --static` and the strace scan; `go test -race -count=1` of the six CS2 packages; `make race` | the Linux machine | exit 0 each (`ci/linux-all-2.out`) |
+| Windows CI steps: `go build`, `go vet`, `go test ./...` in both modules; `fleet_consumer_smoke.py`; `release_install_check_test.py` | the second Windows laptop | exit 0 each (`ci/windows-2.out`) |
+| `install_ps1_test.py --shell powershell` (Windows PowerShell 5.1) | the second Windows laptop | exit 0 (`ci/windows-2.out`) |
+| `install_ps1_test.py --shell pwsh` | the second Windows laptop | **exit 1**: `FAIL prev-running: R12: output lacks 'service stop'`. The installer's message is right; pwsh wrapped it at the console width between `service` and `stop'` (the scratch path on that laptop's work drive is longer than on the first). Not this pass's: CS2 changes neither `scripts/install.ps1` nor `scripts/install_ps1_test.py`, and pass 5's run on the first Windows laptop passed. Put to the owner below |
+| Light steps: `go_pin_check.py --toolchain`, `gofmt -l cmd internal fleet`, `go mod tidy -diff` in both modules, `ci_contract_check.py` and its test, `fleet_boundary_check.py` and its test, `TestImportBoundaries` and `TestRequirementsNotAboveRoot`, `govulncheck ./...` in both modules | this macOS machine | exit 0 each; govulncheck: no vulnerabilities (`ci-light/light.out`) |
+| Records: `check_records.py --check-all`; `markdownlint-cli2@0.23.2` | this macOS machine | exit 0 each, with the README row patch applied (`check-records.out`, `markdownlint.out`) |
+
+The release-asset steps (build, smokes, asset scans) were not run: they build and run release binaries (K3).
+
+**Not done.** P14 (open). The two findings above and the pwsh harness. Part (b). `docs/README.md` is not edited: the rows' patch is
+`<scratch>/cssa-recpass25/readme-rows.patch`, updated for record pass 27 and this entry.
+
+**Changed in this PLAN.** This entry. The MADR and the rest of this PLAN changed at Deviation 4 (record pass 27).
+
+### Deviation 5 of Phase CS2 (2026-12-23): record pass 28 and a seventh pass of part (a)
+
+**Found.** Pass 6 (above) stopped on P14: the ruling "Pass error class through" rests on default-channel records being
+error class, and none is (only log records at ERROR or above are, `fleet/cssa/engine.go:650-653`, and they go only to
+the log lane, `fleet/cssa/export/export.go:184-195`). Its probe of pass 6's code with a session up found two more busy
+loops: a heartbeat due while a request is in flight (337,110 passes in 100 ms) and a log record past its flush while
+the outbox is full (269,181 passes in 100 ms). The pwsh installer harness failed on console wrapping on the second
+Windows laptop.
+
+**Owner rulings, 2026-12-23, verbatim.**
+
+| Question | Ruling | Applied |
+| :--- | :--- | :--- |
+| What the default lane does (P14) | "No reserve on the default lane (Recommended)"; the option as pass 6 put it: P1's 10 % reserve is for ERROR and FATAL log records, which only the log lane carries; the default lane admits to 4,096, so its `shedding` means truly full | MADR record pass 28: P14 decided; P1, W13 and P11 notes; the earlier ruling "Pass error class through" superseded for the default lane, with the reason |
+| The two busy loops with a session up | "Rows + loop-count tests (Recommended)"; the option: a decided row for each, the wake counted only when it can do work (the heartbeat's only with nothing in flight, the flush's only with outbox room), each with a test that counts loop passes rather than a clock, red first on a plant | MADR record pass 28: rows D22 and D23 (decided) |
+| The pwsh harness's console wrapping | "Small record: ignore wrapping (Recommended)" | Not 0046's: a separate small record owns `scripts/install_ps1_test.py`. A pwsh leg that fails only on console wrapping cites it and does not count against CS2 |
+
+**Why a seventh pass.** The Stop rules make a third build pass a deviation. The owner allowed pass 7 by choosing the
+option that named it ("a seventh pass, which can carry P14", pass 6's findings). Pass 7's scope is P14, D22 and D23,
+each red first on its plants; W13's test re-read for the default lane's new shed point; the 90 plants and the new ones;
+the 50-run race repeats of `./cssa/export` on the Linux machine and this macOS machine; and the CI steps on their OS,
+the PowerShell legs on the second Windows laptop. Part (b) is not in it.
+
+**Pass 7 steps** (part (a); a fresh agent; heavy runs pinned with `run-on-host --host`; evidence in the session scratch
+directory).
+
+1. Re-ground at pass 7's start: `fleet/cssa/engine.go:650-653`; `fleet/cssa/export/export.go:184-195` and `:204`;
+   `fleet/cssa/export/lane.go:280-281`, `:443-446`, `:830-831`, `:889-890` and `:896-898` in pass 6's tree. A moved
+   line is annotated; one whose meaning changed stops the pass.
+2. P14, red first. Write `TestErrorReserveOnLogLaneOnly` and see its default-lane case fail on pass 6's code. Then the
+   reserve in `enqueue` applies on the log lane only. Re-read `TestProducerReportsGapReasons` (W13): its burst must pass
+   the default lane's 4,096; its assertions do not change.
+3. D22 and D23, red first. Write `TestNoBusyWaitWithSession` and see its heartbeat and flush cases fail on pass 6's code
+   by loop count (D19's bound of 2). Then the heartbeat's wake counts only with nothing in flight, and the flush's only
+   with outbox room for the oldest queued record.
+4. Plants. Add P14 (2), D22 (2) and D23 (3), 7 in all, to `scripts/plants/0046-cs2.json`, which holds 90; it then
+   holds 97. Run the file once; every plant must be `CAUGHT`; each new one's failure line is quoted.
+5. Gates, as pass 6's: `gofmt`, `go vet` and `golangci-lint` for GOOS linux, darwin and windows; `-race -count=1` of the
+   CS2 packages on the Linux machine; `GOMAXPROCS=2 go -C fleet test -race -count=50 -timeout <T> ./cssa/export` on the
+   Linux machine and this macOS machine (`<T>` from a measured `-race -count=1` run times 50, with margin); the CI steps
+   on their OS; records: `check_records.py --check-all` and markdownlint.
+
+**Exit of pass 7.** No blocker. P14, D22 and D23 each tested, their plants and the 90 caught, the repeats pass. Part (a)
+is then complete but for the phase's exit check, which is taken once over both parts.
+
+**Changed in this PLAN.** The map (P1, W13 and P14 amended; D22 and D23 added); Phase CS2's Rows and row split (dated
+notes); this entry.
+
+### Phase CS2, part (a), pass 7 (2026-12-23)
+
+**Verdict: P14, D22 and D23 built, each seen red on pass 6's code and green after. All 97 plants were caught. The
+50-run race repeats passed on the Linux machine and this macOS machine, and every CI step passed but the pwsh installer
+harness's console-wrapping case on the second Windows laptop, which is the separate installer record's and not
+counted against CS2 (below).** No blocker; no open row. Nothing is staged or committed. Evidence:
+`<scratch>/cssa-cs2a-p7/`.
+
+**Owner's word.** "No reserve on the default lane (Recommended)" (P14) and "Rows + loop-count tests (Recommended)" (D22,
+D23), quoted with their options in Deviation 5. The owner's choice named a seventh pass. Stop rule, as the coordinator's
+brief gives it: "an unexpected state, or the same step failing twice, ends your task; return the state and evidence. A
+missing case is a stop: report it with three options, the recommended one first. Never loosen a test."
+
+**Base.** HEAD `fb6eba4` (the coordinator's commit of the 0056 records, on `b885a26`; it touches no CS2 path); passes 3
+to 6 uncommitted in the tree. Every gate ran in a scratch clone of `fb6eba4` with only CS2's 35 paths applied (the
+staging list) and the README row patch; `compare.py` found the tree's CS2 paths byte-identical to the clone before and
+after the host runs.
+
+**Step 1: re-ground.** In pass 6's tree each cited line holds with the meaning Deviation 5 gives it:
+`fleet/cssa/engine.go:650-653` (error class only for a log record at ERROR or above); `fleet/cssa/export/export.go:184-195`
+(log records to the log lane only) and `:204` (the default lane's `item`, no `errClass`);
+`fleet/cssa/export/lane.go:280-281` (the reserve in `enqueue`, either lane), `:443-446` (`formLogsLocked`, nothing formed
+without outbox room), `:830-831` (`pump`'s heartbeat, none with a request in flight), `:889-890` (the flush's wake,
+whatever the room) and `:896-898` (the heartbeat's wake, whatever is in flight). No line moved.
+
+**Rows built (red, then green).** `red.out`: the new and re-read tests against pass 6's exporter code.
+
+| Row | Test | Red on pass 6's code |
+| :--- | :--- | :--- |
+| P14 | `TestErrorReserveOnLogLaneOnly` | `FAIL the default lane holds 3687 of 4095 records, want 4095: it keeps no reserve`; the same at `4097 ... want 4096`. Its log-lane case is green on pass 6, which already kept the reserve there; it pins the reserve and is red under its plant |
+| D22 | `TestNoBusyWaitWithSession`, its heartbeat case | `FAIL the default lane, a heartbeat due with an export in flight, made 14 loop passes with the clock fixed, over the bound of 2: it does not wait`; `FAIL the default lane's next wake with an export in flight is 3s, want its request deadline 11s` |
+| D23 | `TestNoBusyWaitWithSession`, its flush cases | `FAIL the log lane, a flush due behind an outbox at its record limit, made 3 loop passes ...`; `... at its byte limit, made 410 loop passes ...`; each with `FAIL the log lane's next wake behind a full outbox is 250ms, the present: it does not wait`. Its "flush wake with room" case is green on pass 6 and red under its plant |
+
+The pass counts stop once they pass the bound (D19's window), so they vary from run to run. Green: `go test -count=1 -v
+./cssa/export`, every test `PASS`, `ok` in 23.990 s (`green-1.out`); after the lint fix below, `ok` again
+(`green-2.out`).
+
+**W13's test, re-read.** `TestProducerReportsGapReasons` emitted 4,000 gauge records, past the 3,687 the reserve left;
+with no reserve on the default lane that burst no longer sheds. Its burst is now 4,200, past 4,096; its assertions do not
+change. It passes on pass 6's code and on pass 7's.
+
+**What was built** (`fleet/cssa/export/lane.go`).
+
+- P14: `enqueue`'s reserve applies on the log lane only (`l.logs && !it.errClass && n >= queueRecords-reserve`); the
+  default lane sheds only at 4,096. The constants' comment says so. `export.go` is unchanged.
+- D22: `nextWakeLocked` counts the heartbeat's wake only when no batch is in flight, as `pump` sends it.
+- D23: `nextWakeLocked` counts the oldest log record's flush only when `logRoomLocked` holds: the outbox has room for
+  that record in records and in bytes, counted as `formLogsLocked` counts a batch's first record (its size, its scope's
+  bound and one separator). The scope's bound moved into `scopeBytes`, which both use.
+- golangci-lint's gocritic asked for `size+scope < bytes` in place of `size+scope+1 <= bytes` (the same test);
+  `logRoomLocked` uses it, and the records-only plant was re-anchored to it.
+
+**Test design note.** The spin cases count loop passes with the clock fixed, D19's bound of 2, as the ruling asks. The
+cases that pin a wake that must still be counted (the heartbeat one interval after the last; the flush with room) read
+`nextWakeLocked` under the lane's lock instead of advancing the fake clock without a settle and waiting for the send: a
+pass that reads the clock before `Advance` and resets its timer after it would set the timer one step late, so that form
+could hang under `-race -count=50`. Each such read is red under its "never counted" plant.
+
+**Plants.** `scripts/plants/0046-cs2.json` gains 7 and holds 97: P14 (2), D22 (2), D23 (3). Three plants are re-anchored
+to this pass's lines, each mutation unchanged: D9's (the reserve's condition now names the log lane) and D19's two
+(`nextWakeLocked`'s session block now records whether a request is in flight). Each new plant's own failure lines
+(`plant-lines.out`):
+
+| Plant | Failure |
+| :--- | :--- |
+| P14 the reserve applied on the default lane (pass 6's `enqueue`) | `FAIL the default lane holds 3687 of 4095 records, want 4095: it keeps no reserve`; the same at 4,097 |
+| P14 no reserve on the log lane | `FAIL the log lane holds 4096 of 4096 INFO records, want 3687: its 10 % reserve is kept for ERROR and FATAL` |
+| D22 the heartbeat's wake counted with a request in flight (pass 6's code) | `FAIL the default lane, a heartbeat due with an export in flight, made 3 loop passes with the clock fixed, over the bound of 2: it does not wait`; `FAIL the default lane's next wake with an export in flight is 3s, want its request deadline 11s` |
+| D22 the heartbeat's wake never counted | `FAIL the default lane's next wake after the heartbeat is 1h0m3s, want one interval on, 5s` |
+| D23 the flush's wake counted with no room (pass 6's code) | `FAIL the log lane, a flush due behind an outbox at its record limit, made 160 loop passes ...`; `... at its byte limit, made 48 loop passes ...`; each with `... next wake behind a full outbox is 250ms, the present` |
+| D23 room counted in records only | `FAIL the log lane, a flush due behind an outbox at its byte limit, made 121 loop passes with the clock fixed, over the bound of 2: it does not wait` |
+| D23 the flush's wake never counted | `FAIL the log lane's next wake with room is 1h0m0s, want the record's flush at 200ms` |
+
+**Gates.** Every run on the scratch clone (`.p7ci/` holds pass 6's `ci_steps.py`, `linux_all.py`, `race_and_ci.py`
+and pass 7's `win_all.py`; logs in `<scratch>/cssa-cs2a-p7/ci/`). Heavy runs were pinned with `run-on-host --host` or
+`run-heavy`, one per host.
+
+| Gate | Host | Result |
+| :--- | :--- | :--- |
+| Plants: `scripts/plant.py scripts/plants/0046-cs2.json` (90 and pass 7's 7) | the second Windows laptop | `97/97 plants caught`, exit 0 (`ci/windows.out`) |
+| `GOMAXPROCS=2 go test -race -count=1 ./cssa/export`, then `-count=50 -timeout 4200s` | this macOS machine | 41.1 s; then exit 0 in 1,883 s (`ci/darwin-all.out`) |
+| `GOMAXPROCS=2 go test -race -count=1 ./cssa/export`, then `-count=50 -timeout 6000s` | the Linux machine | 59.5 s; then exit 0 in 2,804 s (`ci/linux-all.out`) |
+| Darwin CI steps: `go build`, `go vet`, `go test ./...` in both modules; `fleet_consumer_smoke.py`; `sh -n`, last line and `shellcheck -s sh` on `install.sh`; `install_test.sh`; `make lint` for GOOS linux, windows and darwin | this macOS machine | exit 0 each; `golangci-lint`: 0 issues in both modules for each GOOS (`ci/darwin-all.out`) |
+| Linux CI steps: `go vet` and `go test ./...` (CGO off) in both modules; `fleet_consumer_smoke.py`; the four `install.sh` steps; `test_fault_scan_test.py`, `test_fault_scan.py --static` and the strace scan; `go test -race -count=1` of the six CS2 packages; `make race` | the Linux machine | exit 0 each (`ci/linux-all.out`) |
+| Windows CI steps: `go build`, `go vet`, `go test ./...` in both modules; `fleet_consumer_smoke.py`; `release_install_check_test.py` | the second Windows laptop | exit 0 each (`ci/windows.out`) |
+| `install_ps1_test.py --shell powershell` (Windows PowerShell 5.1) | the second Windows laptop | exit 0 (`ci/windows.out`) |
+| `install_ps1_test.py --shell pwsh` | the second Windows laptop | exit 1: `FAIL prev-running: R12: output lacks 'service stop'`; the installer's message is right and pwsh wrapped it between `service` and `stop'`, as in pass 6. Owner ruling 2026-12-23, "Small record: ignore wrapping (Recommended)": the installer harness's own record owns it, and it is not counted against CS2, which changes neither `scripts/install.ps1` nor `scripts/install_ps1_test.py` |
+| Light steps: `go_pin_check.py --toolchain`, `gofmt -l cmd internal fleet`, `go mod tidy -diff` in both modules, `ci_contract_check.py` and its test, `fleet_boundary_check.py` and its test, `TestImportBoundaries` and `TestRequirementsNotAboveRoot`, `govulncheck ./...` in both modules, `check_records.py --check-all`, `markdownlint-cli2@0.23.2` | this macOS machine | exit 0 each; govulncheck: no vulnerabilities (`ci/light.out`); the records checks re-run with this entry (`check-records.out`, `markdownlint.out`) |
+
+The release-asset steps (build, smokes, asset scans) were not run: they build and run release binaries (K3).
+
+**Not done.** Part (b). The pwsh harness (the separate record's). `docs/README.md` is not edited: the rows' patch is
+`<scratch>/cssa-recpass25/readme-rows.patch`, updated for record pass 28 and this entry.
+
+**Changed in this PLAN.** This entry. The map, Phase CS2's notes and Deviation 5 changed at record pass 28, before the
+build.
+
+### Deviation 6 of Phase CS2 (2026-12-23): record pass 29 and an eighth pass of part (a)
+
+**Found.** Pass 7's scratch probe: with the collector's `maxFrameBytes` at 5,000 (batch limit 392) a log record of 355
+bytes fits a batch alone but not with its scope's bound (36 bytes) and a separator. `formLogsLocked`'s shed test
+(`fleet/cssa/export/lane.go:450`) counts the size alone and its batch test (`:470`) adds the scope (`:495`); the record
+is neither shed nor sent, an empty batch returns at `:486` with it queued, and `logRoomLocked` (`:503`) still reports
+work. The lane spun (65 loop passes after 5 s) and sent nothing. Reachable when `maxFrameBytes` is about 21 KiB or less
+(the floor is 4,096, `fleet/cssa/export/conn.go:276`).
+
+**Owner ruling, 2026-12-23, verbatim.** "Shed it, counting the scope (Recommended)"; the option: "In formLogsLocked, shed
+a record when its size plus scope can't fit even alone; it takes the existing shed-and-gap path. One condition, a row,
+the probe as a test, and a planted bug. Pass 8." Applied: MADR record pass 29, row D24 (decided).
+
+**Why an eighth pass.** The Stop rules make a third build pass a deviation; the owner's choice named pass 8. Its scope is
+D24 alone: the one condition (`shedsLocked`) for the batch former and `logRoomLocked`; `TestLogRecordWithScopeShed`, red
+first on pass 7's code; one plant; the 97 plants and the new one; the 50-run race repeats of `./cssa/export`; the lint
+for three GOOS; the records checks. Part (b) is not in it.
+
+**Pass 8 steps** (part (a); a fresh agent; gates on a scratch clone of `fb6eba4` with only CS2's paths applied).
+
+1. Re-ground: `lane.go:437-439`, `:450`, `:470`, `:486`, `:495`, `:503` in pass 7's tree.
+2. D24, red first: write `TestLogRecordWithScopeShed` (a 5,000-byte frame; seq 0 exactly at the limit with its scope,
+   seq 1 one byte over, seq 2 small) and see it fail on pass 7's code by loop count (D19's bound of 2). Then
+   `shedsLocked` (over `maxRecordBytes`, or `size + scopeBytes + 1` over the batch limit) replaces the shed test, and
+   `logRoomLocked` counts a record that will be shed as work.
+3. Plant: the shed test without the scope's bytes. Add it to `scripts/plants/0046-cs2.json` (97 to 98); every plant
+   `CAUGHT`.
+4. Gates as pass 7's: lint for GOOS linux, darwin and windows; the package's tests on this macOS machine and the Linux
+   machine; `GOMAXPROCS=2 -race -count=50 ./cssa/export` on both; `check_records.py --check-all` and markdownlint.
+
+**Exit of pass 8.** No blocker; D24 tested; its plant and the 97 caught; the repeats pass.
+
+**Changed in this PLAN.** The map (D24 added); this entry.
+
+### Phase CS2, part (a), pass 8 (2026-12-23)
+
+**Verdict: D24 built, seen red on pass 7's code and green after. All 99 plants were caught. The 50-run race repeats of
+`./cssa/export` passed on the Linux machine and this macOS machine; lint passes for GOOS linux, darwin and windows.** No
+blocker; no open row. Nothing is staged or committed. Evidence: `<scratch>/cssa-cs2a-p8/`.
+
+**Owner's word.** "Shed it, counting the scope (Recommended)", quoted with its option in Deviation 6. Stop rule, as the
+coordinator's brief gives it: an unexpected state, or the same step failing twice, ends the task; never loosen a test.
+
+**Base.** HEAD `fb6eba4`; passes 3 to 7 uncommitted in the tree. Gates ran in a scratch clone of `fb6eba4` with only
+CS2's 35 paths applied (the staging list; pass 8 added no file).
+
+**Step 1: re-ground.** In pass 7's tree `lane.go:437-439` (the batch limit), `:450` (the shed test, size alone), `:470`
+(the batch test, with the scope), `:486` (the empty batch's return), `:495` (`scopeBytes`) and `:503` (`logRoomLocked`)
+held as the probe described. No line's meaning had changed.
+
+**Row built (red, then green).**
+
+| Row | Test | Red on pass 7's code (`red.out`) |
+| :--- | :--- | :--- |
+| D24 | `TestLogRecordWithScopeShed` | `FAIL the log lane, a record that fits alone but not with its scope, made 107 loop passes with the clock fixed, over the bound of 2: it does not wait`; `FAIL timed out waiting for the two sendable records appended` |
+
+Green on the fixed code: `go test -count=3 -run '^TestLogRecordWithScopeShed$' ./cssa/export` ok; the CS2 packages
+`go test -count=1` exit 0 on this macOS machine and on the Linux machine.
+
+**What was built** (`fleet/cssa/export/lane.go`). `logMaxBytes` (the batch limit, moved out of `formLogsLocked`) and
+`shedsLocked` (over `maxRecordBytes`, or the size, the scope's bound and a separator at or over the batch limit) replace
+the shed test at `formLogsLocked`; `logRoomLocked` counts a record that will be shed as work whatever the outbox's byte
+room. The shed takes the existing path (`addGapLocked(..., reasonShed)`), so the gap is reported by the next append that
+carries gaps. golangci-lint's gocritic asked for `size+scope >= limit` in place of `size+scope+1 > limit` (the same test).
+The test computes the batch limit itself from the frame (not from `logMaxBytes`), so it runs on pass 7's code; its
+records are sized by calibration against a one-byte body, and it checks their sizes (`room`, `room+1`) before the lane
+flushes.
+
+**Plants.** `scripts/plants/0046-cs2.json` gains 2 and holds 99 (the second is in the follow-up below): D24 "the shed test without the scope's bytes (pass 7's
+condition)" (`return it.size+1 > l.logMaxBytes()`). Caught: `--- FAIL: TestLogRecordWithScopeShed (23.01s)` (the loop
+count over the bound and the append timeout, as in the red above). One existing plant was re-anchored: D23 "room counted
+in records only" to `logRoomLocked`'s new return line, its mutation unchanged. The first full run found that anchor
+missing (97/98, `FAIL D23 room counted in records only: anchor occurs 0 times`); it was fixed and the runs below are of
+the fixed file.
+
+**Follow-up in pass 8 (coordinator's word, same day): the `shedsLocked` clause in `logRoomLocked` is pinned.** The
+hand-back had left it untested. `TestLogShedNeedsNoOutboxRoom` (`liveness_test.go`) fills the outbox's bytes (a 290-byte
+record sent, its reply held, `maxRecordBytes` 300, an outbox of 600 bytes) so less room is left than the next record
+needs, then queues a 400-byte record that must be shed. With the clause, the lane's next wake reads as that record's
+flush (`nextWakeLocked`, `lane.go:927-929`) and, with the clock moved past it and no reply, the record is shed (queue
+empty, one shed range held); its gap is reported once the reply comes. The clause's effect is observable: the shed
+happens at its flush, not at the next signal or pressure tick. A first draft settled (signalled) the lane after the
+advance and passed under the plant; it was caught by the plant run (`98/99`, `FAIL D24 room ignores the shed: ...
+exited 0 with the plant in place`), and rewritten to read the next wake and to settle before advancing, so only the
+timer can run the shed. Plant "D24 room ignores the shed" (`logRoomLocked` without the clause) is caught:
+`--- FAIL: TestLogShedNeedsNoOutboxRoom`. The file holds 99 plants. Runs: `go test -count=100` of the new test on this
+macOS machine (exit 0); the final file's `99/99 plants caught` (this macOS machine, which includes the D23 and D24
+plants); `go test -count=1` of the six CS2 packages on this macOS machine and the Linux machine, exit 0 each;
+`GOMAXPROCS=2 go test -race -count=50 -run '^(TestLogShedNeedsNoOutboxRoom|TestLogRecordWithScopeShed)$' ./cssa/export`
+on both, exit 0 each; `make lint` for GOOS linux, darwin and windows, exit 0 each; `check_records.py --check-all` and
+markdownlint, exit 0. The 50-run race repeat of the whole package, above, ran before this test existed.
+
+**Gates.** Scratch clone; heavy runs pinned one per host (`run-heavy` here, `run-on-host --need linux --no-wsl --race`).
+After lint's first run found the gocritic note (exit 2 on each GOOS), the code was fixed and every gate re-run on the
+final code.
+
+| Gate | Host | Result |
+| :--- | :--- | :--- |
+| `go test -count=1` of the six CS2 packages | this macOS machine; the Linux machine | exit 0; exit 0 (`darwin.out`, `linux.out`) |
+| `scripts/plant.py scripts/plants/0046-cs2.json` (97 and D24's two; 98/98 before the follow-up above) | this macOS machine | `99/99 plants caught`, exit 0 |
+| `make lint` for GOOS linux, darwin, windows | this macOS machine | exit 0 each |
+| `GOMAXPROCS=2 go test -race -count=1 ./cssa/export`, then `-count=50` | this macOS machine | 41.3 s; then exit 0 in 1,932 s, timeout 4200 s |
+| the same | the Linux machine | 58.7 s; then exit 0 in 2,816 s, timeout 5900 s |
+| `check_records.py --check-all`; `markdownlint-cli2@0.23.2` | this macOS machine | exit 0 each (`check-records.out`, `markdownlint.out`) |
+
+Not run: the Windows CI steps and the PowerShell legs (the brief's list did not include them; this pass changes no
+installer or Windows-only file), and the full-module suites.
+
+**Not done.** Part (b). The pwsh harness (the separate record's). `docs/README.md` is not edited: the rows' patch is
+`<scratch>/cssa-recpass25/readme-rows.patch`, updated for record pass 29 and this entry.
+
+**Changed in this PLAN.** This entry; the map (D24) and Deviation 6 changed at record pass 29, before the build.

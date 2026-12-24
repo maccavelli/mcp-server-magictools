@@ -37,7 +37,7 @@ func (c *Client) OnResult(result Result, proofHex string, send func([]byte) erro
 }
 
 func (c *Client) verify(result Result, proofHex string) error {
-	if !subset(result.Protocol, c.Hello.Protocols) || !subsetList(result.Profiles, c.Hello.Profiles) || !subsetList(result.Encodings, c.Hello.Encodings) {
+	if !subset(result.Protocol, c.Hello.Protocols) || !c.profilesOK(result.Profiles) || !subsetList(result.Encodings, c.Hello.Encodings) {
 		return c.refuse()
 	}
 	transcript, err := Transcript(c.Protocol.Labels, c.Hello, result, c.Protocol.Extend)
@@ -52,6 +52,24 @@ func (c *Client) verify(result Result, proofHex string) error {
 		return c.refuse()
 	}
 	return nil
+}
+
+// profilesOK is A.6 step 3's profile check. Under SelectEcho the result
+// must equal the offer: the same length and the same elements in the same
+// order (A.6.1; row G39). Under SelectIntersect it is A.6's subset check.
+func (c *Client) profilesOK(selected []string) bool {
+	if c.Protocol.Selection != SelectEcho {
+		return subsetList(selected, c.Hello.Profiles)
+	}
+	if len(selected) != len(c.Hello.Profiles) {
+		return false
+	}
+	for i := range selected {
+		if selected[i] != c.Hello.Profiles[i] {
+			return false
+		}
+	}
+	return true
 }
 
 func (c *Client) refuse() error {

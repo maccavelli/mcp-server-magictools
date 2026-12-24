@@ -768,7 +768,9 @@ Steps:
    bundle and hash, S8's standard-library generator), the log exporter in `fleet/cssa/internal/export` (the log
    session's method dispatch, W6, W10), the producer's admission floor (where CS1 put it: `logs.Handler` or the
    engine) and 0046's pressure policy (P2). Record each file and its line ranges. A parameter LV1 needs that those
-   packages do not provide stops the phase.
+   packages do not provide stops the phase. *Record pass 11, 2026-12-22 (0046 record pass 25, rows P9 and P10):* the
+   floor is in `logs.Handler`, which reads the engine's `core.AdmissionFloor`; the exporter is
+   `fleet/cssa/export` (0046 record pass 24), not `fleet/cssa/internal/export`.
 2. Write LV1's tests from the map, red: `TestProducerSetLevel`; the producer cases of `TestDialLifecycle`,
    `TestDialNeverChangesRedaction` and `TestPressureOutranksDial`; S8's `TestSchemasMatchAppendixA` extended to
    `SetLevelParams`, `SetLevelResult`, `LogsSetLevelParams`, `LogsSetLevelResult` and the `cssa.control.audit` event.
@@ -795,7 +797,11 @@ Steps:
    (*record pass 5*, V13, U28); the dial
    floor the louder of the dial and the configured floor; the admission floor the quieter of the dial floor and the
    pressure floor; every reply carrying `minSeverity`, `admissionFloor` and `configuredSeverity`; a dial never changing
-   redaction. 0046's P2 dial cases (`TestPressureComposesWithDial`) written here, as 0046's map says.
+   redaction. 0046's P2 dial cases (`TestPressureComposesWithDial`) written here, as 0046's map says. *Record pass
+   11, 2026-12-22 (0046 rows P9, P10):* the composition of the level floor with the pressure floor is built in
+   0046's CS2, with the handler's `Level` as the level floor. This step writes the configured floor
+   (`LogExportOptions.InitialFloor`, applied here for the first time) and the dial floor into the same
+   `core.AdmissionFloor`, so `logs.Handler` admits at the quieter of the dial floor and the pressure floor.
 5. The collector-side plumbing (LR4, ruled 2026-12-16) in `fleet/cssa/collect`: the `cssa.control.setLevel` dispatch
    to a host-supplied function, the per-session `cssa.logs.setLevel` request with the 5 s deadline and the session
    closed at expiry, the hook at log-session open before any other request, per-server cut-over state where 0046's
@@ -808,8 +814,9 @@ Steps:
 6. The race and repeat runs of LV1's timer tests on the Linux machine and this macOS machine.
 
 Files: `fleet/cssa/wire/**` (the level DTOs, the golden data, the regenerated bundle); `fleet/cssa/internal/export/**`
-(the setLevel handling); the file of `fleet/cssa` or `fleet/cssa/logs` holding the admission floor, as step 1 records
-it; tests beside each; `fleet/cssa/collect/**` (the plumbing, step 5; shared with 0046's CS2); `scripts/plants/0047-lv1.json`; ~~*record pass
+(the setLevel handling; *record pass 11, 2026-12-22:* `fleet/cssa/export/**`, 0046 record pass 24); the file of
+`fleet/cssa` or `fleet/cssa/logs` holding the admission floor, as step 1 records it (*record pass 11:*
+`fleet/cssa/internal/core/core.go`'s `AdmissionFloor` and `fleet/cssa/logs/logs.go`, 0046 row P9); tests beside each; `fleet/cssa/collect/**` (the plumbing, step 5; shared with 0046's CS2); `scripts/plants/0047-lv1.json`; ~~*record pass
 5:* the file of `fleet/cssa` holding the profile's validator, only in step 3's CS1-exited case~~; *record pass 6:*
 `fleet/cssa/wire/schema/1/events/cssa.control.audit.json`, and A.4's cases in `scripts/check_catalog_schemas.py` and
 its test. Not `fleet/cssa/internal/schema/**` (0046's CS1). Not
@@ -1222,3 +1229,19 @@ its plant caught; LR4's state recorded.
 grounding's two spec citations (JSON Schema 2020-12 sections 6.4 and 7; OpenAPI 3.1's Discriminator Object) are not in
 step 1's list and were not re-read. Nothing was staged or committed. `docs/README.md` was not edited: a row patch for the
 0047 rows is in the session scratch directory (`readme_0047.patch`), for the coordinator.
+
+### Deviation 1 (2026-12-22): the admission floor's home, from 0046's record pass 25
+
+**Found.** 0046's CS2 part (a) pass 3 stopped on P2. No record said where the producer's admission floor applies, and
+an exported log record below the floor already held a `seq` that would need a gap reason.
+
+**Owner ruling, 2026-12-22, verbatim.** "Floor in logs.Handler". The option's stated cost was "changes the logs API and
+pulls 0047 work forward".
+
+**Decided, in the records.** 0046 rows P9 and P10 (its record pass 25), and this MADR's record pass 11, a dated note
+with no row added. The floor in force is computed in `logs.Handler` from an engine-held `core.AdmissionFloor`.
+0046's CS2 builds the pressure half and the composition with the handler's own `Level`. LV1 keeps the configured
+floor (`InitialFloor`), the dial, `cssa.logs.setLevel` and `TestPressureComposesWithDial`.
+
+**Changed in this PLAN.** LV1 step 1 (where the floor is; the exporter's package), step 4 (what LV1 writes into the
+floor) and Files, each with a dated note. LV1's rows, map and exit are unchanged. No phase starts on this entry.

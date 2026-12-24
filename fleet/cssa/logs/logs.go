@@ -11,6 +11,7 @@ import (
 	"time"
 
 	"github.com/maccavelli/mcp-server-magictools/fleet/cssa"
+	"github.com/maccavelli/mcp-server-magictools/fleet/cssa/internal/core"
 )
 
 // The levels slog has no name for (row L11): TRACE is four below DEBUG, FATAL
@@ -47,7 +48,10 @@ type Handler struct {
 	level     slog.Leveler
 	addSource bool
 	vol       *volume
-	layers    []layer // never empty: layers[0] is the root
+	// floor is the engine's admission floor, read on every call (row P9):
+	// the pointer, never a copy of its value.
+	floor  *core.AdmissionFloor
+	layers []layer // never empty: layers[0] is the root
 }
 
 // NewHandler returns a handler that emits log records of the given scope on
@@ -55,7 +59,8 @@ type Handler struct {
 // "Section 4: typed Scope (Recommended)"). The zero HandlerOptions are the
 // defaults.
 func NewHandler(e *cssa.Engine, scope cssa.Scope, opts HandlerOptions) *Handler {
-	return &Handler{e: e, scope: scope, level: opts.Level, addSource: opts.AddSource, vol: volumeFor(e), layers: []layer{{}}}
+	return &Handler{e: e, scope: scope, level: opts.Level, addSource: opts.AddSource, vol: volumeFor(e),
+		floor: e.Stores(core.Mint()).Floor, layers: []layer{{}}}
 }
 
 // NewLogger is slog.New(NewHandler(e, scope, opts)).
@@ -63,13 +68,27 @@ func NewLogger(e *cssa.Engine, scope cssa.Scope, opts HandlerOptions) *slog.Logg
 	return slog.New(NewHandler(e, scope, opts))
 }
 
-// Enabled reports whether level is at or above the admission floor.
+// Enabled reports whether level is at or above the floor in force: the
+// quieter of the handler's level floor (HandlerOptions.Level, INFO by
+// default) and the engine's pressure floor (rows P9, P10).
 func (h *Handler) Enabled(_ context.Context, level slog.Level) bool {
+	return h.admits(level)
+}
+
+// admits is the check Enabled and Handle both make (row P9): level at or above
+// the handler's level floor and not below the engine's pressure floor.
+func (h *Handler) admits(level slog.Level) bool {
 	floor := slog.LevelInfo
 	if h.level != nil {
 		floor = h.level.Level()
 	}
-	return level >= floor
+	return level >= floor && !h.floored(level)
+}
+
+// floored reports whether the engine's pressure floor refuses level (row P9).
+func (h *Handler) floored(level slog.Level) bool {
+	p := h.floor.Pressure()
+	return p > 0 && severity(level) < p
 }
 
 // severity is row L11's mapping, clamp(level+9, 1, 24), computed without
@@ -85,8 +104,15 @@ func severity(l slog.Level) int {
 }
 
 // Handle converts r to a cssa.Record and emits it. The record is counted in
-// cssa.log.records whether or not the engine accepts it (row L6).
+// cssa.log.records whether or not the engine accepts it (row L6). Handle
+// first makes the same check as Enabled: a record below the handler's level
+// floor or the engine's pressure floor is returned nil, emitted and counted
+// nowhere, so it takes no seq and needs no gap report (row P9, record pass
+// 26: "Handle checks both").
 func (h *Handler) Handle(ctx context.Context, r slog.Record) error {
+	if !h.admits(r.Level) {
+		return nil
+	}
 	n := severity(r.Level)
 	h.vol.count(n)
 	rec := cssa.Record{

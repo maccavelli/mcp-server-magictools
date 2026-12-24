@@ -112,6 +112,9 @@ type Engine struct {
 	flushers  []flusher
 	colls     map[int]core.Collector[Record]
 	collSeq   int
+	// exp is the attached exporter (record pass 24), read by ingest without
+	// e.mu.
+	exp atomic.Pointer[exporterSlot]
 
 	shutdownOnce sync.Once
 	shutdownDone chan struct{}
@@ -130,7 +133,9 @@ type Engine struct {
 	// attached is core.Stores.Attached: per-engine values of the fleet/cssa
 	// packages, which live as long as the engine (row X7).
 	attached sync.Map
-	sinks    []*sinkWorker
+	// floor is core.Stores.Floor, the engine's one admission floor (row P9).
+	floor *core.AdmissionFloor
+	sinks []*sinkWorker
 
 	stopSampler chan struct{}
 	workers     sync.WaitGroup
@@ -178,6 +183,7 @@ func New(opts Options) (*Engine, error) {
 		shutdownDone: make(chan struct{}),
 		stopSampler:  make(chan struct{}),
 		cat:          newCatalog(),
+		floor:        &core.AdmissionFloor{},
 	}
 	if e.clock == nil {
 		e.clock = realClock{}
@@ -227,6 +233,9 @@ func (e *Engine) Run(ctx context.Context) error {
 	// Wait of a Shutdown, which marks lcShutdown under the same lock.
 	for _, s := range e.sinks {
 		s.start()
+	}
+	if x := e.exp.Load(); x != nil {
+		x.x.Start(e.diag)
 	}
 	e.workers.Add(1)
 	go e.sampler()
@@ -300,7 +309,13 @@ func (e *Engine) drain(ctx context.Context, fl []flusher) error {
 	// 2. Admission closes for callers; the sampler stops with it.
 	e.callersClosed.Store(true)
 	close(e.stopSampler)
-	// 3. The exporters drain (CS2); CSSA's own diagnostics pass until here.
+	// 3. The exporters drain, the log channel last; CSSA's own diagnostics
+	// pass until here (row X2).
+	if x := e.exp.Load(); x != nil {
+		if err := x.x.Drain(ctx); err != nil {
+			errs = append(errs, err)
+		}
+	}
 	e.diagClosed.Store(true)
 	// 4. The sinks close, each after its queue drains. A sink still
 	// draining when ctx ends is abandoned: its queue is dropped and
@@ -358,6 +373,34 @@ func (e *Engine) AddCollector(k core.Key, c core.Collector[Record]) func() {
 		defer e.mu.Unlock()
 		delete(e.colls, id)
 	}
+}
+
+// exporterSlot holds the attached exporter behind one pointer.
+type exporterSlot struct{ x core.Exporter[Record] }
+
+// AttachExporter attaches the producer exporter (record pass 24; A.7).
+// fleet/cssa/export calls it from export.New. The engine hands it every
+// admitted record after the sinks, starts it at Run (or now, when Run is
+// active), drains it at Shutdown's step 3 and reports it in Health. A Key that
+// did not come from core.Mint attaches nothing (ErrInvalid); a second exporter
+// is ErrConflict; once Shutdown has begun, ErrClosed.
+func (e *Engine) AttachExporter(k core.Key, x core.Exporter[Record]) error {
+	if !k.Valid() || x == nil {
+		return fail("attach exporter", ErrInvalid, "")
+	}
+	e.mu.Lock()
+	defer e.mu.Unlock()
+	switch {
+	case e.lc == lcShutdown:
+		return fail("attach exporter", ErrClosed, "")
+	case e.exp.Load() != nil:
+		return fail("attach exporter", ErrConflict, "an exporter is already attached")
+	}
+	e.exp.Store(&exporterSlot{x: x})
+	if e.lc == lcRunning {
+		x.Start(e.diag)
+	}
+	return nil
 }
 
 func (e *Engine) sampler() {
@@ -662,6 +705,9 @@ func (e *Engine) ingest(r Record, diag bool) error {
 	for _, s := range e.sinks {
 		s.enqueue(r, errClass)
 	}
+	if x := e.exp.Load(); x != nil {
+		x.x.Enqueue(r, errClass) // never blocks (row D9)
+	}
 	return nil
 }
 
@@ -679,6 +725,10 @@ func (e *Engine) Health() Health {
 		for k, v := range byKey {
 			h.Dropped[k] += v
 		}
+	}
+	if x := e.exp.Load(); x != nil {
+		st, last := x.x.Upstream()
+		h.Upstream, h.LastExportSuccess = UpstreamState(st), last
 	}
 	return h
 }
@@ -699,6 +749,7 @@ func (e *Engine) Stores(k core.Key) *core.Stores {
 		Windows:     e.windows,
 		State:       e.states,
 		Now:         e.clock.Now,
+		Clock:       e.clock,
 		Started:     e.started,
 		Series: func() []core.SeriesInfo {
 			var out []core.SeriesInfo
@@ -712,5 +763,6 @@ func (e *Engine) Stores(k core.Key) *core.Stores {
 			return out
 		},
 		Attached: &e.attached,
+		Floor:    e.floor,
 	}
 }

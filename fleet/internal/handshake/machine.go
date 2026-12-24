@@ -24,7 +24,22 @@ var (
 	errBatch        = fmt.Errorf("%w: batch", ErrClosed)
 	errNotification = fmt.Errorf("%w: notification", ErrClosed)
 	errMethod       = fmt.Errorf("%w: not the hello method", ErrClosed)
+	// errHook is a protocol hook's error or panic (A.6.1; rows G36, G41,
+	// G44): a close with no response, the same for every credential.
+	errHook = fmt.Errorf("%w: protocol hook", ErrClosed)
 )
+
+// guard calls one protocol hook. A panic in it becomes errHook, so the
+// Machine closes with no response instead of crashing (row G44).
+func guard[T any](f func() (T, error)) (v T, err error) {
+	defer func() {
+		if recover() != nil {
+			var zero T
+			v, err = zero, errHook
+		}
+	}()
+	return f()
+}
 
 // Lookup finds a grant. The second result is false when it is unknown.
 type Lookup func(id string) (Grant, bool)
@@ -39,6 +54,7 @@ type Machine struct {
 	state    int
 	hello    Hello
 	result   Result
+	grant    Grant   // the hello's lookup, zero when unknown
 	mac      macFunc // the grant's key, or the broker's dummy key
 	usable   bool
 	id       jsontext.Value
@@ -48,6 +64,7 @@ const (
 	stAccept = iota
 	stHello
 	stAuthed
+	stRefused // a refusal was sent; the caller closes
 )
 
 // NewMachine returns a machine. lookup and now may be nil; nil lookup treats
@@ -66,7 +83,10 @@ func (m *Machine) Accept(at time.Time) {
 }
 
 // Frame handles one pre-auth frame. closeConn means the caller closes the
-// connection. A nil reply with closeConn is a close with no response.
+// connection. A nil reply with closeConn is a close with no response. A
+// reply with closeConn is a protocol's refusal (A.6.1, "The frame rule"):
+// the caller sends it, then closes. HFSC's hooks are nil, so HFSC never gets
+// one.
 func (m *Machine) Frame(at time.Time, body []byte) (reply []byte, closeConn bool, err error) {
 	if m.timedOut(at) {
 		return nil, true, errTimer
@@ -108,18 +128,26 @@ func (m *Machine) onHello(env envelope) ([]byte, bool, error) {
 	if env.Method != m.proto.HelloMethod {
 		return nil, true, errMethod
 	}
-	var hello Hello
-	if err := jsonv2.Unmarshal(env.Params, &hello, jsonv2.RejectUnknownMembers(true)); err != nil {
-		return nil, true, ErrClosed
-	}
-	if err := validateHello(hello); err != nil {
-		return nil, true, ErrClosed
-	}
-	result, keyed, usable, err := m.selectResult(hello)
+	hello, err := m.decodeHello(env.Params)
 	if err != nil {
-		return nil, true, ErrClosed
+		return nil, true, err
 	}
-	transcript, err := Transcript(m.proto.Labels, hello, result, m.proto.Extend)
+	// A.6.1's pre-lookup step: from the hello alone, before selection, the
+	// lookup, usable and any proof, so every credential gets the same bytes.
+	if m.proto.PreLookup != nil {
+		refusal, err := guard(func() (*Refusal, error) { return m.proto.PreLookup(cloneHello(hello)), nil })
+		if err != nil {
+			return nil, true, err
+		}
+		if refusal != nil {
+			return m.refuse(env.ID, refusal)
+		}
+	}
+	result, keyed, usable, grant, err := m.selectResult(hello)
+	if err != nil {
+		return nil, true, err
+	}
+	transcript, err := Transcript(m.proto.Labels, hello, result, m.extend())
 	if err != nil {
 		return nil, true, ErrClosed
 	}
@@ -129,6 +157,7 @@ func (m *Machine) onHello(env envelope) ([]byte, bool, error) {
 	}
 	m.hello = hello
 	m.result = result
+	m.grant = grant
 	m.mac = keyed
 	m.usable = usable
 	m.id = env.ID
@@ -159,7 +188,7 @@ func (m *Machine) onAuth(env envelope) ([]byte, bool, error) {
 	if err := jsonv2.Unmarshal(env.Params, &auth, jsonv2.RejectUnknownMembers(true)); err != nil {
 		return nil, true, ErrClosed
 	}
-	transcript, err := Transcript(m.proto.Labels, m.hello, m.result, m.proto.Extend)
+	transcript, err := Transcript(m.proto.Labels, m.hello, m.result, m.extend())
 	if err != nil {
 		return nil, true, ErrClosed
 	}
@@ -170,6 +199,9 @@ func (m *Machine) onAuth(env envelope) ([]byte, bool, error) {
 	if err != nil {
 		return nil, true, ErrClosed
 	}
+	// A failed proof or an unusable credential closes here, identically, and
+	// never reaches Authorize, so no refusal answers a client that has not
+	// proven the key (A.6.1; row G41).
 	if !Verify(auth.ClientProof, want) || !m.usable {
 		return nil, true, ErrClosed
 	}
@@ -177,31 +209,127 @@ func (m *Machine) onAuth(env envelope) ([]byte, bool, error) {
 	if err != nil {
 		return nil, true, ErrClosed
 	}
-	m.state = stAuthed
-	reply, err := marshalResult(env.ID, authResult{SessionID: session, Limits: m.limits()})
-	if err != nil {
-		return nil, true, ErrClosed
+	if m.proto.Authorize == nil {
+		m.state = stAuthed
+		reply, err := marshalResult(env.ID, authResult{SessionID: session, Limits: m.limits()})
+		if err != nil {
+			return nil, true, ErrClosed
+		}
+		return reply, false, nil
 	}
+	ac := AuthContext{Grant: m.grant, Hello: cloneHello(m.hello), Result: cloneResult(m.result), SessionID: session}
+	adm, err := guard(func() (Admission, error) { return m.proto.Authorize(ac) })
+	if err != nil {
+		return nil, true, errHook
+	}
+	if adm.Refusal != nil {
+		return m.refuse(env.ID, adm.Refusal)
+	}
+	if len(adm.Result) == 0 {
+		return nil, true, errHook
+	}
+	reply, err := marshalResult(env.ID, adm.Result)
+	if err != nil {
+		return nil, true, errHook
+	}
+	m.state = stAuthed
 	return reply, false, nil
 }
 
-func (m *Machine) selectResult(hello Hello) (Result, macFunc, bool, error) {
+// decodeHello is A.6.1's hello decoding: the protocol's DecodeHello, or,
+// when it is nil, HFSC's decode with unknown members refused. A.6's common
+// bounds (validateHello) hold for every protocol.
+func (m *Machine) decodeHello(params []byte) (Hello, error) {
+	if m.proto.DecodeHello == nil {
+		var hello Hello
+		if err := jsonv2.Unmarshal(params, &hello, jsonv2.RejectUnknownMembers(true)); err != nil {
+			return Hello{}, ErrClosed
+		}
+		if err := validateHello(hello); err != nil {
+			return Hello{}, ErrClosed
+		}
+		return hello, nil
+	}
+	hello, err := guard(func() (Hello, error) { return m.proto.DecodeHello(bytes.Clone(params)) })
+	if err != nil {
+		return Hello{}, errHook
+	}
+	if err := validateHello(hello); err != nil {
+		return Hello{}, ErrClosed
+	}
+	return hello, nil
+}
+
+// extend is the protocol's Extend behind guard, or nil.
+func (m *Machine) extend() func(Hello, Result) ([]byte, error) {
+	if m.proto.Extend == nil {
+		return nil
+	}
+	return func(h Hello, r Result) ([]byte, error) {
+		return guard(func() ([]byte, error) { return m.proto.Extend(h, r) })
+	}
+}
+
+// refuse encodes a protocol's refusal as a JSON-RPC error reply to the
+// request id; the caller sends it, then closes. A request with no id cannot
+// be answered, so it closes with no response.
+func (m *Machine) refuse(id jsontext.Value, r *Refusal) ([]byte, bool, error) {
+	m.state = stRefused
+	if len(id) == 0 {
+		return nil, true, errHook
+	}
+	out, err := jsonv2.Marshal(struct {
+		JSONRPC string         `json:"jsonrpc"`
+		ID      jsontext.Value `json:"id"`
+		Error   *Refusal       `json:"error"`
+	}{JSONRPC: "2.0", ID: id, Error: r})
+	if err != nil {
+		return nil, true, errHook
+	}
+	return out, true, nil
+}
+
+func (m *Machine) selectResult(hello Hello) (Result, macFunc, bool, Grant, error) {
 	protocol, profiles, encodings, err := selectOffer(hello, m.proto)
 	if err != nil {
-		return Result{}, nil, false, err
+		return Result{}, nil, false, Grant{}, err
 	}
 	nonce, err := randomHex(32)
 	if err != nil {
-		return Result{}, nil, false, err
+		return Result{}, nil, false, Grant{}, ErrClosed
+	}
+	result := Result{
+		Protocol:    protocol,
+		Profiles:    profiles,
+		Encodings:   encodings,
+		ServerNonce: nonce,
 	}
 	var grant Grant
 	var ok bool
 	if m.lookup != nil {
 		grant, ok = m.lookup(hello.GrantID)
 	}
-	usable := ok && m.proto.usable(grant, m.now())
+	var usable bool
+	if m.proto.UsableHello != nil {
+		// Called once per decoded hello, for an unknown credential too (g
+		// zero), and its answer for one never selects a key (rows G37, A27
+		// case 5).
+		seen := grant
+		if !ok {
+			seen = Grant{}
+		}
+		answer, err := guard(func() (bool, error) {
+			return m.proto.UsableHello(ok, seen, cloneHello(hello), cloneResult(result), m.now()), nil
+		})
+		if err != nil {
+			return Result{}, nil, false, Grant{}, err
+		}
+		usable = ok && answer
+	} else {
+		usable = ok && m.proto.usable(grant, m.now())
+	}
 	if m.proto.dummyMAC == nil {
-		return Result{}, nil, false, ErrClosed
+		return Result{}, nil, false, Grant{}, ErrClosed
 	}
 	mac := m.proto.dummyMAC
 	if usable {
@@ -212,12 +340,20 @@ func (m *Machine) selectResult(hello Hello) (Result, macFunc, bool, error) {
 			mac = keyedMAC(decoded)
 		}
 	}
-	return Result{
-		Protocol:    protocol,
-		Profiles:    profiles,
-		Encodings:   encodings,
-		ServerNonce: nonce,
-	}, mac, usable, nil
+	return result, mac, usable, grant, nil
+}
+
+func cloneHello(h Hello) Hello {
+	h.Protocols = append([]string(nil), h.Protocols...)
+	h.Profiles = append([]string(nil), h.Profiles...)
+	h.Encodings = append([]string(nil), h.Encodings...)
+	return h
+}
+
+func cloneResult(r Result) Result {
+	r.Profiles = append([]string(nil), r.Profiles...)
+	r.Encodings = append([]string(nil), r.Encodings...)
+	return r
 }
 
 func (m *Machine) sessionID() (string, error) {
@@ -293,7 +429,29 @@ func selectOffer(hello Hello, p Protocol) (string, []string, []string, error) {
 	if protocol == "" {
 		return "", nil, nil, ErrClosed
 	}
-	return protocol, intersect(hello.Profiles, p.Profiles), intersect(hello.Encodings, p.Encodings), nil
+	switch p.Selection {
+	case SelectIntersect:
+		return protocol, intersect(hello.Profiles, p.Profiles), intersect(hello.Encodings, p.Encodings), nil
+	case SelectEcho:
+		// The offer, copied, when every entry is listed and none repeats;
+		// otherwise a close before the lookup (rows G38, A27 case 6).
+		if !listedOnce(hello.Profiles, p.Profiles) || !listedOnce(hello.Encodings, p.Encodings) {
+			return "", nil, nil, ErrClosed
+		}
+		return protocol, append([]string(nil), hello.Profiles...), append([]string(nil), hello.Encodings...), nil
+	}
+	return "", nil, nil, ErrClosed
+}
+
+// listedOnce reports whether every offered entry is in allowed and no entry
+// is offered twice.
+func listedOnce(offered, allowed []string) bool {
+	for i, s := range offered {
+		if !contains(allowed, s) || contains(offered[:i], s) {
+			return false
+		}
+	}
+	return true
 }
 
 func intersect(offered, allowed []string) []string {

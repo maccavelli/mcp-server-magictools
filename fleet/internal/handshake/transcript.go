@@ -42,6 +42,14 @@ func list(dst []byte, v []string) ([]byte, error) {
 	return dst, nil
 }
 
+// AppendLP appends LP(b), A.6's length-prefixed element, to dst. An element
+// over 4096 bytes is ErrTranscript. A protocol's Extend builds A.6.1's X
+// with it, one member at a time, LP("") for an absent member.
+func AppendLP(dst, b []byte) ([]byte, error) { return lp(dst, b) }
+
+// AppendList appends LIST(v), A.6's counted list of LP elements, to dst.
+func AppendList(dst []byte, v []string) ([]byte, error) { return list(dst, v) }
+
 // Transcript builds A.6's T for these labels. A non-nil extend is appended,
 // which is how another protocol adds members without changing A.6's prefix.
 func Transcript(labels Labels, hello Hello, result Result, extend func(Hello, Result) ([]byte, error)) ([]byte, error) {

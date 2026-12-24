@@ -141,7 +141,10 @@ func TestSeverityMapping(t *testing.T) {
 		t.Fatalf("FAIL LevelTrace %d LevelFatal %d, want -8 and 12", logs.LevelTrace, logs.LevelFatal)
 	}
 	e := newEngine(t, newFakeClock(), nil)
-	h := logs.NewHandler(e, cssa.Scope{Name: "sev"}, logs.HandlerOptions{}) // Handle is called directly: no floor filters the extremes
+	// A direct Handle is held to the handler's level floor (row P9), so the
+	// handler is at the lowest level in the table and every case reaches the
+	// mapping (row L11, record pass 26).
+	h := logs.NewHandler(e, cssa.Scope{Name: "sev"}, logs.HandlerOptions{Level: slog.Level(math.MinInt)})
 	cases := []struct {
 		level slog.Level
 		num   int
