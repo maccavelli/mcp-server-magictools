@@ -21,6 +21,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import os
 import subprocess
 import sys
 import tempfile
@@ -67,6 +68,11 @@ if mode == "absent-fail":
         sys.exit(1)
     print(f"ok {name}")
     sys.exit(0)
+if mode == "raw-fail":
+    # A FAIL line whose text is raw bytes: args[1] is hex, written unencoded (0060-MADR).
+    sys.stdout.buffer.write(f"FAIL {args[0]}: ".encode("ascii") + bytes.fromhex(args[1]) + b"\\n")
+    sys.stdout.flush()
+    sys.exit(1)
 if mode == "cwd":
     print(f"cwd={Path.cwd().name}")
     sys.exit(1)
@@ -102,13 +108,14 @@ def snapshot(root: Path) -> dict[str, bytes]:
 
 
 def run_plant(plant: Path, cases: list[dict], work: Path, extra: tuple[str, ...] = (),
-              logs: dict[str, str] | None = None) -> Run:
-    """Run plant.py on the cases; `extra` are further arguments, `logs` become files named after --union."""
+              logs: dict[str, str] | None = None, env: dict[str, str] | None = None) -> Run:
+    """Run plant.py on the cases; `extra` are further arguments, `logs` become files named after --union, `env`
+    is added to this process's environment for the child (the decode-locale tests, 0060-MADR)."""
     src = work / "src"
     for rel, text in SOURCE_FILES.items():
         path = src / rel
         path.parent.mkdir(parents=True, exist_ok=True)
-        path.write_text(text, encoding="utf-8")
+        path.write_text(text, encoding="utf-8", newline="")  # LF on Windows too: the anchors hold "\n"
     before = snapshot(src)
     case_file = work / "cases.json"
     case_file.write_text(json.dumps({"cases": cases}), encoding="utf-8")
@@ -120,23 +127,25 @@ def run_plant(plant: Path, cases: list[dict], work: Path, extra: tuple[str, ...]
             log = work / name
             log.write_text(text, encoding="utf-8")
             argv.append(str(log))
-    done = subprocess.run(argv, capture_output=True, text=True, check=False, timeout=TIMEOUT)
+    child_env = {**os.environ, **env} if env else None
+    done = subprocess.run(argv, capture_output=True, check=False, timeout=TIMEOUT, env=child_env)
     after = snapshot(src)
     changed = sorted(k for k in before.keys() | after.keys() if before.get(k) != after.get(k))
-    out = done.stdout + done.stderr
-    return Run(done.returncode, done.stdout.splitlines(), out, changed)
+    stdout, stderr = done.stdout.decode("utf-8", "replace"), done.stderr.decode("utf-8", "replace")
+    return Run(done.returncode, stdout.splitlines(), stdout + stderr, changed)
 
 
 Test = Callable[[Path, Path], str | None]
 
 
 def expect_run(cases: list[dict], code: int, wants: list[str], extra: tuple[str, ...] = (),
-               logs: dict[str, str] | None = None, unwanted: tuple[str, ...] = ()) -> Test:
+               logs: dict[str, str] | None = None, unwanted: tuple[str, ...] = (),
+               env: dict[str, str] | None = None) -> Test:
     """plant.py exits `code`, prints a line starting with each of `wants` (in order) and none starting with
     `unwanted`, and leaves the source as it was."""
 
     def test(plant: Path, work: Path) -> str | None:
-        got = run_plant(plant, cases, work, extra, logs)
+        got = run_plant(plant, cases, work, extra, logs, env)
         problems = []
         if got.code != code:
             problems.append(f"exit {got.code}, want {code}")
@@ -162,6 +171,8 @@ def anchor_case(name: str, test: str, command: list[str], **extra: object) -> di
     return {"name": name, "test": test, "command": command, "file": "a.txt", "anchor": "x\n",
             "replacement": "y\n", **extra}
 
+
+NARROW_LOCALE = {"PYTHONUTF8": "0", "PYTHONCOERCECLOCALE": "0", "PYTHONIOENCODING": "cp1252", "LC_ALL": "C"}
 
 TESTS: dict[str, Test] = {
     # What existing case files rely on.
@@ -338,6 +349,15 @@ TESTS: dict[str, Test] = {
         [anchor_case("c1", "t1", probe("fail", "t1")), anchor_case("c1", "t2", probe("pass", "t2"))],
         2, ["FAIL case file: case 2 repeats the name of case 1: c1"], unwanted=("CAUGHT",),
         logs={"mac.log": "GOOS darwin\nCAUGHT c1: x\n"}),
+    # 0060: the child's output is decoded as UTF-8 with replacement, and the report is written as UTF-8, whatever
+    # the host's code page. The environment forces a decode locale that cannot read byte 0x81 (ASCII on POSIX, as
+    # cp1252 cannot on Windows) and a narrow stdout; on Windows the host's own code page does the same.
+    "byte-0x81-output-is-caught": expect_run(
+        [anchor_case("c1", "t1", probe("raw-fail", "t1", "81"), anchor="x", replacement="y")], 0,
+        ["CAUGHT c1: FAIL t1:", "1/1 plants caught"], unwanted=("FAIL",), env=NARROW_LOCALE),
+    "non-code-page-text-is-reported": expect_run(
+        [anchor_case("c1", "t1", probe("raw-fail", "t1", "e282ace697a5"), anchor="x", replacement="y")], 0,
+        ["CAUGHT c1: FAIL t1: \u20ac\u65e5", "1/1 plants caught"], unwanted=("FAIL",), env=NARROW_LOCALE),
 }
 
 
@@ -356,6 +376,7 @@ def main(argv: list[str]) -> int:
     parser.add_argument("--plant", type=Path, default=PLANT, help="the plant.py to test (default: the one beside this)")
     parser.add_argument("--case", action="append", choices=sorted(TESTS), help="run only this test (repeatable)")
     args = parser.parse_args(argv)
+    sys.stdout.reconfigure(encoding="utf-8", errors="replace")  # a FAIL line may quote the tool's non-ASCII output
     if not args.plant.is_file():
         print(f"FAIL setup: {args.plant} is absent")
         return 1

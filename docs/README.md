@@ -125,7 +125,9 @@ This tree holds three kinds of document:
 | 0058 | MADR | [0058-MADR-keep-configure-saves-byte-for-byte-outside-the-changed-keys.md](decisions/0058-MADR-keep-configure-saves-byte-for-byte-outside-the-changed-keys.md) | accepted 2026-12-21, amended 2026-12-22; the missing-case review's rows N1 to N15 and D1 decided, S8 and S12 ruled (option A each); the code review's rows N2, N8, N15, S4 and S8 amended and N16, N17 added; no row open; blocks v1.7.1 |
 | 0058 | PLAN | [0058-PLAN-keep-configure-saves-byte-for-byte-outside-the-changed-keys.md](decisions/0058-PLAN-keep-configure-saves-byte-for-byte-outside-the-changed-keys.md) | in-progress; Phase 1 built 2026-12-21 (pass 1) and 2026-12-22 (pass 2, the code review's findings), every row tested, 40 of 40 plants caught; S13 waits for the owner's PT1 smoke run |
 | 0059 | MADR | [0059-MADR-ignore-console-wrapping-in-the-powershell-installer-test.md](decisions/0059-MADR-ignore-console-wrapping-in-the-powershell-installer-test.md) | accepted 2026-12-23 (owner ruling: ignore wrapping) |
+| 0060 | MADR | [0060-MADR-decode-plant-py-test-output-as-utf-8.md](decisions/0060-MADR-decode-plant-py-test-output-as-utf-8.md) | accepted 2026-12-24 (owner ruling: fix both copies) |
 | 0059 | PLAN | [0059-PLAN-ignore-console-wrapping-in-the-powershell-installer-test.md](decisions/0059-PLAN-ignore-console-wrapping-in-the-powershell-installer-test.md) | in-progress |
+| 0060 | PLAN | [0060-PLAN-decode-plant-py-test-output-as-utf-8.md](decisions/0060-PLAN-decode-plant-py-test-output-as-utf-8.md) | complete |
 
 ## I want to…
 
@@ -159,6 +161,7 @@ This tree holds three kinds of document:
 | know what the nested fleet module in `fleet/` holds, how it is versioned (`fleet/vX.Y.Z`), its boundary and the gates that cover it | [architecture.md, "The fleet module"](architecture.md#the-fleet-module); why it moved here and what stays in go-mcp-lib: [0048-MADR-relocate-the-fleet-module-from-go-mcp-lib-into-magictools.md](decisions/0048-MADR-relocate-the-fleet-module-from-go-mcp-lib-into-magictools.md) |
 | assess what it would take to remove the `execute_pipeline` DAG orchestration and its tools | [0050-REPORT-remove-the-execute-pipeline-and-dag-orchestration.md](reports/0050-REPORT-remove-the-execute-pipeline-and-dag-orchestration.md) |
 | know why the PowerShell installer test must not depend on the console width, and how it matches wrapped output | [0059-MADR-ignore-console-wrapping-in-the-powershell-installer-test.md](decisions/0059-MADR-ignore-console-wrapping-in-the-powershell-installer-test.md) |
+| know why the plant tool decodes a test's output as UTF-8 with replacement, and what a Windows run needs | [0060-MADR-decode-plant-py-test-output-as-utf-8.md](decisions/0060-MADR-decode-plant-py-test-output-as-utf-8.md) |
 | know why the Windows CI test job can die with "exception dispatched below goroutine stack bottom", and the options | [0051-REPORT-windows-runtime-crash-in-db-and-handler-tests.md](reports/0051-REPORT-windows-runtime-crash-in-db-and-handler-tests.md) |
 | assess CSSA as the shared fleet logging, telemetry, and dashboard engine | [0038-REPORT-redesign-cssa-as-the-fleet-telemetry-engine.md](reports/0038-REPORT-redesign-cssa-as-the-fleet-telemetry-engine.md) |
 | know how CSSA carries logs, metrics, spans and dashboard state through the fleet module, and how its numbers stay truthful | [0046-MADR-build-cssa-into-fleet-as-the-telemetry-and-logging-engine.md](decisions/0046-MADR-build-cssa-into-fleet-as-the-telemetry-and-logging-engine.md) |

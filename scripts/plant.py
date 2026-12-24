@@ -275,8 +275,9 @@ def run_test(tree: Path, case: Case, repo: Path, cwd: Path) -> subprocess.Comple
             env = {**os.environ, **dict(case.env)}
     else:
         argv = ["go", "test", case.package, "-run", f"^{case.test}$", "-count=1", "-v"]
-    return subprocess.run(argv, cwd=cwd, env=env, capture_output=True, text=True, check=False,
-                          timeout=TEST_TIMEOUT_SECONDS)
+    # UTF-8 with replacement, never the host code page: a byte it cannot map must not crash the run (0060-MADR).
+    return subprocess.run(argv, cwd=cwd, env=env, capture_output=True, text=True, encoding="utf-8",
+                          errors="replace", check=False, timeout=TEST_TIMEOUT_SECONDS)
 
 
 def judge_command(case: Case, result: subprocess.CompletedProcess[str]) -> tuple[bool, str]:
@@ -439,6 +440,10 @@ def main(argv: list[str]) -> int:
     parser.add_argument("--union", nargs="+", type=Path, metavar="LOG",
                         help="check the captured output of runs on several hosts instead of running anything")
     args = parser.parse_args(argv)
+    for stream in (sys.stdout, sys.stderr):  # the report holds decoded test output; no code page may reject it
+        reconfigure = getattr(stream, "reconfigure", None)
+        if reconfigure is not None:
+            reconfigure(encoding="utf-8", errors="replace")
 
     try:
         cases = load_cases(args.cases)
