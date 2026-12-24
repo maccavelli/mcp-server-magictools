@@ -726,24 +726,34 @@ func minTime(a, b time.Time) time.Time {
 }
 
 // sourceOf returns a derived publication's source under s.mu: the publication
-// from when it is given, still readable and of the digest d (row G67), else
-// the latest publication of d. Nil when there is none.
+// from when it is given, readable (its whole source chain too) and of the
+// digest d (rows G67, G84), else the latest readable publication of d. Nil when
+// there is none. Derive calls it after the deriver ran, so a source revoked
+// meanwhile, a view's own source included, is refused here (row G84).
 func (s *Store) sourceOf(d Digest, from PublicationID) *pubRec {
 	if from == "" {
 		return s.latestOf(d)
 	}
 	p := s.pubs[from]
-	if p == nil || p.Digest != d || p.Revoked || !s.clock().Before(p.ExpiresAt) {
+	if p == nil || p.Digest != d {
+		return nil
+	}
+	if _, ok := s.readableLocked(p, s.clock()); !ok {
 		return nil
 	}
 	return p
 }
 
+// latestOf returns the readable publication of d that expires last, readable
+// meaning its whole source chain is (row G84).
 func (s *Store) latestOf(d Digest) *pubRec {
 	var best *pubRec
 	now := s.clock()
 	for _, p := range s.pubs {
-		if p.Digest == d && !p.Revoked && now.Before(p.ExpiresAt) && (best == nil || p.ExpiresAt.After(best.ExpiresAt)) {
+		if p.Digest != d || (best != nil && !p.ExpiresAt.After(best.ExpiresAt)) {
+			continue
+		}
+		if _, ok := s.readableLocked(p, now); ok {
 			best = p
 		}
 	}

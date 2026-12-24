@@ -1,5 +1,5 @@
 {
-  "record": "docs/decisions/0044-PLAN-build-hfsc-into-fleet-as-the-large-content-engine.md phase P9, pass 1 (2026-12-24; MADR record pass 33). Go tests run in fleet/ with GOWORK=off. One case per plant MADR rows G81 to G83 name: G81's two (the cap left at the view's own MaxExpiry; the source's revoked check removed), G82's three (the source check removed; the check made by digest; ReadDir left unchecked) and G83's two (source not persisted; a record with no source read as allowed), with three more this pass adds: G82's source resolved by the digest's latest publication and All left reporting the view's own flag, and G83's source never set. Pass 2 (2026-12-24; owner ruling \"Reuse readableLocked's lookup\"): readableLocked returns the source it resolved and Extend caps from it; the plants on the changed lines are re-anchored onto them, their meaning unchanged.",
+  "record": "docs/decisions/0044-PLAN-build-hfsc-into-fleet-as-the-large-content-engine.md phase P9, pass 1 (2026-12-24; MADR record pass 33). Go tests run in fleet/ with GOWORK=off. One case per plant MADR rows G81 to G83 name: G81's two (the cap left at the view's own MaxExpiry; the source's revoked check removed), G82's three (the source check removed; the check made by digest; ReadDir left unchecked) and G83's two (source not persisted; a record with no source read as allowed), with three more this pass adds: G82's source resolved by the digest's latest publication and All left reporting the view's own flag, and G83's source never set. Pass 2 (2026-12-24; owner ruling \"Reuse readableLocked's lookup\"): readableLocked returns the source it resolved and Extend caps from it; the plants on the changed lines are re-anchored onto them, their meaning unchanged. Pass 3 (2026-12-24; owner ruling \"Pass 3: check the chain (Recommended)\", row G84): two plants restore the own-flags-only candidate check, in latestOf (the Publish leg FAILs) and in sourceOf (the Derive-midway leg FAILs).",
   "cases": [
     {
       "name": "G81 the cap left at the view's own MaxExpiry",
@@ -298,6 +298,66 @@
           "file": "fleet/hfsc/store.go",
           "anchor": "if p.Source == \"\" {\n\t\t\treturn nil, false\n\t\t}",
           "replacement": "if p.Source == \"\" {\n\t\t\treturn first, true\n\t\t}"
+        }
+      ]
+    },
+    {
+      "name": "G84 latestOf checks the candidate's own flags only",
+      "test": "TestSourceChoiceSkipsUnreadableChain",
+      "command": [
+        "go",
+        "test",
+        "./hfsc",
+        "-run",
+        "^TestSourceChoiceSkipsUnreadableChain$",
+        "-count=1",
+        "-timeout",
+        "120s",
+        "-v"
+      ],
+      "cwd": "fleet",
+      "env": {
+        "GOWORK": "off"
+      },
+      "expect": {
+        "exit": "nonzero",
+        "line": "--- FAIL: TestSourceChoiceSkipsUnreadableChain"
+      },
+      "edits": [
+        {
+          "file": "fleet/hfsc/store.go",
+          "anchor": "if _, ok := s.readableLocked(p, now); ok {",
+          "replacement": "if !p.Revoked && now.Before(p.ExpiresAt) {"
+        }
+      ]
+    },
+    {
+      "name": "G84 sourceOf checks the candidate's own flags only",
+      "test": "TestSourceChoiceSkipsUnreadableChain",
+      "command": [
+        "go",
+        "test",
+        "./hfsc",
+        "-run",
+        "^TestSourceChoiceSkipsUnreadableChain$",
+        "-count=1",
+        "-timeout",
+        "120s",
+        "-v"
+      ],
+      "cwd": "fleet",
+      "env": {
+        "GOWORK": "off"
+      },
+      "expect": {
+        "exit": "nonzero",
+        "line": "--- FAIL: TestSourceChoiceSkipsUnreadableChain"
+      },
+      "edits": [
+        {
+          "file": "fleet/hfsc/store.go",
+          "anchor": "if _, ok := s.readableLocked(p, s.clock()); !ok {",
+          "replacement": "if p.Revoked || !s.clock().Before(p.ExpiresAt) {"
         }
       ]
     }

@@ -5,7 +5,7 @@ minor version may break its API. Each tag `fleet/vX.Y.Z` has an entry here.
 
 ## Unreleased
 
-`fleet/hfsc`: the view lifecycle (0044-MADR-build-hfsc-into-fleet-as-the-large-content-engine.md, rows G81 to G83).
+`fleet/hfsc`: the view lifecycle (0044-MADR-build-hfsc-into-fleet-as-the-large-content-engine.md, rows G81 to G84).
 
 - A derived publication's record on disk gains `source`, the ID of the publication it came from: the one `Derive` was
   asked for, or the one chosen for a `Publish` with `DerivedFrom`. The field is additive (`omitempty`). A derived
@@ -17,6 +17,10 @@ minor version may break its API. Each tag `fleet/vX.Y.Z` has an entry here.
   the end of its lease.
 - `Extend` on a derived publication is capped at its source's current expiry, and is `ErrUnavailable` when the source
   cannot be read; a publication that is not derived is extended as before.
+- The source chosen for a derived publication is one whose own source chain is readable too (row G84). A `Publish`
+  with `DerivedFrom` no longer takes a view whose source was revoked in place of a readable publication of the same
+  content, and a `Derive` from a view whose source is revoked while it runs is `ErrUnavailable`; with no readable
+  candidate the result is `ErrUnavailable`, as before.
 
 ## v0.3.0
 
