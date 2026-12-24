@@ -12,6 +12,7 @@ import (
 	"os"
 	"path/filepath"
 	"sync"
+	"sync/atomic"
 	"time"
 
 	"github.com/maccavelli/mcp-server-magictools/fleet/cssa"
@@ -113,6 +114,12 @@ type Collector struct {
 	// session was closed idle (row A39).
 	idleChecked func(closed bool)
 
+	// onPointer runs as current.json's temporary file is opened (row A22);
+	// onRenameRetry after each rename over it that a reader's open handle
+	// refused, before the next attempt (Windows).
+	onPointer     func(path string)
+	onRenameRetry func()
+
 	mu         sync.Mutex
 	started    bool
 	closed     bool
@@ -120,13 +127,26 @@ type Collector struct {
 	generation string
 	creds      map[string]*credential
 	ingresses  map[string]*cssa.Ingress
-	ln         *ipc.Listener
-	conns      map[*conn]struct{}
-	endpoint   string
-	bound      string
-	runFiles   []string
-	connWG     sync.WaitGroup
-	serveDone  chan struct{}
+	// sources holds each managed server's latest ingress, open or closed,
+	// while its stores are kept (row D26); states its liveness (rows D6,
+	// D12, D14).
+	sources   map[string]*cssa.Ingress
+	states    map[string]*sourceState
+	ln        *ipc.Listener
+	conns     map[*conn]struct{}
+	endpoint  string
+	bound     string
+	runFiles  []string
+	connWG    sync.WaitGroup
+	serveDone chan struct{}
+
+	// smu guards streams, the dedup windows of the receiver generation (rows
+	// D1 to D3, D15), and gaps, the gap labels (rows W13, W17).
+	smu     sync.Mutex
+	streams map[streamKey]*stream
+	gaps    map[gapKey]*gapLog
+	// watermark counts stored batches: cssa.changed's hint (row P5).
+	watermark atomic.Uint64
 }
 
 // New returns a collector for e. It starts nothing. A nil engine is an error.
@@ -147,7 +167,9 @@ func New(e *cssa.Engine, o Options) (*Collector, error) {
 		log = slog.New(slog.DiscardHandler)
 	}
 	c := &Collector{e: e, st: st, clock: clock, opts: o, log: log, protocol: wire.CSSAProtocol,
-		creds: map[string]*credential{}, ingresses: map[string]*cssa.Ingress{}, conns: map[*conn]struct{}{}}
+		creds: map[string]*credential{}, ingresses: map[string]*cssa.Ingress{}, conns: map[*conn]struct{}{},
+		sources: map[string]*cssa.Ingress{}, states: map[string]*sourceState{}, streams: map[streamKey]*stream{},
+		gaps: map[gapKey]*gapLog{}}
 	c.tap = newTap(log, c.secrets)
 	return c, nil
 }
@@ -166,8 +188,9 @@ func (c *Collector) Endpoint() string {
 
 // Start waits until the engine's Run holds its instance LOCK, or ctx ends,
 // then builds the handshake settings, mints the reader and control
-// credentials into run/reader.json and run/control.json, and binds the
-// endpoint (rows A20, A28, A31, A36). Each refusal binds nothing: an engine
+// credentials into run/reader.json and run/control.json, binds the endpoint
+// and writes the discovery pointer <root>/current.json (rows A20, A22, A28,
+// A31, A36). Each refusal before the bind binds nothing: an engine
 // without its LOCK is ErrNoLock; an incomplete protocol names the missing
 // setting; a run file that exists, or a run directory that is not private,
 // fails closed. Start returns once the endpoint accepts.
@@ -239,6 +262,13 @@ func (c *Collector) Start(ctx context.Context) error {
 	c.mu.Unlock()
 	c.e.OnShutdown("cssa collect", c.Shutdown)
 	go c.serve(ln)
+	// Row A22: the discovery pointer, once the LOCK is held and the endpoint
+	// accepts.
+	if err := c.writePointer(); err != nil {
+		discard(c.Shutdown(context.Background()))
+		c.removeRunFiles()
+		return err
+	}
 	return nil
 }
 

@@ -104,6 +104,13 @@ func ensureRunDir(dir string) error {
 	return checkPrivateDACL(dir)
 }
 
+// retryableRename reports a rename refused because a reader holds the target
+// open without FILE_SHARE_DELETE (row A22): a sharing violation or access
+// denied, as HFSC's retryableRemove treats a refused delete.
+func retryableRename(err error) bool {
+	return errors.Is(err, windows.ERROR_SHARING_VIOLATION) || errors.Is(err, windows.ERROR_ACCESS_DENIED)
+}
+
 // createPrivate creates path with CREATE_NEW (O_CREAT|O_EXCL) and the
 // user-private DACL set at creation, then writes data: an existing file fails
 // closed, and the DACL is never changed after the write (row A20). created, a

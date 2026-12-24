@@ -33,6 +33,10 @@ func ensureRunDir(dir string) error {
 	return nil
 }
 
+// retryableRename is false on Unix: an open reader never refuses a rename
+// over its file.
+func retryableRename(error) bool { return false }
+
 // createPrivate creates path with O_CREAT|O_EXCL at 0600 and writes data:
 // an existing file fails closed, and the mode is never changed after the
 // write (row A20). created, a test seam, sees the file just opened.

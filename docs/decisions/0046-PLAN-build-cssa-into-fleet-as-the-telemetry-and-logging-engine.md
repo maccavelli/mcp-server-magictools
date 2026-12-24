@@ -4526,3 +4526,335 @@ legs made through `CreateDirectory` with an explicit descriptor: a protected DAC
 (`logs/win-rundir.log`). Then `go test -count=1 ./cssa/collect` natively: 0 (`logs/win-collect-dacl.log`); golangci-lint over `./cssa/... ./internal/...` with `GOOS` windows: 0 issues; `gofmt -l`: no file.
 
 **Staging list.** Unchanged in paths (the test file and the plant file are already listed).
+
+### Phase CS2, part (b), pass 4 (2026-12-24)
+
+**Verdict: built, with stop items for the owner; CS2 is not complete.** Of pass 4's 31 rows (Deviation 9), 28 are
+built whole, red first and green, and D12 in part (its status and respawn legs; its one-hour expiry is stop 3); D7 and
+D8 cannot be met inside part (b)'s files and are stops 1 and 2. A31's pointer legs and L1's collector case are built
+too. 51 new plants in `scripts/plants/0046-cs2.json` (226 to 276), every one caught, with pass 3's A3 and A4 cases
+re-anchored; a 52nd, S21's collector "4 KiB + 1", was not caught twice and is withdrawn (stop 7).
+`cssa.snapshot.get` still answers 3010: its wire form is undecided (stop 4). Nothing is staged or committed. Evidence:
+`<scratch>/cssa-cs2b-p4/` (`logs/`, `plants_p4.py`, `red_at_head.py`, `hostrun.py`, `new-cases.json`,
+`touched-cases.json`, `extra-cases.json`).
+
+**Owner's word.** "Two passes split by rows (Recommended)" (Deviation 9, record pass 32), with pass 3, its review fixes
+and record passes 33 to 35 committed at `24d79e3`. This is the last part (b) pass the owner authorised; a fifth is a stop.
+
+**Base.** HEAD `24d79e3`. The working tree also holds a `docs/README.md` change and an untracked
+`0057-MADR-tool-call-learning-intelligence.md` that are not CS2's; neither was touched. During the pass another agent's
+HFSC work appeared in the working tree (`docs/decisions/0044-PLAN-...`, `fleet/CHANGELOG.md`, files under `fleet/hfsc` and
+`scripts/plants/0044-p9.json`); none is CS2's, none was touched, and no `fleet/cssa` package imports `fleet/hfsc`. The
+host runs' copies carried it; the staging list leaves it out.
+
+**Step 0.** The state table (`openrows.py`): 254 rows, 251 decided, 2 out of scope, 0 open (S22's struck open text
+counts once, decided). Every pass 4 row is decided. Re-grounded at `24d79e3`: A33's `probeDead`
+(`fleet/hfsc/janitor.go:61-70`); A37's refused remove, now `fleet/cssa/engine.go:393-394` (was `:336-338` at
+`042e3da`; meaning holds) and HFSC's `retryableRemove` (`fleet/hfsc/sys_windows.go:62-64`); S22's four patterns
+(`fleet/diagnostics/redact.go:11-36`); the lock probe `lock.Dead` (`fleet/cssa/internal/lock/lock.go:106-133`), which
+already answers A31 to A33 and A37 (absent or free is dead; held or unopenable is live). Four rows cannot be met as
+written within part (b)'s files (`fleet/cssa/collect/**`), each a stop below: D7 (`Ingress.Store`,
+`fleet/cssa/ingress.go:235-294`, never reads `Stamp.Skewed`: the ring header, `:283-284`, has no such member, and
+`fleet/cssa/query/records.go:142-143` builds the stored record without it; a skewed metric is placed by its own `time`,
+`fleet/cssa/engine.go:594-596`); D8 (`window.Store.Observe`, `fleet/cssa/internal/window/window.go:282-345`, places any
+sample, `bucketFor` inserting into the past at `:359-372`, and nothing counts `cssa.late_samples`); D12's expiry leg
+(`source.series`, `fleet/cssa/ingress.go:40`, is pruned only at the stores' release, `:137-148`, and
+`core.Stores.Series` hands the collector copies); and `cssa.snapshot.get`'s elements (`wire.SnapshotGetResult`'s
+`state` and `latest` are A.2 stored records, `fleet/cssa/wire/dto.go:165-166`, while the stores keep no scope, seq or
+position for an entity's latest state or a series' latest sample, `fleet/cssa/query/snapshot.go:28-62`).
+
+**Rows built, red first.**
+
+| Row | Test | Where |
+| :--- | :--- | :--- |
+| W12 | `TestLogResourceStampedByCollector`, `TestExportRefusesStoredMembers` | `collect` |
+| W17 | `TestProducerGapEdges` | `collect` |
+| A13 | `TestDashboardDiscoveryPointer` | `collect` |
+| A22 | `TestDiscoveryPointerContents` | `collect` |
+| A31 (pointer legs) | `TestInstanceLockAbsentPointer` (beside pass 3's `TestInstanceLockAbsent`, the start leg) | `collect` |
+| A32 | `TestInstanceLockHeld` | `collect` |
+| A33 | `TestInstanceLockStale` | `collect` |
+| A37 | `TestProbeOpenFailsLive` (mode 000 here and on the Linux machine; held open without sharing on the Windows laptop) | `collect` |
+| D1, D2, D3 | `TestDedupIdentical`, `TestDedupConflict`, `TestDedupLowWatermark` | `collect` |
+| D5 | `TestCollectorRestartGeneration` | `collect` |
+| D6 | `TestStaleAfterThreeIntervals` | `collect` |
+| D12 (status, respawn) | `TestSourceStoppedVsUnavailable`, `TestRespawnContinuity` (its expiry leg is stop 3) | `collect` |
+| D14 | `TestSourceStatusSkewed` | `collect` |
+| D15 | `TestDedupPerInstance` | `collect` |
+| P3 | `TestPerSourceFairness` | `collect` |
+| P5 | `TestSlowReader` (a live leg; a lagging leg under `testing/synctest`) | `collect` |
+| P7 | `TestReaderCaps` | `collect` |
+| S18, S19, S20, S21, S22 (collector) | `TestEventCarriesNoAttributes`, `TestSchemaStringRedactionNeverLengthens`, `TestEnvelopeCaps`, `TestStateUpdateRules`, `TestSchemaPatternBeforeRedaction` | `collect` |
+| L2 (ingress) | `TestIngressReRedaction` (a planted secret per pass of the policy) | `collect` |
+| P4 (collector) | `TestCardinalityCaps` | `collect` |
+| W5, W13, W15 (collector) | `TestBatchSplitsAtEitherLimit`, `TestProducerReportsGapReasons`, `TestLogGapsOnlyAppend` | `collect` |
+| S11 (wire read) | `TestCrossSourceMergeNeedsSameHash` | `collect` |
+| L1 (collector, at exit) | `TestZeroTimeLogAtCollector` | `collect` |
+
+**Red.** The new test files laid over a `git archive HEAD` tree (`red_at_head.py`, `logs/red-at-head.log`): `collect`
+red, its build failing on the new API (`gapEntry`, `Pointer`, `pointerName`, `discover`, `ErrUnavailable`,
+`onPointer`, and the rest). The behaviour of each row was then seen failing on its plants (below): every row has at
+least one plant that removes or breaks its behaviour, and each was caught. The collector halves of S18 to S22, L2 and
+P4 pin ingress behaviour `cssa` already had at HEAD, reached now through the wire; they were seen failing only on their
+plants.
+
+**Built.** All in `fleet/cssa/collect`; no other code file changed.
+
+* `ingest.go` (new): `cssa.export` and `cssa.logs.append` through one path. A batch over 256 records, or over the frame
+  minus the 4 KiB reserve (a log batch: over 64 KiB, A.4), is 3008 (W5); an export of no records, or a log append of
+  neither records nor gaps, is 3005 (W15). The gap edges (W17) are checked before anything is stored: a reversed range,
+  another reason, a range reaching the bound or including a seq of the batch, and a 65th range are 3005. The dedup
+  window per (managed server, `instanceId`, channel) holds the last 8,192 seqs' hashes (`Checked.Hash`); a seq below
+  its low watermark is `too_old`, the same hash a duplicate, another hash `invalid_record` (D1 to D3, D15); the windows
+  are dropped at a restart and an instance's at its credential's revoke. Gap labels (W13, W17): a report labels its
+  numbers with its reason, ignores (and counts) numbers accepted earlier, ignores numbers reported before, and
+  re-labels numbers labelled `unknown`; a rejected record (not `too_old`) is labelled `rejected`; a seq below a batch's
+  highest, or up to a heartbeat's `seqHighWater`, that nothing accounts for is `unknown`; a record accepted after all
+  clears its label. The skew (`sentAt` more than 5 s from the receive time) goes to the source's status and to
+  `Stamp.Skewed`, which `Ingress.Store` does not keep (stop 1). Each stored batch wakes the subscriptions (P5).
+* `status.go` (new): each managed server's last-seen time, declared interval, skew and end; `MarkStopped`; a source
+  unseen for more than three intervals is `stale`; an ended source is `stopped` after `MarkStopped`, else
+  `unavailable` (D6, D12, D14).
+* `reader.go` (new): `(*Collector).Reader() query.Reader` over every kept source (D26): statuses from the table, the
+  snapshot's freshness and generation, the gap labels a page covers, and cursors that carry the receiver generation
+  (D5).
+* `reads.go` (new): `cssa.records.read`, `cssa.series.read` (S11's `*` on the wire), `cssa.subscribe` and
+  `cssa.unsubscribe` (P7: a 17th is 3001 with `retryAfterMs`; an unknown ID 3010), and `cssa.changed` (P5: a bounded
+  queue per session; a notice that finds it full marks the subscription lagging, and its next notice carries
+  `resnapshot`; producers never wait).
+* `discover.go` (new): `current.json` written at `Start`, after the bind, through a private temporary file and a rename
+  (A22); `Discover(ctx, root) (Pointer, error)` judges the pointer's instance with `lock.Dead` and dials a live one; a
+  dead instance is not dialed; a failed dial is `ErrUnavailable` (A13, A31 to A33, A37).
+* `restart.go` (new): `Restart(ctx) error`, the in-process restart (D5): a new receiver generation, the dedup windows
+  dropped, every session sent `cssa.closing` `shutdown` and closed (A38's bounded close); the table, listener,
+  endpoint, run files, pointer and stores kept.
+* `collect.go`, `credentials.go`, `conn.go`, `methods.go`: the new state, the pointer at `Start`, the dispatch, the
+  heartbeat through `ingest.go`, the source's end at `Revoke`; `methods.go`'s export moved to `ingest.go`.
+
+**Choices this pass made within the rows, for the review.**
+
+1. The collector's exported API grows by `Reader`, `MarkStopped`, `Restart`, `Discover`, `Pointer` and
+   `ErrUnavailable`; A.7 names only `collect.New`.
+2. A collector cursor is base64url of the receiver generation's 16 bytes followed by the ring cursor's bytes (at most
+   126 characters, under A.1's 128); the Go `Reader` and the wire share it.
+3. A gap label sits at the ring position of the next record when it was learned; a page reports the labels in its
+   position range, and at the ring's head every label from its start, so a label with no record after it is reported
+   again until one follows. Labels are kept 4,096 per managed server and channel, the lowest positions dropped first.
+   `unknown` is given only above a number already seen, never below an instance's first seq. A reported number below
+   the dedup window is labelled, since the window cannot say it was accepted.
+4. A restart's `cssa.closing` reason is `shutdown`, the nearest of A.4's four.
+5. Subscriptions may name the `log` kind; a session's notice queue holds 64; `cssa.changed`'s watermark is the
+   collector's count of stored batches.
+6. Staleness uses the interval the source's default session declared; any batch or heartbeat, either channel, sees the
+   source. The gateway calls `MarkStopped` before `Revoke` for a child it stops on purpose.
+7. `current.json` is not removed at `Shutdown`: the `LOCK` decides it (A31). A pointer that cannot be written fails
+   `Start`.
+8. `ExportResult.cursor` stays empty (diagnostics only, A.4).
+
+**Stop items, for the owner.** Each names its evidence and three options, the recommended one first, with its cost.
+
+1. **D7: a skewed batch's records are neither flagged nor placed by receive time.** Evidence in step 0. The collector
+   computes the skew (`ingest.go`'s `skewOf`) and passes `Stamp.Skewed`; nothing stores it, so `TestClockSkew` cannot
+   pass and `TestReplayedOutboxNotSkewed` would pass vacuously. Neither was written.
+   * *Recommended:* a record pass adds to part (b)'s files: `ring.Header` gains the skewed flag, `Ingress.Store` sets it
+     and places a skewed metric's window sample at `Stamp.Observed`, and `readRing` returns `skewed`. Cost: the
+     CS1-reviewed ring, `ingress.go`, `engine.go` (`observeMetric`'s time) and `query/records.go` change; another build
+     pass with plants.
+   * The collector keeps its own skewed set per (source, instance, seq) and stamps its reads; placement unchanged.
+     Cost: a second store to evict in step with the ring; "placed by receive time" unmet, so D7 amended.
+   * D7 amended to drop the stored member, leaving D14's source status. Cost: A.2 and the schema hash change; per-record
+     skew is lost.
+2. **D8: no late-sample rule exists.** Evidence in step 0. The collector cannot keep a late sample out of the windows
+   while it stores the record, since `Store` runs `observeMetric` for every metric.
+   * *Recommended:* a record pass decides "closed" (the bucket's end against the series' newest bucket, or against the
+     receive time) and adds `internal/window`, `engine.go` and `ingress.go`: `Observe` refuses a late sample without
+     moving the series' previous sample, so the next cumulative sample carries the total, and the gateway counts it in
+     `cssa.late_samples`. Cost: CS1-reviewed window code; another build pass.
+   * `Stamp` gains a flag that stores a record without its window step, set by the collector from the receive time.
+     Cost: an ingress API change; `Emit`'s path is never late-checked.
+   * Move D8 to CS3 with that decision. Cost: D8 untested in CS2, so CS2's exit stays open on it.
+3. **D12: an exited instance's series are not evicted after one hour.** Evidence in step 0. D26's record pass 33 text
+   ("once pass 4 builds it") places the expiry, and the kept descriptor's drop with it, in `ingress.go` and
+   `catalog.go`, outside part (b)'s files.
+   * *Recommended:* a record pass adds `ingress.go` (and the `pruneKept` call): a sweep at `Store` and `OpenIngress`
+     drops each series whose instance is not current and whose last record is an hour old, its window and any kept
+     descriptor no held series names; `TestRespawnContinuity` gains the expiry leg on the fake clock, with plants. Cost:
+     reviewed ingress code; another build pass.
+   * The collector drops an exited instance's windows through `core.Stores.Windows.Drop`, and the gateway reader leaves
+     out series of instances older than the hour. Cost: the series map keeps stale entries until release; expiry decided
+     in two places.
+   * D12 amended: an exited instance's series live until the source's stores are released. Cost: repeated respawns
+     within the hour fill the 2,000-series cap with dead instances' series.
+4. **`cssa.snapshot.get`'s elements have no decided wire form.** Evidence in step 0. Pass 4 builds the Go reader's
+   snapshot (D6's freshness and generation) and leaves the wire method at 3010, as pass 3 left it.
+   * *Recommended:* amend A.4 so `SnapshotGetResult`'s `state[]` and `latest[]` are query's `StateEntry` and
+     `LatestPoint`, regenerate the schemas and hash (no release yet), and build the handler with a test. Cost: a record
+     pass; `wire` changes; another build pass.
+   * Build each element from the ring's newest record of its entity or series. Cost: a ring scan per snapshot; an entity
+     whose record was evicted vanishes though its state is kept, against D6's "last state kept".
+   * Fill stored records with made-up members (scope `cssa.snapshot`, no seq, position 0). Cost: members a reader cannot
+     tell from real ones.
+5. **Follow-up: a silent control session holds one of its credential's 2 slots** (A21; A39 closes idle readers only). A
+   control session may call only `cssa.control.setLevel`, so it has no harmless request to stay active with.
+   * *Recommended:* close a control session idle 30 s as A39 closes a reader (`cssa.closing` `idle`), and have dashboards
+     open a control session per dial. Cost: a handshake per dial; A21 and A39 amended; a test and plant.
+   * Allow `cssa.heartbeat` on a control session as its keep-alive, and close one silent 30 s. Cost: W2 and A.9's
+     notification list amended.
+   * Leave it: a hung dashboard holds a control slot until a revoke or shutdown; a third dashboard still reads. Cost:
+     one hung dashboard halves control capacity.
+6. **Follow-up: a named-source series read has gap b's old-descriptor shape.** `gateway.Series`' named branch reads the
+   source's current instance's series with the current descriptor (`fleet/cssa/query/gateway.go:153-157` at
+   `24d79e3`). Between a respawn's `PutCatalog` that replaces a descriptor and the new instance's first record, the
+   current instance is still the old one, whose series were stored under the replaced hash.
+   * *Recommended:* the named read checks and transforms each series against its stored hash's descriptor
+     (`DescriptorAt`), as S11's `*` read does, leaving out a series whose hash has none (`insufficientData`). Cost: a
+     record pass on S32 and S11; a `query` change, a test leg and a plant.
+   * The named read leaves out series whose stored hash is not current, with `insufficientData`. Cost: the named view
+     is empty from the replacing put until the new instance's first record.
+   * Record the built behaviour: the named read uses the current descriptor. Cost: an incompatible replacement reads
+     old series wrongly, with no error.
+
+7. **S21's collector plant "a payload of 4 KiB + 1 accepted" is not caught, twice; withdrawn.** The first run's test
+   sent a payload well over 4 KiB + 1, so the plant's bound of 4,097 still refused it (`logs/mac-plants.log`,
+   `logs/linux-plants.log`); the test now sends exactly 4,097 bytes and asserts so. The second run still passed with the
+   plant in place (`logs/mac-extras.log`, `logs/linux-extras.log`, `logs/windows-extras.log`): the bound is checked
+   twice, by `checkState` before redaction (`fleet/cssa/validate.go:388`) and by the state store after it
+   (`fleet/cssa/internal/state/state.go:102`), and the plant (0046-cs1's S21 edit, reused) loosens only the second. The
+   brief's stop rule ends the step there, so the case is not in `scripts/plants/0046-cs2.json`. S21's other two
+   collector plants (a revision equal to the stored one; a second update within 1 s) are caught. 0046-cs1's S21 case,
+   whose CS1 test also sends a payload over 4,097 bytes, has the same shape and is pre-existing.
+   * *Recommended:* the plant loosens both checks (`validate.go:388` and `state.go:102`) against the exact-4,097-byte
+     test, re-run on this macOS machine and the Linux machine, and 0046-cs1's S21 case is checked the same way. Cost: two
+     plant runs.
+   * Plant only `validate.go:388`, the check that refuses first at ingress. Cost: the store's own bound stays unplanted
+     from the collector.
+   * Leave S21's collector "4 KiB + 1" case unplanted. Cost: a decided outcome with no plant, against the phase exit.
+
+Doing nothing leaves D7, D8, D12's expiry and the wire snapshot unbuilt, S21's collector bound unplanted, and CS2 open
+(below).
+
+**Plants.** 51 new cases (226 to 276; `plants_p4.py` checks each anchor occurs once): five for dedup, two for W5, two
+for W12, three for W13, one for W15, four for W17, nine for the collector halves of S18 to S22, L2, P4 and L1 (S21's
+two), one for P3, two for D6, two for D12, one for D14, two for S11's wire read, one for P7, two for P5, two for A22,
+one each for A13, A31 and A32, two each for A33 and A37, and four for D5. Pass 3's A3 and A4 cases were re-anchored from
+`methods.go` to `ingest.go`: A4's mutation is unchanged; ~~A3's mutation unchanged~~ *(corrected by the review's fixes,
+below)* A3's replacement changed from `ingressFor(p.Source.ServiceName)` to `ingressFor(s.claim)`, the same effect,
+because `export` sets the claim from `p.Source.ServiceName` before `ingest` runs. With the 47 other cases whose edits touch a file this pass
+changed (`touched-cases.json`), one run per host of `all-cases.json` (98: the 51 then planned, S21's included, and the
+47), then `extra-cases.json` (L1's case, added after; D5's rebinding case, revised so the new listener's serve loop has
+its own done channel and the endpoint assertion, not a double close at cleanup, catches it; and S21's "4 KiB + 1" on the
+fixed test):
+
+| Host | New (51) | Touched (47) |
+| :--- | :--- | :--- |
+| this macOS machine (`run-heavy`; `logs/mac-plants.log`, `logs/mac-extras.log`) | 51 of 51 caught (L1 and D5's revised case in the extra run) | 47 of 47 caught |
+| the Linux machine (`run-on-host --host` the Linux machine; `logs/linux-plants.log`, `logs/linux-extras.log`) | 51 of 51 caught (the same) | 47 of 47 caught |
+| the Windows laptop (`run-on-host --host` the Windows laptop; `logs/windows-plants.log`, `logs/windows-extras.log`) | the 13 cases with Windows legs (A13, A22, A31 to A33, A37's sharing violation, D5), and L1 and D5's revised case: 15 of 15 caught | none carries `goos` windows |
+
+S21's withdrawn case was not caught in either run on any host (stop 7). D5's rebinding case was caught on every host in
+its first form too, there by `panic: close of closed channel`.
+
+**Hosts and gates.**
+
+| Gate | Host | Exit |
+| :--- | :--- | :--- |
+| `go test -count=1 ./cssa/... ./internal/ipc/...` | this macOS machine (`run-heavy`; `logs/mac-suite.log`) | 0 (17 packages) |
+| `go test -race -count=1 ./cssa/... ./internal/ipc/...` | the Linux machine (`run-on-host --host` the Linux machine `--race`; `logs/linux-race-suite.log`) | 0 (17 packages) |
+| `go test -count=1 -v ./cssa/... ./internal/ipc/...` natively, with A37's sharing-violation leg, the pointer legs and the restart | the Windows laptop (`run-on-host --host` the Windows laptop; `logs/windows-suite.log`) | 0 (17 packages); `./cssa/collect` again on the final tree (`logs/windows-final-collect.log`): 0 |
+| `GOMAXPROCS=2 go test -race -count=50 ./cssa/collect` (every collect test: P5's `testing/synctest` leg, D5, D6, D14, A38, A39 among them) | this macOS machine (`run-heavy`); the Linux machine (`--race`) | 0 and 0 (`logs/mac-race50.log`, `logs/linux-race50.log`); on the final tree after the last two edits (a `kick` read under its lock, and the L1 and S21 test edits), 0 and 0 (`logs/*-final-race50.log`) |
+| `go test -run '^$' -fuzz '^FuzzCSSAFrame$' -fuzztime 2m ./cssa/collect` | this macOS machine (`run-heavy`; `logs/mac-fuzz.log`) | 0: 10,342,759 executions, 504 corpus entries, no failure |
+| golangci-lint over `./cssa/... ./internal/...` and `go vet`, `GOOS` darwin, linux, windows; `gofmt -l` | this macOS machine (`lint3.py`) | 0, 0, 0; 0, 0, 0; no file (after one round of fixes: errcheck, gofmt twice, revive twice, staticcheck, unparam) |
+| `scripts/fleet_boundary_check.py`, its 12 cases (`changelog-unreleased` skipped, the tag step's) | this macOS machine (`run-heavy`; `logs/mac-boundary.log`) | 0 |
+| `go mod tidy -diff` in `fleet/` | this macOS machine | 0 |
+| `scripts/check_records.py --check-all`; markdownlint-cli2 0.23.2 over both records and the patched README | a scratch clone of HEAD with this PLAN and the README patch laid over it (`record_gates.py`) | 0; 0 |
+
+**CS2 exit check (both parts).** CS2 is **not complete**.
+
+* X1: `TestCSSANoImportSideEffects` walks every non-test file under `fleet/cssa`, `collect`'s new files included; it
+  passes in the three suites above.
+* X3: `TestCSSAImportBoundaries` passes in the three suites; `collect` adds imports of `query` and `internal/lock`, both
+  under `fleet/cssa`.
+* L1 over `collect`: `TestZeroTimeLogAtCollector` (a zero-time log record accepted at the collector, stored with no
+  `time`, at the next ring position), its plant caught on the three hosts; `logs`' `TestHandlerSlogtest` and
+  `TestReservedFields` pass in the suites.
+* K4: the part (b) packages ran natively on the Windows laptop with exit 0 in passes 2 to 4. A read of CS2's execution
+  record (`k4read.py`) finds no `--distro` and 30 `run-on-host` mentions, 12 naming `--need` and 18 `--host` (0053-MADR
+  D9's alias pin, which fixes the platform); read literally, K4's "names `--need`" is not met by the 18, so K4's
+  wording, or the briefs, need the owner's word.
+* Open, so CS2 does not exit: D7, D8 and D12's expiry (stops 1 to 3); the wire `cssa.snapshot.get` (stop 4); S21's
+  collector "4 KiB + 1" plant (stop 7). Q22 (via W15) closes: both halves are built and planted.
+
+**Not done.** D7, D8 and D12's expiry leg (stops 1 to 3); the wire `cssa.snapshot.get` (stop 4); the two follow-ups
+(5, 6); S21's withdrawn plant (stop 7). The README row is a patch against HEAD,
+`<scratch>/cssa-cs2b-p4/readme-rows.patch`; `docs/README.md` is not edited.
+
+**Changed in this PLAN.** This entry.
+
+**Staging list.** `<scratch>/cssa-cs2b-p4/staging-list.txt`, from `git status --porcelain`, without the untracked
+`0057-MADR-tool-call-learning-intelligence.md`, the working tree's `docs/README.md` change and the other agent's HFSC
+paths (`<scratch>/cssa-cs2b-p4/other-agent.txt`).
+
+### Phase CS2, part (b), pass 4: the review's fixes (2026-12-24)
+
+**Trigger.** A fresh code review of pass 4 returned FIX REQUIRED: two Important and four Minor findings (its plant
+evidence: `<scratch>/rv-five.log`). Each fix stays inside a decided row; nothing in the MADR changes. The seven stop
+items above, which the owner has ruled, are not touched here: they go to a record pass and part (b)'s fifth pass.
+Evidence: `<scratch>/cssa-cs2b-p4/` (`logs/rf-*.log`, `logs/*-summary.txt`; the first round's logs under
+`logs/round1/`).
+
+1. **D12, Important: `MarkStopped`'s mark was never cleared.** `seen` (`status.go`) left `stopping` set, although
+   `MarkStopped`'s comment says a later batch clears it, so a child marked, then still sending, then crashing read
+   `stopped`. `seen` now clears it. `TestStopMarkClearedByLaterBatch` (new): a mark, a later batch, then a revoke with
+   no mark is `unavailable`; and a revoke that leaves the source another producer credential ends nothing, so the
+   source stays `live`. Red before the fix (`logs/rf-red.log`): "a crash after a mark a later batch cleared: stopped,
+   want unavailable". Plants: the clear removed; a revoke ending the source while another producer credential remains.
+2. **A22 on Windows, Important: the pointer's rename failed while a dashboard read `current.json`.** `os.ReadFile`
+   opens without `FILE_SHARE_DELETE`, so the rename over it is refused and `Start` shut the collector down. The rename
+   (`renamePointer`, `discover.go`) now retries a refusal that `retryableRename` names (`ERROR_SHARING_VIOLATION` or
+   `ERROR_ACCESS_DENIED` on Windows, as HFSC's `retryableRemove` does, `fleet/hfsc/sys_windows.go:62-63`; never on
+   Unix), up to 20 attempts 25 ms apart, with a test seam called after each refusal. `TestPointerRenameWhileRead`
+   (new, `pointer_windows_test.go`): `current.json` held open as `os.ReadFile` holds it, the write retried, the reader
+   closed at the first refusal (the order of events decides, not a deadline). Red on the Windows laptop before the fix
+   (`logs/rf-win-red.log`): "rename ... current.json: Access is denied.". Plant (`goos` windows): the retry's error test
+   answering false.
+3. **The PLAN's A3 sentence.** Pass 4's entry said pass 3's A3 plant kept its mutation; its replacement changed to
+   `ingressFor(s.claim)`, the same effect. The sentence is corrected in place (struck and annotated).
+4. **The byte bounds before decoding.** `export` and `logsAppend` (`ingest.go`) now refuse a frame over the frame minus
+   the reserve, or over 64 KiB, with 3008 before the batch is decoded; the record count is checked after. W5's two
+   plants were re-anchored to the split checks, their mutations unchanged in effect (the count check removed; the byte
+   check never true).
+5. **W13, the unknown bound at 2^64-1.** A heartbeat's `seqHighWater` of 2^64-1 raised the frontier there, and the next
+   batch's `b.high > before+1` wrapped to 0 and labelled numbers below the first seq seen `unknown`. The test is now
+   `b.high > 0 && before < b.high-1`. `TestUnknownAtTopOfRange` (new): red before the fix (`logs/rf-red.log`): "seq 0,
+   below the first seq seen, labelled "unknown"". Plant: the unguarded test restored.
+6. **P5's lagging plant was caught only by the 5-minute timeout.** `changed` held the session's `sync.Mutex` while its
+   planted blocking send waited, and a goroutine waiting on a mutex is not durably blocked, so the bubble never saw the
+   block. `changed` now collects the wanting subscriptions under the lock and queues their notices with no lock held.
+   `TestSlowReader`'s lagging leg (`producerNeverBlocks`) runs the producer on its own goroutine and, after
+   `synctest.Wait`, names the FAIL when the producer has not returned, then unwinds the bubble. The plant, re-anchored
+   to the new send and now expecting only `--- FAIL: TestSlowReader`, is caught in 0.04 s (`logs/rf-p5.log`).
+
+**Plants.** Four new cases in `scripts/plants/0046-cs2.json`: D12's two, W13's wrap, A22's Windows rename; with pass
+4's 51 they are the file's cases 226 to 280. Re-anchored, mutations unchanged in effect: W5's two and P5's lagging case. All cases of this pass with the
+cases touching a file these fixes changed (109: the 55 and 54 others; `all-cases.json`), and the Windows laptop's cases:
+
+| Host | Cases | Result |
+| :--- | :--- | :--- |
+| this macOS machine (`run-heavy`; `logs/mac-plants.log`) | `all-cases.json`, 109 | 103 of 103 caught, 6 skipped by `goos` (windows); P5's lagging case by its named FAIL (`logs/rf-p5.log`) |
+| the Windows laptop (`run-on-host --host` the Windows laptop; `logs/windows-plants.log`) | the 14 cases with Windows legs, the new A22 case among them, and the 5 touched `goos` windows cases (A20) | 19 of 19 caught |
+| the Linux machine | `all-cases.json` | not run: the first attempt was refused, its `/data` volume at 9.7 GiB free under its 10 GiB floor (`run-heavy` exit 75, nothing run; `logs/linux75/`); the retry waits in its queue behind another agent's run (below) |
+
+**Gates.**
+
+| Gate | Host | Exit |
+| :--- | :--- | :--- |
+| `go test -count=1 ./cssa/... ./internal/ipc/...` | this macOS machine (`run-heavy`; `logs/mac-suite.log`) | 0 |
+| `GOMAXPROCS=2 go test -race -count=50 ./cssa/collect` | this macOS machine (`run-heavy`; `logs/mac-race50.log`) | 0 |
+| `go test -count=1 -v -run '^TestPointerRenameWhileRead$' ./cssa/collect` natively | the Windows laptop (`run-on-host --host` the Windows laptop) | 1 before the fix (`logs/rf-win-red.log`); 0 after it (`logs/rf-win-green.log`) |
+| `go test -count=1 -v ./cssa/collect` natively, final tree | the Windows laptop | 0 (`logs/windows-final-collect.log`; the three new tests among them) |
+| `go test -count=1 ./cssa/...`; `GOMAXPROCS=2 go test -race -count=50 ./cssa/collect` | the Linux machine (`run-on-host --host` the Linux machine) | not run yet: the first attempt was refused (`/data` at 9.7 GiB free, under the 10 GiB floor; exit 75, nothing run); the retry was queued behind another agent's run on that host for over 30 minutes when this entry was written |
+| golangci-lint over `./cssa/... ./internal/...` and `go vet`, `GOOS` darwin, linux, windows; `gofmt -l` | this macOS machine (`lint3.py`) | 0, 0, 0 (1, 1, 1 before `TestSlowReader`'s lagging leg was split into `producerNeverBlocks` and `awaitResnapshot`: gocognit 56); 0, 0, 0; no file |
+| `scripts/check_records.py --check-all`; markdownlint-cli2 0.23.2 | a scratch clone of HEAD with this PLAN and the README patch laid over it | 0; 0 |
+
+**Staging list.** `<scratch>/cssa-cs2b-p4/staging-list.txt`, rewritten from `git status --porcelain`; it gains
+`fleet/cssa/collect/pointer_windows_test.go`, `runfiles_unix.go` and `runfiles_windows.go`.

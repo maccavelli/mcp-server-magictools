@@ -34,6 +34,9 @@ type credential struct {
 	// oldest first (row A10).
 	admissions []time.Time
 	sessions   map[*session]struct{}
+	// instances are the instanceIds its sessions bound, whose dedup windows
+	// its revoke frees (section 8).
+	instances map[string]bool
 }
 
 // live returns the credential's live session of profile, or nil.
@@ -161,12 +164,17 @@ func (c *Collector) Revoke(ctx context.Context, id string) error {
 	if cr.role == wire.RoleProducer && !c.producerLeftLocked(cr.managed) {
 		in = c.ingresses[cr.managed]
 		delete(c.ingresses, cr.managed)
+		c.endedLocked(cr.managed) // row D12: stopped or unavailable
 	}
+	instances := cr.instances
 	c.mu.Unlock()
 	err := closeAll(ctx, closing, reasonRevoked)
 	if in != nil {
 		discard(in.Close())
 	}
+	// Section 8: an instance's dedup windows are freed when its credential
+	// is revoked.
+	c.dropStreams(cr.managed, instances)
 	return err
 }
 
@@ -262,6 +270,12 @@ func (c *Collector) authorize(cn *conn, ac handshake.AuthContext) (handshake.Adm
 	s := &session{id: ac.SessionID, cred: cr, role: cr.role, profile: profile, instance: ext.InstanceID,
 		interval: ext.Interval, peerPID: cn.peerPID, conn: cn, lastSeen: now}
 	cr.sessions[s] = struct{}{}
+	if ext.InstanceID != "" {
+		if cr.instances == nil {
+			cr.instances = map[string]bool{}
+		}
+		cr.instances[ext.InstanceID] = true
+	}
 	cn.sess = s
 	if s.role == wire.RoleReader {
 		// Row A39: the idle timer exists before the auth result is written,
@@ -347,6 +361,7 @@ func (c *Collector) ingressFor(managed string) (*cssa.Ingress, error) {
 		return nil, err
 	}
 	c.ingresses[managed] = in
+	c.sources[managed] = in
 	return in, nil
 }
 

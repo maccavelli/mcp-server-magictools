@@ -8,7 +8,6 @@ import (
 	"errors"
 
 	"github.com/maccavelli/mcp-server-magictools/fleet/cssa"
-	"github.com/maccavelli/mcp-server-magictools/fleet/cssa/internal/core"
 	"github.com/maccavelli/mcp-server-magictools/fleet/cssa/wire"
 )
 
@@ -107,14 +106,22 @@ func (cn *conn) handle(body []byte) bool {
 	case wire.MethodCatalogPut:
 		return cn.catalogPut(req)
 	case wire.MethodExport:
-		return cn.export(req)
-	case wire.MethodControlSetLevel:
-		// 0047's dial function is LV1's (CS3); a collect whose host supplied
-		// none answers 3010 (A.5).
-		return cn.reply(req.id, nil, cssaError(cssa.CodeUnavailable, ""))
+		return cn.export(req, len(body))
+	case wire.MethodLogsAppend:
+		return cn.logsAppend(req, len(body))
+	case wire.MethodRecordsRead:
+		return cn.recordsRead(req)
+	case wire.MethodSeriesRead:
+		return cn.seriesRead(req)
+	case wire.MethodSubscribe:
+		return cn.subscribe(req)
+	case wire.MethodUnsubscribe:
+		return cn.unsubscribe(req)
 	}
-	// The read methods and cssa.logs.append are pass 4's handlers (the PLAN's
-	// Deviation 9); until then they answer 3010.
+	// cssa.control.setLevel: 0047's dial function is LV1's (CS3), and a
+	// collect whose host supplied none answers 3010 (A.5). cssa.snapshot.get
+	// answers 3010 until its wire form is decided (the PLAN's CS2 part (b)
+	// pass 4, stop item 4).
 	return cn.reply(req.id, nil, cssaError(cssa.CodeUnavailable, ""))
 }
 
@@ -133,15 +140,15 @@ func (cn *conn) notification(req request) bool {
 		return false
 	}
 	c := cn.c
-	c.mu.Lock()
-	defer c.mu.Unlock()
 	if p.InstanceID != s.instance {
 		// Row A4: a heartbeat with another instanceId is rejected: not
 		// applied, counted.
+		c.mu.Lock()
 		s.rejectedHeartbeats++
+		c.mu.Unlock()
 		return true
 	}
-	s.lastSeen = c.now()
+	cn.heartbeat(p)
 	return true
 }
 
@@ -170,52 +177,6 @@ func (cn *conn) catalogPut(req request) bool {
 	}
 	sum := sha256.Sum256(canon)
 	return cn.reply(req.id, wire.CatalogPutResult{CatalogHash: hex.EncodeToString(sum[:])}, nil)
-}
-
-// export is cssa.export on a producer's default session (rows A3, A4, W10):
-// the batch's source must carry the instanceId bound at hello; its
-// serviceName is a claim only, and each record is stored as the managed
-// server the credential names. A log record is refused 3009: a default
-// session accepts no log records. Dedup, gaps and the batch limits are pass
-// 4's (the PLAN's Deviation 9).
-func (cn *conn) export(req request) bool {
-	var p wire.ExportParams
-	if decodeParams(req.params, &p) != nil {
-		cn.close(reasonMalformed)
-		return false
-	}
-	s := cn.sess
-	c := cn.c
-	if p.Source.InstanceID != s.instance {
-		return cn.reply(req.id, nil, cssaError(cssa.CodeInvalidRecord, "/source/instanceId"))
-	}
-	c.mu.Lock()
-	s.claim = p.Source.ServiceName
-	s.lastSeen = c.now()
-	gen := c.generation
-	c.mu.Unlock()
-	in, err := c.ingressFor(s.cred.managed)
-	if err != nil {
-		return cn.reply(req.id, nil, cssaError(codeOf(err), ""))
-	}
-	res := wire.ExportResult{Generation: gen, Accepted: []wire.SeqRange{}, Duplicates: []wire.SeqRange{},
-		Rejected: []wire.Rejection{}, Durability: "volatile"}
-	for _, r := range p.Records {
-		if r.Kind == cssa.KindLog {
-			res.Rejected = append(res.Rejected, wire.Rejection{Seq: r.Seq, Reason: wire.CodeName(cssa.CodeForbidden)})
-			continue
-		}
-		chk, err := in.Check(r)
-		if err == nil {
-			err = in.Store(chk, cssa.Stamp{Channel: core.ChannelDefault, InstanceID: s.instance, Seq: r.Seq, Observed: c.now()})
-		}
-		if err != nil {
-			res.Rejected = append(res.Rejected, wire.Rejection{Seq: r.Seq, Reason: wire.CodeName(codeOf(err))})
-			continue
-		}
-		res.Accepted = addSeq(res.Accepted, r.Seq)
-	}
-	return cn.reply(req.id, res, nil)
 }
 
 // addSeq adds seq to compressed ranges, extending the last one when seq

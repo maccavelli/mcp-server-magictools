@@ -60,6 +60,8 @@ type conn struct {
 	// engine-clock time of its last frame, in Unix nanoseconds (row A39).
 	idle      cssa.Timer
 	lastFrame atomic.Int64
+	// subs is a reader session's subscriptions (rows P5, P7).
+	subs subs
 }
 
 func (cn *conn) markReady() { cn.readyOnce.Do(func() { close(cn.ready) }) }
