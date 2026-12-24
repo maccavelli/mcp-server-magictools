@@ -3,6 +3,9 @@ package hfsc
 import (
 	"bytes"
 	"context"
+	"errors"
+	"io"
+	"io/fs"
 	"testing"
 	"time"
 )
@@ -61,6 +64,124 @@ func TestDerivedViewTakesRequestedPublication(t *testing.T) {
 	s.mu.Unlock()
 	if n != 1 {
 		t.Errorf("FAIL %d cached views, want 1 (one derivation, two republications)", n)
+	}
+}
+
+// TestViewUnreadableAfterSourceRevoked (row G82): a derived publication is
+// readable only while its recorded source is. After the source's Revoke, a
+// view opened before reads to its end (R2); a new Open, Stat and FS Open of the
+// view are refused; ReadDir omits it; All reports it revoked; a derive from it
+// is refused, and a view of it made before is refused too (the chain is
+// followed to its root). The same bytes published for a second audience keep
+// that audience's view readable: the check is by the recorded publication, not
+// by the digest.
+func TestViewUnreadableAfterSourceRevoked(t *testing.T) {
+	ctx := context.Background()
+	s, _ := deriveStore(t, newCountingDeriver(), nil)
+	data := bytes.Repeat([]byte("pixels"), 100)
+	a := ingest(t, s, data, pngSpec(t))
+	specB := pngSpec(t)
+	specB.Audience = "aud-b"
+	b := ingest(t, s, data, specB)
+	va, err := s.Derive(ctx, a.Publication.ID, "thumb", PublishSpec{})
+	if err != nil {
+		t.Fatalf("Derive(A): %v", err)
+	}
+	vb, err := s.Derive(ctx, b.Publication.ID, "thumb", PublishSpec{})
+	if err != nil {
+		t.Fatalf("Derive(B): %v", err)
+	}
+	vv, err := s.Derive(ctx, va.ID, "thumb", PublishSpec{})
+	if err != nil {
+		t.Fatalf("Derive(view of A): %v", err)
+	}
+	o, err := s.Open(ctx, va.ID)
+	if err != nil {
+		t.Fatalf("Open(view of A) before the Revoke: %v", err)
+	}
+	defer func() { _ = o.Close() }()
+	if err := s.Revoke(ctx, a.Publication.ID); err != nil {
+		t.Fatal(err)
+	}
+	if got, err := io.ReadAll(o); err != nil || int64(len(got)) != va.Descriptor.Size {
+		t.Errorf("FAIL the view opened before the Revoke read %d bytes, %v; want %d", len(got), err, va.Descriptor.Size)
+	}
+	// Stat, ReadDir and All do not sweep, so this first check runs while the
+	// revoked A is still indexed; the last runs after Open's sweep removed it.
+	checkListings(t, s, "before a sweep", []PublicationID{va.ID, vv.ID}, vb.ID)
+	for _, c := range []struct {
+		leg string
+		id  PublicationID
+	}{{"the view of A", va.ID}, {"the view of the view of A", vv.ID}} {
+		if o2, err := s.Open(ctx, c.id); !errors.Is(err, ErrUnavailable) {
+			if o2 != nil {
+				_ = o2.Close()
+			}
+			t.Errorf("FAIL Open(%s) after A's Revoke = %v, want ErrUnavailable", c.leg, err)
+		}
+		if _, err := s.Stat(ctx, c.id); !errors.Is(err, ErrUnavailable) {
+			t.Errorf("FAIL Stat(%s) after A's Revoke = %v, want ErrUnavailable", c.leg, err)
+		}
+		if f, err := s.FS().Open(string(c.id)); !errors.Is(err, fs.ErrNotExist) {
+			if f != nil {
+				_ = f.Close()
+			}
+			t.Errorf("FAIL FS().Open(%s) after A's Revoke = %v, want fs.ErrNotExist", c.leg, err)
+		}
+	}
+	if _, err := s.Derive(ctx, va.ID, "small", PublishSpec{}); !errors.Is(err, ErrUnavailable) {
+		t.Errorf("FAIL Derive from the view of A after A's Revoke = %v, want ErrUnavailable", err)
+	}
+	s.mu.Lock()
+	_, indexed := s.pubs[a.Publication.ID]
+	s.mu.Unlock()
+	if indexed {
+		t.Fatal("the revoked A is still indexed after Open's sweep (the absent-source leg proves nothing)")
+	}
+	checkListings(t, s, "after a sweep", []PublicationID{va.ID, vv.ID}, vb.ID)
+	if o3, err := s.Open(ctx, vb.ID); err != nil {
+		t.Errorf("FAIL Open(the second audience's view): %v", err)
+	} else {
+		_ = o3.Close()
+	}
+}
+
+// checkListings checks, at stage, that ReadDir omits each of refused and lists
+// kept, that All reports each of refused revoked and kept not, and that Stat
+// reads kept.
+func checkListings(t *testing.T, s *Store, stage string, refused []PublicationID, kept PublicationID) {
+	t.Helper()
+	entries, err := fs.ReadDir(s.FS(), ".")
+	if err != nil {
+		t.Fatal(err)
+	}
+	listed := map[PublicationID]bool{}
+	for _, e := range entries {
+		listed[PublicationID(e.Name())] = true
+	}
+	revoked := map[PublicationID]bool{}
+	for p, err := range s.All(context.Background()) {
+		if err != nil {
+			t.Fatal(err)
+		}
+		revoked[p.ID] = p.Revoked
+	}
+	for _, id := range refused {
+		if listed[id] {
+			t.Errorf("FAIL %s: ReadDir lists %s, a view of the revoked A", stage, id)
+		}
+		if r, ok := revoked[id]; !ok || !r {
+			t.Errorf("FAIL %s: All reports %s listed %v, revoked %v; want listed and revoked", stage, id, ok, r)
+		}
+	}
+	if !listed[kept] {
+		t.Errorf("FAIL %s: ReadDir omits the second audience's view", stage)
+	}
+	if revoked[kept] {
+		t.Errorf("FAIL %s: All reports the second audience's view revoked", stage)
+	}
+	if _, err := s.Stat(context.Background(), kept); err != nil {
+		t.Errorf("FAIL %s: Stat(the second audience's view): %v", stage, err)
 	}
 }
 

@@ -77,7 +77,8 @@ func (s *Store) dirFile() *dirFile {
 	now := s.clock()
 	var entries []fileInfo
 	for _, p := range s.pubs {
-		if !p.Revoked && now.Before(p.ExpiresAt) {
+		// Row G82: a view whose source cannot be read is not listed.
+		if _, ok := s.readableLocked(p, now); ok {
 			entries = append(entries, fileInfo{name: string(p.ID), size: p.Size, modTime: p.CreatedAt})
 		}
 	}

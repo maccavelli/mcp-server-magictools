@@ -559,17 +559,56 @@ func (s *Store) checkOpen(op string) error {
 }
 
 // available returns the publication and its object when both may be read
-// now; otherwise ErrUnavailable, uniformly (rows R1, S13).
+// now; otherwise ErrUnavailable, uniformly (rows R1, S13, G82).
 func (s *Store) availableLocked(id PublicationID, op string) (*pubRec, *objRec, error) {
+	p, _, o, err := s.availableSourceLocked(id, op)
+	return p, o, err
+}
+
+// availableSourceLocked is availableLocked that also returns the source
+// readableLocked resolved for a derived publication (nil for one that is not
+// derived), so Extend caps from it with no lookup of its own (row G81).
+func (s *Store) availableSourceLocked(id PublicationID, op string) (*pubRec, *pubRec, *objRec, error) {
 	p := s.pubs[id]
-	if p == nil || p.Revoked || !s.clock().Before(p.ExpiresAt) {
-		return nil, nil, unavailable(op)
+	src, ok := s.readableLocked(p, s.clock())
+	if !ok {
+		return nil, nil, nil, unavailable(op)
 	}
 	o := s.objects[p.Digest]
 	if o == nil || o.corrupt || o.removing {
-		return nil, nil, unavailable(op)
+		return nil, nil, nil, unavailable(op)
 	}
-	return p, o, nil
+	return p, src, o, nil
+}
+
+// readableLocked reports, under s.mu, whether the publication p may be read
+// at now: present, not revoked and not expired, and, when it is derived, its
+// recorded source readable in turn, followed through a view of a view to its
+// root (rows G82, G83). The source is the publication the record names, never
+// another publication of the same digest. A derived record with no source
+// (written at fleet/v0.3.0) fails closed, and so does a chain longer than the
+// index, which only a cycle in records edited on disk can make. When p may be
+// read, it also returns p's own recorded source, which is non-nil exactly when
+// p is derived.
+func (s *Store) readableLocked(p *pubRec, now time.Time) (*pubRec, bool) {
+	var first *pubRec
+	for i := range len(s.pubs) + 1 {
+		if p == nil || p.Revoked || !now.Before(p.ExpiresAt) {
+			return nil, false
+		}
+		if p.DerivedFrom == "" {
+			return first, true
+		}
+		if p.Source == "" {
+			return nil, false
+		}
+		next := s.pubs[p.Source]
+		if i == 0 {
+			first = next
+		}
+		p = next
+	}
+	return nil, false
 }
 
 // Stat returns the descriptor of a readable publication.
@@ -649,6 +688,7 @@ func (s *Store) newPublicationFrom(d Digest, name, audience string, ttl time.Dur
 			return nil, unavailable("publish")
 		}
 		p.Audience = src.Audience
+		p.Source = src.ID
 		p.ExpiresAt = minTime(p.ExpiresAt, src.ExpiresAt)
 		p.MaxExpiry = minTime(p.MaxExpiry, src.MaxExpiry)
 	}
@@ -744,8 +784,10 @@ func (s *Store) Revoke(ctx context.Context, id PublicationID) error {
 	return err
 }
 
-// Extend pushes a publication's expiry out, bounded by commit+MaxTTL; it
-// never shortens one.
+// Extend pushes a publication's expiry out, bounded by commit+MaxTTL and, for
+// a derived publication, by its source's expiry at the call (row G81); it
+// never shortens one. A derived publication whose source cannot be read is
+// ErrUnavailable and nothing is written.
 func (s *Store) Extend(ctx context.Context, id PublicationID, until time.Time) (Publication, error) {
 	if err := ctx.Err(); err != nil {
 		return Publication{}, err
@@ -755,12 +797,16 @@ func (s *Store) Extend(ctx context.Context, id PublicationID, until time.Time) (
 		s.mu.Unlock()
 		return Publication{}, s.closedErr("extend")
 	}
-	p, _, err := s.availableLocked(id, "extend")
+	p, src, _, err := s.availableSourceLocked(id, "extend")
 	if err != nil {
 		s.mu.Unlock()
 		return Publication{}, err
 	}
 	until = minTime(until, p.MaxExpiry)
+	if src != nil {
+		// Row G81: capped at the recorded source readableLocked resolved.
+		until = minTime(until, src.ExpiresAt)
+	}
 	if until.After(p.ExpiresAt) {
 		p.ExpiresAt = until
 	}
@@ -778,14 +824,18 @@ func (s *Store) Extend(ctx context.Context, id PublicationID, until time.Time) (
 }
 
 // All is the in-process admin view: every unexpired publication of every
-// audience, revoked ones included, in creation order of a snapshot.
+// audience, revoked ones included, in creation order of a snapshot. A derived
+// publication whose source cannot be read is reported revoked (row G82).
 func (s *Store) All(ctx context.Context) iter.Seq2[Publication, error] {
 	s.mu.Lock()
 	now := s.clock()
 	snap := make([]Publication, 0, len(s.pubs))
 	for _, p := range s.pubs {
 		if now.Before(p.ExpiresAt) {
-			snap = append(snap, p.publication())
+			pub := p.publication()
+			_, ok := s.readableLocked(p, now)
+			pub.Revoked = !ok
+			snap = append(snap, pub)
 		}
 	}
 	s.mu.Unlock()

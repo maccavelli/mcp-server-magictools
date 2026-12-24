@@ -6,6 +6,8 @@ import (
 	"errors"
 	"io"
 	"io/fs"
+	"os"
+	"path/filepath"
 	"reflect"
 	"strconv"
 	"testing"
@@ -179,6 +181,68 @@ func TestTTLClampAndExtend(t *testing.T) {
 	d, err := s.Stat(context.Background(), r.Publication.ID)
 	if err != nil || !d.ExpiresAt.Equal(t0.Add(24*time.Hour)) {
 		t.Errorf("Stat after Extend = %v, %v", d.ExpiresAt, err)
+	}
+}
+
+// TestExtendViewCappedAtSource (row G81): Extend on a derived publication is
+// capped at its recorded source's ExpiresAt at the call, not at its own
+// MaxExpiry; once the source is revoked, Extend on the view is ErrUnavailable
+// and its record on disk is unchanged. A Publish with DerivedFrom (row G75) is
+// capped by the source it recorded.
+func TestExtendViewCappedAtSource(t *testing.T) {
+	ctx := context.Background()
+	s, env := deriveStore(t, newCountingDeriver(), nil)
+	t0 := env.clock.now()
+	spec := pngSpec(t)
+	spec.TTL = 10 * time.Minute
+	src := ingest(t, s, bytes.Repeat([]byte("pixels"), 100), spec)
+	view, err := s.Derive(ctx, src.Publication.ID, "thumb", PublishSpec{TTL: time.Hour})
+	if err != nil {
+		t.Fatalf("Derive: %v", err)
+	}
+	p, err := s.Extend(ctx, view.ID, t0.Add(3*time.Hour))
+	if err != nil {
+		t.Fatalf("FAIL Extend(view, +3 h): %v", err)
+	} else if !p.ExpiresAt.Equal(src.Publication.ExpiresAt) {
+		t.Errorf("FAIL Extend(view, +3 h) = %s, want the source's %s", p.ExpiresAt, src.Publication.ExpiresAt)
+	}
+	sp, err := s.Extend(ctx, src.Publication.ID, t0.Add(time.Hour))
+	if err != nil {
+		t.Fatalf("Extend(source, +1 h): %v", err)
+	}
+	if p, err := s.Extend(ctx, view.ID, t0.Add(3*time.Hour)); err != nil {
+		t.Errorf("FAIL Extend(view, +3 h) after the source's Extend: %v", err)
+	} else if !p.ExpiresAt.Equal(sp.ExpiresAt) {
+		t.Errorf("FAIL Extend(view, +3 h) after the source's Extend = %s, want the source's new %s", p.ExpiresAt, sp.ExpiresAt)
+	}
+	file := filepath.Join(s.instDir, filepath.FromSlash(pubRel(view.ID)))
+	if err := s.Revoke(ctx, src.Publication.ID); err != nil {
+		t.Fatal(err)
+	}
+	before, err := os.ReadFile(file)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := s.Extend(ctx, view.ID, t0.Add(3*time.Hour)); !errors.Is(err, ErrUnavailable) {
+		t.Errorf("FAIL Extend(view) after the source's Revoke = %v, want ErrUnavailable", err)
+	}
+	if after, err := os.ReadFile(file); err != nil || !bytes.Equal(after, before) {
+		t.Errorf("FAIL the view's record changed after a refused Extend (err %v)", err)
+	}
+
+	spec = pngSpec(t)
+	spec.TTL = 10 * time.Minute
+	srcB := ingest(t, s, bytes.Repeat([]byte("pixelsB"), 100), spec)
+	other := ingest(t, s, bytes.Repeat([]byte("other"), 100), pngSpec(t))
+	g75, err := s.Publish(ctx, other.Publication.Descriptor.Digest, PublishSpec{
+		TTL: time.Hour, DerivedFrom: srcB.Publication.Descriptor.Digest})
+	if err != nil {
+		t.Fatalf("Publish with DerivedFrom: %v", err)
+	}
+	if p, err := s.Extend(ctx, g75.ID, t0.Add(3*time.Hour)); err != nil {
+		t.Errorf("FAIL Extend(G75 publication, +3 h): %v", err)
+	} else if !p.ExpiresAt.Equal(srcB.Publication.ExpiresAt) {
+		t.Errorf("FAIL Extend(G75 publication, +3 h) = %s, want its source's %s", p.ExpiresAt, srcB.Publication.ExpiresAt)
 	}
 }
 

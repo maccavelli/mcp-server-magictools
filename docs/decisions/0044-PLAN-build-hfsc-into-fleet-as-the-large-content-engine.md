@@ -188,7 +188,7 @@ In scope, by phase (each phase's file list is in its section):
 | Every phase, or the S4 change | P12, F5, K4 checked at each phase's exit; L8 verified by the S4 record | 4 |
 | ~~P7~~ | ~~Read grants and `hfsc.route`~~ dropped (MADR rows G2, G6, owner ruling 2026-12-15); `route` returning `-32601` is tested in P3 (G2) | 0 |
 | P8 | Second-account native runs and benchmarks | 0 (finishes A18 and L5) |
-| P9 | *MADR record pass 32, 2026-12-24:* view lifecycle in `fleet/hfsc`: `Extend` and `Revoke` as they meet derived publications. ~~**Proposed**: waits on the owner's rulings on G81 to G83 and on approval of this phase~~ *MADR record pass 33, 2026-12-24:* G81 to G83 decided; **proposed**, waiting on the owner's approval of this phase | ~~0 now (G81 to G83 are open); up to 3 once ruled~~ 3 (G81, G82, G83) |
+| P9 | *MADR record pass 32, 2026-12-24:* view lifecycle in `fleet/hfsc`: `Extend` and `Revoke` as they meet derived publications. ~~**Proposed**: waits on the owner's rulings on G81 to G83 and on approval of this phase~~ *MADR record pass 33, 2026-12-24:* G81 to G83 decided; ~~**proposed**, waiting on the owner's approval of this phase~~ *2026-12-24:* **in progress** (owner, verbatim: "Build HFSC P9 (view lifecycle)") | ~~0 now (G81 to G83 are open); up to 3 once ruled~~ 3 (G81, G82, G83) |
 
 The counts add to ~~151~~ ~~152~~ ~~153~~ ~~154~~ ~~155~~ 158 (*record pass 4, 2026-12-15*; *record pass 5, 2026-12-15:*
 G8; *second set:* G9; *record pass 7, 2026-12-18:* G10; *record pass 8, 2026-12-19:* G11, G12, G13). A row split across phases (S14, A13, A18, L5, W1, F2, L1,
@@ -1346,13 +1346,14 @@ Files: test-only changes if the second-account harness needs them; `scripts/plan
 Hosts: the three hosts, each with its second account set up by the owner. Exit and stop rule: as above; a missing
 second account is a stop, never a skip that passes.
 
-### Phase P9: view lifecycle (proposed, 2026-12-24, MADR record pass 32)
+### Phase P9: view lifecycle (~~proposed, 2026-12-24, MADR record pass 32~~ in progress, 2026-12-24: the owner's word "Build HFSC P9 (view lifecycle)")
 
 Rows: G81 (`Extend` on a derived publication), G82 (a derived publication once its source is revoked) and G83 (the
 source link). ~~All **open** in the MADR.~~ *MADR record pass 33, 2026-12-24:* all three decided by the owner
 (verbatim: "Cap at the source (Recommended)", "View refuses reads (Recommended)", "Persist the source ID
-(Recommended)"), the outcomes the steps below were written for; the MADR is `accepted` again. P9 stays **proposed**:
-it does not start until the owner approves it and says `do phase P9`. It depends on no other phase of this PLAN and
+(Recommended)"), the outcomes the steps below were written for; the MADR is `accepted` again. ~~P9 stays **proposed**:
+it does not start until the owner approves it and says `do phase P9`.~~ *2026-12-24:* **in progress**; the owner
+approved it, verbatim: "Build HFSC P9 (view lifecycle)". It depends on no other phase of this PLAN and
 may run before or after P6 and P8.
 
 Steps, for the ruled outcomes (each row's (a)):
@@ -5126,3 +5127,143 @@ staged or committed; no push.
 * **Decided.** MADR rows G81 to G83 rewritten as decided, each the (a) outcome Phase P9's steps were written for; the outcomes not chosen kept as one-line notes. The MADR returns to `accepted`.
 * **Files added to scope.** None beyond Phase P9's list. Step 2 also re-runs `TestTTLClampAndExtend` (R5) and `TestDerivedViewTakesRequestedPublication` (G67); the `-race -count=50` line for G82 (b) is struck, since (b) was not chosen.
 * **Recorded.** MADR record pass 33: 250 rows, 246 decided, 4 out of scope, 0 open. This PLAN: G81 to G83 added to the map under P9 (246 of 246 decided rows mapped); the P9 scope row counts 3. P9 stays **proposed** until the owner says `do phase P9`. No code is written by this entry.
+
+### Phase P9, pass 1 (2026-12-24)
+
+Owner's word, verbatim: "Build HFSC P9 (view lifecycle)". The phase is **in progress**. HEAD `24d79e3`. The pass built
+G81 to G83, each red then green, and **stopped at step 6**: the plant "a record with no source read as allowed" (G83)
+is not caught, in two runs, because it exposes a defect in this pass's own `Extend` cap (below). Nothing was changed
+after the second failure.
+
+#### Step 1: re-ground
+
+`git diff --stat 87ea0b7 24d79e3 -- fleet/hfsc` is empty, so every line the rows cite is unchanged: `store.go:563-573`
+(`availableLocked`), `:629-700` (`newPublicationFrom`, `sourceOf`), `:722-778` (`Revoke`, `Extend`), `:780-809`
+(`All`); `derive.go:27-87`; `persist.go:22-47`; `object.go:37-50`; `fs.go:80`. No open row.
+
+#### Each row, red then green
+
+| Row | Test | Red, on `24d79e3` | Green |
+| :--- | :--- | :--- | :--- |
+| G83 | `TestDerivedRecordCarriesSource` (`persist_test.go`, new) | `FAIL the record of <view> on disk: source "", want "<source>"`, the same for the G75 publication and for both after the reopen | ok |
+| G83 | `TestLegacyDerivedRecordFailsClosed` (`persist_test.go`, new) | `FAIL Open of a legacy derived record = <nil>, want ErrUnavailable`; the same for `Stat` and `Extend`; `FAIL the legacy record was rewritten` | ok |
+| G82 | `TestViewUnreadableAfterSourceRevoked` (`audience_test.go`, new) | `FAIL Open`, `Stat` and `FS().Open` of the view and of the view of the view `= <nil>`; `FAIL Derive from the view of A ... = <nil>`; `FAIL ReadDir lists a view of the revoked A`; `FAIL All reports <id> listed true, revoked false` | ok |
+| G81 | `TestExtendViewCappedAtSource` (`retention_test.go`, new) | `FAIL Extend(view, +3 h) = 15:00:00, want the source's 12:10:00`; the same after the source's `Extend`; `FAIL Extend(view) after the source's Revoke = <nil>`; `FAIL Extend(G75 publication, +3 h) = 15:00:00, want its source's 12:10:00` | ok |
+| R5, G67, G75 | `TestTTLClampAndExtend`, `TestDerivedViewTakesRequestedPublication`, `TestPublishDerivedFromTakesLatest` | unchanged | ok |
+
+The code: `pubRec` gains `Source PublicationID` (JSON `source`, `omitempty`); `newPublicationFrom` sets it to the
+publication `sourceOf` returned, on `Derive` and on `Publish` with `DerivedFrom`. One helper, `readableLocked`, called
+under `s.mu` by `availableLocked` (so `Open`, `Stat`, `Extend`, `Derive`), by `dirFile` (the `FS` listing) and by
+`All` (which reports `Revoked` as its negation), refuses a publication that is absent, revoked or expired, and a derived
+one whose recorded `Source` is empty or, followed to the root, refused. `Extend` caps `until` at
+`s.pubs[p.Source].ExpiresAt` for a derived publication. Builder's calls, within the rows: a chain longer than the index
+(only a cycle in records edited on disk) fails closed; `sourceOf` and `latestOf` are unchanged (see the follow-up).
+
+#### Plants (`scripts/plants/0044-p9.json`, 10 cases, new)
+
+The seven the rows name, and three more: G82's source resolved by the digest's latest publication, and `All` left
+reporting the view's own flag; G83's `source` never set. On this macOS machine, the clean run
+(`plants-darwin-final.log`): **9 of 10 CAUGHT**.
+
+* **G82 "the check made by digest".** Not caught in the first run: `Open`'s lazy sweep removes the revoked source from
+  the index before the second-audience leg ran, so no revoked publication of the digest was left to match. The test now
+  checks `ReadDir`, `All` and the second audience's `Stat` right after the revoke, before any sweep, and again after
+  `Open`'s sweep (with a guard that the sweep did remove the source). The assertions were added to; none was loosened.
+  Caught in the second run.
+* **G83 "a record with no source read as allowed": NOT CAUGHT, twice.** With the plant, `readableLocked` lets the
+  legacy record through and `Extend` dereferences `s.pubs[""]`, nil, at `store.go:792` while holding `s.mu`. The test
+  panics; its cleanup's `Close` waits on the held lock, so the binary runs to `go test`'s 10-minute limit: `the command
+  exited 1 without a line matching '--- FAIL: TestLegacyDerivedRecordFailsClosed'`, `FAIL ... 600.428s`. The defect is
+  in this pass's code: the cap relies on `readableLocked`'s invariant rather than failing closed, so any later break of
+  that invariant would deadlock the store instead of returning `ErrUnavailable`.
+
+#### Checks
+
+| Run | Host | Result |
+| :--- | :--- | :--- |
+| `go test -count=1 ./hfsc/...` (fleet, `GOWORK=off`) | this macOS machine (`run-heavy`) | exit 0: 8 packages `ok`, `hfsc` 20.6 s, `hfscmcp` 25.4 s |
+| the same | the Linux machine (`run-on-host`, bare Linux) | exit 0: 8 packages `ok`, `hfsc` 5.8 s, `hfscmcp` 31.7 s |
+| the same | the Windows laptop, native (`run-on-host`) | exit 0: 8 packages `ok`, `hfsc` 14.6 s, `hfscmcp` 36.3 s |
+| `GOMAXPROCS=2 go test -race -count=50` of the four new tests | this macOS machine (`run-heavy`) | exit 0, 45.5 s; no `DATA RACE` |
+| the same | the Linux machine (`run-on-host --race`) | exit 0, 16.7 s; no `DATA RACE` |
+| `golangci-lint run ./hfsc/...` (fleet, the repository's `.golangci.yml`), native, `GOOS=linux`, `GOOS=windows` | this macOS machine | each `0 issues.` |
+| `go mod tidy -diff`, fleet and root | this macOS machine | exit 0, both empty |
+| `fleet_boundary_check.py` | this macOS machine | exit 0: 12 `ok`, `changelog-unreleased` skipped (the tag step's) |
+| `gofmt -l fleet/hfsc`; `go vet ./hfsc` | this macOS machine | empty; exit 0 |
+| Persistence golden or vector tests | none exist for the publication record | the on-disk record has no golden file; `wire`'s schema tests (in `./hfsc/...`, green) cover the wire descriptor, which `source` does not touch |
+| `check_records.py --check-all`; `markdownlint-cli2` | this macOS machine | exit 0; `0 issues` (142 files) |
+
+#### Not done, and why
+
+The plant gate is not met (9 of 10), so the exit criterion is not; the fix, re-run plants and re-run suites wait on the
+owner's choice. `fleet/CHANGELOG.md` has its `Unreleased` entry (step 7); the tag is the owner's. The README row is a
+patch against `HEAD` in the scratch directory; `docs/README.md` is not edited. The MADR is unchanged: no decision or
+asserted fact changed. Nothing staged or committed.
+
+#### Follow-up, not fixed (outside G81 to G83)
+
+`sourceOf` with no `from` (`latestOf`, row G75) and with `from` check only the candidate's own record, not its chain: a
+`Publish` with `DerivedFrom` can record as source a view whose own source is revoked, and the new publication is then
+refused at once (fail closed, never readable in error). Whether `latestOf` should skip such a view is not decided by
+any row.
+
+### Phase P9: deviation 1, the source lookup in `Extend` (2026-12-24)
+
+* **Found.** Pass 1's stop (above): `Extend` capped a derived publication at `s.pubs[p.Source].ExpiresAt`
+  (`fleet/hfsc/store.go:792` in pass 1's tree), a second lookup that relied on `readableLocked` having found the source.
+  With G83's legacy plant it dereferenced nil while holding `s.mu`, and the store deadlocked.
+* **Owner ruling, 2026-12-24, verbatim.** "Reuse readableLocked's lookup". The option read: "readableLocked returns the
+  source it found and Extend caps from that; a slightly larger refactor, same re-runs." (Not the recommended option, a
+  nil check in `Extend`.)
+* **Decided.** `readableLocked` returns the publication's own recorded source with its verdict, non-nil exactly when the
+  publication is derived and readable; `Extend` caps from that result and makes no lookup of its own. A legacy record
+  with no `source` fails closed inside `readableLocked`; every error path of `Extend` unlocks before it returns.
+* **Files added to scope.** None: `store.go`, `fs.go` and `scripts/plants/0044-p9.json` are P9's.
+* **MADR.** Unchanged. G81's outcome names the source G83 records and a read under the store lock, not how it is looked
+  up; G83 names the field and the fail-closed rule. No decision or asserted fact changes.
+* **Follow-up recorded, not built.** Pass 1's: `sourceOf` and `latestOf` check a candidate's own record, not its chain,
+  so a `Publish` with `DerivedFrom` can record a view whose own source is revoked (the result fails closed). No row
+  decides whether `latestOf` should skip it; for the owner to schedule.
+
+### Phase P9, pass 2 (2026-12-24)
+
+Under deviation 1. The tree is pass 1's working tree, unstaged.
+
+#### The change
+
+`availableSourceLocked(id, op)` returns the publication, the source `readableLocked` resolved, and the object;
+`availableLocked` wraps it for `Open`, `Stat` and `Derive`. `readableLocked(p, now)` returns `(*pubRec, bool)`: on its
+first hop it keeps the source it read from the index and returns it with `true` when the chain reaches a publication
+that is not derived. `Extend` caps with `if src != nil { until = minTime(until, src.ExpiresAt) }`. `dirFile` and `All`
+use the boolean. The tests are pass 1's, unchanged.
+
+#### Plants (`scripts/plants/0044-p9.json`, 10 cases)
+
+The plants on the changed lines are re-anchored onto them, their meaning unchanged, and each command gains
+`-timeout 120s`, a bound for any future hang (no assertion changes). The first run of pass 2 (`plants-darwin-p2.log`)
+caught 9 of 10. The miss was not a code defect: the re-anchored "G82 the source check removed" replacement dropped the
+`next` variable, so the build failed (`undefined: next`). The replacement was corrected to keep it. The second run
+(`plants-darwin-p2b.log`), on this macOS machine: **10 of 10 CAUGHT**. G83's legacy plant now ends in a named failure
+in 0.27 s: `--- FAIL: TestLegacyDerivedRecordFailsClosed` (pass 1: a 600 s timeout).
+
+#### Checks
+
+| Run | Host | Result |
+| :--- | :--- | :--- |
+| the seven named tests (G81 to G83's four; R5, G67, G75) | this macOS machine | exit 0, each `--- PASS` |
+| `go test -count=1 ./hfsc/...` (fleet, `GOWORK=off`) | this macOS machine (`run-heavy`) | exit 0: 8 packages `ok`, `hfsc` 22.0 s, `hfscmcp` 26.4 s |
+| the same | the Linux machine (`run-on-host`, bare Linux) | exit 0: 8 packages `ok`, `hfsc` 6.8 s, `hfscmcp` 39.0 s |
+| the same | the Windows laptop, native (`run-on-host`) | exit 0: 8 packages `ok`, `hfsc` 14.0 s, `hfscmcp` 36.1 s |
+| `GOMAXPROCS=2 go test -race -count=50` of the four new tests | this macOS machine (`run-heavy`) | exit 0, 50.7 s; no `DATA RACE` |
+| the same | the Linux machine (`run-on-host --race`) | exit 0, 18.8 s; no `DATA RACE` |
+| `golangci-lint run ./hfsc/...` with `GOOS` darwin, linux, windows (`CGO_ENABLED=0`) | this macOS machine | each `0 issues.` |
+| `go mod tidy -diff`, fleet and root; `gofmt -l fleet/hfsc` | this macOS machine | exit 0, empty; empty |
+| `fleet_boundary_check.py` | this macOS machine | exit 0: 12 `ok`, `changelog-unreleased` skipped (the tag step's) |
+| `check_records.py --check-all`; `markdownlint-cli2` | this macOS machine | exit 0; `0 issues` |
+
+#### Exit
+
+No blocker; G81 to G83 each tested red (pass 1) then green; 10 of 10 plants caught; lint, tidy, the boundary check and
+the records checks pass. Phase P9's code is complete and ready for the owner's review and commit. The PLAN's front
+matter is unchanged (it covers every phase). The README row is a patch against `HEAD` in the scratch directory. The tag
+is the owner's. Nothing is staged or committed.

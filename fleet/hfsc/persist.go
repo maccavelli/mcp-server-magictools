@@ -18,7 +18,10 @@ import (
 )
 
 // pubRec is a publication record, pubs/<id>.json. Expiries are absolute, so a
-// clock moved backwards never extends one (row R6).
+// clock moved backwards never extends one (row R6). Source is the publication
+// a derived publication came from (row G83): the one Derive was asked for, or
+// the one sourceOf chose for a Publish with DerivedFrom; a derived record
+// without it, written at fleet/v0.3.0, fails closed.
 type pubRec struct {
 	ID          PublicationID     `json:"id"`
 	Digest      Digest            `json:"digest"`
@@ -33,6 +36,7 @@ type pubRec struct {
 	TTLSeconds  int64             `json:"ttlSeconds"`
 	Revoked     bool              `json:"revoked,omitempty"`
 	DerivedFrom Digest            `json:"derivedFrom,omitempty"`
+	Source      PublicationID     `json:"source,omitempty"`
 	Annotations map[string]string `json:"annotations,omitempty"`
 	Probe       Probe             `json:"probe"`
 	// Pool is the pool the object is charged to, so recovery keeps a view in

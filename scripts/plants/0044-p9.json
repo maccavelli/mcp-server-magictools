@@ -1,0 +1,305 @@
+{
+  "record": "docs/decisions/0044-PLAN-build-hfsc-into-fleet-as-the-large-content-engine.md phase P9, pass 1 (2026-12-24; MADR record pass 33). Go tests run in fleet/ with GOWORK=off. One case per plant MADR rows G81 to G83 name: G81's two (the cap left at the view's own MaxExpiry; the source's revoked check removed), G82's three (the source check removed; the check made by digest; ReadDir left unchecked) and G83's two (source not persisted; a record with no source read as allowed), with three more this pass adds: G82's source resolved by the digest's latest publication and All left reporting the view's own flag, and G83's source never set. Pass 2 (2026-12-24; owner ruling \"Reuse readableLocked's lookup\"): readableLocked returns the source it resolved and Extend caps from it; the plants on the changed lines are re-anchored onto them, their meaning unchanged.",
+  "cases": [
+    {
+      "name": "G81 the cap left at the view's own MaxExpiry",
+      "test": "TestExtendViewCappedAtSource",
+      "command": [
+        "go",
+        "test",
+        "./hfsc",
+        "-run",
+        "^TestExtendViewCappedAtSource$",
+        "-count=1",
+        "-timeout",
+        "120s",
+        "-v"
+      ],
+      "cwd": "fleet",
+      "env": {
+        "GOWORK": "off"
+      },
+      "expect": {
+        "exit": "nonzero",
+        "line": "--- FAIL: TestExtendViewCappedAtSource"
+      },
+      "edits": [
+        {
+          "file": "fleet/hfsc/store.go",
+          "anchor": "until = minTime(until, src.ExpiresAt)",
+          "replacement": "// planted: no cap at the source"
+        }
+      ]
+    },
+    {
+      "name": "G81 the source's revoked check removed",
+      "test": "TestExtendViewCappedAtSource",
+      "command": [
+        "go",
+        "test",
+        "./hfsc",
+        "-run",
+        "^TestExtendViewCappedAtSource$",
+        "-count=1",
+        "-timeout",
+        "120s",
+        "-v"
+      ],
+      "cwd": "fleet",
+      "env": {
+        "GOWORK": "off"
+      },
+      "expect": {
+        "exit": "nonzero",
+        "line": "--- FAIL: TestExtendViewCappedAtSource"
+      },
+      "edits": [
+        {
+          "file": "fleet/hfsc/store.go",
+          "anchor": "next := s.pubs[p.Source]",
+          "replacement": "next := s.pubs[p.Source]\n\t\tif next != nil && next.Revoked {\n\t\t\treturn next, true\n\t\t}"
+        }
+      ]
+    },
+    {
+      "name": "G82 the source check removed",
+      "test": "TestViewUnreadableAfterSourceRevoked",
+      "command": [
+        "go",
+        "test",
+        "./hfsc",
+        "-run",
+        "^TestViewUnreadableAfterSourceRevoked$",
+        "-count=1",
+        "-timeout",
+        "120s",
+        "-v"
+      ],
+      "cwd": "fleet",
+      "env": {
+        "GOWORK": "off"
+      },
+      "expect": {
+        "exit": "nonzero",
+        "line": "--- FAIL: TestViewUnreadableAfterSourceRevoked"
+      },
+      "edits": [
+        {
+          "file": "fleet/hfsc/store.go",
+          "anchor": "next := s.pubs[p.Source]",
+          "replacement": "next := s.pubs[p.Source]\n\t\tif next != nil {\n\t\t\treturn next, true\n\t\t}"
+        }
+      ]
+    },
+    {
+      "name": "G82 the check made by digest, not by the recorded publication (any revoked publication of the digest)",
+      "test": "TestViewUnreadableAfterSourceRevoked",
+      "command": [
+        "go",
+        "test",
+        "./hfsc",
+        "-run",
+        "^TestViewUnreadableAfterSourceRevoked$",
+        "-count=1",
+        "-timeout",
+        "120s",
+        "-v"
+      ],
+      "cwd": "fleet",
+      "env": {
+        "GOWORK": "off"
+      },
+      "expect": {
+        "exit": "nonzero",
+        "line": "--- FAIL: TestViewUnreadableAfterSourceRevoked"
+      },
+      "edits": [
+        {
+          "file": "fleet/hfsc/store.go",
+          "anchor": "next := s.pubs[p.Source]",
+          "replacement": "next := s.pubs[p.Source]\n\t\tfor _, q := range s.pubs {\n\t\t\tif q.Digest == p.DerivedFrom && q.Revoked {\n\t\t\t\tnext = nil\n\t\t\t}\n\t\t}"
+        }
+      ]
+    },
+    {
+      "name": "G82 the source resolved by digest (the latest readable publication of the digest)",
+      "test": "TestViewUnreadableAfterSourceRevoked",
+      "command": [
+        "go",
+        "test",
+        "./hfsc",
+        "-run",
+        "^TestViewUnreadableAfterSourceRevoked$",
+        "-count=1",
+        "-timeout",
+        "120s",
+        "-v"
+      ],
+      "cwd": "fleet",
+      "env": {
+        "GOWORK": "off"
+      },
+      "expect": {
+        "exit": "nonzero",
+        "line": "--- FAIL: TestViewUnreadableAfterSourceRevoked"
+      },
+      "edits": [
+        {
+          "file": "fleet/hfsc/store.go",
+          "anchor": "next := s.pubs[p.Source]",
+          "replacement": "next := s.latestOf(p.DerivedFrom)"
+        }
+      ]
+    },
+    {
+      "name": "G82 ReadDir left unchecked",
+      "test": "TestViewUnreadableAfterSourceRevoked",
+      "command": [
+        "go",
+        "test",
+        "./hfsc",
+        "-run",
+        "^TestViewUnreadableAfterSourceRevoked$",
+        "-count=1",
+        "-timeout",
+        "120s",
+        "-v"
+      ],
+      "cwd": "fleet",
+      "env": {
+        "GOWORK": "off"
+      },
+      "expect": {
+        "exit": "nonzero",
+        "line": "--- FAIL: TestViewUnreadableAfterSourceRevoked"
+      },
+      "edits": [
+        {
+          "file": "fleet/hfsc/fs.go",
+          "anchor": "if _, ok := s.readableLocked(p, now); ok {",
+          "replacement": "if !p.Revoked && now.Before(p.ExpiresAt) {"
+        }
+      ]
+    },
+    {
+      "name": "G82 All left reporting the view's own revoked flag",
+      "test": "TestViewUnreadableAfterSourceRevoked",
+      "command": [
+        "go",
+        "test",
+        "./hfsc",
+        "-run",
+        "^TestViewUnreadableAfterSourceRevoked$",
+        "-count=1",
+        "-timeout",
+        "120s",
+        "-v"
+      ],
+      "cwd": "fleet",
+      "env": {
+        "GOWORK": "off"
+      },
+      "expect": {
+        "exit": "nonzero",
+        "line": "--- FAIL: TestViewUnreadableAfterSourceRevoked"
+      },
+      "edits": [
+        {
+          "file": "fleet/hfsc/store.go",
+          "anchor": "pub.Revoked = !ok",
+          "replacement": "_ = ok"
+        }
+      ]
+    },
+    {
+      "name": "G83 source not persisted",
+      "test": "TestDerivedRecordCarriesSource",
+      "command": [
+        "go",
+        "test",
+        "./hfsc",
+        "-run",
+        "^TestDerivedRecordCarriesSource$",
+        "-count=1",
+        "-timeout",
+        "120s",
+        "-v"
+      ],
+      "cwd": "fleet",
+      "env": {
+        "GOWORK": "off"
+      },
+      "expect": {
+        "exit": "nonzero",
+        "line": "--- FAIL: TestDerivedRecordCarriesSource"
+      },
+      "edits": [
+        {
+          "file": "fleet/hfsc/persist.go",
+          "anchor": "Source      PublicationID     `json:\"source,omitempty\"`",
+          "replacement": "Source      PublicationID     `json:\"-\"`"
+        }
+      ]
+    },
+    {
+      "name": "G83 source not set on a view made by Derive or a Publish with DerivedFrom",
+      "test": "TestDerivedRecordCarriesSource",
+      "command": [
+        "go",
+        "test",
+        "./hfsc",
+        "-run",
+        "^TestDerivedRecordCarriesSource$",
+        "-count=1",
+        "-timeout",
+        "120s",
+        "-v"
+      ],
+      "cwd": "fleet",
+      "env": {
+        "GOWORK": "off"
+      },
+      "expect": {
+        "exit": "nonzero",
+        "line": "--- FAIL: TestDerivedRecordCarriesSource"
+      },
+      "edits": [
+        {
+          "file": "fleet/hfsc/store.go",
+          "anchor": "\t\tp.Source = src.ID\n",
+          "replacement": ""
+        }
+      ]
+    },
+    {
+      "name": "G83 a record with no source read as allowed",
+      "test": "TestLegacyDerivedRecordFailsClosed",
+      "command": [
+        "go",
+        "test",
+        "./hfsc",
+        "-run",
+        "^TestLegacyDerivedRecordFailsClosed$",
+        "-count=1",
+        "-timeout",
+        "120s",
+        "-v"
+      ],
+      "cwd": "fleet",
+      "env": {
+        "GOWORK": "off"
+      },
+      "expect": {
+        "exit": "nonzero",
+        "line": "--- FAIL: TestLegacyDerivedRecordFailsClosed"
+      },
+      "edits": [
+        {
+          "file": "fleet/hfsc/store.go",
+          "anchor": "if p.Source == \"\" {\n\t\t\treturn nil, false\n\t\t}",
+          "replacement": "if p.Source == \"\" {\n\t\t\treturn first, true\n\t\t}"
+        }
+      ]
+    }
+  ]
+}

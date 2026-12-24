@@ -3,6 +3,21 @@
 All notable changes to the module `github.com/maccavelli/mcp-server-magictools/fleet`. The module is pre-1.0: a
 minor version may break its API. Each tag `fleet/vX.Y.Z` has an entry here.
 
+## Unreleased
+
+`fleet/hfsc`: the view lifecycle (0044-MADR-build-hfsc-into-fleet-as-the-large-content-engine.md, rows G81 to G83).
+
+- A derived publication's record on disk gains `source`, the ID of the publication it came from: the one `Derive` was
+  asked for, or the one chosen for a `Publish` with `DerivedFrom`. The field is additive (`omitempty`). A derived
+  record written at `fleet/v0.3.0`, which has no `source`, now fails closed: `Open`, `Stat`, `Extend` and `Derive` on
+  it are `ErrUnavailable`.
+- A derived publication is readable only while its source is: once the source is revoked, expired or gone, a new
+  `Open`, `Stat`, `Derive` or `FS` open of the view is `ErrUnavailable` (`fs.ErrNotExist` through `FS`), `ReadDir`
+  omits it and `All` reports it revoked. A view of a view follows its chain to the root. A read already open runs to
+  the end of its lease.
+- `Extend` on a derived publication is capped at its source's current expiry, and is `ErrUnavailable` when the source
+  cannot be read; a publication that is not derived is extended as before.
+
 ## v0.3.0
 
 Adds HFSC, the fleet's large-content engine
