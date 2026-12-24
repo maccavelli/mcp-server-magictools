@@ -288,7 +288,7 @@ type ChangedParams struct {
 
 // ClosingParams precedes the collector's close of a session.
 type ClosingParams struct {
-	Reason       string `json:"reason" cssa:"enum=superseded|revoked|shutdown"`
+	Reason       string `json:"reason" cssa:"enum=superseded|revoked|shutdown|idle"`
 	RetryAfterMs int    `json:"retryAfterMs,omitempty" cssa:"min=0"`
 }
 

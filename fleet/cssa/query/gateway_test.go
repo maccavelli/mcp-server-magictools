@@ -1,6 +1,7 @@
 package query
 
 import (
+	"encoding/json/jsontext"
 	"strings"
 	"testing"
 	"time"
@@ -165,4 +166,107 @@ func TestCrossSourceMergeNeedsSameHash(t *testing.T) {
 	if p := res.Series[0].Points; len(p) == 0 || p[len(p)-1].Value == nil || *p[len(p)-1].Value != 3 {
 		t.Errorf("FAIL the current instance's value: %+v", res.Series[0].Points)
 	}
+}
+
+// TestGatewayHashWithoutDescriptor (0046 rows S11 and D26, record pass 33):
+// a series whose hash names no descriptor its source's catalog holds is left
+// out of the * read, never read under another hash's descriptor; the other
+// series are read, and insufficientData is set.
+func TestGatewayHashWithoutDescriptor(t *testing.T) {
+	fc := newFakeClock()
+	e := newEngine(t, fc, nil)
+	a := source(t, e, "alpha", inst('a'), depthDesc)
+	b := source(t, e, "beta", inst('b'), depthDesc)
+	store(t, a, inst('a'), gaugeAt(1, 5, "q1"))
+	store(t, b, inst('b'), gaugeAt(1, 7, "q2"))
+	const lost = "0000000000000000000000000000000000000000000000000000000000000000"
+	r := NewGatewayReader(core.Mint(), func() []*core.Stores {
+		sa := a.Stores(core.Mint())
+		series := sa.Series
+		sa.Series = func() []core.SeriesInfo {
+			out := series()
+			for i := range out {
+				out[i].DescriptorHash = lost
+			}
+			return out
+		}
+		return []*core.Stores{sa, b.Stores(core.Mint())}
+	})
+	if _, ok := a.Stores(core.Mint()).DescriptorAt("svc.depth", lost); ok {
+		t.Fatalf("the catalog holds a descriptor for the lost hash")
+	}
+	_, h, _ := b.Stores(core.Mint()).Descriptor("svc.depth")
+	res, err := r.Series(bg, SeriesQuery{Source: AllSources, DescriptorID: "svc.depth", Transform: TransformValue, WindowSeconds: 60, GroupBy: []string{"queue"}})
+	if err != nil {
+		t.Fatalf("FAIL the * read with a hash that has no descriptor: %v", err)
+	}
+	if len(res.Series) != 1 || res.Series[0].DescriptorHash != h || strings.Join(res.Series[0].Sources, ",") != "beta" || res.NotMerged {
+		t.Errorf("FAIL the * read %+v; want beta's one series under %s, alpha's left out, not notMerged", res, h)
+	}
+	if !res.InsufficientData {
+		t.Errorf("FAIL a series left out without insufficientData")
+	}
+}
+
+var lookupsDesc = cssa.Descriptor{ID: "svc.lookups", Name: "svc.lookups", Instrument: "sum", Unit: "1", ValueType: "int",
+	Monotonic: true, Dimensions: []cssa.Dimension{{Name: "tool"}}}
+
+// derivedOf is a manifest defining one derived ratio.
+func derivedOf(dash, id, num, den string) jsontext.Value {
+	return jsontext.Value(`{"dashboardId":"` + dash + `","title":"` + dash + `","derived":[{"id":"` + id +
+		`","expression":"ratio","numerator":"` + num + `","denominator":"` + den + `"}],"panels":[]}`)
+}
+
+// counters stores hits and lookups of one tool at 10 s and 20 s: increases
+// of dh hits and dl lookups.
+func counters(t *testing.T, in *cssa.Ingress, instance string, dh, dl int64) {
+	t.Helper()
+	x := cssa.String("tool", "x")
+	store(t, in, instance, sumAt("svc.hits", 10, 0, x), sumAt("svc.lookups", 10, 0, x),
+		sumAt("svc.hits", 20, dh, x), sumAt("svc.lookups", 20, dl, x))
+}
+
+// TestGatewayDerivedSeries (0046 row S34, record pass 32): a named source's
+// derived read finds the definition in that source's manifests and computes
+// it from that source's stores; a source that put none answers 3005; two
+// definitions of one ID in one source's manifests are the conflict code;
+// derived with * is 3005; a source with no stores answers as a missing ring.
+func TestGatewayDerivedSeries(t *testing.T) {
+	fc := newFakeClock()
+	e := newEngine(t, fc, nil)
+	put := func(in *cssa.Ingress, instance string, ms ...jsontext.Value) {
+		t.Helper()
+		if err := in.PutCatalog(bg, instance, cssa.Catalog{Manifests: ms}); err != nil {
+			t.Fatalf("put manifests: %v", err)
+		}
+	}
+	a := source(t, e, "alpha", inst('a'), hitsDesc, lookupsDesc)
+	put(a, inst('a'), derivedOf("a", "svc.ratio", "svc.hits", "svc.lookups"))
+	b := source(t, e, "beta", inst('b'), hitsDesc, lookupsDesc)
+	put(b, inst('b'), derivedOf("b", "svc.ratio", "svc.lookups", "svc.hits"))
+	c := source(t, e, "gamma", inst('c'), hitsDesc, lookupsDesc)
+	d := source(t, e, "delta", inst('d'), hitsDesc, lookupsDesc)
+	put(d, inst('d'), derivedOf("d1", "svc.ratio", "svc.hits", "svc.lookups"), derivedOf("d2", "svc.ratio", "svc.lookups", "svc.hits"))
+	counters(t, a, inst('a'), 3, 4)
+	counters(t, b, inst('b'), 3, 6)
+	counters(t, c, inst('c'), 1, 1)
+	fc.Advance(30 * time.Second)
+	r := gwOver(a, b, c, d)
+	q := func(src string) SeriesQuery {
+		return SeriesQuery{Source: src, Derived: "svc.ratio", Transform: TransformValue, WindowSeconds: 60}
+	}
+	for name, want := range map[string]float64{"alpha": 0.75, "beta": 2} {
+		res, err := r.Series(bg, q(name))
+		if got := onePoint(t, "source "+name, res, err); got != want {
+			t.Errorf("FAIL source %s's derived read = %v, want %v from its own manifests and stores", name, got, want)
+		}
+	}
+	_, err := r.Series(bg, q("gamma"))
+	wantCode(t, "a source that put no manifest", err, cssa.CodeInvalidRecord, cssa.ErrInvalid)
+	_, err = r.Series(bg, q("delta"))
+	wantCode(t, "two definitions of one ID in one source", err, cssa.CodeConflict, cssa.ErrConflict)
+	_, err = r.Series(bg, q(AllSources))
+	wantCode(t, "derived with *", err, cssa.CodeInvalidRecord, cssa.ErrInvalid)
+	_, err = r.Series(bg, q("ghost"))
+	wantCode(t, "a source with no stores", err, cssa.CodeUnavailable, cssa.ErrUnavailable)
 }

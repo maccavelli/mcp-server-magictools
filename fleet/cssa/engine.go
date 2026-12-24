@@ -137,6 +137,10 @@ type Engine struct {
 	// ingressRingBytes is a test seam (export_test.go): an ingress source's
 	// ring bytes, 0 for section 9's 8 MiB.
 	ingressRingBytes int
+	// storeHook is a test seam (export_test.go): an ingress's Store of a
+	// metric record calls it between the descriptor read and the series'
+	// record (row D28).
+	storeHook func()
 
 	callersClosed atomic.Bool
 	diagClosed    atomic.Bool
@@ -723,9 +727,13 @@ func channelOf(r *Record) (ch, sev int, errClass bool) {
 }
 
 // observeMetric is a metric record's window and series step, shared by
-// Emit and an ingress's Store (row S31).
-func observeMetric(c *catalog, windows *window.Store, series *sync.Map, inst string, r *Record) error {
+// Emit and an ingress's Store (row S31). mid, a test seam, runs between the
+// descriptor read and the series' record (row D28); nil outside tests.
+func observeMetric(c *catalog, windows *window.Store, series *sync.Map, inst string, r *Record, mid func()) error {
 	de, hash := c.descriptor(r.Metric.DescriptorID)
+	if mid != nil {
+		mid()
+	}
 	key, dimensions := seriesKey(de.ID, inst, r.Metric.Attributes)
 	if err := windows.Observe(key, spec(&de), sample(r)); err != nil {
 		switch {
@@ -776,7 +784,7 @@ func (e *Engine) ingest(r Record, diag bool) error {
 	}
 	switch r.Kind {
 	case KindMetric:
-		if err := observeMetric(e.cat, e.windows, &e.series, e.src.InstanceID, &r); err != nil {
+		if err := observeMetric(e.cat, e.windows, &e.series, e.src.InstanceID, &r, nil); err != nil {
 			return err
 		}
 	case KindState:
@@ -859,11 +867,13 @@ func (e *Engine) Stores(k core.Key) *core.Stores {
 			sort.Slice(out, func(i, j int) bool { return out[i].Key < out[j].Key })
 			return out
 		},
-		Attached:   &e.attached,
-		Floor:      e.floor,
-		Source:     e.src.ServiceName,
-		Descriptor: e.cat.descriptorAny,
-		LockReady:  e.lockReady,
+		Attached:     &e.attached,
+		Floor:        e.floor,
+		Source:       e.src.ServiceName,
+		Descriptor:   e.cat.descriptorAny,
+		DescriptorAt: e.cat.descriptorAt,
+		Manifests:    e.cat.manifestList,
+		LockReady:    e.lockReady,
 		LockErr: func() error {
 			select {
 			case <-e.lockReady:

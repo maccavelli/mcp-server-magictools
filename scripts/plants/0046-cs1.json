@@ -76,7 +76,7 @@
     "line": "--- FAIL: TestDescriptorConflict|panic: test timed out|import cycle not allowed"
    },
    "file": "fleet/cssa/catalog.go",
-   "anchor": "\t\t\tif old.hash != h {\n\t\t\t\treturn nil, conflict(\"descriptor %s conflicts with the registered one (row S4)\", nd.ID)\n\t\t\t}",
+   "anchor": "\t\t\tif old.hash != h {\n\t\t\t\tif instance == \"\" || old.instance == instance {\n\t\t\t\t\treturn nil, conflict(\"descriptor %s conflicts with the registered one (row S4)\", nd.ID)\n\t\t\t\t}\n\t\t\t\ta.replace = append(a.replace, &descEntry{d: de.d, hash: h, instance: instance})\n\t\t\t}",
    "replacement": "\t\t\tif old.hash != h {\n\t\t\t\ta.descs = append(a.descs, de)\n\t\t\t}"
   },
   {
@@ -492,8 +492,8 @@
     "line": "--- FAIL: TestSchemaPatternBeforeRedaction|panic: test timed out|import cycle not allowed"
    },
    "file": "fleet/cssa/engine.go",
-   "anchor": "if err := d.Validate(r.Event.Payload); err != nil {",
-   "replacement": "if err := d.ValidatePatternFree(r.Event.Payload); err != nil {"
+   "anchor": "\t\treturn d.Validate(p)\n",
+   "replacement": "\t\treturn d.ValidatePatternFree(p)\n"
   },
   {
    "name": "S23 two overlapping variants accepted",
@@ -1910,8 +1910,8 @@
     "line": "--- FAIL: TestCatalogReturnsCopies|panic: test timed out|import cycle not allowed"
    },
    "file": "fleet/cssa/catalog.go",
-   "anchor": "return cloneDescriptor(d.d), true",
-   "replacement": "return d.d, true"
+   "anchor": "\t\treturn Descriptor{}, false\n\t}\n\treturn cloneDescriptor(d.d), true",
+   "replacement": "\t\treturn Descriptor{}, false\n\t}\n\treturn d.d, true"
   },
   {
    "name": "M1 Catalog returns the engine's catalog",
@@ -7753,8 +7753,8 @@
    "edits": [
     {
      "file": "fleet/cssa/runtimemetrics/hostcpu/hostcpu.go",
-     "anchor": "\tif !s.have || r.total <= s.prev.total {\n",
-     "replacement": "\tif s.have && r.total <= s.prev.total {\n"
+     "anchor": "\tif !s.have || r.total <= s.prev.total || r.idle < s.prev.idle {\n",
+     "replacement": "\tif s.have && r.total <= s.prev.total || r.idle < s.prev.idle {\n"
     }
    ],
    "command": [

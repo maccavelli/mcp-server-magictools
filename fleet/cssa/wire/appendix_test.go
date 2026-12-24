@@ -322,7 +322,7 @@ var appendixA = map[string][]appendixRow{
 		{"resnapshot", O, boolean},
 	},
 	"ClosingParams": {
-		{"reason", R, "string;enum=superseded|revoked|shutdown"},
+		{"reason", R, "string;enum=superseded|revoked|shutdown|idle"}, // idle: record pass 35
 		{"retryAfterMs", O, "integer;min=0"},
 	},
 	"LogsAppendParams": concat([]appendixRow{

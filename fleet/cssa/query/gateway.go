@@ -2,6 +2,7 @@ package query
 
 import (
 	"context"
+	"encoding/json/jsontext"
 	"maps"
 	"slices"
 	"sort"
@@ -77,7 +78,16 @@ func (g *gateway) Records(ctx context.Context, q RecordsQuery) (*Page, error) {
 	if st == nil {
 		return nil, unavailable(op, "source %q has no ring here", q.Source)
 	}
-	return readRing(st, q)
+	p, err := readRing(st, q)
+	if err != nil {
+		return nil, err
+	}
+	// Row A3: a source's records carry the managed server whose stores
+	// hold them, never a producer's claimed serviceName.
+	for i := range p.Records {
+		p.Records[i].ManagedServer = st.Source
+	}
+	return p, nil
 }
 
 // Snapshot returns the named sources' state and latest values, or every
@@ -136,13 +146,28 @@ func (g *gateway) Series(ctx context.Context, q SeriesQuery) (*SeriesResult, err
 		return nil, unavailable(opSeries, "source %q has no series here", q.Source)
 	}
 	if q.Derived != "" {
-		return nil, unavailable(opSeries, "derived series of source %q are not read at the gateway", q.Source)
+		// Row S34: the definition from that source's manifests, computed
+		// from that source's stores, as NewReader computes the engine's.
+		return sourceDerived(st).derived(st, &q, windowOf(&q))
 	}
 	d, _, ok := descriptorOf(st, q.DescriptorID)
 	if !ok {
 		return nil, qerr(opSeries, cssa.CodeUnknownDescriptor, cssa.ErrUnknownDescriptor, "%s", q.DescriptorID)
 	}
 	return seriesOf(st, &d, &q)
+}
+
+// sourceDerived is a source's manifests and descriptors for a derived read
+// (row S34).
+func sourceDerived(st *core.Stores) derivedSource {
+	var manifests []jsontext.Value
+	if st.Manifests != nil {
+		manifests = st.Manifests()
+	}
+	return derivedSource{manifests: manifests, descriptor: func(id cssa.DescriptorID) (cssa.Descriptor, bool) {
+		d, _, ok := descriptorOf(st, id)
+		return d, ok
+	}}
 }
 
 // descriptorOf is a source's descriptor and its hash (row S32).
@@ -156,6 +181,20 @@ func descriptorOf(st *core.Stores, id cssa.DescriptorID) (cssa.Descriptor, strin
 	}
 	d, ok := a.(cssa.Descriptor)
 	return d, hash, ok
+}
+
+// descriptorAt is the descriptor id named under hash in a source's catalog,
+// the current or a kept one (rows D26, S11, record pass 33).
+func descriptorAt(st *core.Stores, id cssa.DescriptorID, hash string) (cssa.Descriptor, bool) {
+	if st.DescriptorAt == nil {
+		return cssa.Descriptor{}, false
+	}
+	a, ok := st.DescriptorAt(string(id), hash)
+	if !ok {
+		return cssa.Descriptor{}, false
+	}
+	d, ok := a.(cssa.Descriptor)
+	return d, ok
 }
 
 // hashGroup is the series of one descriptor hash, merged by dimensions.
@@ -177,6 +216,59 @@ func hashGroupOf(hgs *[]*hashGroup, hash string, d cssa.Descriptor) *hashGroup {
 	return (*hgs)[i]
 }
 
+// add puts series m of group g, from st, in hg, merged by dimensions.
+func (hg *hashGroup) add(g *group, m core.SeriesInfo, st *core.Stores) {
+	key := dimsKey(g.dims)
+	mg := hg.index[key]
+	if mg == nil {
+		mg = &group{dims: maps.Clone(g.dims), stores: []*core.Stores{}}
+		hg.index[key] = mg
+		hg.order = append(hg.order, mg)
+	}
+	mg.members = append(mg.members, m)
+	mg.stores = append(mg.stores, st)
+	if !slices.Contains(hg.stores, st) {
+		hg.stores = append(hg.stores, st)
+	}
+}
+
+// groupSource puts one source's series of q's descriptor in their hash
+// groups, and reports whether it left a series out. A series belongs to the
+// hash it was stored under (row D26: an instance's series keep their hash
+// after a later instance replaces the descriptor), and its group is read
+// against that hash's descriptor, never the source's current one (record
+// pass 33); a series whose hash has no descriptor in its source's catalog is
+// left out. A source with none yet adds its current hash's group.
+func groupSource(hgs *[]*hashGroup, st *core.Stores, q *SeriesQuery) (missing bool) {
+	d, hash, ok := descriptorOf(st, q.DescriptorID)
+	if !ok {
+		return false
+	}
+	seen := false
+	for _, g := range groups(st, d.ID, q.GroupBy, q.Filters, nil) {
+		for _, m := range g.members {
+			sh := m.DescriptorHash
+			if sh == "" {
+				sh = hash
+			}
+			own := d
+			if sh != hash {
+				if own, ok = descriptorAt(st, d.ID, sh); !ok {
+					missing = true
+					continue
+				}
+			}
+			hashGroupOf(hgs, sh, own).add(g, m, st)
+			seen = seen || sh == hash
+		}
+	}
+	if !seen {
+		hg := hashGroupOf(hgs, hash, d)
+		hg.stores = append(hg.stores, st)
+	}
+	return missing
+}
+
 // mergedSeries is the series read with source "*" (row S11, record passes
 // 30 and 31): one descriptor's series across every source that registered
 // it, grouped by that descriptor's hash. Within a group, series with equal
@@ -188,47 +280,15 @@ func mergedSeries(stores []*core.Stores, q *SeriesQuery) (*SeriesResult, error) 
 	if q.Derived != "" {
 		return nil, invalid(opSeries, "derived with source * (row S11)")
 	}
-	// A series belongs to the hash it was stored under (row D26: an
-	// instance's series keep their hash after a later instance replaces the
-	// descriptor); a source with none yet adds its current hash's group.
 	var hgs []*hashGroup
+	missing := false
 	for _, st := range stores {
-		d, hash, ok := descriptorOf(st, q.DescriptorID)
-		if !ok {
-			continue
-		}
-		seen := false
-		for _, g := range groups(st, d.ID, q.GroupBy, q.Filters, nil) {
-			for _, m := range g.members {
-				sh := m.DescriptorHash
-				if sh == "" {
-					sh = hash
-				}
-				hg := hashGroupOf(&hgs, sh, d)
-				seen = seen || sh == hash
-				key := dimsKey(g.dims)
-				mg := hg.index[key]
-				if mg == nil {
-					mg = &group{dims: maps.Clone(g.dims), stores: []*core.Stores{}}
-					hg.index[key] = mg
-					hg.order = append(hg.order, mg)
-				}
-				mg.members = append(mg.members, m)
-				mg.stores = append(mg.stores, st)
-				if !slices.Contains(hg.stores, st) {
-					hg.stores = append(hg.stores, st)
-				}
-			}
-		}
-		if !seen {
-			hg := hashGroupOf(&hgs, hash, d)
-			hg.stores = append(hg.stores, st)
-		}
+		missing = groupSource(&hgs, st, q) || missing
 	}
 	if len(hgs) == 0 {
 		return nil, qerr(opSeries, cssa.CodeUnknownDescriptor, cssa.ErrUnknownDescriptor, "%s", q.DescriptorID)
 	}
-	res := &SeriesResult{Series: []Series{}, NotMerged: len(hgs) > 1}
+	res := &SeriesResult{Series: []Series{}, NotMerged: len(hgs) > 1, InsufficientData: missing}
 	length := windowOf(q)
 	for _, hg := range hgs {
 		if err := checkDims(&hg.d, q); err != nil {

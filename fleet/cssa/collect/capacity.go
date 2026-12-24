@@ -1,9 +1,10 @@
 // Package collect is CSSA's collector (0046 MADR sections 6 to 9): the
 // gateway's ingestion of its managed servers' telemetry and logs.
 //
-// CS2 part (b), pass 2, builds the gateway's ring total (rows D13, D27); the
-// listener, the handshake, the sessions and the readers are not built yet
-// (the PLAN's execution record, "Phase CS2, part (b), pass 2").
+// CS2 part (b), pass 2, built the gateway's ring total (rows D13, D27); pass 3
+// the listener, the A.9 handshake server, the credential table and the
+// sessions; the read handlers, cssa.logs.append, dedup, discovery and the
+// in-process restart are pass 4's (the PLAN's execution record, Deviation 9).
 package collect
 
 import "github.com/maccavelli/mcp-server-magictools/fleet/cssa/internal/ring"

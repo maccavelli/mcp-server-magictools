@@ -40,6 +40,12 @@ type source struct {
 	series     sync.Map
 	attached   sync.Map
 	started    time.Time
+	// storeLock is the source's store lock (row D28): a Store of a metric
+	// record holds it from its descriptor read until its series is recorded,
+	// and PutCatalog from its scan of the held hashes through its prune, so
+	// a store under way keeps the descriptor it read. A one-slot channel, not
+	// a sync.Mutex, so a waiter is durably blocked under testing/synctest.
+	storeLock chan struct{}
 
 	// mu guards the current instance and the keep state.
 	mu       sync.Mutex
@@ -154,7 +160,7 @@ func (e *Engine) newSource(managed string, now time.Time) *source {
 	return &source{managed: managed, generation: gen, cat: newCatalog(),
 		rings:   [2]*ring.Ring{ring.New(gen, half), ring.New(gen, half)},
 		windows: window.NewStore(window.NewBudget(ingressWindowBudget, e.gwBudget), e.sizes.MaxSeries),
-		states:  state.New(e.sizes.MaxEntities, state.Collector), started: now, open: true}
+		states:  state.New(e.sizes.MaxEntities, state.Collector), started: now, open: true, storeLock: make(chan struct{}, 1)}
 }
 
 // usable gates PutCatalog, Check and Store: a zero or closed Ingress is
@@ -178,12 +184,29 @@ func (in *Ingress) usable(op string) error {
 // PutCatalog runs Register's steps against this source's catalog, with the
 // putting producer instance (rows S31, D26): a changed descriptor hash from
 // the instance that registered it is 3004, and from another instance it
-// replaces the descriptor for this source.
+// replaces the descriptor for this source, which keeps the replaced one
+// under its hash while series stored under that hash are held. Each put then
+// drops the kept descriptors no held series names (record pass 33), under
+// the store lock, so a store under way keeps the descriptor it read (row
+// D28).
 func (in *Ingress) PutCatalog(_ context.Context, instanceID string, c Catalog) error {
 	if err := in.usable(opCatalogPut); err != nil {
 		return err
 	}
-	return in.e.registerInto(in.src.cat, instanceID, c)
+	if err := in.e.registerInto(in.src.cat, instanceID, c); err != nil {
+		return err
+	}
+	in.src.storeLock <- struct{}{}
+	defer func() { <-in.src.storeLock }()
+	held := map[string]bool{}
+	in.src.series.Range(func(_, v any) bool {
+		if si, ok := v.(core.SeriesInfo); ok {
+			held[si.DescriptorHash] = true
+		}
+		return true
+	})
+	in.src.cat.pruneKept(held)
+	return nil
 }
 
 // Check runs Emit's validation against this source's catalog, its payloads
@@ -240,7 +263,12 @@ func (in *Ingress) Store(c Checked, s Stamp) error {
 	}
 	switch r.Kind {
 	case KindMetric:
-		if err := observeMetric(src.cat, src.windows, &src.series, s.InstanceID, &r); err != nil {
+		// Row D28: the descriptor read and the series' record under the
+		// store lock, which PutCatalog's prune also holds.
+		src.storeLock <- struct{}{}
+		err := observeMetric(src.cat, src.windows, &src.series, s.InstanceID, &r, in.e.storeHook)
+		<-src.storeLock
+		if err != nil {
 			return err
 		}
 	case KindState:
@@ -333,11 +361,13 @@ func (in *Ingress) Stores(k core.Key) *core.Stores {
 			sort.Slice(out, func(i, j int) bool { return out[i].Key < out[j].Key })
 			return out
 		},
-		Attached:   &src.attached,
-		Floor:      e.floor,
-		Source:     src.managed,
-		Descriptor: src.cat.descriptorAny,
-		LockReady:  base.LockReady,
-		LockErr:    base.LockErr,
+		Attached:     &src.attached,
+		Floor:        e.floor,
+		Source:       src.managed,
+		Descriptor:   src.cat.descriptorAny,
+		DescriptorAt: src.cat.descriptorAt,
+		Manifests:    src.cat.manifestList,
+		LockReady:    base.LockReady,
+		LockErr:      base.LockErr,
 	}
 }

@@ -1,6 +1,7 @@
 package query
 
 import (
+	"encoding/json/jsontext"
 	jsonv2 "encoding/json/v2"
 	"slices"
 	"strings"
@@ -45,7 +46,7 @@ type manifestDerived struct {
 // findDerived returns the one definition of id across the registered
 // manifests. Two different definitions of one ID are a conflict: a derived
 // series is defined once (row B4).
-func findDerived(c *cssa.Catalog, id string) (derivedDef, error) {
+func findDerived(manifests []jsontext.Value, id string) (derivedDef, error) {
 	var found *derivedDef
 	add := func(d derivedDef) error {
 		if d.ID != id {
@@ -57,7 +58,7 @@ func findDerived(c *cssa.Catalog, id string) (derivedDef, error) {
 		found = &d
 		return nil
 	}
-	for _, raw := range c.Manifests {
+	for _, raw := range manifests {
 		var m manifestDerived
 		if err := jsonv2.Unmarshal(raw, &m); err != nil {
 			continue
@@ -74,15 +75,28 @@ func findDerived(c *cssa.Catalog, id string) (derivedDef, error) {
 	return *found, nil
 }
 
+// derivedSource is what a derived read takes from one source: its stores,
+// the manifests its catalog holds and its descriptors. The local reader
+// gives the engine's; the gateway gives a source's (row S34).
+type derivedSource struct {
+	manifests  []jsontext.Value
+	descriptor func(cssa.DescriptorID) (cssa.Descriptor, bool)
+}
+
+// derived computes a derived series of the engine's own source (row B4).
+func (r *reader) derived(st *core.Stores, q *SeriesQuery, length time.Duration) (*SeriesResult, error) {
+	src := derivedSource{manifests: r.e.Catalog(core.Mint()).Manifests, descriptor: r.e.Descriptor}
+	return src.derived(st, q, length)
+}
+
 // derived computes a derived series per A.8 over the window's reset-aware
 // differences, never raw cumulative values, and returns it like a
 // descriptor series: one point at the read's time per group (rows R13, B4).
-func (r *reader) derived(st *core.Stores, q *SeriesQuery, length time.Duration) (*SeriesResult, error) {
+func (r derivedSource) derived(st *core.Stores, q *SeriesQuery, length time.Duration) (*SeriesResult, error) {
 	if q.Transform != TransformValue {
 		return nil, invalid(opSeries, "a derived series is read with transform value")
 	}
-	cat := r.e.Catalog(core.Mint())
-	def, err := findDerived(&cat, q.Derived)
+	def, err := findDerived(r.manifests, q.Derived)
 	if err != nil {
 		return nil, err
 	}
@@ -98,8 +112,8 @@ func (r *reader) derived(st *core.Stores, q *SeriesQuery, length time.Duration) 
 
 // counter returns a derived series' input descriptor, which must be a sum
 // whose dimensions hold the read's groupBy and filters.
-func (r *reader) counter(id cssa.DescriptorID, q *SeriesQuery) (cssa.Descriptor, error) {
-	d, ok := r.e.Descriptor(id)
+func (r derivedSource) counter(id cssa.DescriptorID, q *SeriesQuery) (cssa.Descriptor, error) {
+	d, ok := r.descriptor(id)
 	if !ok {
 		return d, qerr(opSeries, cssa.CodeUnknownDescriptor, cssa.ErrUnknownDescriptor, "%s", id)
 	}
@@ -166,7 +180,7 @@ func ratioResult(num, den map[string]float64, dims map[string]map[string]string,
 }
 
 // ratio is A.8's ratio(n, d) = Δn / Δd over the window.
-func (r *reader) ratio(st *core.Stores, q *SeriesQuery, def *derivedDef, length time.Duration, now time.Time) (*SeriesResult, error) {
+func (r derivedSource) ratio(st *core.Stores, q *SeriesQuery, def *derivedDef, length time.Duration, now time.Time) (*SeriesResult, error) {
 	if _, err := r.counter(def.Numerator, q); err != nil {
 		return nil, err
 	}
@@ -193,7 +207,7 @@ func (r *reader) ratio(st *core.Stores, q *SeriesQuery, def *derivedDef, length 
 // Δ(ok, tool_error, protocol_error), cancelled in neither; availability is 1
 // minus it. The requests descriptor is the definition's numerator, or its
 // denominator when only that is named; it needs the outcome dimension.
-func (r *reader) errorRate(st *core.Stores, q *SeriesQuery, def *derivedDef, length time.Duration, now time.Time) (*SeriesResult, error) {
+func (r derivedSource) errorRate(st *core.Stores, q *SeriesQuery, def *derivedDef, length time.Duration, now time.Time) (*SeriesResult, error) {
 	reqID := def.Numerator
 	if reqID == "" {
 		reqID = def.Denominator

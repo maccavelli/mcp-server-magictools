@@ -17,6 +17,7 @@ package core
 
 import (
 	"context"
+	"encoding/json/jsontext"
 	"sync"
 	"sync/atomic"
 	"time"
@@ -136,6 +137,15 @@ type Stores struct {
 	// cssa.Descriptor held as any (row X5), with its descriptor hash (rows
 	// S11, S32).
 	Descriptor func(id string) (d any, hash string, ok bool)
+	// DescriptorAt returns the descriptor id named under hash, the hash a
+	// series was stored under: the current one, or one a later instance
+	// replaced and the catalog keeps while series of its hash are held (rows
+	// D26, S11, record pass 33). ok is false when the catalog holds neither.
+	DescriptorAt func(id, hash string) (d any, ok bool)
+	// Manifests returns a copy of the manifests of the stores' catalog, in
+	// the order put, empty for a source that put none (row S34): the
+	// gateway's derived read of a named source finds its definition there.
+	Manifests func() []jsontext.Value
 	// LockReady is closed once Run holds the engine's instance LOCK or its
 	// attempt has failed; LockErr is then nil or the failure, and ErrClosed
 	// after a Shutdown with no Run (row A36).

@@ -34,10 +34,15 @@ type catalog struct {
 	states    map[SchemaID]*schema.Doc
 	manifests []jsontext.Value
 	public    Catalog
+	// kept holds, by hash, each descriptor another instance's put replaced
+	// at an ingress, while series stored under that hash are held (rows D26,
+	// S11, record pass 33); pruneKept drops the rest.
+	kept map[string]Descriptor
 }
 
 func newCatalog() *catalog {
-	c := &catalog{descs: map[DescriptorID]*descEntry{}, events: map[SchemaID]*schema.Doc{}, states: map[SchemaID]*schema.Doc{}}
+	c := &catalog{descs: map[DescriptorID]*descEntry{}, events: map[SchemaID]*schema.Doc{}, states: map[SchemaID]*schema.Doc{},
+		kept: map[string]Descriptor{}}
 	for _, d := range fleetTemplates() {
 		h, err := descriptorHash(d)
 		if err != nil {
@@ -360,6 +365,11 @@ func (e *Engine) registerInto(c *catalog, instance string, in Catalog) error {
 		c.public.Descriptors = append(c.public.Descriptors, cloneDescriptor(d.d))
 	}
 	for _, d := range a.replace {
+		// The replaced descriptor is kept under its hash for the series
+		// stored under it (row D26, record pass 33).
+		if old := c.descs[d.d.ID]; old != nil {
+			c.kept[old.hash] = old.d
+		}
 		c.descs[d.d.ID] = d
 		for i := range c.public.Descriptors {
 			if c.public.Descriptors[i].ID == d.d.ID {
@@ -407,6 +417,46 @@ func (c *catalog) descriptorAny(id string) (any, string, bool) {
 		return nil, "", false
 	}
 	return cloneDescriptor(d.d), d.hash, true
+}
+
+// descriptorAt is core.Stores.DescriptorAt: a copy of the descriptor id
+// named under hash, the current one or a kept one, as any (rows D26, S11).
+func (c *catalog) descriptorAt(id, hash string) (any, bool) {
+	c.mu.RLock()
+	defer c.mu.RUnlock()
+	if d, ok := c.descs[DescriptorID(id)]; ok && d.hash == hash {
+		return cloneDescriptor(d.d), true
+	}
+	if d, ok := c.kept[hash]; ok && d.ID == DescriptorID(id) {
+		return cloneDescriptor(d), true
+	}
+	return nil, false
+}
+
+// pruneKept drops each kept descriptor whose hash no held series names, and
+// any whose hash is current again (row D26, record pass 33). held is the set
+// of hashes the source's series were stored under.
+func (c *catalog) pruneKept(held map[string]bool) {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	for h, d := range c.kept {
+		cur, ok := c.descs[d.ID]
+		if !held[h] || (ok && cur.hash == h) {
+			delete(c.kept, h)
+		}
+	}
+}
+
+// manifestList is core.Stores.Manifests: a copy of the manifests put in c,
+// in the order put (row S34).
+func (c *catalog) manifestList() []jsontext.Value {
+	c.mu.RLock()
+	defer c.mu.RUnlock()
+	out := cloneValues(c.manifests)
+	if out == nil {
+		out = []jsontext.Value{}
+	}
+	return out
 }
 
 // descriptor is a copy of one of c's descriptors, with its hash.

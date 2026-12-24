@@ -8,6 +8,7 @@ import (
 	"strings"
 	"sync"
 	"testing"
+	"testing/synctest"
 	"time"
 
 	"github.com/maccavelli/mcp-server-magictools/fleet/cssa"
@@ -378,7 +379,7 @@ func TestIngressConcurrent(t *testing.T) {
 // TestIngressStoresGate (0046 row S32, record pass 31).
 func TestIngressStoresGate(t *testing.T) {
 	fc := newFakeClock()
-	e := newEngine(t, func(o *cssa.Options) { o.Clock = fc })
+	e := newEngine(t, func(o *cssa.Options) { o.Clock = fc; o.Manifests = acceptAll{} })
 	engineDepth := cssa.Descriptor{ID: "svc.depth", Name: "svc.depth", Instrument: "gauge", Unit: "By", ValueType: "int"}
 	if err := e.Register(ctx, cssa.Catalog{Descriptors: []cssa.Descriptor{engineDepth}}); err != nil {
 		t.Fatal(err)
@@ -399,6 +400,7 @@ func TestIngressStoresGate(t *testing.T) {
 	if in.Stores(core.Key{}) != nil {
 		t.Errorf("FAIL a forged Key got the stores")
 	}
+	storesManifests(t, e, in, st)
 	var zero cssa.Ingress
 	if zero.Stores(core.Mint()) != nil {
 		t.Errorf("FAIL a zero Ingress has stores")
@@ -409,6 +411,43 @@ func TestIngressStoresGate(t *testing.T) {
 	fc.Advance(cssa.KeepStores + time.Minute)
 	if in.Stores(core.Mint()) != nil {
 		t.Errorf("FAIL a released source still has stores")
+	}
+}
+
+// storesManifests is row S34's leg of TestIngressStoresGate (record pass
+// 32): a source's Manifests is the manifests it put, not the engine's, as a
+// copy a caller's change does not reach, and after a respawn's PutCatalog the
+// replaced catalog's.
+func storesManifests(t *testing.T, e *cssa.Engine, in *cssa.Ingress, st *core.Stores) {
+	t.Helper()
+	if m := st.Manifests(); len(m) != 0 {
+		t.Errorf("FAIL a source that put no manifest has %d", len(m))
+	}
+	engineM := jsontext.Value(`{"dashboardId":"engine","title":"engine","panels":[]}`)
+	if err := e.Register(ctx, cssa.Catalog{Manifests: []jsontext.Value{engineM}}); err != nil {
+		t.Fatal(err)
+	}
+	m1 := jsontext.Value(`{"dashboardId":"src","title":"one","panels":[]}`)
+	if err := in.PutCatalog(ctx, instA, cssa.Catalog{Manifests: []jsontext.Value{m1}}); err != nil {
+		t.Fatal(err)
+	}
+	got := st.Manifests()
+	if len(got) != 1 || string(got[0]) != string(m1) {
+		t.Fatalf("FAIL the source's manifests %q, want the one it put", got)
+	}
+	got[0][2] = 'X'
+	if again := st.Manifests(); string(again[0]) != string(m1) {
+		t.Errorf("FAIL a caller's change reached the catalog: %q", again[0])
+	}
+	if em := e.Stores(core.Mint()).Manifests(); len(em) != 1 || string(em[0]) != string(engineM) {
+		t.Errorf("FAIL the engine's Stores.Manifests %q, want the engine's one", em)
+	}
+	m2 := jsontext.Value(`{"dashboardId":"src","title":"two","panels":[]}`)
+	if err := in.PutCatalog(ctx, instB, cssa.Catalog{Manifests: []jsontext.Value{m2}}); err != nil {
+		t.Fatal(err)
+	}
+	if got := in.Stores(core.Mint()).Manifests(); len(got) != 2 || string(got[1]) != string(m2) {
+		t.Errorf("FAIL after a respawn's PutCatalog the source's manifests are %q", got)
 	}
 }
 
@@ -517,6 +556,38 @@ func TestIngressReleaseReturnsWindows(t *testing.T) {
 	if n := cssa.IngressCount(e); n != 1 {
 		t.Errorf("FAIL %d sources held, want 1", n)
 	}
+
+	// A gateway read through Stores after the hour, with no OpenIngress
+	// before it, releases the source itself (Stores' release branch; pass
+	// 2's delta review, gap a): nil stores, the source out of the engine's
+	// map, its window bytes back in the total.
+	c := openIngress(t, e, "c")
+	if err := c.PutCatalog(ctx, instA, basics()); err != nil {
+		t.Fatal(err)
+	}
+	if err := checkStore(c, gaugeRec(3), 0); err != nil {
+		t.Fatal(err)
+	}
+	if err := c.Close(); err != nil {
+		t.Fatal(err)
+	}
+	fc.Advance(cssa.KeepStores + time.Minute)
+	if c.Stores(core.Mint()) != nil {
+		t.Errorf("FAIL a read after the hour got the released source's stores")
+	}
+	if n := cssa.IngressCount(e); n != 1 {
+		t.Errorf("FAIL %d sources held after the read released one, want 1", n)
+	}
+	refused := cssa.GatewayWindowExhausted(e)
+	if err := again.PutCatalog(ctx, instA, basics()); err != nil {
+		t.Fatal(err)
+	}
+	if err := checkStore(again, gaugeRec(4), 0); err != nil {
+		t.Fatal(err)
+	}
+	if n := cssa.GatewayWindowExhausted(e); n != refused {
+		t.Errorf("FAIL the source the read released kept its window bytes: %d charges refused, was %d", n, refused)
+	}
 }
 
 // TestIngressDescriptorReplacedOnRespawn (0046 row D26, record pass 31): a
@@ -570,4 +641,135 @@ func TestIngressDescriptorReplacedOnRespawn(t *testing.T) {
 	if err != nil || len(res.Series) != 1 || res.Series[0].DescriptorHash != h2 {
 		t.Errorf("FAIL the * read after the replacement: %+v, %v; want one series under %s", res, err, h2)
 	}
+
+	// Record pass 33 (rows D26 and S11): each * group is read against its
+	// own hash's descriptor. Instance 1 stores a gauge at two times; instance
+	// 2 replaces it with a sum of the same ID and stores nothing.
+	lv := openIngress(t, e, "lvl")
+	gauge := cssa.Descriptor{ID: "svc.level", Name: "svc.level", Instrument: "gauge", Unit: "1", ValueType: "int"}
+	sum := gauge
+	sum.Instrument, sum.Monotonic = "sum", true
+	if err := lv.PutCatalog(ctx, instA, cssa.Catalog{Descriptors: []cssa.Descriptor{gauge}}); err != nil {
+		t.Fatal(err)
+	}
+	_, lh1, _ := lv.Stores(core.Mint()).Descriptor("svc.level")
+	for i, v := range []int64{1, 2} {
+		r := cssa.Record{Time: t0.Add(time.Duration(i*10-20) * time.Second), Scope: cssa.Scope{Name: "test"}, Kind: cssa.KindMetric,
+			Metric: &cssa.MetricBody{DescriptorID: "svc.level", Gauge: &cssa.GaugePoint{Value: ptr(cssa.IntNum(v))}}}
+		if err := checkStore(lv, r, uint64(i)); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := lv.PutCatalog(ctx, instB, cssa.Catalog{Descriptors: []cssa.Descriptor{sum}}); err != nil {
+		t.Fatalf("FAIL instance 2's sum replacing the gauge: %v", err)
+	}
+	_, lh2, _ := lv.Stores(core.Mint()).Descriptor("svc.level")
+	lr := query.NewGatewayReader(core.Mint(), func() []*core.Stores { return []*core.Stores{lv.Stores(core.Mint())} })
+	lq := query.SeriesQuery{Source: query.AllSources, DescriptorID: "svc.level", Transform: query.TransformValue, WindowSeconds: 60}
+	res, err = lr.Series(ctx, lq)
+	if err != nil || len(res.Series) != 1 || res.Series[0].DescriptorHash != lh1 {
+		t.Fatalf("FAIL instance 1's gauge after the sum replaced it: %+v, %v; want one series under %s", res, err, lh1)
+	}
+	if p := res.Series[0].Points; len(p) != 2 || p[0].Value == nil || p[1].Value == nil || *p[0].Value != 1 || *p[1].Value != 2 {
+		t.Errorf("FAIL instance 1's gauge read under its own descriptor: points %+v, want the gauge's two points 1 and 2 (a sum's read gives the latest only)", p)
+	}
+
+	// Kept and dropped: instance 3 replaces the sum, which no series names,
+	// so the sum's hash is dropped and the gauge's, whose series are held, is
+	// kept.
+	instC := strings.Repeat("c", 32)
+	sum3 := sum
+	sum3.Unit = "s"
+	if err := lv.PutCatalog(ctx, instC, cssa.Catalog{Descriptors: []cssa.Descriptor{sum3}}); err != nil {
+		t.Fatalf("FAIL instance 3's replacement: %v", err)
+	}
+	st := lv.Stores(core.Mint())
+	_, lh3, _ := st.Descriptor("svc.level")
+	if lh3 == lh2 || lh3 == lh1 {
+		t.Fatalf("the third definition shares a hash")
+	}
+	for _, c := range []struct {
+		name, hash string
+		want       bool
+	}{{"the gauge's hash, its series held", lh1, true}, {"the sum's hash, no series", lh2, false}, {"the current hash", lh3, true}} {
+		d, ok := st.DescriptorAt("svc.level", c.hash)
+		if ok != c.want {
+			t.Errorf("FAIL DescriptorAt for %s = %v, want %v", c.name, ok, c.want)
+		}
+		if ok {
+			if dd, isDesc := d.(cssa.Descriptor); !isDesc || dd.ID != "svc.level" {
+				t.Errorf("FAIL DescriptorAt for %s gave %#v", c.name, d)
+			}
+		}
+	}
+
+	// Record pass 34 (row D26): a kept descriptor whose hash is current
+	// again is dropped. Instance 4 puts the gauge back: its hash, kept for
+	// the held series, is current, and the third definition's, which no
+	// series names, is not kept either.
+	instD := strings.Repeat("d", 32)
+	if err := lv.PutCatalog(ctx, instD, cssa.Catalog{Descriptors: []cssa.Descriptor{gauge}}); err != nil {
+		t.Fatalf("FAIL instance 4 putting the gauge back: %v", err)
+	}
+	if _, cur, _ := st.Descriptor("svc.level"); cur != lh1 {
+		t.Fatalf("the gauge's hash is not current again")
+	}
+	if kept := cssa.KeptHashes(lv); len(kept) != 0 {
+		t.Errorf("FAIL kept hashes after the gauge's hash is current again: %v, want none", kept)
+	}
+	if _, ok := st.DescriptorAt("svc.level", lh1); !ok {
+		t.Errorf("FAIL DescriptorAt for the gauge's hash, current again = false")
+	}
+}
+
+// TestIngressPruneWaitsForStore is row D28: a store under way when another
+// instance's put replaces its descriptor records its series under the hash
+// it read before the put scans the held hashes, so the replaced descriptor
+// is kept and the series is read. The store waits at the seam between its
+// descriptor read and its series' record; the put runs until it blocks.
+func TestIngressPruneWaitsForStore(t *testing.T) {
+	e := newEngine(t, nil)
+	synctest.Test(t, func(t *testing.T) {
+		in := openIngress(t, e, "race")
+		gauge := cssa.Descriptor{ID: "svc.level", Name: "svc.level", Instrument: "gauge", Unit: "1", ValueType: "int"}
+		sum := gauge
+		sum.Instrument, sum.Monotonic = "sum", true
+		if err := in.PutCatalog(ctx, instA, cssa.Catalog{Descriptors: []cssa.Descriptor{gauge}}); err != nil {
+			t.Fatal(err)
+		}
+		st := in.Stores(core.Mint())
+		_, h1, _ := st.Descriptor("svc.level")
+		reached, release := make(chan struct{}), make(chan struct{})
+		cssa.SetStoreHook(e, func() {
+			close(reached)
+			<-release
+		})
+		t.Cleanup(func() { cssa.SetStoreHook(e, nil) })
+		stored := make(chan error, 1)
+		go func() {
+			r := cssa.Record{Time: t0.Add(-10 * time.Second), Scope: cssa.Scope{Name: "test"}, Kind: cssa.KindMetric,
+				Metric: &cssa.MetricBody{DescriptorID: "svc.level", Gauge: &cssa.GaugePoint{Value: ptr(cssa.IntNum(1))}}}
+			stored <- checkStore(in, r, 0)
+		}()
+		<-reached // the store has read h1
+		put := make(chan error, 1)
+		go func() { put <- in.PutCatalog(ctx, instB, cssa.Catalog{Descriptors: []cssa.Descriptor{sum}}) }()
+		synctest.Wait() // the put has finished, or waits on the store
+		close(release)
+		if err := <-stored; err != nil {
+			t.Fatalf("store: %v", err)
+		}
+		if err := <-put; err != nil {
+			t.Fatalf("instance 2's put: %v", err)
+		}
+		if _, ok := st.DescriptorAt("svc.level", h1); !ok {
+			t.Errorf("FAIL DescriptorAt for the hash the store read = false: the put pruned it while the store was under way")
+		}
+		st = in.Stores(core.Mint()) // the current instance, now the store's
+		gw := query.NewGatewayReader(core.Mint(), func() []*core.Stores { return []*core.Stores{st} })
+		res, err := gw.Series(ctx, query.SeriesQuery{Source: query.AllSources, DescriptorID: "svc.level", Transform: query.TransformValue, WindowSeconds: 60})
+		if err != nil || len(res.Series) != 1 || res.Series[0].DescriptorHash != h1 || res.InsufficientData {
+			t.Errorf("FAIL the * read after the race: %+v, %v; want one series under the stored hash, no insufficientData", res, err)
+		}
+	})
 }

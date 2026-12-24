@@ -95,11 +95,17 @@ func lockTwoProbes(t *testing.T) {
 	}
 }
 
-// lockCycles probes beside 50 take and release cycles.
+// lockCycles probes beside 50 take and release cycles. The prober loads the
+// running directory and probes it while holding probing; each cycle clears
+// the running directory while holding probing, so no probe of that
+// directory is in flight when the cycle releases and removes it (on
+// Windows a probe's open LOCK refuses the remove; 0046 row A34, record pass
+// 33).
 func lockCycles(t *testing.T) {
 	{
 		base := t.TempDir()
 		var running atomic.Pointer[string]
+		var probing sync.Mutex
 		stop := make(chan struct{})
 		var wg sync.WaitGroup
 		var bad atomic.Int64
@@ -110,13 +116,11 @@ func lockCycles(t *testing.T) {
 					return
 				default:
 				}
-				d := running.Load()
-				if d == nil {
-					continue
-				}
-				if Dead(*d) && running.Load() == d {
+				probing.Lock()
+				if d := running.Load(); d != nil && Dead(*d) && running.Load() == d {
 					bad.Add(1)
 				}
+				probing.Unlock()
 			}
 		})
 		for i := range 50 {
@@ -134,7 +138,10 @@ func lockCycles(t *testing.T) {
 					bad.Add(1)
 				}
 			}
+			// Clearing dir under probing waits out a probe that loaded it.
+			probing.Lock()
 			running.Store(nil)
+			probing.Unlock()
 			if err := h.Release(); err != nil {
 				t.Fatal(err)
 			}
