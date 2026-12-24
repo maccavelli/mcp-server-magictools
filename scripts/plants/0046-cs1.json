@@ -6517,8 +6517,8 @@
     },
     {
      "file": "fleet/cssa/catalog.go",
-     "anchor": "\tc.mu.Lock()\n\tdefer c.mu.Unlock()\n\tif a, err = checkCatalog(c, p); err != nil {",
-     "replacement": "\tc.mu.Unlock()\n\tc.mu.Lock()\n\tdefer c.mu.Unlock()\n\tif a, err = checkCatalog(c, p); err != nil {"
+     "anchor": "\tc.mu.Lock()\n\tdefer c.mu.Unlock()\n\tif a, err = checkCatalog(c, p, instance); err != nil {",
+     "replacement": "\tc.mu.Unlock()\n\tc.mu.Lock()\n\tdefer c.mu.Unlock()\n\tif a, err = checkCatalog(c, p, instance); err != nil {"
     }
    ],
    "command": [

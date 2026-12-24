@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"net"
 	"os"
+	"path/filepath"
 	"sync"
 	"testing"
 	"time"
@@ -252,6 +253,30 @@ func waitAccept(t *testing.T, ch <-chan acceptResult) acceptResult {
 		t.Fatal("Accept did not return")
 		return acceptResult{}
 	}
+}
+
+// TestEndpointNameRefused (0044 row G80, record passes 30 and 31): a name
+// outside ^[a-z][a-z0-9]{0,15}$, or a reserved one, is refused with
+// ErrEndpointName before any directory is made or anything binds.
+func TestEndpointNameRefused(t *testing.T) {
+	for _, name := range []string{"a/b", `a\b`, ".", "..", "Cssa", "a234567890123456b", "hfsc", "broker", "9a", "a-b"} {
+		dir := shortDir(t)
+		cfg := HFSC(dir, "ns", "inst")
+		cfg.EndpointName = name
+		ln, err := Listen(cfg)
+		if err == nil {
+			_ = ln.Close()
+		}
+		if !errors.Is(err, ErrEndpointName) {
+			t.Errorf("FAIL name %q: Listen = %v, want ErrEndpointName", name, err)
+		}
+		if _, serr := os.Stat(filepath.Join(dir, "run")); !os.IsNotExist(serr) {
+			t.Errorf("FAIL name %q: run/ was made (%v)", name, serr)
+		}
+	}
+	ok := HFSC(shortDir(t), "ns", "inst")
+	ok.EndpointName = "a234567890123456"
+	listenOne(t, ok)
 }
 
 func listenOne(t *testing.T, cfg Config) *Listener {

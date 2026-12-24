@@ -216,3 +216,213 @@ func TestOversizeRecordRefused(t *testing.T) {
 		t.Errorf("Refused = %d", r.Stats().Refused)
 	}
 }
+
+// runCounts is the number of eviction runs each partition holds.
+func (r *Ring) runCounts() (main, errp int) {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	return len(r.main.evictions), len(r.errp.evictions)
+}
+
+// logged is what a test wrote at one position.
+type logged struct {
+	inst       string
+	seq        uint64
+	errorClass bool
+}
+
+// expectGaps is the gap list a read over [from, next-1] must report: every
+// position the page did not return, in (instanceId, seq) terms, merged as
+// the ring merges runs. A position with no log entry is a failure.
+func expectGaps(t *testing.T, log map[uint64]logged, p Page, from uint64) []Gap {
+	t.Helper()
+	got := map[uint64]bool{}
+	for _, rec := range p.Records {
+		got[rec.Position] = true
+	}
+	var out []Gap
+	for pos := from; pos < p.Next; pos++ {
+		if got[pos] {
+			continue
+		}
+		l, ok := log[pos]
+		if !ok {
+			t.Fatalf("FAIL position %d was never written", pos)
+		}
+		if n := len(out); n > 0 && out[n-1].InstanceID == l.inst && out[n-1].To+1 == l.seq {
+			out[n-1].To = l.seq
+			continue
+		}
+		out = append(out, Gap{InstanceID: l.inst, From: l.seq, To: l.seq, Reason: "evicted"})
+	}
+	return out
+}
+
+func sameGaps(a, b []Gap) bool {
+	if len(a) != len(b) {
+		return false
+	}
+	for i := range a {
+		if a[i] != b[i] {
+			return false
+		}
+	}
+	return true
+}
+
+// TestRingTrim (0046 row D13, record pass 30): Trim evicts the main
+// partition's oldest records until n bytes are freed, net of the run bytes it
+// adds (row D27), records each eviction as a run, and never touches the error
+// partition; n of 0 or less frees nothing.
+func TestRingTrim(t *testing.T) {
+	r := New(gen, 100<<10)
+	log := map[uint64]logged{}
+	pos, _ := r.Append(errRec("e", 0), body(100))
+	log[pos] = logged{"e", 0, true}
+	for i := range 40 {
+		pos, _ := r.Append(info("a", uint64(i)), body(1000))
+		log[pos] = logged{"a", uint64(i), false}
+	}
+	st0 := r.Stats()
+	for _, n := range []int{0, -1} {
+		if got := r.Trim(n); got != 0 || r.Stats() != st0 {
+			t.Errorf("FAIL Trim(%d) = %d, stats %+v, want 0 and %+v", n, got, r.Stats(), st0)
+		}
+	}
+	cost := overhead + 1000 + 1
+	got := r.Trim(3000)
+	st := r.Stats()
+	if st.ErrorBytes != st0.ErrorBytes {
+		t.Errorf("FAIL Trim touched the error partition: %d bytes, was %d", st.ErrorBytes, st0.ErrorBytes)
+	}
+	if freed := st0.MainBytes - st.MainBytes; freed != 3*cost {
+		t.Errorf("FAIL Trim(3000) freed %d main bytes, want %d (three records)", freed, 3*cost)
+	}
+	if want := (st0.MainBytes + st0.RunBytes) - (st.MainBytes + st.RunBytes); got != want || got < 3000 {
+		t.Errorf("FAIL Trim(3000) = %d, want the net %d and at least 3000", got, want)
+	}
+	if st.RunBytes != RunCost {
+		t.Errorf("FAIL RunBytes = %d after one run, want RunCost %d", st.RunBytes, RunCost)
+	}
+	p, err := r.Read(0, false, 2, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(p.Records) != 2 || p.Records[0].Position != 0 || p.Records[1].Position != 4 || p.Records[1].Seq != 3 {
+		t.Fatalf("FAIL the oldest records were not the ones trimmed: %+v", p.Records)
+	}
+	if want := []Gap{{InstanceID: "a", From: 0, To: 2, Reason: "evicted"}}; !sameGaps(p.Gaps, want) {
+		t.Errorf("FAIL gaps across the trimmed range %+v, want %+v", p.Gaps, want)
+	}
+	if got := r.Trim(1 << 30); got <= 0 {
+		t.Errorf("FAIL Trim above the main partition returned %d", got)
+	}
+	st = r.Stats()
+	if st.MainBytes != 0 || st.ErrorBytes != st0.ErrorBytes {
+		t.Errorf("FAIL Trim above the main partition: main %d, error %d (was %d)", st.MainBytes, st.ErrorBytes, st0.ErrorBytes)
+	}
+	p, err = r.Read(0, false, 10, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if want := expectGaps(t, log, p, 0); len(p.Records) != 1 || !sameGaps(p.Gaps, want) {
+		t.Errorf("FAIL after emptying: records %d, gaps %+v, want 1 and %+v", len(p.Records), p.Gaps, want)
+	}
+	if got := r.Trim(1000); got != 0 {
+		t.Errorf("FAIL Trim of an empty main partition = %d, want 0", got)
+	}
+}
+
+// runsScenario writes one error-class record, then 6,000 main-partition
+// records of two interleaved instances, so every eviction starts a run, with
+// an error-class record after every 1,000: the error records keep the ring's
+// oldest position below the main partition's runs, so the runs pass MaxRuns
+// (row D25). It fails at the first append after which a partition holds more
+// than MaxRuns runs.
+func runsScenario(t *testing.T) (*Ring, map[uint64]logged) {
+	t.Helper()
+	r := New(gen, 100<<10)
+	log := map[uint64]logged{}
+	add := func(h Header) {
+		pos, ok := r.Append(h, body(100))
+		if !ok {
+			t.Fatalf("append refused")
+		}
+		log[pos] = logged{h.InstanceID, h.Seq, h.ErrorClass}
+		if m, e := r.runCounts(); m > MaxRuns || e > MaxRuns {
+			t.Fatalf("FAIL a partition holds %d and %d runs, over MaxRuns %d, at position %d", m, e, MaxRuns, pos)
+		}
+	}
+	add(errRec("e", 0))
+	for i := range 6000 {
+		inst := []string{"a", "b"}[i%2]
+		add(info(inst, uint64(i/2)))
+		if (i+1)%1000 == 0 {
+			add(errRec("e", uint64((i+1)/1000)))
+		}
+	}
+	return r, log
+}
+
+// TestEvictionRunsBounded (0046 row D25, record passes 30 and 31): each
+// partition keeps at most MaxRuns runs. Dropping the oldest evicts every
+// record of either partition at or below it, so the oldest retained position
+// rises past it: a cursor in the dropped range is expired, and no read
+// crosses a dropped range without its run.
+func TestEvictionRunsBounded(t *testing.T) {
+	t.Run("main", func(t *testing.T) {
+		r, log := runsScenario(t)
+		if r.Stats().RunsDropped == 0 {
+			t.Fatalf("FAIL RunsDropped = 0: the scenario never reached the cap")
+		}
+		// Position 1 is the first record evicted, so it lies in the first
+		// run dropped.
+		if _, err := r.Read(1, true, 10, nil); !errors.Is(err, ErrExpired) {
+			t.Errorf("FAIL a cursor inside a dropped run's range: %v, want ErrExpired", err)
+		}
+		from := r.Oldest()
+		p, err := r.Read(from, true, 500, nil)
+		if err != nil {
+			t.Fatalf("FAIL a cursor at the oldest retained record: %v", err)
+		}
+		if want := expectGaps(t, log, p, from); !sameGaps(p.Gaps, want) {
+			t.Errorf("FAIL gaps above the dropped runs %+v, want %+v", p.Gaps, want)
+		}
+		if len(p.Gaps) == 0 {
+			t.Errorf("FAIL the read above the dropped runs reports no gap; the scenario keeps some")
+		}
+	})
+	t.Run("error class", func(t *testing.T) {
+		r, log := runsScenario(t)
+		oldest := r.Oldest()
+		if oldest <= 1 {
+			t.Fatalf("FAIL Oldest() = %d, not above the first dropped run", oldest)
+		}
+		if _, err := r.Read(0, true, 10, nil); !errors.Is(err, ErrExpired) {
+			t.Errorf("FAIL a cursor at the first error record, below the dropped run: %v, want ErrExpired", err)
+		}
+		p, err := r.Read(0, false, 500, nil)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if len(p.Records) == 0 || p.Records[0].Position != oldest {
+			t.Fatalf("FAIL a read with no cursor starts at %+v, want the oldest retained record %d", p.Records, oldest)
+		}
+		if want := expectGaps(t, log, p, oldest); !sameGaps(p.Gaps, want) {
+			t.Errorf("FAIL a read with no cursor reports gaps %+v, want %+v", p.Gaps, want)
+		}
+		ep, err := r.Read(0, false, 500, func(h *Header) bool { return h.ErrorClass })
+		if err != nil {
+			t.Fatal(err)
+		}
+		var want []uint64
+		for pos, l := range log {
+			if l.errorClass && pos >= oldest {
+				want = append(want, pos)
+			}
+		}
+		if len(want) == 0 || len(ep.Records) != len(want) {
+			t.Errorf("FAIL error records above the dropped run: read %d, want %d (positions %v)", len(ep.Records), len(want), want)
+		}
+	})
+}

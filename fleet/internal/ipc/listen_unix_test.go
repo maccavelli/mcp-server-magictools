@@ -48,12 +48,22 @@ func TestPathLimitPerGOOS(t *testing.T) {
 // TestSocketPathAtPlatformLimit (0044 row G66): a socket path of exactly the
 // platform's limit binds where it is, and one byte more takes section 7's temp
 // fallback; neither fails to bind.
+//
+// 0044 row G79 (record pass 30): a named endpoint's limit is checked on the
+// path its name gives, so the cssa leg binds run/cssa.sock at the limit and
+// takes a cssa- temp directory holding cssa.sock one byte over it.
 func TestSocketPathAtPlatformLimit(t *testing.T) {
 	limit, ok := kernelPathLimit[runtime.GOOS]
 	if !ok {
 		t.Fatalf("no recorded socket path limit for %s", runtime.GOOS)
 	}
-	const tail = "/run/broker.sock"
+	for _, leg := range []struct{ name, sock, prefix string }{{"", "broker.sock", "hfsc-"}, {"cssa", "cssa.sock", "cssa-"}} {
+		t.Run("name="+leg.name, func(t *testing.T) { socketPathAtLimit(t, limit, leg.name, leg.sock, leg.prefix) })
+	}
+}
+
+func socketPathAtLimit(t *testing.T, limit int, name, sockName, prefix string) {
+	tail := "/run/" + sockName
 	for _, n := range []int{limit, limit + 1} {
 		// A short base, so the padded instance directory can reach the
 		// length; os.TempDir is short on both platforms, t.TempDir is not.
@@ -72,7 +82,9 @@ func TestSocketPathAtPlatformLimit(t *testing.T) {
 		if len(sock) != n {
 			t.Fatalf("FAIL the planned socket path is %d bytes, want %d", len(sock), n)
 		}
-		ln, err := Listen(HFSC(dir, "g66", strings.Repeat("6a", 16)))
+		cfg := HFSC(dir, "g66", strings.Repeat("6a", 16))
+		cfg.EndpointName = name
+		ln, err := Listen(cfg)
 		if err != nil {
 			t.Errorf("FAIL a socket path of %d bytes (the limit is %d): %v (%T)", n, limit, err, err)
 			continue
@@ -87,6 +99,54 @@ func TestSocketPathAtPlatformLimit(t *testing.T) {
 			t.Errorf("FAIL a socket path of %d bytes moved to %q; it fits the limit of %d", n, addr, limit)
 		case n > limit && (bound == filepath.Join(dir, "run") || len(addr) > limit):
 			t.Errorf("FAIL a socket path of %d bytes bound at %q (%d bytes), not in the temp fallback", n, addr, len(addr))
+		case n > limit && (!strings.HasPrefix(filepath.Base(bound), prefix) || filepath.Base(addr) != sockName):
+			t.Errorf("FAIL the temp fallback is %q holding %q, want a %s directory holding %s", bound, addr, prefix, sockName)
 		}
 	}
+}
+
+// endpointLegs binds a listener named name in a short instance directory,
+// where it must take run/<sockName>, and in one whose run/<sockName> is over
+// the platform's limit, where it must take a <prefix> temp directory holding
+// <sockName> (0044 row G78).
+func endpointLegs(t *testing.T, name, sockName, prefix string) {
+	t.Helper()
+	cfg := HFSC(shortDir(t), "ns", "inst")
+	cfg.EndpointName = name
+	ln := listenOne(t, cfg)
+	if want := filepath.Join(cfg.Dir, "run", sockName); ln.Addr() != want || ln.BoundDir() != filepath.Join(cfg.Dir, "run") {
+		t.Errorf("FAIL name %q bound %q in %q, want %q", name, ln.Addr(), ln.BoundDir(), want)
+	}
+	dir := shortDir(t)
+	for len(filepath.Join(dir, "run", sockName)) <= pathLimit() {
+		dir = filepath.Join(dir, strings.Repeat("p", 24))
+		if err := os.MkdirAll(dir, 0o700); err != nil {
+			t.Fatal(err)
+		}
+	}
+	long := HFSC(dir, "ns", "inst")
+	long.EndpointName = name
+	ln = listenOne(t, long)
+	if bd := ln.BoundDir(); bd != filepath.Join(dir, "run") {
+		t.Cleanup(func() { _ = os.RemoveAll(bd) })
+	}
+	if bd := filepath.Base(ln.BoundDir()); !strings.HasPrefix(bd, prefix) || filepath.Base(ln.Addr()) != sockName ||
+		filepath.Dir(ln.Addr()) != ln.BoundDir() {
+		t.Errorf("FAIL name %q: temp fallback %q holding %q, want a %s directory holding %s", name, ln.BoundDir(), ln.Addr(), prefix, sockName)
+	}
+}
+
+// TestEndpointNameDefaultsAreHFSC (0044 row G78): HFSC's config leaves the
+// name empty, and an empty name keeps HFSC's names byte for byte.
+func TestEndpointNameDefaultsAreHFSC(t *testing.T) {
+	if n := HFSC("d", "ns", "inst").EndpointName; n != "" {
+		t.Errorf("FAIL HFSC() sets EndpointName %q", n)
+	}
+	endpointLegs(t, "", "broker.sock", "hfsc-")
+}
+
+// TestEndpointNamed (0044 row G78): the name cssa gives run/cssa.sock and a
+// cssa- temp directory holding cssa.sock.
+func TestEndpointNamed(t *testing.T) {
+	endpointLegs(t, "cssa", "cssa.sock", "cssa-")
 }

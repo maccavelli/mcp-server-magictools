@@ -62,6 +62,36 @@ type Config struct {
 	Ceilings   frame.Ceilings
 	FirstFrame time.Duration
 	Handshake  time.Duration
+	// EndpointName names the endpoint (0044 rows G78 to G80): empty, as HFSC
+	// leaves it, keeps HFSC's names byte for byte (run/broker.sock, an hfsc-
+	// temp directory holding broker.sock, the pipe
+	// <namespace>-hfsc-<instance>-<generation>); a name n gives run/<n>.sock,
+	// an <n>- temp directory holding <n>.sock and the pipe
+	// <namespace>-<n>-<instance>-<generation>. A non-empty name matches
+	// ^[a-z][a-z0-9]{0,15}$ and is neither hfsc nor broker; Listen refuses any
+	// other with ErrEndpointName before it makes anything.
+	EndpointName string
+}
+
+// ErrEndpointName is a Config.EndpointName that is not one lower-case path
+// and pipe component, or a reserved name (0044 row G80).
+var ErrEndpointName = errors.New("ipc: endpoint name must match ^[a-z][a-z0-9]{0,15}$ and not be hfsc or broker")
+
+// checkEndpointName is G80's rule: empty, or ^[a-z][a-z0-9]{0,15}$ and
+// neither hfsc nor broker, which would give HFSC's names.
+func checkEndpointName(n string) error {
+	if n == "" {
+		return nil
+	}
+	if len(n) > 16 || n == "hfsc" || n == "broker" || n[0] < 'a' || n[0] > 'z' {
+		return ErrEndpointName
+	}
+	for i := 1; i < len(n); i++ {
+		if c := n[i]; (c < 'a' || c > 'z') && (c < '0' || c > '9') {
+			return ErrEndpointName
+		}
+	}
+	return nil
 }
 
 // HFSC returns HFSC's listener settings for an instance directory.
@@ -151,6 +181,9 @@ func realAfterFunc(d time.Duration, f func()) stopper { return time.AfterFunc(d,
 // the listener is returned, so nothing is accepted first. Settings that cannot
 // be honoured are refused before anything is bound.
 func Listen(cfg Config) (*Listener, error) {
+	if err := checkEndpointName(cfg.EndpointName); err != nil {
+		return nil, err
+	}
 	if cfg.Admission.Slots <= 0 {
 		return nil, errors.New("ipc: admission slots must be positive")
 	}

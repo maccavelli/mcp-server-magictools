@@ -99,6 +99,10 @@ type SeriesInfo struct {
 	DescriptorID string
 	InstanceID   string
 	Dimensions   map[string]string
+	// DescriptorHash is the hash of the descriptor the series was stored
+	// under: an instance's series keep it after a later instance replaces the
+	// descriptor (row D26).
+	DescriptorHash string
 }
 
 // Stores is one engine's stores and identity.
@@ -125,6 +129,18 @@ type Stores struct {
 	// Floor is the engine's one admission floor (row P9): every Stores of an
 	// engine carries the same pointer.
 	Floor *AdmissionFloor
+	// Source is the source these stores hold: the managed server of an
+	// ingress's stores, or the engine's own service name (row S32).
+	Source string
+	// Descriptor returns a descriptor of the stores' catalog, a
+	// cssa.Descriptor held as any (row X5), with its descriptor hash (rows
+	// S11, S32).
+	Descriptor func(id string) (d any, hash string, ok bool)
+	// LockReady is closed once Run holds the engine's instance LOCK or its
+	// attempt has failed; LockErr is then nil or the failure, and ErrClosed
+	// after a Shutdown with no Run (row A36).
+	LockReady <-chan struct{}
+	LockErr   func() error
 }
 
 // AdmissionFloor is an engine's pressure floor (0046 rows P9 and P10, record

@@ -71,7 +71,13 @@ func CSSAProtocol() (handshake.Protocol, error) {
 	if err != nil {
 		return handshake.Protocol{}, err
 	}
-	accepted := []string{hash} // the current release's; no previous release yet (Q5)
+	return cssaProtocol([]string{hash}) // the current release's; no previous release yet (Q5)
+}
+
+// cssaProtocol is CSSAProtocol with the accepted schema hashes given: the
+// current release's and, from CSSA's second tag, the previous release's
+// (row W3, record pass 30). Tests give it a synthetic previous hash.
+func cssaProtocol(accepted []string) (handshake.Protocol, error) { //nolint:revive // confusing-naming: the seam's name is the record's (0046 MADR row W3, record pass 30)
 	return handshake.Protocol{
 		HelloMethod:         MethodHello,
 		AuthMethod:          MethodAuth,

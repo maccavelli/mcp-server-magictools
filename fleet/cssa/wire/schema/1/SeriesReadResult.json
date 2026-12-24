@@ -6,10 +6,17 @@
     "insufficientData": {
       "type": "boolean"
     },
+    "notMerged": {
+      "type": "boolean"
+    },
     "series": {
       "items": {
         "additionalProperties": false,
         "properties": {
+          "descriptorHash": {
+            "pattern": "^[0-9a-f]{64}$",
+            "type": "string"
+          },
           "dimensions": {
             "additionalProperties": {
               "type": "string"
@@ -51,6 +58,12 @@
                 "time"
               ],
               "type": "object"
+            },
+            "type": "array"
+          },
+          "sources": {
+            "items": {
+              "type": "string"
             },
             "type": "array"
           }

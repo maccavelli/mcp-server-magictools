@@ -17,6 +17,7 @@ import (
 	"hash/crc32"
 	"sort"
 	"sync"
+	"unsafe"
 )
 
 // Format is the record format this package writes and reads.
@@ -89,11 +90,23 @@ type Page struct {
 	Gaps    []Gap
 }
 
-// Stats are the ring's counters.
+// MaxRuns is the most eviction runs one partition keeps (0046 row D25).
+const MaxRuns = 4096
+
+// RunCost is the bytes one eviction run is charged in Stats.RunBytes: its
+// in-memory size (0046 row D27).
+const RunCost = int(unsafe.Sizeof(evicted{}))
+
+// Stats are the ring's counters. RunBytes is the run lists' charge, RunCost
+// a run held; it counts toward a gateway's total only, never a partition's
+// capacity (row D27). RunsDropped counts the runs dropped at MaxRuns (row
+// D25).
 type Stats struct {
 	Records, MainBytes, ErrorBytes int
+	RunBytes                       int
 	Evicted, EvictedNoSeq          int64
 	Corrupt, Refused               int64
+	RunsDropped                    int64
 }
 
 type entry struct {
@@ -152,7 +165,9 @@ type Ring struct {
 	hasEvicted bool
 	maxEvicted uint64
 	main, errp partition
-	stats      Stats
+	// runs is the runs both partitions hold, charged in Stats.RunBytes.
+	runs  int
+	stats Stats
 }
 
 // New returns a ring of capBytes for the given receiver generation.
@@ -197,7 +212,31 @@ func (r *Ring) Stats() Stats {
 	s := r.stats
 	s.Records = len(r.main.entries) + len(r.errp.entries)
 	s.MainBytes, s.ErrorBytes = r.main.bytes, r.errp.bytes
+	s.RunBytes = r.runs * RunCost
 	return s
+}
+
+// chargedLocked is what the ring counts toward a gateway's total: its
+// records and its run lists (row D27).
+func (r *Ring) chargedLocked() int { return r.main.bytes + r.errp.bytes + r.runs*RunCost }
+
+// Trim evicts the main partition's oldest records until at least n bytes are
+// freed, net of the run bytes the evictions add, or the partition is empty,
+// and returns the net bytes freed (0046 rows D13, D27). Each eviction is
+// recorded as Append's is, under MaxRuns (row D25); the error partition is
+// not trimmed, except as D25's cap evicts it. n of 0 or less frees nothing.
+// The ring's capacity does not change.
+func (r *Ring) Trim(n int) int {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	if n <= 0 {
+		return 0
+	}
+	before := r.chargedLocked()
+	for len(r.main.entries) > 0 && before-r.chargedLocked() < n {
+		r.evictOldest(&r.main)
+	}
+	return before - r.chargedLocked()
 }
 
 // Fits reports whether a record of bodyLen bytes from instanceID fits the
@@ -255,6 +294,12 @@ func (r *Ring) evictOldest(p *partition) {
 	p.entries[0] = nil
 	p.entries = p.entries[1:]
 	p.bytes -= e.cost
+	r.recordEviction(p, e)
+}
+
+// recordEviction counts an evicted record and records it in its
+// partition's run list.
+func (r *Ring) recordEviction(p *partition, e *entry) {
 	r.stats.Evicted++
 	r.hasEvicted, r.maxEvicted = true, max(r.maxEvicted, e.hdr.Position)
 	if !e.hdr.HasSeq {
@@ -270,7 +315,29 @@ func (r *Ring) evictOldest(p *partition) {
 		}
 	}
 	p.evictions = append(p.evictions, evicted{instance: e.hdr.InstanceID, posFrom: e.hdr.Position, posTo: e.hdr.Position, seqFrom: e.hdr.Seq})
+	r.runs++
+	if len(p.evictions) > MaxRuns {
+		r.dropRun(p)
+	}
 	r.prune()
+}
+
+// dropRun drops p's oldest run at MaxRuns and evicts every record of either
+// partition at or below its last position, each recorded as a run of its own
+// partition (0046 row D25, record pass 31). The oldest retained position then
+// lies above the dropped run, so prune drops every run at or below it and
+// R1's rule holds unchanged: a cursor in the dropped range is expired, and no
+// read crosses it without a run.
+func (r *Ring) dropRun(p *partition) {
+	d := p.evictions[0]
+	p.evictions = p.evictions[1:]
+	r.runs--
+	r.stats.RunsDropped++
+	for _, q := range []*partition{&r.main, &r.errp} {
+		for len(q.entries) > 0 && q.entries[0].hdr.Position <= d.posTo {
+			r.evictOldest(q)
+		}
+	}
 }
 
 // prune drops eviction runs entirely below the oldest retained position: no
@@ -283,6 +350,7 @@ func (r *Ring) prune() {
 			i++
 		}
 		p.evictions = p.evictions[i:]
+		r.runs -= i
 	}
 }
 

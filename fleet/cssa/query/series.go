@@ -52,24 +52,45 @@ type Point struct {
 	Reason string    `json:"reason,omitempty"`
 }
 
-// Series is one dimension set's points.
+// Series is one dimension set's points. Under a source of "*",
+// DescriptorHash and Sources name its hash group and the sources merged into
+// it (row S11, record pass 30); a named source sets neither.
 type Series struct {
-	Dimensions map[string]string `json:"dimensions"`
-	Points     []Point           `json:"points"`
+	Dimensions     map[string]string `json:"dimensions"`
+	Points         []Point           `json:"points"`
+	DescriptorHash string            `json:"descriptorHash,omitempty"`
+	Sources        []string          `json:"sources,omitempty"`
 }
 
-// SeriesResult is a series read's result (A.4).
+// SeriesResult is a series read's result (A.4). NotMerged is true when a
+// source of "*" met sources whose descriptor hashes differ (row S11).
 type SeriesResult struct {
 	Series           []Series `json:"series"`
 	InsufficientData bool     `json:"insufficientData,omitempty"`
+	NotMerged        bool     `json:"notMerged,omitempty"`
 }
+
+// AllSources is the series read's source that merges across sources (row
+// S11).
+const AllSources = "*"
 
 func valuePoint(t time.Time, v float64) Point { return Point{Time: t, Value: &v} }
 
-// group is the series of one group-by key.
+// group is the series of one group-by key. A group merged across a
+// gateway's sources (row S11) names each member's stores in stores; a
+// group of one store leaves it nil.
 type group struct {
 	dims    map[string]string
 	members []core.SeriesInfo
+	stores  []*core.Stores
+}
+
+// at is the stores member i is read from.
+func (g *group) at(i int, st *core.Stores) *core.Stores {
+	if g.stores != nil {
+		return g.stores[i]
+	}
+	return st
 }
 
 // checkDims refuses a filter or group-by dimension outside d's allowlist.
@@ -147,6 +168,10 @@ func (r *reader) Series(ctx context.Context, q SeriesQuery) (*SeriesResult, erro
 	if err := checkSeriesQuery(&q); err != nil {
 		return nil, err
 	}
+	if q.Source == AllSources {
+		// A local engine answers * with its own source, one group (row S11).
+		return mergedSeries([]*core.Stores{r.stores()}, &q)
+	}
 	if !r.ownSource(q.Source) {
 		return nil, unavailable(opSeries, "source %q has no series here", q.Source)
 	}
@@ -159,17 +184,23 @@ func (r *reader) Series(ctx context.Context, q SeriesQuery) (*SeriesResult, erro
 	if !ok {
 		return nil, qerr(opSeries, cssa.CodeUnknownDescriptor, cssa.ErrUnknownDescriptor, "%s", q.DescriptorID)
 	}
-	if err := checkDims(&d, &q); err != nil {
+	return seriesOf(st, &d, &q)
+}
+
+// seriesOf is a descriptor series read of one source's stores.
+func seriesOf(st *core.Stores, d *cssa.Descriptor, q *SeriesQuery) (*SeriesResult, error) {
+	if err := checkDims(d, q); err != nil {
 		return nil, err
 	}
-	tr, err := transform(&d, &q)
+	tr, err := transform(d, q)
 	if err != nil {
 		return nil, err
 	}
+	length := time.Duration(q.WindowSeconds) * time.Second
 	now := st.Now()
 	res := &SeriesResult{Series: []Series{}}
 	for _, g := range groups(st, d.ID, q.GroupBy, q.Filters, nil) {
-		pts, insufficient, err := groupPoints(st, &d, g, tr, q.Quantile, length, now)
+		pts, insufficient, err := groupPoints(st, d, g, tr, q.Quantile, length, now)
 		if err != nil {
 			return nil, err
 		}
@@ -216,13 +247,13 @@ func groupPoints(st *core.Stores, d *cssa.Descriptor, g *group, tr window.Transf
 		if len(g.members) != 1 {
 			return nil, false, invalid(opSeries, "value of %d series in one group: add their dimensions to groupBy", len(g.members))
 		}
-		return valuePoints(st, d, g.members[0].Key, length, now)
+		return valuePoints(g.at(0, st), d, g.members[0].Key, length, now)
 	}
 	var total float64
 	var merged *window.Hist
 	sufficient := false
-	for _, m := range g.members {
-		res, err := st.Windows.Read(m.Key, tr, length, now, q)
+	for i, m := range g.members {
+		res, err := g.at(i, st).Windows.Read(m.Key, tr, length, now, q)
 		if err != nil {
 			return nil, false, invalid(opSeries, "%s: %v", d.ID, err)
 		}

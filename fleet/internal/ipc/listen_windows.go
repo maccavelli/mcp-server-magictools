@@ -29,7 +29,7 @@ func bindEndpoint(cfg Config) (*Listener, error) {
 			return nil, err
 		}
 	}
-	name, err := pipeName(cfg.Namespace, cfg.Instance, generation)
+	name, err := endpointPipeName(cfg.Namespace, cfg.EndpointName, cfg.Instance, generation)
 	if err != nil {
 		return nil, err
 	}
@@ -44,14 +44,25 @@ func bindEndpoint(cfg Config) (*Listener, error) {
 	return &Listener{ln: ln, cfg: cfg, addr: name}, nil
 }
 
+// pipeName is HFSC's pipe name: endpointPipeName with an empty name.
 func pipeName(namespace, instance string, generation []byte) (string, error) {
+	return endpointPipeName(namespace, "", instance, generation)
+}
+
+// endpointPipeName is <namespace>-<infix>-<instance>-<generation>, the infix
+// hfsc for an empty name and the name otherwise (0044 row G78).
+func endpointPipeName(namespace, name, instance string, generation []byte) (string, error) {
 	if namespace == "" || instance == "" || strings.ContainsAny(namespace, `\/`) || strings.ContainsAny(instance, `\/`) {
 		return "", errors.New("ipc: pipe name parts are empty or contain a separator")
 	}
 	if len(generation) != 16 {
 		return "", errors.New("ipc: generation must be 16 bytes")
 	}
-	return `\\.\pipe\` + namespace + "-hfsc-" + instance + "-" + hex.EncodeToString(generation), nil
+	infix := "hfsc"
+	if name != "" {
+		infix = name
+	}
+	return `\\.\pipe\` + namespace + "-" + infix + "-" + instance + "-" + hex.EncodeToString(generation), nil
 }
 
 func currentUserSDDL() (string, error) {

@@ -302,7 +302,12 @@ var appendixA = map[string][]appendixRow{
 		{"series[].points[].value", O, number},
 		{"series[].points[].status", O, "string;enum=unavailable|lower_bound"},
 		{"series[].points[].reason", O, "string;enum=unsupported_os|collector_error|not_ready|window_budget|overflow_bucket"},
+		// Record pass 30 (row S11): a source of * names each series' hash
+		// group and its sources, and says when the groups were not merged.
+		{"series[].descriptorHash", O, hex64},
+		{"series[].sources", O, "array;items=(string)"},
 		{"insufficientData", O, boolean},
+		{"notMerged", O, boolean},
 	},
 	"SubscribeParams": {
 		{"sources", O, "array;items=(string)"},

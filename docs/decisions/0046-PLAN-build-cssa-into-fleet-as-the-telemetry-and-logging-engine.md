@@ -623,6 +623,7 @@ rulings follow the phase rows; out-of-scope rows close the table.
 | A37 | CS2 part (b) pass 2 (*record pass 31*) | `TestProbeOpenFailsLive` (`fleet/cssa/collect`; its Windows leg on the Windows laptop) | a failed open judged dead; a failed open returned as an error |
 | D26 | CS2 part (b) pass 2 (*record pass 31*) | `TestIngressCloseKeepsStores`, `TestIngressDescriptorReplacedOnRespawn` (`fleet/cssa`) | `Close` releasing the stores at once; a reopen within the hour making new rings; the replacement accepted from the same instance; the replacement refused from a new instance |
 | D27 | CS2 part (b) pass 2 (*record pass 31*) | `TestGatewayCapCountsRuns` (`fleet/cssa/collect`) | `RunBytes` left out of the total; `RunBytes` not lowered when runs are pruned |
+| S34 | CS2 part (b) pass 3 (*record pass 32, 2026-12-24*) | `TestGatewayDerivedSeries` (`fleet/cssa/query`); `TestIngressStoresGate` extended (`fleet/cssa`) | `Manifests` returning the engine catalog's manifests, not the source's; the gateway's derived read answering 3010 again; `Manifests` returning the catalog's own slice |
 | T1 | CS3 (the gateway's outbound `_meta` in CS4) | `TestTraceparentPropagation`, `TestInboundTraceContinued`; CS0's seam check (shared with 0044 A1) | the key written as `io.github.maccavelli/traceparent`; an inbound `traceparent` ignored, so a new trace starts; (CS4) the gateway's outbound call carries no `traceparent` |
 | T2 | CS3 (gated by CS0's check, PR6) | `TestToolCallSignals`, `TestObservationSlotNotReplaced` | the middleware installed with `UseMiddleware`, so a gate rejection records no `protocol_error`; `cssamcp.Install` replaces an installed observer |
 | T4 | CS3 (MagicTools' wiring in CS4) | `TestHFSCObserverMapping` | an event's digest copied into a payload field; a URI used as a dimension; (CS4) MagicTools' `hfsc.Store` built with no `Observer` |
@@ -698,7 +699,7 @@ rulings follow the phase rows; out-of-scope rows close the table.
 | Y8 | — | out of scope (the DuckDuckGo pilot, held by the owner on 2026-12-15) | — |
 
 Coverage: ~~184 of 184~~ 185 of 185 decided rows mapped (*record pass 5, 2026-12-15:* L21 added; *record pass 9:*
-191 of 191, with S22, S23, S24, Q30, Q31 and Q32; *record pass 13, 2026-12-20:* 193 of 193, with P8 (record pass 11) and C5; *record pass 23, 2026-12-22:* A28 and A29 added under CS2, and A27 decided with no test of its own; *record pass 31, 2026-12-24:* 248 decided rows, with S31 to S33, A31 to A37 and D25 to D27 mapped; C9's test is mapped in CS1 follow-up 2's pass 2 table, not here). Three rows (O2, J2, Y5) are verified wholly by another record; five (Y2,
+191 of 191, with S22, S23, S24, Q30, Q31 and Q32; *record pass 13, 2026-12-20:* 193 of 193, with P8 (record pass 11) and C5; *record pass 23, 2026-12-22:* A28 and A29 added under CS2, and A27 decided with no test of its own; *record pass 31, 2026-12-24:* 248 decided rows, with S31 to S33, A31 to A37 and D25 to D27 mapped; *record pass 32, 2026-12-24:* 249 decided rows, with S34 mapped, and the collector rows placed in part (b)'s passes 3 and 4 (Deviation 9); C9's test is mapped in CS1 follow-up 2's pass 2 table, not here). Three rows (O2, J2, Y5) are verified wholly by another record; five (Y2,
 J1, K1, K2, K3) are verified in part by another record and in part here. Confirmation's fuzz targets are placed as
 above (`FuzzRecord`, `FuzzManifest` and `FuzzCatalog` in CS1, `FuzzCSSAFrame` in CS2); `testing/slogtest` runs over
 `logs.Handler` in CS1; the race detector runs on `cssa`, `query` and `ring` from CS1 and on `collect` and `export`
@@ -878,6 +879,7 @@ Steps:
 3. S9: HFSC's A.6 vectors, frame tests and pre-auth tests run unchanged with CSSA's listener beside HFSC's.
 4. *Record pass 30, 2026-12-24 (Deviation 7):* part (b) also builds `(*Engine).OpenIngress` and `Ingress` in `cssa`, the collector's one path to validate, redact and store (S31); the instance `LOCK` in
    `fleet/cssa/internal/lock`, taken in `Run` and released in `Shutdown` (A31 to A34); `ipc.Config.EndpointName`, under 0044's PS amendment 2 (G78 to G80); `(*Ring).Trim` and the run cap in `fleet/cssa/internal/ring` (D13, D25); the series read's `source` `*` in `wire`, `query` and `collect`, with `fleet/cssa/wire/schema/1/` regenerated and the new schema hash (S11, S8); and `wire`'s unexported `cssaProtocol(accepted []string)` (W3).
+5. *Record pass 32, 2026-12-24 (Deviation 9):* the rest of part (b) is built in two passes. Pass 3: the listener, the handshake server, credentials and sessions: S9; W1 (with `FuzzCSSAFrame`), W2, W4, W10; A3 to A7, A10, A11, A17 to A21, A24 to A26, A28, A29; S34 (new); the collector halves of A9 (the frame tap), A14, A16, D11, W6 and W14; the unfinished halves of W3 (`TestSchemaHashMismatch`), A31 (`TestInstanceLockAbsent`, the collector's start) and A36 (`TestCollectWaitsForLock`, with its `-race -count=50`). Pass 4: the method handlers, dedup, the run files, discovery and restart: W12, W17; A13, A22, A32, A33, A37; D1 to D3, D5 to D8, D12, D14, D15; P3, P5, P7; the collector halves of S18 to S22, L2, P4, W5, W13 and W15 (the cases at the collector's ingress); the unfinished half of S11 (the wire read of `*`). Each is a fresh agent.
 
 Files: `fleet/cssa/internal/export/**`; `fleet/cssa/collect/**`, including `*_windows.go` for the run files' DACL and
 the pipe endpoint; `fleet/cssa/*.go` (the credential and exporter options); `fleet/cssa/wire/**` (the handshake DTOs);
@@ -901,6 +903,7 @@ becomes `fleet/cssa/export/**`, a public package that imports `cssa` and `wire`;
 other `fleet/cssa/logs` file changes.
 *Record pass 30, 2026-12-24 (owner rulings, verbatim: "Gated ingress method in cssa (Recommended)", "Build lock; add ipc name setting (Recommended)" and "All three as recommended (Recommended)"; Deviation 7):* part (b) also changes `fleet/cssa/engine.go` (`OpenIngress`; the `LOCK` taken in `Run` and released in `Shutdown`; `validate` and `ingest` taking the catalog and stores they act on), `fleet/cssa/catalog.go` (a per-source catalog; the pattern-less documents resolved at put), `fleet/cssa/validate.go` and `fleet/cssa/internal/core/core.go` (the per-source stores and the lock's state behind the gate); adds `fleet/cssa/ingress.go` (`Ingress`, `Checked`, `Stamp`) and `fleet/cssa/ingress_test.go`, and `fleet/cssa/internal/lock/**` (`lock_unix.go`, `lock_windows.go` and their tests); changes `fleet/cssa/internal/ring/ring.go` and `ring_test.go` (`Trim`, `MaxRuns`, `Stats.RunsDropped`), `fleet/cssa/wire/protocol.go` (the seam), `fleet/cssa/wire/dto.go` with `fleet/cssa/wire/schema/1/**` regenerated, and `fleet/cssa/query/series.go` and `query.go` (`*`, `NotMerged`); and, under 0044's PS amendment 2, `fleet/internal/ipc/ipc.go`, `listen_unix.go`, `listen_windows.go` and their tests. `fleet/cssa/boundary_test.go` gains `OpenIngress` in `TestStoresGateUnforgeable`. No other file outside part (b)'s list changes for these rows.
 *Record pass 31, 2026-12-24 (Deviation 8):* part (b) also adds `fleet/cssa/query/gateway.go` (`NewGatewayReader`) and `gateway_test.go`; `fleet/cssa/internal/core/core.go` gains `Stores.Source`, `Descriptor`, `LockReady` and `LockErr`; `fleet/cssa/ingress.go` gains `(*Ingress).Stores`, the `Checked`'s binding, the `callersClosed` gate, the name checks, the kept stores (D26) and `PutCatalog`'s instance; `fleet/cssa/internal/lock` gains its unexported step hook; `fleet/cssa/internal/ring/ring.go` gains `RunCost`, `Stats.RunBytes` and the cap's eviction of both partitions; `fleet/cssa/boundary_test.go` gains `(*Ingress).Stores` and `NewGatewayReader` in `TestStoresGateUnforgeable`; and, under 0044's PS amendment 2, `fleet/internal/ipc/ipc.go` reserves `hfsc` and `broker`. No other file outside part (b)'s list changes for these rows.
+*Record pass 32, 2026-12-24 (Deviation 9; owner ruling, verbatim: "Accept both; amend the record (Recommended)"):* part (b)'s Files also list `SetStepHookForTest` (the exported setter of `fleet/cssa/internal/lock`'s unexported step hook, importable by `fleet/cssa` packages only), `fleet/cssa/export_test.go` and `fleet/cssa/lock_test.go`; `fleet/cssa/internal/lock/**` is spelled with the standard library's `syscall`, not `golang.org/x/sys` (X3 unchanged). S34 ("Add Stores.Manifests (Recommended)") adds `Stores.Manifests` to `fleet/cssa/internal/core/core.go`, sets it in `fleet/cssa/ingress.go` and the engine's `Stores`, changes `fleet/cssa/query/gateway.go` (the named-source derived read) and adds `TestGatewayDerivedSeries` to `fleet/cssa/query/gateway_test.go`.
 
 *Merge order with 0044's P4, 2026-12-22 (owner: "start HFSC P4 alongside CS2").* P4 builds beside CS2. The two phases
 share `fleet/go.mod` and `fleet/go.sum` and no other file: P4's are `fleet/hfsc/media/**`, `fleet/hfsc/httpsrc/**`,
@@ -911,7 +914,7 @@ commit.
 
 Hosts: the three hosts; `_windows.go` added, so the Windows laptop runs `./cssa/...` natively before any push (K4),
 including A20's DACL and D5's pipe name; race on Linux for `./cssa/...`; `FuzzCSSAFrame` on this macOS machine; the
-timer tests at `-race -count=50`. *Record pass 30, 2026-12-24:* the Windows laptop also runs `fleet/cssa/internal/lock`'s `LockFileEx` legs and 0044's G78 pipe legs natively before any push; `TestInstanceLockConcurrent` (A34) runs at `-race -count=50` with `GOMAXPROCS=2` on this macOS machine before the owner's commit. *Record pass 31, 2026-12-24:* the Windows laptop also runs A34's and A37's Windows legs natively; `TestCollectWaitsForLock` (A36) and `TestIngressConcurrent` (S31) run at `-race -count=50` with `GOMAXPROCS=2` on this macOS machine before the owner's commit.
+timer tests at `-race -count=50`. *Record pass 30, 2026-12-24:* the Windows laptop also runs `fleet/cssa/internal/lock`'s `LockFileEx` legs and 0044's G78 pipe legs natively before any push; `TestInstanceLockConcurrent` (A34) runs at `-race -count=50` with `GOMAXPROCS=2` on this macOS machine before the owner's commit. *Record pass 31, 2026-12-24:* the Windows laptop also runs A34's and A37's Windows legs natively; `TestCollectWaitsForLock` (A36) and `TestIngressConcurrent` (S31) run at `-race -count=50` with `GOMAXPROCS=2` on this macOS machine before the owner's commit. *Record pass 32, 2026-12-24:* the same hosts and repeats apply to passes 3 and 4, each on its own rows; `TestCollectWaitsForLock` (A36) runs its `-race -count=50` in pass 3, `FuzzCSSAFrame` in pass 3.
 
 Exit and stop rule: as above.
 
@@ -941,6 +944,8 @@ part (a)'s once they are ruled; D18 goes to part (a) when ruled.~~ *Same day:* P
 in its pass 4. *Record pass 26, 2026-12-23:* P2, P11 and P12 are built in pass 5, and P13 is part (a)'s, in pass 5. *Record pass 27, 2026-12-23:* D19, D20, D21 and X9 are part (a)'s, in pass 6; P14, when ruled, is part (a)'s. *Record pass 28, 2026-12-23:* P14, D22 and D23 are part (a)'s, in pass 7.
 
 *Record pass 30, 2026-12-24 (Deviation 7).* S31, A31 to A34, D25 and 0044's G78 to G80 are part (b)'s, with S11's `*` read, W3's seam and D13's `Trim`; follow-up 4 is now row D25. A35, the janitor, is CS3's. The plants of these rows go in `scripts/plants/0046-cs2.json`. Part (b)'s pass 2 builds the whole of part (b), after the missing-case review.
+
+*Record pass 32, 2026-12-24 (Deviation 9; owner ruling, verbatim: "Two passes split by rows (Recommended)").* ~~Part (b)'s pass 2 builds the whole of part (b).~~ Pass 2 built the primitives (D13, D25, D27, S31 to S33, D26, A34, 0044's G78 to G80 and the first halves of S11, W3, A31 and A36). The rest is two passes. Pass 3, the listener, the handshake server, credentials and sessions: S9; W1 (with `FuzzCSSAFrame`), W2, W4, W10; A3 to A7, A10, A11, A17 to A21, A24 to A26, A28, A29; S34 (new); the collector halves of A9 (the frame tap), A14, A16, D11, W6 and W14; the unfinished halves of W3 (`TestSchemaHashMismatch`), A31 (`TestInstanceLockAbsent`, the collector's start) and A36 (`TestCollectWaitsForLock`, with its `-race -count=50`). Pass 4, the method handlers, dedup, the run files, discovery and restart: W12, W17; A13, A22, A32, A33, A37; D1 to D3, D5 to D8, D12, D14, D15; P3, P5, P7; the collector halves of S18 to S22, L2, P4, W5, W13 and W15 (the cases at the collector's ingress); the unfinished half of S11 (the wire read of `*`). The owner authorised both; a fifth pass of part (b) is a stop.
 
 ### Phase CS3: adapters, the version 2 signal, and the tag
 
@@ -3842,3 +3847,218 @@ cases; no gate. `docs/README.md` is not edited: the 0046 PLAN row's patch agains
 * **Mapped.** The map gains S32, S33, A36, A37, D26 and D27, and amends S11, S31, A31, A34, A35, D13 and D25; 0044's PLAN amends G80's row.
 * **Not done.** No code, test or plant; nothing staged. The review's M4 (`Stamp` has no `ChildGeneration` and no flag for a record stored without `seq`) is a follow-up for the phase that builds stderr capture, which amends A.7; no part (b) row stores such a record. `docs/README.md` is not edited: the patch of the 0044 and 0046 rows against HEAD is `<scratch>/cssa-cs2b-rec30/readme-rows.patch`.
 * **Changed in this PLAN.** CS2's Rows, Files and Hosts (dated notes); the row split; the map; the coverage note; this entry.
+
+### Phase CS2, part (b), pass 2 (2026-12-24)
+
+**Verdict: stopped at a clean point, part (b) not complete.** The pass built the shared primitives part (b) rests on,
+each row whole, red first, with its plants caught: the ring's trim, run cap and run bytes, `ipc.Config.EndpointName`,
+W3's seam, the instance `LOCK`, the gated ingress and the gateway reader with the series read's `*`, and the gateway's
+ring total. The collector itself (the listener, the A.9 handshake server, the credential table, the sessions, the
+method handlers, dedup, the run files, the discovery pointer, the readers and subscriptions, the in-process restart) is
+not built: it outgrew one pass, and the brief's stop rule puts what remains to the owner rather than leave rows half
+built. Nothing is staged or committed. Evidence: `<scratch>/cssa-cs2b-p2/` (`logs/`, `plants_new.py`,
+`red_at_head.py`).
+
+**Owner's word.** "Record pass, then build all (Recommended)" (Deviation 7), with record passes 30 and 31 committed at
+`fecdde6`.
+
+**Base.** HEAD `fecdde6`. The working tree also holds a `docs/README.md` change and an untracked
+`0057-MADR-tool-call-learning-intelligence.md` that are not CS2's; neither was touched.
+
+**Step 0.** The state table (`openrows.py`): 250 rows, 248 decided, 2 out of scope, 0 open; 0044's G78 to G80 decided.
+`git diff --stat 042e3da fecdde6` changes documents only, so every code cite of record passes 30 and 31 (grounded at
+`042e3da`) holds at `fecdde6`; the cites read during the build (`ring.go`, `engine.go`, `catalog.go`, `core.go`,
+`query/series.go`, `wire/protocol.go`, `ipc.go`, `listen_unix.go`, `listen_windows.go`) matched them. No row is open,
+and none of the rows built below could not be met as written.
+
+**Rows built, red first, every named plant caught.**
+
+| Row | Test | Where |
+| :--- | :--- | :--- |
+| D13 | `TestRingTrim`, `TestGatewayRingCapEviction` | `internal/ring`, `collect` |
+| D25 | `TestEvictionRunsBounded` (its main and error-class legs) | `internal/ring` |
+| D27 | `TestGatewayCapCountsRuns` | `collect` |
+| 0044 G78 | `TestEndpointNameDefaultsAreHFSC`, `TestEndpointNamed` (Unix legs here; pipe legs on the Windows laptop) | `internal/ipc` |
+| 0044 G79 | `TestSocketPathAtPlatformLimit`, its `cssa` leg | `internal/ipc` |
+| 0044 G80 | `TestEndpointNameRefused` (with `hfsc` and `broker`) | `internal/ipc` |
+| S31 | `TestIngressMatchesEmit`, `TestIngressGate`, `TestIngressConcurrent`; `TestStoresGateUnforgeable` extended | `cssa` |
+| S32 | `TestIngressStoresGate`, `TestGatewayReaderSources`; `TestStoresGateUnforgeable` extended | `cssa`, `query` |
+| S33 | `TestIngressGate`, its foreign and reused legs | `cssa` |
+| D26 | `TestIngressCloseKeepsStores`, `TestIngressDescriptorReplacedOnRespawn` | `cssa` |
+| A34 | `TestInstanceLockConcurrent` (step hook, two probes, 50 cycles; the engine's 50 `Run` and `Shutdown` cycles with a flusher's probe and a probe holding `LOCK` open) | `internal/lock`, `cssa` |
+
+Partly built: W3 (`TestSchemaHashWindow` over `cssaProtocol`; `TestSchemaHashMismatch` is the collector's); S11
+(`TestCrossSourceMergeNeedsSameHash` through the gateway reader, every pass 30 and 31 case and plant; the collector's
+wire read is not built); A31 and A36 (the engine's half: `Run` takes the `LOCK` after the instance directory and
+`VERSION`, `core.Stores.LockReady` and `LockErr`, `TestLockReadyBeforeRun`, `TestLockNotTaken`; the collector's start,
+`TestInstanceLockAbsent` and `TestCollectWaitsForLock`, is not built).
+
+**Red.** Each new test was run against HEAD's code with the test files laid over a `git archive HEAD` tree
+(`red_at_head.py`, `logs/red-at-head.log`): all seven packages red, the new API undefined. Before the code, against
+stubs (the new names with no behaviour): `TestRingTrim` freed 0 bytes and `TestEvictionRunsBounded` stopped at "a
+partition holds 4097 and 0 runs, over MaxRuns 4096"; `TestEndpointNameRefused` failed for each of its ten names (`Listen`
+nil, `run/` made) and `TestEndpointNamed` bound `run/broker.sock`; `TestSchemasMatchAppendixA` failed on the three new
+`SeriesReadResult` members.
+
+**Built.**
+
+* `fleet/cssa/internal/ring/ring.go`: `MaxRuns` (4,096), `RunCost` (a run's size, 40 bytes on 64-bit), `Stats.RunBytes`
+  and `Stats.RunsDropped`; `Trim`; eviction recorded once (`recordEviction`), with the cap's `dropRun` evicting both
+  partitions' records at or below the dropped run (D25's rule, record pass 31).
+* `fleet/internal/ipc`: `Config.EndpointName`, `ErrEndpointName`, the name check first in `Listen`, the socket name and
+  temp prefix from the name (`listen_unix.go`), and `endpointPipeName` with `pipeName` kept as HFSC's
+  (`listen_windows.go`). `HFSC()` is unchanged.
+* `fleet/cssa/wire`: `cssaProtocol(accepted)`, which `CSSAProtocol()` calls with the current hash; `Series` gains
+  `descriptorHash` and `sources`, `SeriesReadResult` gains `notMerged`; `schema/1/SeriesReadResult.json` regenerated
+  and the schema hash is now `dc82bfb512f4569e32553a0dacb030e014391a8583a8967c96b0f0bbff625c1d` (was `efa228c0…feafe`).
+* `fleet/cssa/internal/lock` (new): `Take` (`LOCK.new` with `O_EXCL`, locked without waiting, then renamed), `Release`,
+  `Dead` (absent or free is dead; held, or an open that fails, is live; never waits or removes), and the step hook.
+* `fleet/cssa`: `engine.go` takes the `LOCK` in `Run` and releases it in `Shutdown` after the flushers and the join,
+  before the directory's removal; `validate` became `validateIn(catalog, record, patternFree)` and `ingest`'s head
+  `prepare`, its metric and state steps `observeMetric` and `putState`, shared with the ingress; `catalog.go`'s
+  `registerInto` (D26's replacement from another instance), `descriptorAny`; `ingress.go` (new): `OpenIngress`,
+  `Ingress`, `Checked`, `Stamp`, `KeepStores`; `internal/core/core.go` gains `Source`, `Descriptor`, `LockReady`,
+  `LockErr`.
+* `fleet/cssa/query`: `gateway.go` (new), `NewGatewayReader` and the `*` merge; `records.go`, `series.go` and
+  `snapshot.go` factored so one source's stores are read by one code path; `Series`, `SeriesResult` and `AllSources`.
+* `fleet/cssa/collect` (new): `capacity.go`, the gateway's 128 MiB total over records and run lists.
+
+**Plants.** 43 new cases in `scripts/plants/0046-cs2.json` (99 to 142), the G78 to G80 ones there as 0044's PS
+amendment 2 places them. This macOS machine: 40 of 40 caught, 3 skipped by `goos` (`logs/plants-all-new-darwin.log`).
+The existing plants whose edits touch a changed file (0046-cs1, 0046-cs2, 0044-ps and 0044-p5, 37 cases) re-run here:
+35 of 36 caught, 1 skipped (`logs/plants-touched-darwin.log`). 0046-cs1's X6 plant was re-anchored to
+`registerInto`'s `checkCatalog(c, p, instance)`, its mutation unchanged. The one not caught here, 0044-ps's "L6 pipe
+created with windows.CreateNamedPipe…", carries no `goos` and names a Windows-only test, so on macOS it finds no test
+to run; it is pre-existing and runs on the Windows laptop (below).
+
+**Hosts and gates.**
+
+| Gate | Host | Exit |
+| :--- | :--- | :--- |
+| `go test ./cssa/... ./internal/ipc/...` (and `-race` on `./cssa ./cssa/internal/lock`) | this macOS machine | 0 |
+| HFSC's `fleet/internal/ipc`, `internal/handshake`, `internal/frame` and `hfsc/broker` tests, PS's unchanged (G79 adds a leg to `TestSocketPathAtPlatformLimit`; the HFSC leg is as before) | this macOS machine; the first three also natively on the Windows laptop | 0; 0 |
+| `go test -count=1 -v ./cssa/... ./internal/ipc/... ./internal/handshake/... ./internal/frame/...` natively, with the A34 Windows leg, the G78 pipe legs and the `LockFileEx` legs | the Windows laptop (`run-on-host --host` the Windows laptop) | 0 (second run; the first, below) |
+| `go test -race -count=1 ./cssa/... ./internal/ipc/...` | the Linux machine (`run-on-host --host` the Linux machine `--race`) | 0 (its tree predates the `os.Root` change below; `internal/lock` is re-run under race in the next line) |
+| `GOMAXPROCS=2 go test -race -count=50 -run ^(TestInstanceLockConcurrent\|TestIngressConcurrent)$ ./cssa ./cssa/internal/lock` | this macOS machine (`run-heavy`); the Linux machine | 0, after the `os.Root` change; 0 |
+| plants, this pass's 43 | this macOS machine: 40 of 40 (3 `goos` windows); the Windows laptop: 38 of 38 (5 `goos` linux/darwin) | every case caught on a host its `goos` names |
+| plants touching changed files (0046-cs1, 0046-cs2, 0044-ps, 0044-p5) | this macOS machine 35 of 36; the Windows laptop, the five `fleet/internal/ipc` ones, 3 of 4 | the two not caught, L6 on macOS and G72 on Windows, carry no `goos` and name a test of the other platform; each is caught on its own (L6 on the Windows laptop, G72 here) |
+| golangci-lint over `./cssa/... ./internal/ipc/...`, `GOOS` linux, darwin, windows | this macOS machine | 0, 0, 0 |
+| `go vet`, the three `GOOS`; `gofmt -l` | this macOS machine | 0; no file |
+| `scripts/fleet_boundary_check.py` (every case; `changelog-unreleased` skipped, the tag step's) | this macOS machine | 0 |
+| `go mod tidy -diff` in `fleet/` | this macOS machine | 0 |
+| `make check-records`; markdownlint-cli2 0.23.2 over this PLAN | this macOS machine | 0; 0 |
+
+`FuzzCSSAFrame` is not run: W1 is the collector's and is not built.
+
+**The first Windows run failed, and was fixed once.** `Take` opened `LOCK.new` with `os.OpenFile`, and on Windows the
+rename of the open file failed ("being used by another process"), so every engine ran without a `LOCK`. `Take` and
+`Dead` now go through an `os.Root` of the directory, as HFSC's `takeLock` and `probeDead` do; its opens share delete
+access on Windows. The second run passed, and the A34 plants were re-anchored to the new lines (mutations unchanged)
+and caught on both hosts. The same run showed the `-race` plant needs cgo on Windows; it carries `goos` linux and
+darwin.
+
+**Deviations and findings, for the owner.** *Resolved 2026-12-24 in Deviation 9: findings 1 to 3 accepted and the record amended (A31's spelling; the Files list); finding 4 decided as row S34 (option a); the split of "Not done" below is Deviation 9's.*
+
+1. **The lock primitives use the standard library, not `golang.org/x/sys`.** Record pass 30 writes the mechanism as
+   `unix.Flock` with `LOCK_EX|LOCK_NB` and `LockFileEx`; X3's `TestCSSAImportBoundaries` allows `golang.org/x/sys` in
+   `runtimemetrics` and `collect` only, and failed with it in `internal/lock`. The build keeps the mechanism and spells
+   it `syscall.Flock` and kernel32's `LockFileEx` and `UnlockFileEx` through `syscall.NewLazyDLL`, resolved at first use
+   (X1). No row changes; the record's spelling does.
+2. **The step hook's setter is exported inside the internal package.** The hook itself is unexported (`step` in
+   `fleet/cssa/internal/lock`); `SetStepHookForTest` sets it, so `cssa`'s and `collect`'s tests can pause a starting
+   instance (A34, A36). Only `fleet/cssa` packages can import it.
+3. **Test files outside the Files list.** `fleet/cssa/lock_test.go` (A34's and A36's engine legs) and
+   `fleet/cssa/export_test.go` (`SetIngressRingBytes`, a test seam for R14's case at ingress, since no record fits a
+   source's 4 MiB rings' partitions); and 0046-cs1's X6 plant re-anchored.
+4. **Missing case: a named-source derived series at the gateway.** S32 says a named source "reads that source's
+   stores, as `NewReader` reads the engine's"; `NewReader`'s derived read takes the manifests from the engine's catalog,
+   and `core.Stores` (with S32's members) carries no catalog or manifests, so the gateway reader cannot find a source's
+   derived series. As built it answers 3010. Options: (a, recommended) `core.Stores` gains `Manifests func()
+   []jsontext.Value` (the source catalog's), and the gateway's derived read takes it; cost: one more member and a test
+   leg with its plant. (b) Derived series are read by the dashboard from the manifest and two descriptor reads; cost:
+   A.4's derived read is local-only, an A.4 amendment. (c) The gateway's derived read answers 3010 and the row says so;
+   cost: no fleet-wide derived series until a later record.
+5. **The brief named `fleet/hfsc/ipc`;** the package is `fleet/internal/ipc`, as 0044's PS amendment 2 names it.
+
+**Not done.** The rest of part (b), all of it in `fleet/cssa/collect`: S9; S18 to S22, L2 and P4's collector cases;
+W1 (with `FuzzCSSAFrame`, not run), W2, W4, W10, W12, W17 and the collector halves of W5, W6, W13, W14 and W15; W3's
+`TestSchemaHashMismatch`; A3 to A7, A9's tap, A10, A11, A13, A14's and A16's halves, A17 to A22, A24 to A26, A28, A29,
+A31's and A36's collector legs, A32, A33 and A37; D1 to D3, D5 to D8, D11's half, D12, D14, D15; P3, P5, P7; S11's wire
+read. `TestCollectWaitsForLock`'s `-race -count=50` waits for it. `docs/README.md` is not edited: the patch of the
+0046 and 0044 PLAN rows against HEAD is `<scratch>/cssa-cs2b-p2/readme-rows.patch`.
+
+**Changed in this PLAN.** This entry.
+
+### Deviation 9 of Phase CS2 (2026-12-24): record pass 32, the rulings on part (b) pass 2's stop
+
+* **Found.** Part (b) pass 2 (above) built eleven units whole, with 43 new plants caught, and stopped at a clean point: the collector (`fleet/cssa/collect`: the listener, the A.9 handshake server, the credential table, sessions, handlers, dedup, run files, discovery, restart) was not built. Its brief's stop rule put the rest to the owner. It also reported five findings: the lock's spelling outside the record (1), the exported step-hook setter (2), test files outside the Files list (3), a missing case (4: a named source's derived series answered 3010 at the gateway) and a wrong package name in the brief (5).
+* **Owner rulings, 2026-12-24, verbatim.** "Two passes split by rows (Recommended)" (how the collector is built), "Add Stores.Manifests (Recommended)" (the derived series at the gateway), "Accept both; amend the record (Recommended)" (the lock's spelling; the test seams) and "Code review, then commit (Recommended)" (the eleven built units).
+* **Decided (MADR record pass 32).**
+  * Ruling 1, pass 3 (the listener, the handshake server, credentials and sessions): S9; W1 (with `FuzzCSSAFrame`), W2, W4, W10; A3 to A7, A10, A11, A17 to A21, A24 to A26, A28, A29; S34 (new); the collector halves of A9 (the frame tap), A14, A16, D11, W6 and W14; the unfinished halves of W3 (`TestSchemaHashMismatch`), A31 (`TestInstanceLockAbsent`, the collector's start) and A36 (`TestCollectWaitsForLock`, with its `-race -count=50`).
+  * Ruling 1, pass 4 (the method handlers, dedup, the run files, discovery and restart): W12, W17; A13, A22, A32, A33, A37; D1 to D3, D5 to D8, D12, D14, D15; P3, P5, P7; the collector halves of S18 to S22, L2, P4, W5, W13 and W15 (the cases at the collector's ingress); the unfinished half of S11 (the wire read of `*`).
+  * The owner authorised passes 3 and 4. Each is a fresh agent with a self-contained brief; tests red first; plants in `scripts/plants/0046-cs2.json`; the timing tests at `-race -count=50` with `GOMAXPROCS=2` on the macOS machine; the Windows laptop natively and race on Linux before any push (K4). A fifth pass of part (b) is a stop for the owner.
+  * Ruling 2, row S34, built in pass 3: `core.Stores.Manifests func() []jsontext.Value` hands the gateway a source's manifests, and its named-source derived read answers from them in place of 3010. Test `TestGatewayDerivedSeries` (and `TestIngressStoresGate` extended), with three plants (the MADR's row). It goes to pass 3 because it is a primitive of the gated stores and the gateway reader, built beside S32's, and needs no listener or handler; pass 4's wire read of derived series rests on it.
+  * Ruling 3: the instance lock is spelled with the standard library's `syscall` (`Flock`; `LockFileEx` and `UnlockFileEx` through kernel32), not x/sys, and X3 is unchanged; part (b)'s Files gain `SetStepHookForTest` (the exported setter of `fleet/cssa/internal/lock`'s unexported step hook, importable by `fleet/cssa` packages only), `fleet/cssa/export_test.go` and `fleet/cssa/lock_test.go`.
+  * Ruling 4: the eleven built units are reviewed by a fresh code reviewer, then committed; the push waits for the whole phase.* **Files added to part (b)'s scope.** The Files paragraph's record pass 32 note (above).
+* **Order.** Code review of pass 2's tree, then its commit (the staging list at `<scratch>/cssa-cs2b-p2/staging-list.txt`, with the README patch regenerated at `<scratch>/cssa-cs2b-p2/readme-rows.patch`); then pass 3, then pass 4, each after the previous one's review and commit. S34's plants are part of pass 3's count.
+* **Mapped.** The map gains S34; the coverage note counts 249 decided rows. A31, A36, W3 and S11 keep their map rows; their unfinished halves are placed above.
+* **Not done.** No code, test or plant; nothing staged. The brief's package name (`fleet/hfsc/ipc` for `fleet/internal/ipc`, finding 5) needs no record change. `docs/README.md` is not edited: the patch of the 0044 and 0046 rows against HEAD is `<scratch>/cssa-cs2b-p2/readme-rows.patch`.
+* **Changed in this PLAN.** CS2's Steps, Files and Hosts (dated notes); the row split; the map (S34); the coverage note; the pass 2 entry's findings heading; this entry.
+
+### Phase CS2, part (b), pass 2: the code review's fixes (2026-12-24)
+
+**Trigger.** Deviation 9's ruling 4: a fresh code review of pass 2's tree returned FIX REQUIRED (its probes and plant
+runs in `<scratch>/rv/`). Each fix stays inside a decided row; nothing in the record changes. Each new test leg is
+shown red on the reviewed tree (`<scratch>/cssa-cs2b-p2/red-pre/`, `logs/red-review-fixes.log`), then green.
+
+1. **D26, a released source.** Releasing a source after `KeepStores` dropped neither its windows nor, when no read came
+   first, its map entry: the review's probe found 57,600 bytes still charged to the gateway's window total. Now
+   `releaseLocked` drops every window the source holds (`window.Store.Drop`) and removes its entry, and `OpenIngress`
+   sweeps every expired source before it looks one up; the lookup's own expiry test is gone, so the hour is decided in
+   `kept` alone. `TestIngressReleaseReturnsWindows` (new, `fleet/cssa`): a gateway total of 40 KiB holds one gauge
+   window; after the hour an open of another name leaves one source in the engine and the new source's window is
+   charged with nothing refused; an open of the same name after the hour, with no read before it, makes new stores
+   (the review's finding 4: the earlier test's 61-minute read deleted the source first, so no test reached the
+   branch). Red on the reviewed tree: two sources held, one charge refused. Seams added to
+   `fleet/cssa/export_test.go`: `SetGatewayWindowBudget`, `GatewayWindowExhausted`, `IngressCount`.
+2. **D26, the hash a series keeps.** Once a new instance's `PutCatalog` replaced a descriptor and before that
+   instance stored, the `*` read gave the earlier instance's series under the new hash. Each series now records, in
+   `core.SeriesInfo.DescriptorHash`, the hash it was stored under, and the `*` read groups series by it (a source
+   with no series yet adds its current hash's group). `TestIngressDescriptorReplacedOnRespawn` gains the leg: an
+   integer gauge stored by instance 1, the replacement by instance 2, and the read gives one series under the first
+   hash. Red on the reviewed tree: the series read under the second hash.
+3. **S33, the use mark.** `Store` checked the channel before it took the mark, so a `Checked` whose first `Store`
+   failed (channel `bogus`) stored on its second. The mark is now taken first, after the owner check.
+   `TestIngressGate` gains the leg. Red on the reviewed tree: the second `Store` succeeded and two records were
+   stored.
+
+**Plants.** Six new cases in `scripts/plants/0046-cs2.json` (142 to 148): a released source keeping its window bytes;
+a released source kept in the engine's map; `OpenIngress` sweeping no expired source; the hour read as three hours
+(the review's plant, now on `kept`); a series stored without its descriptor hash; the use mark taken after the channel
+check. Five ingress plants were re-anchored to the new lines, their mutations unchanged (S31's zero `Checked`, S33's
+owner check and per-copy mark, D26's reopen within the hour, now forcing new stores at the lookup). This macOS
+machine: part (b)'s 49 cases, 46 of 46 caught, 3 skipped by `goos` (windows) (`logs/plants-fixes-darwin.log`,
+`logs/plants-fixes-darwin2.log`); 0046-cs1's 26 plants that edit `engine.go`, `catalog.go`, `query` or
+`internal/core`, 26 of 26 caught (`logs/plants-touched2-darwin.log`).
+
+**Gates.**
+
+| Gate | Host | Exit |
+| :--- | :--- | :--- |
+| `go test -count=1 ./cssa/...` | this macOS machine | 0 |
+| `go test -race -count=1 ./cssa/...` | the Linux machine (`run-on-host --host` the Linux machine `--race`) | 0 (16 packages) |
+| `GOMAXPROCS=2 go test -race -count=50 -run ^TestIngress ./cssa` | this macOS machine (`run-heavy`); the Linux machine | 0; 0 |
+| golangci-lint over `./cssa/... ./internal/ipc/...`, `GOOS` linux, darwin, windows; `gofmt -l` | this macOS machine | 0, 0, 0; no file |
+| `make check-records`; markdownlint-cli2 0.23.2 over this PLAN | this macOS machine | 0; 0 |
+| the Windows legs | the Windows laptop | pending: its system drive showed 1.8 MB free, under the 20 GB the coordinator set, so nothing ran there |
+
+**Notes, not built here.**
+
+* A37's `TestProbeOpenFailsLive` lands with `collect` in pass 4 (Deviation 9's split).
+* Follow-up: `trimRings` (`fleet/cssa/collect/capacity.go`) ends at the first `Trim` that frees nothing, even when
+  another ring above its share could still be trimmed; D27 says the gateway's trim ends when "a `Trim` frees nothing",
+  so this is as decided, and whether to try the next ring is a question for a later record.
+
+**Staging list.** Rewritten from `git status --porcelain`, without the untracked
+`0057-MADR-tool-call-learning-intelligence.md` and the working tree's `docs/README.md` change, which are not CS2's.
+The README rows come only from `<scratch>/cssa-cs2b-p2/readme-rows.patch`.

@@ -90,7 +90,13 @@ func (r *reader) Records(ctx context.Context, q RecordsQuery) (*Page, error) {
 	if !r.ownSource(q.Source) {
 		return nil, unavailable(op, "source %q has no ring here", q.Source)
 	}
-	st := r.stores()
+	return readRing(r.stores(), q)
+}
+
+// readRing is a records read of one source's stores, the local engine's or
+// a gateway source's (row S32).
+func readRing(st *core.Stores, q RecordsQuery) (*Page, error) {
+	const op = "records.read"
 	rg := st.Rings[q.Channel]
 	if rg == nil {
 		return nil, unavailable(op, "no %s ring", q.Channel)

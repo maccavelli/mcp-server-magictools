@@ -180,3 +180,35 @@ func TestHelloMembersInTranscript(t *testing.T) {
 		}
 	}
 }
+
+// TestSchemaHashWindow (0046 row W3, record pass 30): a protocol built by
+// cssaProtocol with the current hash and a synthetic previous one admits both
+// at PreLookup and answers any other with 3002, before the credential lookup.
+// The previous release's DTO half is vacuous until CSSA's second tag, as
+// S24's comparison is.
+func TestSchemaHashWindow(t *testing.T) {
+	cur, err := SchemaHash()
+	if err != nil {
+		t.Fatal(err)
+	}
+	prev := strings.Repeat("0f", 32)
+	p, err := cssaProtocol([]string{cur, prev})
+	if err != nil {
+		t.Fatal(err)
+	}
+	inst := strings.Repeat("0a", 16)
+	hello := func(h string) handshake.Hello {
+		return vectorHello(ProfileDefault, HelloExt{SchemaHash: h, InstanceID: inst, Interval: 10})
+	}
+	for _, h := range []string{cur, prev} {
+		if r := p.PreLookup(hello(h)); r != nil {
+			t.Errorf("FAIL hash %s refused: %+v", h, r)
+		}
+	}
+	if r := p.PreLookup(hello(strings.Repeat("1e", 32))); r == nil || r.Code != 3002 {
+		t.Errorf("FAIL a third hash: %+v, want 3002", r)
+	}
+	if r := mustProtocol(t).PreLookup(hello(prev)); r == nil || r.Code != 3002 {
+		t.Errorf("FAIL CSSAProtocol accepts a hash other than the current release's: %+v", r)
+	}
+}

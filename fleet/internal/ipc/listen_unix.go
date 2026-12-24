@@ -55,6 +55,15 @@ func pathLimitFor(goos string) int {
 	return 107
 }
 
+// endpointNames are the socket file name and the temp-fallback prefix a
+// name gives (0044 row G78).
+func endpointNames(n string) (sock, tempPrefix string) {
+	if n == "" {
+		return "broker.sock", "hfsc-"
+	}
+	return n + ".sock", n + "-"
+}
+
 func bindEndpoint(cfg Config) (*Listener, error) {
 	if cfg.Dir == "" {
 		return nil, errors.New("ipc: instance directory is empty")
@@ -63,17 +72,18 @@ func bindEndpoint(cfg Config) (*Listener, error) {
 	if err := mkdir0700(runDir); err != nil {
 		return nil, err
 	}
-	sock := filepath.Join(runDir, "broker.sock")
+	sockName, tempPrefix := endpointNames(cfg.EndpointName)
+	sock := filepath.Join(runDir, sockName)
 	bound := runDir
 	if len(sock) > pathLimit() {
-		temp, err := os.MkdirTemp(os.TempDir(), "hfsc-")
+		temp, err := os.MkdirTemp(os.TempDir(), tempPrefix)
 		if err != nil {
 			return nil, err
 		}
 		if err := os.Chmod(temp, 0o700); err != nil { //nolint:gosec // G302: the socket directory is 0700 by 0044-MADR section 7, not 0600
 			return nil, err
 		}
-		sock = filepath.Join(temp, "broker.sock")
+		sock = filepath.Join(temp, sockName)
 		bound = temp
 		if len(sock) > pathLimit() {
 			return nil, fmt.Errorf("ipc: socket path still exceeds the platform limit")

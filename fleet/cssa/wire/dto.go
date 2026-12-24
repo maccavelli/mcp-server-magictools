@@ -233,16 +233,23 @@ type SeriesReadParams struct {
 	Filters       map[string]string `json:"filters,omitempty"`
 }
 
-// SeriesReadResult holds one series per dimension set.
+// SeriesReadResult holds one series per dimension set. NotMerged is true
+// when a source of * met sources whose descriptor hashes differ: the hash
+// groups are returned side by side, never combined (row S11, record pass 30).
 type SeriesReadResult struct {
 	Series           []Series `json:"series"`
 	InsufficientData bool     `json:"insufficientData,omitempty"`
+	NotMerged        bool     `json:"notMerged,omitempty"`
 }
 
-// Series is one dimension set's points.
+// Series is one dimension set's points. Under a source of *, DescriptorHash
+// and Sources name its hash group and the sources merged into it; a named
+// source returns neither (row S11).
 type Series struct {
-	Dimensions map[string]string `json:"dimensions"`
-	Points     []Point           `json:"points"`
+	Dimensions     map[string]string `json:"dimensions"`
+	Points         []Point           `json:"points"`
+	DescriptorHash string            `json:"descriptorHash,omitempty" cssa:"pattern=hex64"`
+	Sources        []string          `json:"sources,omitempty"`
 }
 
 // Point is a value, or its status and reason (row S2).

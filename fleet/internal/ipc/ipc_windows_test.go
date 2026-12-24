@@ -103,6 +103,40 @@ func TestPipeDACLCurrentUser(t *testing.T) {
 	}
 }
 
+// pipeLegs checks the pipe a listener named name binds, and the name
+// endpointPipeName gives, against want (0044 row G78).
+func pipeLegs(t *testing.T, name, want string) {
+	t.Helper()
+	got, err := endpointPipeName("ns", name, "inst", bytes16(t))
+	if err != nil || got != want {
+		t.Errorf("FAIL endpointPipeName(name %q) = %q, %v; want %q", name, got, err, want)
+	}
+	cfg := HFSC(shortDir(t), "ns", "inst")
+	cfg.EndpointName = name
+	cfg.Generation = bytes16(t)
+	if ln := listenOne(t, cfg); ln.Addr() != want {
+		t.Errorf("FAIL a listener named %q binds %q, want %q", name, ln.Addr(), want)
+	}
+}
+
+// TestEndpointNameDefaultsAreHFSC (0044 row G78): HFSC's config leaves the
+// name empty, and an empty name gives the pipe PS built, byte for byte.
+func TestEndpointNameDefaultsAreHFSC(t *testing.T) {
+	if n := HFSC("d", "ns", "inst").EndpointName; n != "" {
+		t.Errorf("FAIL HFSC() sets EndpointName %q", n)
+	}
+	const ps = `\\.\pipe\ns-hfsc-inst-30313233343536373839616263646566`
+	if got, err := pipeName("ns", "inst", bytes16(t)); err != nil || got != ps {
+		t.Errorf("FAIL pipeName = %q, %v; want PS's %q", got, err, ps)
+	}
+	pipeLegs(t, "", ps)
+}
+
+// TestEndpointNamed (0044 row G78): the name cssa gives the -cssa- pipe.
+func TestEndpointNamed(t *testing.T) {
+	pipeLegs(t, "cssa", `\\.\pipe\ns-cssa-inst-30313233343536373839616263646566`)
+}
+
 func mustSDDL(t *testing.T) string {
 	t.Helper()
 	s, err := currentUserSDDL()

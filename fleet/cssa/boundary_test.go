@@ -200,7 +200,7 @@ func TestCSSANoImportCycle(t *testing.T) {
 	}
 	// The source view catches a cycle go list reports only as an error.
 	root := cssaDir(t)
-	for _, dir := range []string{"redact", "internal/ring", "internal/window", "internal/state", "internal/schema", "internal/core"} {
+	for _, dir := range []string{"redact", "internal/ring", "internal/window", "internal/state", "internal/schema", "internal/core", "internal/lock"} {
 		entries, err := os.ReadDir(filepath.Join(root, dir))
 		if err != nil {
 			t.Fatal(err)
@@ -389,12 +389,27 @@ import (
 	"os"
 	"time"
 
+	"reflect"
+
 	"` + cssaPath + `"
+	"` + cssaPath + `/query"
 )
 
 func call[K, R any](f func(K) R) R { var k K; return f(k) }
 
 func add[K, C, R any](f func(K, C) R, c any) R { var k K; return f(k, c.(C)) }
+
+// open forges a Key for OpenIngress (record pass 30, row S31).
+func open[K, R any](f func(K, string) (R, error)) error { var k K; _, err := f(k, "srv"); return err }
+
+// gw forges a Key for NewGatewayReader and hands it a non-nil sources
+// function built by reflection, so only the Key can refuse (row S32).
+func gw[K, S any](f func(K, S) query.Reader) query.Reader {
+	var k K
+	st := reflect.TypeFor[S]()
+	s := reflect.MakeFunc(st, func([]reflect.Value) []reflect.Value { return []reflect.Value{reflect.Zero(st.Out(0))} }).Interface().(S)
+	return f(k, s)
+}
 
 type coll struct{}
 
@@ -447,6 +462,10 @@ func TestStoresGateUnforgeable(t *testing.T) {
 		{"run: Stores by a generic zero-value forger", `if call(e.Stores) == nil { fmt.Println("refused") } else { fmt.Println("forged") }`, true, "refused\n"},
 		{"run: Catalog by a generic zero-value forger", `if len(call(e.Catalog).Descriptors) == 0 { fmt.Println("refused") } else { fmt.Println("forged") }`, true, "refused\n"},
 		{"run: AddCollector by a generic zero-value forger", `if add(e.AddCollector, coll{}) == nil { fmt.Println("refused") } else { fmt.Println("forged") }`, true, "refused\n"},
+		// Record passes 30 and 31 (rows S31, S32).
+		{"run: OpenIngress by a generic zero-value forger", `if open(e.OpenIngress) != nil { fmt.Println("refused") } else { fmt.Println("forged") }`, true, "refused\n"},
+		{"run: (*Ingress).Stores by a generic zero-value forger", `var in cssa.Ingress; if call(in.Stores) == nil { fmt.Println("refused") } else { fmt.Println("forged") }`, true, "refused\n"},
+		{"run: NewGatewayReader by a generic zero-value forger", `if gw(query.NewGatewayReader) == nil { fmt.Println("refused") } else { fmt.Println("forged") }`, true, "refused\n"},
 	}
 	for i, c := range cases {
 		n := strconv.Itoa(i)

@@ -1,5 +1,5 @@
 {
- "record": "docs/decisions/0046-PLAN-build-cssa-into-fleet-as-the-telemetry-and-logging-engine.md phase CS2, part (a): 0044-MADR Appendix A.6.1 in fleet/internal/handshake (0044 rows G34 to G42 and G44). Go tests run in fleet/ with GOWORK=off. One plant per plant the rows name. Pass 3 (2026-12-22, record pass 24): CSSAProtocol in fleet/cssa/wire (rows A1, A12, A16), the credential (A2) and fleet/cssa/export (W5 to W9, W11, W13 to W16, A8, A9, A14, D4, D9 to D11, P1, X2). Pass 4 (2026-12-22, record pass 25): P9 (logs.Handler's pressure floor), D16, D17, A30 and D18; P2, P11 and P12 not built (the pass stopped on their missing case). Pass 5 (2026-12-23, record pass 26): P2, P11, P12 and P13 (the pressure policy and cssa.policy.changed's registration) and P9's Handle checking both floors; three pass 4 plants re-anchored to pass 5's code (W11's tick line, P9's two Handle plants), each mutation unchanged. Pass 6 (2026-12-23, record pass 27): D19, D20, X9 and D21 (no busy wait without a session, catalog puts under the request deadline, Shutdown by its context, connecting for an installed session only); two D16 plants re-anchored to pass 6's lines, each mutation unchanged. Pass 7 (2026-12-23, record pass 28): P14, D22 and D23 (no reserve on the default lane; the heartbeat's wake only with nothing in flight; the log flush's wake only with outbox room); D9's plant and D19's two re-anchored to pass 7's lines, each mutation unchanged. Pass 8 (2026-12-23, record pass 29): D24 (a log record that fits alone but not with its scope is shed with a gap, not left queued; a record to be shed needs no outbox byte room).",
+ "record": "docs/decisions/0046-PLAN-build-cssa-into-fleet-as-the-telemetry-and-logging-engine.md phase CS2, part (a): 0044-MADR Appendix A.6.1 in fleet/internal/handshake (0044 rows G34 to G42 and G44). Go tests run in fleet/ with GOWORK=off. One plant per plant the rows name. Pass 3 (2026-12-22, record pass 24): CSSAProtocol in fleet/cssa/wire (rows A1, A12, A16), the credential (A2) and fleet/cssa/export (W5 to W9, W11, W13 to W16, A8, A9, A14, D4, D9 to D11, P1, X2). Pass 4 (2026-12-22, record pass 25): P9 (logs.Handler's pressure floor), D16, D17, A30 and D18; P2, P11 and P12 not built (the pass stopped on their missing case). Pass 5 (2026-12-23, record pass 26): P2, P11, P12 and P13 (the pressure policy and cssa.policy.changed's registration) and P9's Handle checking both floors; three pass 4 plants re-anchored to pass 5's code (W11's tick line, P9's two Handle plants), each mutation unchanged. Pass 6 (2026-12-23, record pass 27): D19, D20, X9 and D21 (no busy wait without a session, catalog puts under the request deadline, Shutdown by its context, connecting for an installed session only); two D16 plants re-anchored to pass 6's lines, each mutation unchanged. Pass 7 (2026-12-23, record pass 28): P14, D22 and D23 (no reserve on the default lane; the heartbeat's wake only with nothing in flight; the log flush's wake only with outbox room); D9's plant and D19's two re-anchored to pass 7's lines, each mutation unchanged. Pass 8 (2026-12-23, record pass 29): D24 (a log record that fits alone but not with its scope is shed with a gap, not left queued; a record to be shed needs no outbox byte room). Part (b) pass 2 (2026-12-24, record passes 30 and 31): the ring's Trim, run cap and run bytes (D13, D25, D27), ipc.Config.EndpointName (0044 G78 to G80, whose plants 0044's PS amendment 2 places here), W3's cssaProtocol seam, the instance LOCK (A34), the ingress (S31, S32, S33, D26), the series read's * (S11) and the gateway's ring total (D13, D27). Its review fixes (2026-12-24): a released source's windows and map entry (D26), series keeping their descriptor hash (D26), the use mark taken first (S33); five ingress plants re-anchored, mutations unchanged.",
  "cases": [
   {
    "name": "G34 HFSCProtocol() sets SelectEcho",
@@ -3201,6 +3201,1623 @@
      "file": "fleet/cssa/export/lane.go",
      "anchor": "\treturn recs > 0 && (l.shedsLocked(it) || it.size+scopeBytes(it.scope) < bytes)",
      "replacement": "\treturn recs > 0 && it.size+scopeBytes(it.scope) < bytes"
+    }
+   ]
+  },
+  {
+   "name": "D13 Trim evicting the newest",
+   "test": "TestRingTrim",
+   "command": [
+    "go",
+    "test",
+    "./cssa/internal/ring",
+    "-run",
+    "^TestRingTrim$",
+    "-count=1",
+    "-v",
+    "-timeout",
+    "300s"
+   ],
+   "cwd": "fleet",
+   "env": {
+    "GOWORK": "off",
+    "GOFLAGS": "-mod=readonly",
+    "CGO_ENABLED": "0"
+   },
+   "expect": {
+    "exit": "nonzero",
+    "line": "--- FAIL: TestRingTrim|^panic: "
+   },
+   "edits": [
+    {
+     "file": "fleet/cssa/internal/ring/ring.go",
+     "anchor": "\t\tr.evictOldest(&r.main)\n\t}\n\treturn before - r.chargedLocked()",
+     "replacement": "\t\tp := &r.main\n\t\te := p.entries[len(p.entries)-1]\n\t\tp.entries = p.entries[:len(p.entries)-1]\n\t\tp.bytes -= e.cost\n\t\tr.recordEviction(p, e)\n\t}\n\treturn before - r.chargedLocked()"
+    }
+   ]
+  },
+  {
+   "name": "D13 Trim evicting from the error partition",
+   "test": "TestRingTrim",
+   "command": [
+    "go",
+    "test",
+    "./cssa/internal/ring",
+    "-run",
+    "^TestRingTrim$",
+    "-count=1",
+    "-v",
+    "-timeout",
+    "300s"
+   ],
+   "cwd": "fleet",
+   "env": {
+    "GOWORK": "off",
+    "GOFLAGS": "-mod=readonly",
+    "CGO_ENABLED": "0"
+   },
+   "expect": {
+    "exit": "nonzero",
+    "line": "--- FAIL: TestRingTrim|^panic: "
+   },
+   "edits": [
+    {
+     "file": "fleet/cssa/internal/ring/ring.go",
+     "anchor": "for len(r.main.entries) > 0 && before-r.chargedLocked() < n {\n\t\tr.evictOldest(&r.main)",
+     "replacement": "for len(r.errp.entries) > 0 && before-r.chargedLocked() < n {\n\t\tr.evictOldest(&r.errp)"
+    }
+   ]
+  },
+  {
+   "name": "D13 Trim not recording runs",
+   "test": "TestRingTrim",
+   "command": [
+    "go",
+    "test",
+    "./cssa/internal/ring",
+    "-run",
+    "^TestRingTrim$",
+    "-count=1",
+    "-v",
+    "-timeout",
+    "300s"
+   ],
+   "cwd": "fleet",
+   "env": {
+    "GOWORK": "off",
+    "GOFLAGS": "-mod=readonly",
+    "CGO_ENABLED": "0"
+   },
+   "expect": {
+    "exit": "nonzero",
+    "line": "--- FAIL: TestRingTrim|^panic: "
+   },
+   "edits": [
+    {
+     "file": "fleet/cssa/internal/ring/ring.go",
+     "anchor": "\t\tr.evictOldest(&r.main)\n\t}\n\treturn before - r.chargedLocked()",
+     "replacement": "\t\tp := &r.main\n\t\te := p.entries[0]\n\t\tp.entries = p.entries[1:]\n\t\tp.bytes -= e.cost\n\t\tr.stats.Evicted++\n\t}\n\treturn before - r.chargedLocked()"
+    }
+   ]
+  },
+  {
+   "name": "D25 the cap removed",
+   "test": "TestEvictionRunsBounded",
+   "command": [
+    "go",
+    "test",
+    "./cssa/internal/ring",
+    "-run",
+    "^TestEvictionRunsBounded$",
+    "-count=1",
+    "-v",
+    "-timeout",
+    "300s"
+   ],
+   "cwd": "fleet",
+   "env": {
+    "GOWORK": "off",
+    "GOFLAGS": "-mod=readonly",
+    "CGO_ENABLED": "0"
+   },
+   "expect": {
+    "exit": "nonzero",
+    "line": "--- FAIL: TestEvictionRunsBounded|^panic: "
+   },
+   "edits": [
+    {
+     "file": "fleet/cssa/internal/ring/ring.go",
+     "anchor": "\tif len(p.evictions) > MaxRuns {",
+     "replacement": "\tif false && len(p.evictions) > MaxRuns {"
+    }
+   ]
+  },
+  {
+   "name": "D25 the floor not raised",
+   "test": "TestEvictionRunsBounded",
+   "command": [
+    "go",
+    "test",
+    "./cssa/internal/ring",
+    "-run",
+    "^TestEvictionRunsBounded$",
+    "-count=1",
+    "-v",
+    "-timeout",
+    "300s"
+   ],
+   "cwd": "fleet",
+   "env": {
+    "GOWORK": "off",
+    "GOFLAGS": "-mod=readonly",
+    "CGO_ENABLED": "0"
+   },
+   "expect": {
+    "exit": "nonzero",
+    "line": "--- FAIL: TestEvictionRunsBounded|^panic: "
+   },
+   "edits": [
+    {
+     "file": "fleet/cssa/internal/ring/ring.go",
+     "anchor": "\tfor _, q := range []*partition{&r.main, &r.errp} {\n\t\tfor len(q.entries) > 0 && q.entries[0].hdr.Position <= d.posTo {",
+     "replacement": "\tfor _, q := range []*partition{} {\n\t\tfor len(q.entries) > 0 && q.entries[0].hdr.Position <= d.posTo {"
+    }
+   ]
+  },
+  {
+   "name": "D25 the error partition left untouched when a run is dropped",
+   "test": "TestEvictionRunsBounded",
+   "command": [
+    "go",
+    "test",
+    "./cssa/internal/ring",
+    "-run",
+    "^TestEvictionRunsBounded$",
+    "-count=1",
+    "-v",
+    "-timeout",
+    "300s"
+   ],
+   "cwd": "fleet",
+   "env": {
+    "GOWORK": "off",
+    "GOFLAGS": "-mod=readonly",
+    "CGO_ENABLED": "0"
+   },
+   "expect": {
+    "exit": "nonzero",
+    "line": "--- FAIL: TestEvictionRunsBounded|^panic: "
+   },
+   "edits": [
+    {
+     "file": "fleet/cssa/internal/ring/ring.go",
+     "anchor": "\tfor _, q := range []*partition{&r.main, &r.errp} {\n\t\tfor len(q.entries) > 0 && q.entries[0].hdr.Position <= d.posTo {",
+     "replacement": "\tfor _, q := range []*partition{&r.main} {\n\t\tfor len(q.entries) > 0 && q.entries[0].hdr.Position <= d.posTo {"
+    }
+   ]
+  },
+  {
+   "name": "G78 the empty name mapped to run/.sock",
+   "test": "TestEndpointNameDefaultsAreHFSC",
+   "command": [
+    "go",
+    "test",
+    "./internal/ipc",
+    "-run",
+    "^TestEndpointNameDefaultsAreHFSC$",
+    "-count=1",
+    "-v",
+    "-timeout",
+    "300s"
+   ],
+   "cwd": "fleet",
+   "env": {
+    "GOWORK": "off",
+    "GOFLAGS": "-mod=readonly",
+    "CGO_ENABLED": "0"
+   },
+   "expect": {
+    "exit": "nonzero",
+    "line": "--- FAIL: TestEndpointNameDefaultsAreHFSC|^panic: "
+   },
+   "edits": [
+    {
+     "file": "fleet/internal/ipc/listen_unix.go",
+     "anchor": "\tif n == \"\" {\n\t\treturn \"broker.sock\", \"hfsc-\"\n\t}\n",
+     "replacement": "\tif false {\n\t\treturn \"broker.sock\", \"hfsc-\"\n\t}\n"
+    }
+   ],
+   "goos": [
+    "linux",
+    "darwin"
+   ]
+  },
+  {
+   "name": "G78 a named listener's temp directory still hfsc-",
+   "test": "TestEndpointNamed",
+   "command": [
+    "go",
+    "test",
+    "./internal/ipc",
+    "-run",
+    "^TestEndpointNamed$",
+    "-count=1",
+    "-v",
+    "-timeout",
+    "300s"
+   ],
+   "cwd": "fleet",
+   "env": {
+    "GOWORK": "off",
+    "GOFLAGS": "-mod=readonly",
+    "CGO_ENABLED": "0"
+   },
+   "expect": {
+    "exit": "nonzero",
+    "line": "--- FAIL: TestEndpointNamed|^panic: "
+   },
+   "edits": [
+    {
+     "file": "fleet/internal/ipc/listen_unix.go",
+     "anchor": "return n + \".sock\", n + \"-\"",
+     "replacement": "return n + \".sock\", \"hfsc-\""
+    }
+   ],
+   "goos": [
+    "linux",
+    "darwin"
+   ]
+  },
+  {
+   "name": "G78 the pipe infix left -hfsc- for a named listener",
+   "test": "TestEndpointNamed",
+   "command": [
+    "go",
+    "test",
+    "./internal/ipc",
+    "-run",
+    "^TestEndpointNamed$",
+    "-count=1",
+    "-v",
+    "-timeout",
+    "300s"
+   ],
+   "cwd": "fleet",
+   "env": {
+    "GOWORK": "off",
+    "GOFLAGS": "-mod=readonly",
+    "CGO_ENABLED": "0"
+   },
+   "expect": {
+    "exit": "nonzero",
+    "line": "--- FAIL: TestEndpointNamed|^panic: "
+   },
+   "edits": [
+    {
+     "file": "fleet/internal/ipc/listen_windows.go",
+     "anchor": "\tif name != \"\" {\n\t\tinfix = name\n\t}",
+     "replacement": "\tif false {\n\t\tinfix = name\n\t}"
+    }
+   ],
+   "goos": "windows"
+  },
+  {
+   "name": "G78 the empty name gives another pipe than PS's",
+   "test": "TestEndpointNameDefaultsAreHFSC",
+   "command": [
+    "go",
+    "test",
+    "./internal/ipc",
+    "-run",
+    "^TestEndpointNameDefaultsAreHFSC$",
+    "-count=1",
+    "-v",
+    "-timeout",
+    "300s"
+   ],
+   "cwd": "fleet",
+   "env": {
+    "GOWORK": "off",
+    "GOFLAGS": "-mod=readonly",
+    "CGO_ENABLED": "0"
+   },
+   "expect": {
+    "exit": "nonzero",
+    "line": "--- FAIL: TestEndpointNameDefaultsAreHFSC|^panic: "
+   },
+   "edits": [
+    {
+     "file": "fleet/internal/ipc/listen_windows.go",
+     "anchor": "\tinfix := \"hfsc\"\n",
+     "replacement": "\tinfix := \"hfsc0\"\n"
+    }
+   ],
+   "goos": "windows"
+  },
+  {
+   "name": "G79 the length checked on broker.sock's path for every name",
+   "test": "TestSocketPathAtPlatformLimit",
+   "command": [
+    "go",
+    "test",
+    "./internal/ipc",
+    "-run",
+    "^TestSocketPathAtPlatformLimit$",
+    "-count=1",
+    "-v",
+    "-timeout",
+    "300s"
+   ],
+   "cwd": "fleet",
+   "env": {
+    "GOWORK": "off",
+    "GOFLAGS": "-mod=readonly",
+    "CGO_ENABLED": "0"
+   },
+   "expect": {
+    "exit": "nonzero",
+    "line": "--- FAIL: TestSocketPathAtPlatformLimit|^panic: "
+   },
+   "edits": [
+    {
+     "file": "fleet/internal/ipc/listen_unix.go",
+     "anchor": "\tbound := runDir\n\tif len(sock) > pathLimit() {",
+     "replacement": "\tbound := runDir\n\tif len(filepath.Join(runDir, \"broker.sock\")) > pathLimit() {"
+    }
+   ],
+   "goos": [
+    "linux",
+    "darwin"
+   ]
+  },
+  {
+   "name": "G79 the fallback's socket named broker.sock",
+   "test": "TestSocketPathAtPlatformLimit",
+   "command": [
+    "go",
+    "test",
+    "./internal/ipc",
+    "-run",
+    "^TestSocketPathAtPlatformLimit$",
+    "-count=1",
+    "-v",
+    "-timeout",
+    "300s"
+   ],
+   "cwd": "fleet",
+   "env": {
+    "GOWORK": "off",
+    "GOFLAGS": "-mod=readonly",
+    "CGO_ENABLED": "0"
+   },
+   "expect": {
+    "exit": "nonzero",
+    "line": "--- FAIL: TestSocketPathAtPlatformLimit|^panic: "
+   },
+   "edits": [
+    {
+     "file": "fleet/internal/ipc/listen_unix.go",
+     "anchor": "\t\tsock = filepath.Join(temp, sockName)",
+     "replacement": "\t\tsock = filepath.Join(temp, \"broker.sock\")"
+    }
+   ],
+   "goos": [
+    "linux",
+    "darwin"
+   ]
+  },
+  {
+   "name": "G80 the name check removed",
+   "test": "TestEndpointNameRefused",
+   "command": [
+    "go",
+    "test",
+    "./internal/ipc",
+    "-run",
+    "^TestEndpointNameRefused$",
+    "-count=1",
+    "-v",
+    "-timeout",
+    "300s"
+   ],
+   "cwd": "fleet",
+   "env": {
+    "GOWORK": "off",
+    "GOFLAGS": "-mod=readonly",
+    "CGO_ENABLED": "0"
+   },
+   "expect": {
+    "exit": "nonzero",
+    "line": "--- FAIL: TestEndpointNameRefused|^panic: "
+   },
+   "edits": [
+    {
+     "file": "fleet/internal/ipc/ipc.go",
+     "anchor": "\tif err := checkEndpointName(cfg.EndpointName); err != nil {\n\t\treturn nil, err\n\t}\n",
+     "replacement": ""
+    }
+   ]
+  },
+  {
+   "name": "G80 the reserved names left out of the check",
+   "test": "TestEndpointNameRefused",
+   "command": [
+    "go",
+    "test",
+    "./internal/ipc",
+    "-run",
+    "^TestEndpointNameRefused$",
+    "-count=1",
+    "-v",
+    "-timeout",
+    "300s"
+   ],
+   "cwd": "fleet",
+   "env": {
+    "GOWORK": "off",
+    "GOFLAGS": "-mod=readonly",
+    "CGO_ENABLED": "0"
+   },
+   "expect": {
+    "exit": "nonzero",
+    "line": "--- FAIL: TestEndpointNameRefused|^panic: "
+   },
+   "edits": [
+    {
+     "file": "fleet/internal/ipc/ipc.go",
+     "anchor": "n == \"hfsc\" || n == \"broker\" || ",
+     "replacement": ""
+    }
+   ]
+  },
+  {
+   "name": "W3 preLookup comparing the first accepted hash only",
+   "test": "TestSchemaHashWindow",
+   "command": [
+    "go",
+    "test",
+    "./cssa/wire",
+    "-run",
+    "^TestSchemaHashWindow$",
+    "-count=1",
+    "-v",
+    "-timeout",
+    "300s"
+   ],
+   "cwd": "fleet",
+   "env": {
+    "GOWORK": "off",
+    "GOFLAGS": "-mod=readonly",
+    "CGO_ENABLED": "0"
+   },
+   "expect": {
+    "exit": "nonzero",
+    "line": "--- FAIL: TestSchemaHashWindow|^panic: "
+   },
+   "edits": [
+    {
+     "file": "fleet/cssa/wire/protocol.go",
+     "anchor": "\tfor _, a := range accepted {",
+     "replacement": "\tfor _, a := range accepted[:1] {"
+    }
+   ]
+  },
+  {
+   "name": "A34 LOCK renamed before it is locked (caught at the step hook)",
+   "test": "TestInstanceLockConcurrent",
+   "command": [
+    "go",
+    "test",
+    "./cssa/internal/lock",
+    "-run",
+    "^TestInstanceLockConcurrent$",
+    "-count=1",
+    "-v",
+    "-timeout",
+    "300s"
+   ],
+   "cwd": "fleet",
+   "env": {
+    "GOWORK": "off",
+    "GOFLAGS": "-mod=readonly",
+    "CGO_ENABLED": "0"
+   },
+   "expect": {
+    "exit": "nonzero",
+    "line": "--- FAIL: TestInstanceLockConcurrent|^panic: "
+   },
+   "edits": [
+    {
+     "file": "fleet/cssa/internal/lock/lock.go",
+     "anchor": "\thook(StepCreated)\n\tif err := lockFile(f); err != nil {\n\t\tdiscard(f.Close())\n\t\tdiscard(r.Remove(NewName))\n\t\treturn nil, fmt.Errorf(\"cssa: instance LOCK: %w\", err)\n\t}\n\thook(StepLocked)\n\tif err := r.Rename(NewName, Name); err != nil {\n\t\tdiscard(unlockFile(f))\n\t\tdiscard(f.Close())\n\t\tdiscard(r.Remove(NewName))\n\t\treturn nil, fmt.Errorf(\"cssa: instance LOCK: %w\", err)\n\t}\n\thook(StepRenamed)\n",
+     "replacement": "\thook(StepCreated)\n\tif err := r.Rename(NewName, Name); err != nil {\n\t\tdiscard(f.Close())\n\t\treturn nil, fmt.Errorf(\"cssa: instance LOCK: %w\", err)\n\t}\n\thook(StepRenamed)\n\tif err := lockFile(f); err != nil {\n\t\tdiscard(f.Close())\n\t\treturn nil, fmt.Errorf(\"cssa: instance LOCK: %w\", err)\n\t}\n\thook(StepLocked)\n"
+    }
+   ]
+  },
+  {
+   "name": "A34 the LOCK released before the flushers run",
+   "test": "TestInstanceLockConcurrent",
+   "command": [
+    "go",
+    "test",
+    "./cssa",
+    "-run",
+    "^TestInstanceLockConcurrent$",
+    "-count=1",
+    "-v",
+    "-timeout",
+    "300s"
+   ],
+   "cwd": "fleet",
+   "env": {
+    "GOWORK": "off",
+    "GOFLAGS": "-mod=readonly",
+    "CGO_ENABLED": "0"
+   },
+   "expect": {
+    "exit": "nonzero",
+    "line": "--- FAIL: TestInstanceLockConcurrent|^panic: "
+   },
+   "edits": [
+    {
+     "file": "fleet/cssa/engine.go",
+     "anchor": "func (e *Engine) drain(ctx context.Context, fl []flusher) error {\n\tvar errs []error\n",
+     "replacement": "func (e *Engine) drain(ctx context.Context, fl []flusher) error {\n\tvar errs []error\n\te.mu.Lock()\n\t_ = e.held.Release()\n\te.mu.Unlock()\n"
+    }
+   ]
+  },
+  {
+   "name": "A34 on Windows, the LOCK left locked when the remove fails",
+   "test": "TestInstanceLockConcurrent",
+   "command": [
+    "go",
+    "test",
+    "./cssa",
+    "-run",
+    "^TestInstanceLockConcurrent$",
+    "-count=1",
+    "-v",
+    "-timeout",
+    "300s"
+   ],
+   "cwd": "fleet",
+   "env": {
+    "GOWORK": "off",
+    "GOFLAGS": "-mod=readonly",
+    "CGO_ENABLED": "0"
+   },
+   "expect": {
+    "exit": "nonzero",
+    "line": "--- FAIL: TestInstanceLockConcurrent|^panic: "
+   },
+   "edits": [
+    {
+     "file": "fleet/cssa/engine.go",
+     "anchor": "\tif err := h.Release(); err != nil {\n\t\te.emergency(\"instance LOCK: \" + err.Error())\n\t}\n\tif err := os.RemoveAll(e.instanceDir()); err != nil {\n",
+     "replacement": "\tif err := os.RemoveAll(e.instanceDir()); err == nil {\n\t\t_ = h.Release()\n\t} else {\n"
+    }
+   ],
+   "goos": "windows"
+  },
+  {
+   "name": "S31 Check through a copy of validate that skips S18's attributes check",
+   "test": "TestIngressMatchesEmit",
+   "command": [
+    "go",
+    "test",
+    "./cssa",
+    "-run",
+    "^TestIngressMatchesEmit$",
+    "-count=1",
+    "-v",
+    "-timeout",
+    "300s"
+   ],
+   "cwd": "fleet",
+   "env": {
+    "GOWORK": "off",
+    "GOFLAGS": "-mod=readonly",
+    "CGO_ENABLED": "0"
+   },
+   "expect": {
+    "exit": "nonzero",
+    "line": "--- FAIL: TestIngressMatchesEmit|^panic: "
+   },
+   "edits": [
+    {
+     "file": "fleet/cssa/ingress.go",
+     "anchor": "\tpr, err := in.e.prepare(in.src.cat, r, true)",
+     "replacement": "\tif r.Event != nil {\n\t\tr.Attributes = nil\n\t}\n\tpr, err := in.e.prepare(in.src.cat, r, true)"
+    }
+   ]
+  },
+  {
+   "name": "S31 PutCatalog without the pattern-less documents",
+   "test": "TestIngressMatchesEmit",
+   "command": [
+    "go",
+    "test",
+    "./cssa",
+    "-run",
+    "^TestIngressMatchesEmit$",
+    "-count=1",
+    "-v",
+    "-timeout",
+    "300s"
+   ],
+   "cwd": "fleet",
+   "env": {
+    "GOWORK": "off",
+    "GOFLAGS": "-mod=readonly",
+    "CGO_ENABLED": "0"
+   },
+   "expect": {
+    "exit": "nonzero",
+    "line": "--- FAIL: TestIngressMatchesEmit|^panic: "
+   },
+   "edits": [
+    {
+     "file": "fleet/cssa/ingress.go",
+     "anchor": "\tpr, err := in.e.prepare(in.src.cat, r, true)",
+     "replacement": "\tpr, err := in.e.prepare(in.src.cat, r, false)"
+    }
+   ]
+  },
+  {
+   "name": "S31 OpenIngress without its Valid guard",
+   "test": "TestStoresGateUnforgeable",
+   "command": [
+    "go",
+    "test",
+    "./cssa",
+    "-run",
+    "^TestStoresGateUnforgeable$",
+    "-count=1",
+    "-v",
+    "-timeout",
+    "300s"
+   ],
+   "cwd": "fleet",
+   "env": {
+    "GOWORK": "off",
+    "GOFLAGS": "-mod=readonly",
+    "CGO_ENABLED": "0"
+   },
+   "expect": {
+    "exit": "nonzero",
+    "line": "--- FAIL: TestStoresGateUnforgeable|^panic: "
+   },
+   "edits": [
+    {
+     "file": "fleet/cssa/ingress.go",
+     "anchor": "\tif !k.Valid() || managed == \"\" ||",
+     "replacement": "\tif managed == \"\" ||"
+    }
+   ]
+  },
+  {
+   "name": "S31 Store accepting a zero Checked",
+   "test": "TestIngressGate",
+   "command": [
+    "go",
+    "test",
+    "./cssa",
+    "-run",
+    "^TestIngressGate$",
+    "-count=1",
+    "-v",
+    "-timeout",
+    "300s"
+   ],
+   "cwd": "fleet",
+   "env": {
+    "GOWORK": "off",
+    "GOFLAGS": "-mod=readonly",
+    "CGO_ENABLED": "0"
+   },
+   "expect": {
+    "exit": "nonzero",
+    "line": "--- FAIL: TestIngressGate|^panic: "
+   },
+   "edits": [
+    {
+     "file": "fleet/cssa/ingress.go",
+     "anchor": "\tif in == nil || in.e == nil || c.in != in || c.used == nil {",
+     "replacement": "\tif c.used == nil {\n\t\tc.in, c.used = in, new(atomic.Bool)\n\t}\n\tif in == nil || in.e == nil || c.in != in || c.used == nil {"
+    }
+   ]
+  },
+  {
+   "name": "S31 Check and Store gated on lc",
+   "test": "TestIngressGate",
+   "command": [
+    "go",
+    "test",
+    "./cssa",
+    "-run",
+    "^TestIngressGate$",
+    "-count=1",
+    "-v",
+    "-timeout",
+    "300s"
+   ],
+   "cwd": "fleet",
+   "env": {
+    "GOWORK": "off",
+    "GOFLAGS": "-mod=readonly",
+    "CGO_ENABLED": "0"
+   },
+   "expect": {
+    "exit": "nonzero",
+    "line": "--- FAIL: TestIngressGate|^panic: "
+   },
+   "edits": [
+    {
+     "file": "fleet/cssa/ingress.go",
+     "anchor": "\tif in.e.callersClosed.Load() {",
+     "replacement": "\tin.e.mu.Lock()\n\tsd := in.e.lc == lcShutdown\n\tin.e.mu.Unlock()\n\tif sd {"
+    }
+   ]
+  },
+  {
+   "name": "S31 OpenIngress accepting *",
+   "test": "TestIngressGate",
+   "command": [
+    "go",
+    "test",
+    "./cssa",
+    "-run",
+    "^TestIngressGate$",
+    "-count=1",
+    "-v",
+    "-timeout",
+    "300s"
+   ],
+   "cwd": "fleet",
+   "env": {
+    "GOWORK": "off",
+    "GOFLAGS": "-mod=readonly",
+    "CGO_ENABLED": "0"
+   },
+   "expect": {
+    "exit": "nonzero",
+    "line": "--- FAIL: TestIngressGate|^panic: "
+   },
+   "edits": [
+    {
+     "file": "fleet/cssa/ingress.go",
+     "anchor": "managed == \"\" || managed == \"*\" ||",
+     "replacement": "managed == \"\" ||"
+    }
+   ]
+  },
+  {
+   "name": "S31 the Ingress's lock removed",
+   "test": "TestIngressConcurrent",
+   "command": [
+    "go",
+    "test",
+    "./cssa",
+    "-run",
+    "^TestIngressConcurrent$",
+    "-count=1",
+    "-v",
+    "-timeout",
+    "300s",
+    "-race"
+   ],
+   "cwd": "fleet",
+   "env": {
+    "GOWORK": "off",
+    "GOFLAGS": "-mod=readonly",
+    "CGO_ENABLED": "0"
+   },
+   "expect": {
+    "exit": "nonzero",
+    "line": "--- FAIL: TestIngressConcurrent|^panic: "
+   },
+   "edits": [
+    {
+     "file": "fleet/cssa/ingress.go",
+     "anchor": "\tsrc.mu.Lock()\n\tsrc.current = s.InstanceID\n\tsrc.mu.Unlock()",
+     "replacement": "\tsrc.current = s.InstanceID"
+    }
+   ],
+   "goos": [
+    "linux",
+    "darwin"
+   ]
+  },
+  {
+   "name": "S32 (*Ingress).Stores without its Valid guard",
+   "test": "TestIngressStoresGate",
+   "command": [
+    "go",
+    "test",
+    "./cssa",
+    "-run",
+    "^TestIngressStoresGate$",
+    "-count=1",
+    "-v",
+    "-timeout",
+    "300s"
+   ],
+   "cwd": "fleet",
+   "env": {
+    "GOWORK": "off",
+    "GOFLAGS": "-mod=readonly",
+    "CGO_ENABLED": "0"
+   },
+   "expect": {
+    "exit": "nonzero",
+    "line": "--- FAIL: TestIngressStoresGate|^panic: "
+   },
+   "edits": [
+    {
+     "file": "fleet/cssa/ingress.go",
+     "anchor": "\tif !k.Valid() || in == nil || in.e == nil {",
+     "replacement": "\tif in == nil || in.e == nil {"
+    }
+   ]
+  },
+  {
+   "name": "S32 the gateway reader answering every named source from the first store",
+   "test": "TestGatewayReaderSources",
+   "command": [
+    "go",
+    "test",
+    "./cssa/query",
+    "-run",
+    "^TestGatewayReaderSources$",
+    "-count=1",
+    "-v",
+    "-timeout",
+    "300s"
+   ],
+   "cwd": "fleet",
+   "env": {
+    "GOWORK": "off",
+    "GOFLAGS": "-mod=readonly",
+    "CGO_ENABLED": "0"
+   },
+   "expect": {
+    "exit": "nonzero",
+    "line": "--- FAIL: TestGatewayReaderSources|^panic: "
+   },
+   "edits": [
+    {
+     "file": "fleet/cssa/query/gateway.go",
+     "anchor": "\t\tif st.Source == name {",
+     "replacement": "\t\tif true {"
+    }
+   ]
+  },
+  {
+   "name": "S32 Descriptor returning the engine catalog's hash",
+   "test": "TestIngressStoresGate",
+   "command": [
+    "go",
+    "test",
+    "./cssa",
+    "-run",
+    "^TestIngressStoresGate$",
+    "-count=1",
+    "-v",
+    "-timeout",
+    "300s"
+   ],
+   "cwd": "fleet",
+   "env": {
+    "GOWORK": "off",
+    "GOFLAGS": "-mod=readonly",
+    "CGO_ENABLED": "0"
+   },
+   "expect": {
+    "exit": "nonzero",
+    "line": "--- FAIL: TestIngressStoresGate|^panic: "
+   },
+   "edits": [
+    {
+     "file": "fleet/cssa/ingress.go",
+     "anchor": "\t\tDescriptor: src.cat.descriptorAny,",
+     "replacement": "\t\tDescriptor: e.cat.descriptorAny,"
+    }
+   ]
+  },
+  {
+   "name": "S33 Store without the owner check",
+   "test": "TestIngressGate",
+   "command": [
+    "go",
+    "test",
+    "./cssa",
+    "-run",
+    "^TestIngressGate$",
+    "-count=1",
+    "-v",
+    "-timeout",
+    "300s"
+   ],
+   "cwd": "fleet",
+   "env": {
+    "GOWORK": "off",
+    "GOFLAGS": "-mod=readonly",
+    "CGO_ENABLED": "0"
+   },
+   "expect": {
+    "exit": "nonzero",
+    "line": "--- FAIL: TestIngressGate|^panic: "
+   },
+   "edits": [
+    {
+     "file": "fleet/cssa/ingress.go",
+     "anchor": "\tif in == nil || in.e == nil || c.in != in || c.used == nil {",
+     "replacement": "\tif in == nil || in.e == nil || c.used == nil {"
+    }
+   ]
+  },
+  {
+   "name": "S33 the use mark held per copy",
+   "test": "TestIngressGate",
+   "command": [
+    "go",
+    "test",
+    "./cssa",
+    "-run",
+    "^TestIngressGate$",
+    "-count=1",
+    "-v",
+    "-timeout",
+    "300s"
+   ],
+   "cwd": "fleet",
+   "env": {
+    "GOWORK": "off",
+    "GOFLAGS": "-mod=readonly",
+    "CGO_ENABLED": "0"
+   },
+   "expect": {
+    "exit": "nonzero",
+    "line": "--- FAIL: TestIngressGate|^panic: "
+   },
+   "edits": [
+    {
+     "file": "fleet/cssa/ingress.go",
+     "anchor": "\tused *atomic.Bool\n",
+     "replacement": "\tused bool\n"
+    },
+    {
+     "file": "fleet/cssa/ingress.go",
+     "anchor": "used: new(atomic.Bool)}, nil",
+     "replacement": "used: false}, nil"
+    },
+    {
+     "file": "fleet/cssa/ingress.go",
+     "anchor": "\tif in == nil || in.e == nil || c.in != in || c.used == nil {",
+     "replacement": "\tif in == nil || in.e == nil || c.in != in {"
+    },
+    {
+     "file": "fleet/cssa/ingress.go",
+     "anchor": "\tif !c.used.CompareAndSwap(false, true) {",
+     "replacement": "\tc.used = !c.used\n\tif !c.used {"
+    },
+    {
+     "file": "fleet/cssa/ingress.go",
+     "anchor": "func (c Checked) Hash() [32]byte { return c.hash }",
+     "replacement": "func (c Checked) Hash() [32]byte { return c.hash }\n\nvar _ atomic.Bool"
+    }
+   ]
+  },
+  {
+   "name": "D26 Close releasing the stores at once",
+   "test": "TestIngressCloseKeepsStores",
+   "command": [
+    "go",
+    "test",
+    "./cssa",
+    "-run",
+    "^TestIngressCloseKeepsStores$",
+    "-count=1",
+    "-v",
+    "-timeout",
+    "300s"
+   ],
+   "cwd": "fleet",
+   "env": {
+    "GOWORK": "off",
+    "GOFLAGS": "-mod=readonly",
+    "CGO_ENABLED": "0"
+   },
+   "expect": {
+    "exit": "nonzero",
+    "line": "--- FAIL: TestIngressCloseKeepsStores|^panic: "
+   },
+   "edits": [
+    {
+     "file": "fleet/cssa/ingress.go",
+     "anchor": "\treturn s.open || now.Sub(s.closedAt) < KeepStores",
+     "replacement": "\treturn s.open"
+    }
+   ]
+  },
+  {
+   "name": "D26 a reopen within the hour making new rings",
+   "test": "TestIngressCloseKeepsStores",
+   "command": [
+    "go",
+    "test",
+    "./cssa",
+    "-run",
+    "^TestIngressCloseKeepsStores$",
+    "-count=1",
+    "-v",
+    "-timeout",
+    "300s"
+   ],
+   "cwd": "fleet",
+   "env": {
+    "GOWORK": "off",
+    "GOFLAGS": "-mod=readonly",
+    "CGO_ENABLED": "0"
+   },
+   "expect": {
+    "exit": "nonzero",
+    "line": "--- FAIL: TestIngressCloseKeepsStores|^panic: "
+   },
+   "edits": [
+    {
+     "file": "fleet/cssa/ingress.go",
+     "anchor": "\tsrc := e.ingresses[managed]\n\tif src != nil {",
+     "replacement": "\tsrc := e.ingresses[managed]\n\tif src != nil && false {"
+    }
+   ]
+  },
+  {
+   "name": "D26 the replacement accepted from the same instance",
+   "test": "TestIngressDescriptorReplacedOnRespawn",
+   "command": [
+    "go",
+    "test",
+    "./cssa",
+    "-run",
+    "^TestIngressDescriptorReplacedOnRespawn$",
+    "-count=1",
+    "-v",
+    "-timeout",
+    "300s"
+   ],
+   "cwd": "fleet",
+   "env": {
+    "GOWORK": "off",
+    "GOFLAGS": "-mod=readonly",
+    "CGO_ENABLED": "0"
+   },
+   "expect": {
+    "exit": "nonzero",
+    "line": "--- FAIL: TestIngressDescriptorReplacedOnRespawn|^panic: "
+   },
+   "edits": [
+    {
+     "file": "fleet/cssa/catalog.go",
+     "anchor": "\t\t\t\tif instance == \"\" || old.instance == instance {",
+     "replacement": "\t\t\t\tif instance == \"\" {"
+    }
+   ]
+  },
+  {
+   "name": "D26 the replacement refused from a new instance",
+   "test": "TestIngressDescriptorReplacedOnRespawn",
+   "command": [
+    "go",
+    "test",
+    "./cssa",
+    "-run",
+    "^TestIngressDescriptorReplacedOnRespawn$",
+    "-count=1",
+    "-v",
+    "-timeout",
+    "300s"
+   ],
+   "cwd": "fleet",
+   "env": {
+    "GOWORK": "off",
+    "GOFLAGS": "-mod=readonly",
+    "CGO_ENABLED": "0"
+   },
+   "expect": {
+    "exit": "nonzero",
+    "line": "--- FAIL: TestIngressDescriptorReplacedOnRespawn|^panic: "
+   },
+   "edits": [
+    {
+     "file": "fleet/cssa/catalog.go",
+     "anchor": "\t\t\t\tif instance == \"\" || old.instance == instance {",
+     "replacement": "\t\t\t\tif true {"
+    }
+   ]
+  },
+  {
+   "name": "S11 the merge keyed by descriptor ID alone",
+   "test": "TestCrossSourceMergeNeedsSameHash",
+   "command": [
+    "go",
+    "test",
+    "./cssa/query",
+    "-run",
+    "^TestCrossSourceMergeNeedsSameHash$",
+    "-count=1",
+    "-v",
+    "-timeout",
+    "300s"
+   ],
+   "cwd": "fleet",
+   "env": {
+    "GOWORK": "off",
+    "GOFLAGS": "-mod=readonly",
+    "CGO_ENABLED": "0"
+   },
+   "expect": {
+    "exit": "nonzero",
+    "line": "--- FAIL: TestCrossSourceMergeNeedsSameHash|^panic: "
+   },
+   "edits": [
+    {
+     "file": "fleet/cssa/query/gateway.go",
+     "anchor": "func(h *hashGroup) bool { return h.hash == hash })",
+     "replacement": "func(h *hashGroup) bool { return true })"
+    }
+   ]
+  },
+  {
+   "name": "S11 notMerged left unset when the groups differ",
+   "test": "TestCrossSourceMergeNeedsSameHash",
+   "command": [
+    "go",
+    "test",
+    "./cssa/query",
+    "-run",
+    "^TestCrossSourceMergeNeedsSameHash$",
+    "-count=1",
+    "-v",
+    "-timeout",
+    "300s"
+   ],
+   "cwd": "fleet",
+   "env": {
+    "GOWORK": "off",
+    "GOFLAGS": "-mod=readonly",
+    "CGO_ENABLED": "0"
+   },
+   "expect": {
+    "exit": "nonzero",
+    "line": "--- FAIL: TestCrossSourceMergeNeedsSameHash|^panic: "
+   },
+   "edits": [
+    {
+     "file": "fleet/cssa/query/gateway.go",
+     "anchor": "NotMerged: len(hgs) > 1}",
+     "replacement": "NotMerged: false}"
+    }
+   ]
+  },
+  {
+   "name": "S11 * accepted with derived",
+   "test": "TestCrossSourceMergeNeedsSameHash",
+   "command": [
+    "go",
+    "test",
+    "./cssa/query",
+    "-run",
+    "^TestCrossSourceMergeNeedsSameHash$",
+    "-count=1",
+    "-v",
+    "-timeout",
+    "300s"
+   ],
+   "cwd": "fleet",
+   "env": {
+    "GOWORK": "off",
+    "GOFLAGS": "-mod=readonly",
+    "CGO_ENABLED": "0"
+   },
+   "expect": {
+    "exit": "nonzero",
+    "line": "--- FAIL: TestCrossSourceMergeNeedsSameHash|^panic: "
+   },
+   "edits": [
+    {
+     "file": "fleet/cssa/query/gateway.go",
+     "anchor": "\tif q.Derived != \"\" {\n\t\treturn nil, invalid(opSeries, \"derived with source * (row S11)\")\n\t}\n",
+     "replacement": ""
+    }
+   ]
+  },
+  {
+   "name": "S11 value merged under *",
+   "test": "TestCrossSourceMergeNeedsSameHash",
+   "command": [
+    "go",
+    "test",
+    "./cssa/query",
+    "-run",
+    "^TestCrossSourceMergeNeedsSameHash$",
+    "-count=1",
+    "-v",
+    "-timeout",
+    "300s"
+   ],
+   "cwd": "fleet",
+   "env": {
+    "GOWORK": "off",
+    "GOFLAGS": "-mod=readonly",
+    "CGO_ENABLED": "0"
+   },
+   "expect": {
+    "exit": "nonzero",
+    "line": "--- FAIL: TestCrossSourceMergeNeedsSameHash|^panic: "
+   },
+   "edits": [
+    {
+     "file": "fleet/cssa/query/series.go",
+     "anchor": "\t\tif len(g.members) != 1 {",
+     "replacement": "\t\tif len(g.members) != 1 && g.stores == nil {"
+    }
+   ]
+  },
+  {
+   "name": "S11 a source's earlier instance read",
+   "test": "TestCrossSourceMergeNeedsSameHash",
+   "command": [
+    "go",
+    "test",
+    "./cssa/query",
+    "-run",
+    "^TestCrossSourceMergeNeedsSameHash$",
+    "-count=1",
+    "-v",
+    "-timeout",
+    "300s"
+   ],
+   "cwd": "fleet",
+   "env": {
+    "GOWORK": "off",
+    "GOFLAGS": "-mod=readonly",
+    "CGO_ENABLED": "0"
+   },
+   "expect": {
+    "exit": "nonzero",
+    "line": "--- FAIL: TestCrossSourceMergeNeedsSameHash|^panic: "
+   },
+   "edits": [
+    {
+     "file": "fleet/cssa/query/series.go",
+     "anchor": "\t\tif si.DescriptorID != string(id) || si.InstanceID != st.InstanceID {",
+     "replacement": "\t\tif si.DescriptorID != string(id) {"
+    }
+   ]
+  },
+  {
+   "name": "D13 the smallest ring trimmed first",
+   "test": "TestGatewayRingCapEviction",
+   "command": [
+    "go",
+    "test",
+    "./cssa/collect",
+    "-run",
+    "^TestGatewayRingCapEviction$",
+    "-count=1",
+    "-v",
+    "-timeout",
+    "300s"
+   ],
+   "cwd": "fleet",
+   "env": {
+    "GOWORK": "off",
+    "GOFLAGS": "-mod=readonly",
+    "CGO_ENABLED": "0"
+   },
+   "expect": {
+    "exit": "nonzero",
+    "line": "--- FAIL: TestGatewayRingCapEviction|^panic: "
+   },
+   "edits": [
+    {
+     "file": "fleet/cssa/collect/capacity.go",
+     "anchor": "\t\t\tif c > share && c > bestBytes {",
+     "replacement": "\t\t\tif c > 0 && share > 0 && (best < 0 || c < bestBytes) {"
+    }
+   ]
+  },
+  {
+   "name": "D13 an error partition trimmed",
+   "test": "TestGatewayRingCapEviction",
+   "command": [
+    "go",
+    "test",
+    "./cssa/collect",
+    "-run",
+    "^TestGatewayRingCapEviction$",
+    "-count=1",
+    "-v",
+    "-timeout",
+    "300s"
+   ],
+   "cwd": "fleet",
+   "env": {
+    "GOWORK": "off",
+    "GOFLAGS": "-mod=readonly",
+    "CGO_ENABLED": "0"
+   },
+   "expect": {
+    "exit": "nonzero",
+    "line": "--- FAIL: TestGatewayRingCapEviction|^panic: "
+   },
+   "edits": [
+    {
+     "file": "fleet/cssa/internal/ring/ring.go",
+     "anchor": "for len(r.main.entries) > 0 && before-r.chargedLocked() < n {\n\t\tr.evictOldest(&r.main)",
+     "replacement": "for len(r.errp.entries) > 0 && before-r.chargedLocked() < n {\n\t\tr.evictOldest(&r.errp)"
+    }
+   ]
+  },
+  {
+   "name": "D27 RunBytes left out of the total",
+   "test": "TestGatewayCapCountsRuns",
+   "command": [
+    "go",
+    "test",
+    "./cssa/collect",
+    "-run",
+    "^TestGatewayCapCountsRuns$",
+    "-count=1",
+    "-v",
+    "-timeout",
+    "300s"
+   ],
+   "cwd": "fleet",
+   "env": {
+    "GOWORK": "off",
+    "GOFLAGS": "-mod=readonly",
+    "CGO_ENABLED": "0"
+   },
+   "expect": {
+    "exit": "nonzero",
+    "line": "--- FAIL: TestGatewayCapCountsRuns|^panic: "
+   },
+   "edits": [
+    {
+     "file": "fleet/cssa/collect/capacity.go",
+     "anchor": "return s.MainBytes + s.ErrorBytes + s.RunBytes }",
+     "replacement": "return s.MainBytes + s.ErrorBytes }"
+    }
+   ]
+  },
+  {
+   "name": "D27 RunBytes not lowered when runs are pruned",
+   "test": "TestGatewayCapCountsRuns",
+   "command": [
+    "go",
+    "test",
+    "./cssa/collect",
+    "-run",
+    "^TestGatewayCapCountsRuns$",
+    "-count=1",
+    "-v",
+    "-timeout",
+    "300s"
+   ],
+   "cwd": "fleet",
+   "env": {
+    "GOWORK": "off",
+    "GOFLAGS": "-mod=readonly",
+    "CGO_ENABLED": "0"
+   },
+   "expect": {
+    "exit": "nonzero",
+    "line": "--- FAIL: TestGatewayCapCountsRuns|^panic: "
+   },
+   "edits": [
+    {
+     "file": "fleet/cssa/internal/ring/ring.go",
+     "anchor": "\t\tp.evictions = p.evictions[i:]\n\t\tr.runs -= i\n",
+     "replacement": "\t\tp.evictions = p.evictions[i:]\n"
+    }
+   ]
+  },
+  {
+   "name": "D26 a released source keeping its window bytes",
+   "test": "TestIngressReleaseReturnsWindows",
+   "command": [
+    "go",
+    "test",
+    "./cssa",
+    "-run",
+    "^TestIngressReleaseReturnsWindows$",
+    "-count=1",
+    "-v",
+    "-timeout",
+    "300s"
+   ],
+   "cwd": "fleet",
+   "env": {
+    "GOWORK": "off",
+    "GOFLAGS": "-mod=readonly",
+    "CGO_ENABLED": "0"
+   },
+   "expect": {
+    "exit": "nonzero",
+    "line": "--- FAIL: TestIngressReleaseReturnsWindows|^panic: "
+   },
+   "edits": [
+    {
+     "file": "fleet/cssa/ingress.go",
+     "anchor": "\t\tif key, ok := k.(string); ok {\n\t\t\tsrc.windows.Drop(key)\n\t\t}\n",
+     "replacement": ""
+    }
+   ]
+  },
+  {
+   "name": "D26 a released source kept in the engine's map",
+   "test": "TestIngressReleaseReturnsWindows",
+   "command": [
+    "go",
+    "test",
+    "./cssa",
+    "-run",
+    "^TestIngressReleaseReturnsWindows$",
+    "-count=1",
+    "-v",
+    "-timeout",
+    "300s"
+   ],
+   "cwd": "fleet",
+   "env": {
+    "GOWORK": "off",
+    "GOFLAGS": "-mod=readonly",
+    "CGO_ENABLED": "0"
+   },
+   "expect": {
+    "exit": "nonzero",
+    "line": "--- FAIL: TestIngressReleaseReturnsWindows|^panic: "
+   },
+   "edits": [
+    {
+     "file": "fleet/cssa/ingress.go",
+     "anchor": "\tif e.ingresses[src.managed] == src {\n\t\tdelete(e.ingresses, src.managed)\n\t}\n",
+     "replacement": ""
+    }
+   ]
+  },
+  {
+   "name": "D26 OpenIngress sweeping no expired source",
+   "test": "TestIngressReleaseReturnsWindows",
+   "command": [
+    "go",
+    "test",
+    "./cssa",
+    "-run",
+    "^TestIngressReleaseReturnsWindows$",
+    "-count=1",
+    "-v",
+    "-timeout",
+    "300s"
+   ],
+   "cwd": "fleet",
+   "env": {
+    "GOWORK": "off",
+    "GOFLAGS": "-mod=readonly",
+    "CGO_ENABLED": "0"
+   },
+   "expect": {
+    "exit": "nonzero",
+    "line": "--- FAIL: TestIngressReleaseReturnsWindows|^panic: "
+   },
+   "edits": [
+    {
+     "file": "fleet/cssa/ingress.go",
+     "anchor": "\tfor _, s := range e.ingresses {\n\t\tif !s.kept(now) {\n\t\t\te.releaseLocked(s)\n\t\t}\n\t}\n",
+     "replacement": ""
+    }
+   ]
+  },
+  {
+   "name": "D26 the hour read as three hours",
+   "test": "TestIngressReleaseReturnsWindows",
+   "command": [
+    "go",
+    "test",
+    "./cssa",
+    "-run",
+    "^TestIngressReleaseReturnsWindows$",
+    "-count=1",
+    "-v",
+    "-timeout",
+    "300s"
+   ],
+   "cwd": "fleet",
+   "env": {
+    "GOWORK": "off",
+    "GOFLAGS": "-mod=readonly",
+    "CGO_ENABLED": "0"
+   },
+   "expect": {
+    "exit": "nonzero",
+    "line": "--- FAIL: TestIngressReleaseReturnsWindows|^panic: "
+   },
+   "edits": [
+    {
+     "file": "fleet/cssa/ingress.go",
+     "anchor": "\treturn s.open || now.Sub(s.closedAt) < KeepStores",
+     "replacement": "\treturn s.open || now.Sub(s.closedAt) < 3*KeepStores"
+    }
+   ]
+  },
+  {
+   "name": "D26 a series stored without its descriptor hash",
+   "test": "TestIngressDescriptorReplacedOnRespawn",
+   "command": [
+    "go",
+    "test",
+    "./cssa",
+    "-run",
+    "^TestIngressDescriptorReplacedOnRespawn$",
+    "-count=1",
+    "-v",
+    "-timeout",
+    "300s"
+   ],
+   "cwd": "fleet",
+   "env": {
+    "GOWORK": "off",
+    "GOFLAGS": "-mod=readonly",
+    "CGO_ENABLED": "0"
+   },
+   "expect": {
+    "exit": "nonzero",
+    "line": "--- FAIL: TestIngressDescriptorReplacedOnRespawn|^panic: "
+   },
+   "edits": [
+    {
+     "file": "fleet/cssa/engine.go",
+     "anchor": "Dimensions: dimensions, DescriptorHash: hash})",
+     "replacement": "Dimensions: dimensions})\n\t_ = hash"
+    }
+   ]
+  },
+  {
+   "name": "S33 the use mark taken after the channel check",
+   "test": "TestIngressGate",
+   "command": [
+    "go",
+    "test",
+    "./cssa",
+    "-run",
+    "^TestIngressGate$",
+    "-count=1",
+    "-v",
+    "-timeout",
+    "300s"
+   ],
+   "cwd": "fleet",
+   "env": {
+    "GOWORK": "off",
+    "GOFLAGS": "-mod=readonly",
+    "CGO_ENABLED": "0"
+   },
+   "expect": {
+    "exit": "nonzero",
+    "line": "--- FAIL: TestIngressGate|^panic: "
+   },
+   "edits": [
+    {
+     "file": "fleet/cssa/ingress.go",
+     "anchor": "\tif !c.used.CompareAndSwap(false, true) {\n\t\treturn fail(op, ErrInvalid, \"the Checked was given to Store before\")\n\t}\n",
+     "replacement": ""
+    },
+    {
+     "file": "fleet/cssa/ingress.go",
+     "anchor": "\t\treturn fail(op, ErrInvalid, \"channel %q\", s.Channel)\n\t}\n",
+     "replacement": "\t\treturn fail(op, ErrInvalid, \"channel %q\", s.Channel)\n\t}\n\tif !c.used.CompareAndSwap(false, true) {\n\t\treturn fail(op, ErrInvalid, \"the Checked was given to Store before\")\n\t}\n"
     }
    ]
   }

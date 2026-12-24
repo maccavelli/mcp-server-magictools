@@ -23,7 +23,9 @@ import (
 	"time"
 
 	"github.com/maccavelli/mcp-server-magictools/fleet/cssa/internal/core"
+	"github.com/maccavelli/mcp-server-magictools/fleet/cssa/internal/lock"
 	"github.com/maccavelli/mcp-server-magictools/fleet/cssa/internal/ring"
+	"github.com/maccavelli/mcp-server-magictools/fleet/cssa/internal/schema"
 	"github.com/maccavelli/mcp-server-magictools/fleet/cssa/internal/state"
 	"github.com/maccavelli/mcp-server-magictools/fleet/cssa/internal/window"
 	"github.com/maccavelli/mcp-server-magictools/fleet/cssa/redact"
@@ -120,6 +122,22 @@ type Engine struct {
 	shutdownDone chan struct{}
 	shutdownErr  error
 
+	// held is the instance LOCK while Run holds it (rows A31 to A34), under
+	// e.mu. lockReady closes once Run's attempt ends, or at a Shutdown with
+	// no Run; lockErr is set before it closes (row A36).
+	held      *lock.Held
+	lockOnce  sync.Once
+	lockReady chan struct{}
+	lockErr   error
+
+	// ingresses are the open and kept sources, by managed server (rows S31,
+	// D26), and gwBudget the gateway's window total; both under e.mu.
+	ingresses map[string]*source
+	gwBudget  *window.Budget
+	// ingressRingBytes is a test seam (export_test.go): an ingress source's
+	// ring bytes, 0 for section 9's 8 MiB.
+	ingressRingBytes int
+
 	callersClosed atomic.Bool
 	diagClosed    atomic.Bool
 
@@ -182,6 +200,8 @@ func New(opts Options) (*Engine, error) {
 		colls:        map[int]core.Collector[Record]{},
 		shutdownDone: make(chan struct{}),
 		stopSampler:  make(chan struct{}),
+		lockReady:    make(chan struct{}),
+		ingresses:    map[string]*source{},
 		cat:          newCatalog(),
 		floor:        &core.AdmissionFloor{},
 	}
@@ -239,10 +259,20 @@ func (e *Engine) Run(ctx context.Context) error {
 	}
 	e.workers.Add(1)
 	go e.sampler()
-	err := e.makeInstanceDir() // under e.mu too, so Shutdown removes what Run made
+	// Under e.mu too, so Shutdown removes what Run made and releases the
+	// LOCK Run took (rows A31, A34).
+	err := e.makeInstanceDir()
+	var lerr error
+	if err == nil {
+		e.held, lerr = lock.Take(e.instanceDir())
+	}
+	e.endLockAttempt(errors.Join(err, lerr))
 	e.mu.Unlock()
-	if err != nil {
+	switch {
+	case err != nil:
 		e.emergency("instance directory: " + err.Error())
+	case lerr != nil:
+		e.emergency(lerr.Error())
 	}
 	select {
 	case <-ctx.Done():
@@ -252,6 +282,15 @@ func (e *Engine) Run(ctx context.Context) error {
 	case <-e.shutdownDone:
 		return nil
 	}
+}
+
+// endLockAttempt records the lock attempt's result and closes LockReady,
+// once (row A36).
+func (e *Engine) endLockAttempt(err error) {
+	e.lockOnce.Do(func() {
+		e.lockErr = err
+		close(e.lockReady)
+	})
 }
 
 func (e *Engine) makeInstanceDir() error {
@@ -275,6 +314,9 @@ func (e *Engine) OnShutdown(name string, f func(context.Context) error) {
 func (e *Engine) Shutdown(ctx context.Context) error {
 	e.shutdownOnce.Do(func() {
 		e.mu.Lock()
+		if e.lc == lcNew {
+			e.endLockAttempt(fail("lock", ErrClosed, "Shutdown before Run")) // row A36
+		}
 		e.lc = lcShutdown
 		fl := slices.Clone(e.flushers)
 		e.mu.Unlock()
@@ -332,6 +374,17 @@ func (e *Engine) drain(ctx context.Context, fl []flusher) error {
 	case <-joined:
 	case <-ctx.Done():
 		errs = append(errs, fail("shutdown", ErrUnavailable, "workers did not join: %v", ctx.Err()))
+	}
+	// 6. The LOCK is released after the flushers and the join, then the
+	// instance directory goes. A remove refused while a probe holds LOCK open
+	// (Windows) leaves the directory, its LOCK free, for the janitor (rows
+	// A34, A37).
+	e.mu.Lock()
+	h := e.held
+	e.held = nil
+	e.mu.Unlock()
+	if err := h.Release(); err != nil {
+		e.emergency("instance LOCK: " + err.Error())
 	}
 	if err := os.RemoveAll(e.instanceDir()); err != nil {
 		e.emergency("instance directory: " + err.Error())
@@ -555,9 +608,19 @@ func sample(r *Record) window.Sample {
 	return s
 }
 
-func (e *Engine) validate(r *Record) error {
+// validateIn is Emit's validation against c. At an ingress patternFree is
+// true: payloads are checked against the documents with their pattern
+// keywords removed, since the producer checked pattern before it redacted
+// (rows S22, S31).
+func validateIn(c *catalog, r *Record, patternFree bool) error {
 	if err := checkEnvelope(r); err != nil {
 		return err
+	}
+	check := func(d *schema.Doc, p []byte) error {
+		if patternFree {
+			return d.ValidatePatternFree(p)
+		}
+		return d.Validate(p)
 	}
 	switch r.Kind {
 	case KindLog:
@@ -566,19 +629,19 @@ func (e *Engine) validate(r *Record) error {
 		if !descriptorIDPattern.MatchString(r.Event.Name) {
 			return invalid("event name %q does not match %s (row S20)", r.Event.Name, descriptorIDPattern)
 		}
-		e.cat.mu.RLock()
-		d := e.cat.events[SchemaID(r.Event.Name)]
-		e.cat.mu.RUnlock()
+		c.mu.RLock()
+		d := c.events[SchemaID(r.Event.Name)]
+		c.mu.RUnlock()
 		if d == nil {
 			return invalid("event %q has no registered schema", r.Event.Name)
 		}
-		if err := d.Validate(r.Event.Payload); err != nil {
+		if err := check(d, r.Event.Payload); err != nil {
 			return invalid("event %s: %v", r.Event.Name, err)
 		}
 	case KindMetric:
-		e.cat.mu.RLock()
-		de := e.cat.descs[r.Metric.DescriptorID]
-		e.cat.mu.RUnlock()
+		c.mu.RLock()
+		de := c.descs[r.Metric.DescriptorID]
+		c.mu.RUnlock()
 		if de == nil {
 			return fail("emit", ErrUnknownDescriptor, "%s", r.Metric.DescriptorID)
 		}
@@ -589,14 +652,14 @@ func (e *Engine) validate(r *Record) error {
 		if err := checkState(r.State); err != nil {
 			return err
 		}
-		e.cat.mu.RLock()
-		d := e.cat.states[r.State.SchemaID]
-		e.cat.mu.RUnlock()
+		c.mu.RLock()
+		d := c.states[r.State.SchemaID]
+		c.mu.RUnlock()
 		if d == nil {
 			return invalid("state schema %q is not registered", r.State.SchemaID)
 		}
 		if !r.State.Tombstone {
-			if err := d.Validate(r.State.Payload); err != nil {
+			if err := check(d, r.State.Payload); err != nil {
 				return invalid("state %s: %v", r.State.SchemaID, err)
 			}
 		}
@@ -611,9 +674,10 @@ func utc(t time.Time) time.Time {
 	return t.UTC()
 }
 
-// ingest is Emit's path, shared by CSSA's own diagnostics and the sampler.
-func (e *Engine) ingest(r Record, diag bool) error {
-	_ = diag
+// prepare is the head of Emit's path, shared with an ingress's Check (row
+// S31): the engine's own copy, validated against c, then redacted (rows S19,
+// S22), then bounded (row L3).
+func (e *Engine) prepare(c *catalog, r Record, patternFree bool) (Record, error) {
 	// The engine's own copy: nothing below writes or keeps caller memory.
 	r = cloneRecord(r)
 	r.Time = utc(r.Time)
@@ -626,31 +690,85 @@ func (e *Engine) ingest(r Record, diag bool) error {
 	if r.State != nil {
 		r.State.ExpiresAt = utc(r.State.ExpiresAt)
 	}
-	// Validate first, then redact (rows S19, S22), then bound (row L3).
-	if err := e.validate(&r); err != nil {
-		return err
+	if err := validateIn(c, &r, patternFree); err != nil {
+		return r, err
 	}
 	var fc fieldCounts
 	var dims []Dimension
 	if r.Metric != nil {
-		d, _ := e.Descriptor(r.Metric.DescriptorID) // validated above
+		d, _ := c.descriptor(r.Metric.DescriptorID) // validated above
 		dims = d.Dimensions
 	}
 	if err := redactRecord(&r, dims, e.pol, &fc); err != nil {
-		return invalid("redact: %v", err)
+		return r, invalid("redact: %v", err)
 	}
 	if r.Log != nil {
 		boundLog(&r, &fc)
 	} else if r.Kind == KindEvent && encodedLen(&r) > MaxRecordBytes {
-		return fail("emit", ErrTooLarge, "event over 16 KiB")
+		return r, fail("emit", ErrTooLarge, "event over 16 KiB")
 	}
 	e.redacted.Add(fc.redacted)
 	e.droppedFields.Add(fc.dropped)
 	e.trunc.Add(fc.truncated)
-	ch, sev, errClass := 0, 0, false
+	return r, nil
+}
+
+// channelOf is a record's ring channel (0 default, 1 logs), severity and
+// error class.
+func channelOf(r *Record) (ch, sev int, errClass bool) {
 	if r.Log != nil {
-		ch, sev, errClass = 1, r.Log.SeverityNumber, r.Log.SeverityNumber >= LevelErrorNumber
+		return 1, r.Log.SeverityNumber, r.Log.SeverityNumber >= LevelErrorNumber
 	}
+	return 0, 0, false
+}
+
+// observeMetric is a metric record's window and series step, shared by
+// Emit and an ingress's Store (row S31).
+func observeMetric(c *catalog, windows *window.Store, series *sync.Map, inst string, r *Record) error {
+	de, hash := c.descriptor(r.Metric.DescriptorID)
+	key, dimensions := seriesKey(de.ID, inst, r.Metric.Attributes)
+	if err := windows.Observe(key, spec(&de), sample(r)); err != nil {
+		switch {
+		case errors.Is(err, window.ErrDecrease):
+			return invalid("%s: %v (row S10)", de.ID, err)
+		case errors.Is(err, window.ErrCardinality):
+			return &Error{Op: "emit", Code: CodeCardinality, Err: errorf(ErrInvalid, "%v", err)}
+		}
+		return invalid("%s: %v", de.ID, err)
+	}
+	series.LoadOrStore(key, core.SeriesInfo{Key: key, DescriptorID: string(de.ID), InstanceID: inst, Dimensions: dimensions, DescriptorHash: hash})
+	return nil
+}
+
+// putState is a state record's store step, shared by Emit and an ingress's
+// Store, whose store applies the collector's rules (row S21).
+func putState(states *state.Store, r *Record, now time.Time) error {
+	s := r.State
+	var payload []byte
+	if !s.Tombstone {
+		payload = s.Payload
+	}
+	_, err := states.Put(state.Entity{Key: s.Entity, SchemaID: string(s.SchemaID), Payload: payload,
+		Tombstone: s.Tombstone, Revision: s.Revision, Time: r.Time, ExpiresAt: s.ExpiresAt}, now)
+	switch {
+	case errors.Is(err, state.ErrTooLarge):
+		return fail("emit", ErrTooLarge, "state payload over 4 KiB (row S21)")
+	case errors.Is(err, state.ErrCardinality):
+		return &Error{Op: "emit", Code: CodeCardinality, Err: errorf(ErrInvalid, "%v", err)}
+	case err != nil:
+		return invalid("state %s: %v (row S21)", s.Entity, err)
+	}
+	return nil
+}
+
+// ingest is Emit's path, shared by CSSA's own diagnostics and the sampler.
+func (e *Engine) ingest(r Record, diag bool) error {
+	_ = diag
+	r, err := e.prepare(e.cat, r, false)
+	if err != nil {
+		return err
+	}
+	ch, sev, errClass := channelOf(&r)
 	// A record its ring cannot hold is refused here, before any store sees
 	// it, and takes no seq (row R14); encodedLen counts the largest seq.
 	if !e.rings[ch].Fits(errClass, e.src.InstanceID, encodedLen(&r)) {
@@ -658,33 +776,12 @@ func (e *Engine) ingest(r Record, diag bool) error {
 	}
 	switch r.Kind {
 	case KindMetric:
-		de, _ := e.Descriptor(r.Metric.DescriptorID)
-		key, dimensions := seriesKey(de.ID, e.src.InstanceID, r.Metric.Attributes)
-		if err := e.windows.Observe(key, spec(&de), sample(&r)); err != nil {
-			switch {
-			case errors.Is(err, window.ErrDecrease):
-				return invalid("%s: %v (row S10)", de.ID, err)
-			case errors.Is(err, window.ErrCardinality):
-				return &Error{Op: "emit", Code: CodeCardinality, Err: errorf(ErrInvalid, "%v", err)}
-			}
-			return invalid("%s: %v", de.ID, err)
+		if err := observeMetric(e.cat, e.windows, &e.series, e.src.InstanceID, &r); err != nil {
+			return err
 		}
-		e.series.LoadOrStore(key, core.SeriesInfo{Key: key, DescriptorID: string(de.ID), InstanceID: e.src.InstanceID, Dimensions: dimensions})
 	case KindState:
-		s := r.State
-		var payload []byte
-		if !s.Tombstone {
-			payload = s.Payload
-		}
-		_, err := e.states.Put(state.Entity{Key: s.Entity, SchemaID: string(s.SchemaID), Payload: payload,
-			Tombstone: s.Tombstone, Revision: s.Revision, Time: r.Time, ExpiresAt: s.ExpiresAt}, e.clock.Now())
-		switch {
-		case errors.Is(err, state.ErrTooLarge):
-			return fail("emit", ErrTooLarge, "state payload over 4 KiB (row S21)")
-		case errors.Is(err, state.ErrCardinality):
-			return &Error{Op: "emit", Code: CodeCardinality, Err: errorf(ErrInvalid, "%v", err)}
-		case err != nil:
-			return invalid("state %s: %v (row S21)", s.Entity, err)
+		if err := putState(e.states, &r, e.clock.Now()); err != nil {
+			return err
 		}
 	}
 	e.ringMu[ch].Lock()
@@ -762,7 +859,18 @@ func (e *Engine) Stores(k core.Key) *core.Stores {
 			sort.Slice(out, func(i, j int) bool { return out[i].Key < out[j].Key })
 			return out
 		},
-		Attached: &e.attached,
-		Floor:    e.floor,
+		Attached:   &e.attached,
+		Floor:      e.floor,
+		Source:     e.src.ServiceName,
+		Descriptor: e.cat.descriptorAny,
+		LockReady:  e.lockReady,
+		LockErr: func() error {
+			select {
+			case <-e.lockReady:
+				return e.lockErr
+			default:
+				return nil
+			}
+		},
 	}
 }

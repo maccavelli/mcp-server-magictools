@@ -22,6 +22,9 @@ type descEntry struct {
 	d        Descriptor
 	hash     string
 	template bool
+	// instance is the producer instance whose catalog.put registered it, at
+	// an ingress; "" at Register (row D26).
+	instance string
 }
 
 type catalog struct {
@@ -257,12 +260,17 @@ func (e *Engine) parseSchemas(list []Schema, maxRecord int) ([]parsedSchema, err
 // registered yet, an identical one being a no-op (row S4, record pass 14).
 type added struct {
 	descs          []*descEntry
+	replace        []*descEntry
 	events, states []parsedSchema
 	manifests      []jsontext.Value
 }
 
-// checkCatalog compares p with the registered catalog. c.mu is held.
-func checkCatalog(c *catalog, p *prepared) (*added, error) {
+// checkCatalog compares p with the registered catalog. c.mu is held. At an
+// ingress, instance names the putting producer instance: a changed hash from
+// another instance than the one that registered the descriptor replaces it,
+// and from the same instance it is a conflict, as at Register, where
+// instance is "" (rows S4, D26).
+func checkCatalog(c *catalog, p *prepared, instance string) (*added, error) {
 	a := &added{}
 	for _, de := range p.descs {
 		nd, h := de.d, de.hash
@@ -271,11 +279,14 @@ func checkCatalog(c *catalog, p *prepared) (*added, error) {
 				return nil, conflict("descriptor %s is a fleet template that no source can redefine (row S12)", nd.ID)
 			}
 			if old.hash != h {
-				return nil, conflict("descriptor %s conflicts with the registered one (row S4)", nd.ID)
+				if instance == "" || old.instance == instance {
+					return nil, conflict("descriptor %s conflicts with the registered one (row S4)", nd.ID)
+				}
+				a.replace = append(a.replace, &descEntry{d: de.d, hash: h, instance: instance})
 			}
 			continue
 		}
-		a.descs = append(a.descs, de)
+		a.descs = append(a.descs, &descEntry{d: de.d, hash: h, instance: instance})
 	}
 	newSchemas := func(list []parsedSchema, have map[SchemaID]*schema.Doc) ([]parsedSchema, error) {
 		var out []parsedSchema
@@ -313,14 +324,19 @@ func checkCatalog(c *catalog, p *prepared) (*added, error) {
 // Register may have run meanwhile. The catalog only grows, so a manifest
 // valid against the copy is valid against what is stored.
 func (e *Engine) registerCatalog(_ context.Context, in Catalog) error {
+	return e.registerInto(e.cat, "", in)
+}
+
+// registerInto is Register's steps against c: the engine's catalog, or an
+// ingress's source catalog, with the putting instance (rows S31, D26).
+func (e *Engine) registerInto(c *catalog, instance string, in Catalog) error {
 	in = cloneCatalog(in)
 	p, err := e.prepareCatalog(in)
 	if err != nil {
 		return err
 	}
-	c := e.cat
 	c.mu.Lock()
-	a, err := checkCatalog(c, p)
+	a, err := checkCatalog(c, p, instance)
 	var merged Catalog
 	if err == nil && len(a.manifests) > 0 {
 		merged = mergedForManifests(c, in)
@@ -336,12 +352,20 @@ func (e *Engine) registerCatalog(_ context.Context, in Catalog) error {
 	}
 	c.mu.Lock()
 	defer c.mu.Unlock()
-	if a, err = checkCatalog(c, p); err != nil {
+	if a, err = checkCatalog(c, p, instance); err != nil {
 		return err
 	}
 	for _, d := range a.descs {
 		c.descs[d.d.ID] = d
 		c.public.Descriptors = append(c.public.Descriptors, cloneDescriptor(d.d))
+	}
+	for _, d := range a.replace {
+		c.descs[d.d.ID] = d
+		for i := range c.public.Descriptors {
+			if c.public.Descriptors[i].ID == d.d.ID {
+				c.public.Descriptors[i] = cloneDescriptor(d.d)
+			}
+		}
 	}
 	for _, ps := range a.events {
 		c.events[ps.s.ID] = ps.doc
@@ -371,6 +395,29 @@ func mergedForManifests(c *catalog, in Catalog) Catalog {
 	merged.EventSchemas = append(merged.EventSchemas, add.EventSchemas...)
 	merged.StateSchemas = append(merged.StateSchemas, add.StateSchemas...)
 	return merged
+}
+
+// descriptorAny is core.Stores.Descriptor: a copy of a registered descriptor,
+// templates included, as any, with its descriptor hash (rows S11, S32).
+func (c *catalog) descriptorAny(id string) (any, string, bool) {
+	c.mu.RLock()
+	defer c.mu.RUnlock()
+	d, ok := c.descs[DescriptorID(id)]
+	if !ok {
+		return nil, "", false
+	}
+	return cloneDescriptor(d.d), d.hash, true
+}
+
+// descriptor is a copy of one of c's descriptors, with its hash.
+func (c *catalog) descriptor(id DescriptorID) (Descriptor, string) {
+	c.mu.RLock()
+	defer c.mu.RUnlock()
+	d, ok := c.descs[id]
+	if !ok {
+		return Descriptor{}, ""
+	}
+	return cloneDescriptor(d.d), d.hash
 }
 
 // Descriptor returns a copy of a registered descriptor, templates included;

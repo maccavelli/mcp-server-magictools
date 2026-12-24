@@ -104,7 +104,14 @@ func (r *reader) Snapshot(ctx context.Context, q SnapshotQuery) (*Snapshot, erro
 		return s, nil
 	}
 	s.Freshness = append(s.Freshness, Freshness{Source: st.ServiceName, LastSeen: now, Status: StatusLive})
-	want := func(k cssa.Kind) bool { return len(q.Kinds) == 0 || slices.Contains(q.Kinds, string(k)) }
+	addSource(s, st, q.Kinds, now)
+	return s, nil
+}
+
+// addSource adds one source's state and latest values to a snapshot (the
+// local engine's, or a gateway source's, row S32).
+func addSource(s *Snapshot, st *core.Stores, kinds []string, now time.Time) {
+	want := func(k cssa.Kind) bool { return len(kinds) == 0 || slices.Contains(kinds, string(k)) }
 	if want(cssa.KindState) {
 		for _, v := range st.State.List(now) {
 			s.State = append(s.State, StateEntry{Source: st.ServiceName, Entity: v.Key, SchemaID: cssa.SchemaID(v.SchemaID),
@@ -132,5 +139,4 @@ func (r *reader) Snapshot(ctx context.Context, q SnapshotQuery) (*Snapshot, erro
 			s.Latest = append(s.Latest, p)
 		}
 	}
-	return s, nil
 }
