@@ -1,6 +1,6 @@
 ---
 status: accepted
-date: 2026-12-23
+date: 2026-12-24
 associated-madr: "0044-MADR-build-hfsc-into-fleet-as-the-large-content-engine.md"
 ---
 
@@ -710,6 +710,9 @@ fail against the tree as it is (red), then made to pass, and then seen to fail o
 | G75 | P5 (*record pass 29*) | `TestPublishDerivedFromTakesLatest` (`fleet/hfsc`, `audience_test.go`; added at pass 8) | `latestOf` choosing the earliest-expiring publication |
 | G76 | P5 (*record pass 29*; race) | `TestExportView` (G71's busy leg, on a store with two leases) | the source closed before the view opens (G71's) |
 | G77 | P5 (*record pass 29*) | `TestDeliverInline` (M8's; an audio leg added at pass 8) | the class check naming only video |
+| G78 | PS amendment 2, built in 0046's CS2 part (b) (*record pass 30, 2026-12-24*) | `TestEndpointNameDefaultsAreHFSC`, `TestEndpointNamed` (`fleet/internal/ipc`; the pipe legs on the Windows laptop) | the empty name mapped to `run/.sock`; a named listener's temp directory still `hfsc-`; the pipe infix left `-hfsc-` for a named listener |
+| G79 | PS amendment 2 (*record pass 30*) | `TestSocketPathAtPlatformLimit`, its `cssa` leg (Linux and macOS) | the length checked on `broker.sock`'s path for every name; the fallback's socket named `broker.sock` |
+| G80 | PS amendment 2 (*record pass 30*; *record pass 31, 2026-12-24:* `hfsc` and `broker` reserved) | `TestEndpointNameRefused` (`fleet/internal/ipc`; *record pass 31:* with `hfsc` and `broker`) | the name check removed; *record pass 31:* the reserved names left out of the check |
 | F7 | P5 (entry) | `fleet/go.mod` requires `github.com/maccavelli/go-mcp-lib v0.2.0`; `fleet_boundary_check.py --case requires-core-tag` ok; `go list -m github.com/maccavelli/go-mcp-lib@v0.2.0` resolves through the proxy; `TestLinkShape` and `TestDeliverAutoThresholds` built on `mcp.ResourceLinkResult` and `mcp.ImageResult` | a scratch `fleet/go.mod` left at `v0.1.0` with `hfscmcp` calling `mcp.ResourceLinkResult` fails the fleet build; a scratch `fleet/go.mod` naming a go-mcp-lib pseudo-version, `FAIL requires-core-tag` |
 | A1 | P0 (scratch check); P5 | `TestGrantRoundTripParamsMeta` | the grant written into the tool arguments instead of `Meta.Additional` |
 | A20 | P0 (scratch check); P5 | `TestChildHandlerCannotSeeGrant` (*record pass 5, 2026-12-15:* the removal made through go-mcp-lib's pre-observation hook, G8; P0's finding 1; *second set:* the handler's `Params` has no key while `RedactedMeta` returns the grant; the layers are G8's test) | ~~the wrapper does not delete the key from `RequestContext.Params`~~ *record pass 5, second set, 2026-12-15:* no longer applies, because no `hfscmcp` wrapper deletes the key (go-mcp-lib's `RedactMeta` does, G8); the plant is G8's: the `RedactMeta` call removed, so the handler's `Params` carries the key |
@@ -932,6 +935,15 @@ before any CSSA handshake code, under
   row G44 (a hook panic closes with no response) and the new tests of G35, G37 and G38 as mapped. G44's test, and
   G37's and G38's new ones, go in `extension_test.go`; G35's label test is in `fleet/cssa/wire`, CS2's own file.
   Their plants go in `scripts/plants/0046-cs2.json`. No file is added to the list above.
+
+*PS amendment 2, 2026-12-24 (MADR record pass 30; rows G78 to G80).* Owner ruling, verbatim: "Build lock; add ipc name setting (Recommended)". PS's exit stands. `fleet/internal/ipc` gains `Config.EndpointName` and `ErrEndpointName`, built by 0046's Phase CS2 part (b) under
+[0046-PLAN-build-cssa-into-fleet-as-the-telemetry-and-logging-engine.md](0046-PLAN-build-cssa-into-fleet-as-the-telemetry-and-logging-engine.md)
+(its Deviation 7). This record's rows and review cover them:
+
+- Files: `fleet/internal/ipc/ipc.go` (the member, the name check, `ErrEndpointName`), `listen_unix.go` (the socket name and temp prefix from the name), `listen_windows.go` (the pipe infix), and their tests (`listen_unix_test.go`, `ipc_test.go`, `ipc_windows_test.go`). `HFSC()` is unchanged. No file under `fleet/hfsc/`, `fleet/internal/frame` or `fleet/internal/handshake` changes for it.
+- Tests: G78 to G80 as mapped. PS's `fleet/internal/ipc` tests and the A.6.1 list run unchanged and pass; the pipe legs run natively on the Windows laptop before any push (K4).
+- Plants: the map's G78 to G80 plants go in 0046's `scripts/plants/0046-cs2.json` and are caught there. The plants of `scripts/plants/0044-ps.json` and `0044-p5.json` that touch `fleet/internal/ipc` are re-run and stay caught.
+- Review: a `code-reviewer` agent reviews the `fleet/internal/ipc` diff against these rows, from the diff, before the owner's commit, as part of CS2 part (b)'s review.
 
 ### Phase P1: the `hfsc` engine
 
@@ -5033,3 +5045,19 @@ staged or committed; no push.
 * **Follow-ups, not fixed, pre-existing in the engine (the same review), for the owner to schedule.** (1) `Extend` on a
   view (`fleet/hfsc/store.go:763`) can push the view's expiry past its source's current `ExpiresAt`, up to the
   source's `MaxExpiry`. (2) `Revoke` of a source leaves its views readable. `hfscmcp` exposes neither.
+
+### Phase PS: amendment 2, the endpoint name setting (2026-12-24, MADR record pass 30)
+
+* **Found.** 0046's CS2 part (b) pass 1 stopped at step 0 (0046's PLAN, "Phase CS2, part (b), pass 1", stop 4): `fleet/internal/ipc` names every endpoint for HFSC (`listen_unix.go:66`, `:69`, `:76`; `listen_windows.go:54`) and `Config` (`ipc.go:56-65`) has no member for the name; re-grounded at `042e3da`, unchanged in meaning.
+* **Owner ruling, 2026-12-24, verbatim.** "Build lock; add ipc name setting (Recommended)".
+* **Decided.** MADR rows G78 to G80: `Config.EndpointName`, empty keeping HFSC's names byte for byte; the path limits of G66 and G72 checked on the named path; a name outside `^[a-z][a-z0-9]{0,15}$` refused with `ErrEndpointName` before anything is made.
+* **Files added to scope.** PS's Files gain the PS amendment 2 list (above), built in 0046's CS2 part (b), not in a pass of this PLAN.
+* **Recorded.** MADR record pass 30: rows G78 to G80 added, decided; 247 rows, 243 decided, 4 out of scope. This PLAN: G78 to G80 in the map; 243 of 243 decided rows mapped. No code is written by this entry.
+
+### Phase PS: amendment 2, record pass 31 (2026-12-24)
+
+* **Found.** 0046's missing-case review of its CS2 part (b), minor item M3: `hfsc` and `broker` pass G80's pattern and would give a named listener HFSC's names.
+* **Owner rulings, 2026-12-24, verbatim.** "All as recommended (Recommended)" and "Confirm, count runs in the cap".
+* **Decided.** MADR row G80 amended: `hfsc` and `broker` refused with `ErrEndpointName`, before anything is made.
+* **Files added to scope.** None: the check is in `fleet/internal/ipc/ipc.go` and `TestEndpointNameRefused`, already in PS amendment 2's list.
+* **Recorded.** MADR record pass 31: G80 amended; 247 rows, 243 decided, 4 out of scope. This PLAN: G80's map row amended; 243 of 243 decided rows mapped. No code is written by this entry.
