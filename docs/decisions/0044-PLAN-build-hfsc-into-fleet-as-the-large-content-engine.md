@@ -188,6 +188,7 @@ In scope, by phase (each phase's file list is in its section):
 | Every phase, or the S4 change | P12, F5, K4 checked at each phase's exit; L8 verified by the S4 record | 4 |
 | ~~P7~~ | ~~Read grants and `hfsc.route`~~ dropped (MADR rows G2, G6, owner ruling 2026-12-15); `route` returning `-32601` is tested in P3 (G2) | 0 |
 | P8 | Second-account native runs and benchmarks | 0 (finishes A18 and L5) |
+| P9 | *MADR record pass 32, 2026-12-24:* view lifecycle in `fleet/hfsc`: `Extend` and `Revoke` as they meet derived publications. ~~**Proposed**: waits on the owner's rulings on G81 to G83 and on approval of this phase~~ *MADR record pass 33, 2026-12-24:* G81 to G83 decided; **proposed**, waiting on the owner's approval of this phase | ~~0 now (G81 to G83 are open); up to 3 once ruled~~ 3 (G81, G82, G83) |
 
 The counts add to ~~151~~ ~~152~~ ~~153~~ ~~154~~ ~~155~~ 158 (*record pass 4, 2026-12-15*; *record pass 5, 2026-12-15:*
 G8; *second set:* G9; *record pass 7, 2026-12-18:* G10; *record pass 8, 2026-12-19:* G11, G12, G13). A row split across phases (S14, A13, A18, L5, W1, F2, L1,
@@ -713,6 +714,9 @@ fail against the tree as it is (red), then made to pass, and then seen to fail o
 | G78 | PS amendment 2, built in 0046's CS2 part (b) (*record pass 30, 2026-12-24*) | `TestEndpointNameDefaultsAreHFSC`, `TestEndpointNamed` (`fleet/internal/ipc`; the pipe legs on the Windows laptop) | the empty name mapped to `run/.sock`; a named listener's temp directory still `hfsc-`; the pipe infix left `-hfsc-` for a named listener |
 | G79 | PS amendment 2 (*record pass 30*) | `TestSocketPathAtPlatformLimit`, its `cssa` leg (Linux and macOS) | the length checked on `broker.sock`'s path for every name; the fallback's socket named `broker.sock` |
 | G80 | PS amendment 2 (*record pass 30*; *record pass 31, 2026-12-24:* `hfsc` and `broker` reserved) | `TestEndpointNameRefused` (`fleet/internal/ipc`; *record pass 31:* with `hfsc` and `broker`) | the name check removed; *record pass 31:* the reserved names left out of the check |
+| G81 | P9 (*record pass 33, 2026-12-24*) | `TestExtendViewCappedAtSource` (`fleet/hfsc`, `retention_test.go`) | the cap left at the view's own `MaxExpiry`; the source's revoked check removed |
+| G82 | P9 (*record pass 33*) | `TestViewUnreadableAfterSourceRevoked` (`fleet/hfsc`, `audience_test.go`) | the source check removed; the check made by digest; `ReadDir` left unchecked |
+| G83 | P9 (*record pass 33*) | `TestDerivedRecordCarriesSource`, `TestLegacyDerivedRecordFailsClosed` (`fleet/hfsc`, `persist_test.go`) | `source` not persisted; a record with no `source` read as allowed |
 | F7 | P5 (entry) | `fleet/go.mod` requires `github.com/maccavelli/go-mcp-lib v0.2.0`; `fleet_boundary_check.py --case requires-core-tag` ok; `go list -m github.com/maccavelli/go-mcp-lib@v0.2.0` resolves through the proxy; `TestLinkShape` and `TestDeliverAutoThresholds` built on `mcp.ResourceLinkResult` and `mcp.ImageResult` | a scratch `fleet/go.mod` left at `v0.1.0` with `hfscmcp` calling `mcp.ResourceLinkResult` fails the fleet build; a scratch `fleet/go.mod` naming a go-mcp-lib pseudo-version, `FAIL requires-core-tag` |
 | A1 | P0 (scratch check); P5 | `TestGrantRoundTripParamsMeta` | the grant written into the tool arguments instead of `Meta.Additional` |
 | A20 | P0 (scratch check); P5 | `TestChildHandlerCannotSeeGrant` (*record pass 5, 2026-12-15:* the removal made through go-mcp-lib's pre-observation hook, G8; P0's finding 1; *second set:* the handler's `Params` has no key while `RedactedMeta` returns the grant; the layers are G8's test) | ~~the wrapper does not delete the key from `RequestContext.Params`~~ *record pass 5, second set, 2026-12-15:* no longer applies, because no `hfscmcp` wrapper deletes the key (go-mcp-lib's `RedactMeta` does, G8); the plant is G8's: the `RedactMeta` call removed, so the handler's `Params` carries the key |
@@ -1342,6 +1346,50 @@ Files: test-only changes if the second-account harness needs them; `scripts/plan
 Hosts: the three hosts, each with its second account set up by the owner. Exit and stop rule: as above; a missing
 second account is a stop, never a skip that passes.
 
+### Phase P9: view lifecycle (proposed, 2026-12-24, MADR record pass 32)
+
+Rows: G81 (`Extend` on a derived publication), G82 (a derived publication once its source is revoked) and G83 (the
+source link). ~~All **open** in the MADR.~~ *MADR record pass 33, 2026-12-24:* all three decided by the owner
+(verbatim: "Cap at the source (Recommended)", "View refuses reads (Recommended)", "Persist the source ID
+(Recommended)"), the outcomes the steps below were written for; the MADR is `accepted` again. P9 stays **proposed**:
+it does not start until the owner approves it and says `do phase P9`. It depends on no other phase of this PLAN and
+may run before or after P6 and P8.
+
+Steps, for the ruled outcomes (each row's (a)):
+
+1. Re-ground at P9's HEAD the lines the rows cite at `87ea0b7`: `fleet/hfsc/store.go:563-573` (`availableLocked`),
+   `:629-700` (`newPublicationFrom`, `sourceOf`), `:722-778` (`Revoke`, `Extend`), `:780-809` (`All`);
+   `fleet/hfsc/derive.go:27-87`; `fleet/hfsc/persist.go:22-47`; `fleet/hfsc/object.go:37-50`; `fleet/hfsc/fs.go:80`.
+   A changed meaning stops the phase.
+2. Tests first, each seen red on the code as it stands: `TestDerivedRecordCarriesSource` and
+   `TestLegacyDerivedRecordFailsClosed` (G83), `TestExtendViewCappedAtSource` (G81),
+   `TestViewUnreadableAfterSourceRevoked` (G82), with `TestTTLClampAndExtend` (R5) and `TestDerivedViewTakesRequestedPublication`
+   (G67) re-run green.
+3. G83: the publication record gains `source` (`omitempty`), set by `newPublicationFrom` from `Derive`'s `id` and from
+   the publication `sourceOf` chose for `Publish` with `DerivedFrom`.
+4. G82: one helper, called under the store lock by `availableLocked` and by `FS`'s listing, refuses a derived
+   publication whose source is absent, revoked or expired, following a view of a view to its root; `All` reports such a
+   view as revoked.
+5. G81: `Extend` caps a derived publication at its source's current `ExpiresAt`, and is `ErrUnavailable` when the
+   helper of step 4 refuses the source.
+6. Plants in `scripts/plants/0044-p9.json`, one or more per row as the MADR rows name; each caught in a scratch copy.
+7. `fleet/CHANGELOG.md`: an entry for the next fleet tag (the on-disk `source` field, the two behaviour changes). The
+   tag itself is the owner's word, not this phase's.
+
+Files: `fleet/hfsc/store.go`, `fleet/hfsc/persist.go`, `fleet/hfsc/fs.go`, `fleet/hfsc/derive.go` only if step 3
+needs it; tests in `fleet/hfsc/retention_test.go`, `audience_test.go` and `persist_test.go`;
+`scripts/plants/0044-p9.json`; `fleet/CHANGELOG.md`.
+
+Hosts: the single package `go test ./hfsc` may run on the session host for each red-green step. The fleet module's
+suite and any `-race` run go through `run-on-host` (one heavy run per host at a time). ~~G82 (b), if ruled, adds a
+lock-window test that repeats under `-race -count=50` on Linux and this macOS host before its commit.~~ *Record pass
+33:* G82 (b) was not chosen; P9 adds no new goroutine or timer test. No `_windows.go`
+code is expected; if any appears, it passes natively on the Windows laptop (K4).
+
+Exit: no blocker; every one of G81 to G83 tested red then green; every plant caught; `make check-records`
+and `make markdownlint` exit 0; `make lint` under three GOOS prints `0 issues.` for the fleet module. Stop rule: as
+above; a case outside G81 to G83, or a step the ruled outcomes do not cover, goes to the owner as a deviation.
+
 ## Verification
 
 - Per phase: the map's tests red, then green, on the three hosts; every plant `CAUGHT`; the fuzz targets run;
@@ -1377,6 +1425,8 @@ second account is a stop, never a skip that passes.
 - ~~P7 is executed under its amendment, or recorded as not executed with the reason.~~ P7 is dropped (MADR G2, G6); no
   completion criterion depends on it.
 - P8's second-account runs are recorded as run on each host.
+- *MADR record pass 32, 2026-12-24:* ~~rows G81 to G83 are ruled, and P9 has built and tested them, or the owner's
+  ruling makes P9 records-only.~~ *Record pass 33:* P9 has built and tested rows G81 to G83, as ruled.
 - The status moves to `complete` only when all of the above hold.
 
 ## Execution record
@@ -5045,6 +5095,7 @@ staged or committed; no push.
 * **Follow-ups, not fixed, pre-existing in the engine (the same review), for the owner to schedule.** (1) `Extend` on a
   view (`fleet/hfsc/store.go:763`) can push the view's expiry past its source's current `ExpiresAt`, up to the
   source's `MaxExpiry`. (2) `Revoke` of a source leaves its views readable. `hfscmcp` exposes neither.
+  *Recorded 2026-12-24 (MADR record pass 32):* MADR rows G81 to G83, open, and Phase P9 (proposed).
 
 ### Phase PS: amendment 2, the endpoint name setting (2026-12-24, MADR record pass 30)
 
@@ -5061,3 +5112,17 @@ staged or committed; no push.
 * **Decided.** MADR row G80 amended: `hfsc` and `broker` refused with `ErrEndpointName`, before anything is made.
 * **Files added to scope.** None: the check is in `fleet/internal/ipc/ipc.go` and `TestEndpointNameRefused`, already in PS amendment 2's list.
 * **Recorded.** MADR record pass 31: G80 amended; 247 rows, 243 decided, 4 out of scope. This PLAN: G80's map row amended; 243 of 243 decided rows mapped. No code is written by this entry.
+
+### Phase P9: entry, the view-lifecycle rows (2026-12-24, MADR record pass 32)
+
+* **Found.** The two engine follow-ups of P5's pass 8 code review (Phase P5, pass 8 follow-up, above), re-grounded at `87ea0b7`: `Extend` checks only a view's own record and caps it at its own `MaxExpiry` (`fleet/hfsc/store.go:758`, `:763`), so a view can outlive its source's current `ExpiresAt` up to the source's `MaxExpiry`; `Revoke` flags the source alone (`:722-745`), and every read path checks the view's own record (`:563-573`, `fs.go:80`). Neither is reachable through `hfscmcp`.
+* **Decided.** Nothing. No MADR row decides either case, so neither is a bug against a row; G67's `MaxExpiry` cap and section 5's "expires no later than its source" support two readings. MADR rows G81 to G83 are added, open, each with three outcomes, the recommended one first.
+* **Files added to scope.** Phase P9's list (above), for a phase that is proposed, not approved.
+* **Recorded.** MADR record pass 32: G81 to G83 added, open; 250 rows, 243 decided, 4 out of scope, 3 open; the MADR's status is `proposed` until the owner rules. This PLAN: the P9 scope row, Phase P9, a completion criterion and this entry. The map is unchanged: 243 of 243 decided rows mapped; G81 to G83 are mapped when ruled. No code is written by this entry.
+
+### Phase P9: entry, the owner's rulings on G81 to G83 (2026-12-24, MADR record pass 33)
+
+* **Owner rulings, 2026-12-24, verbatim.** G81: "Cap at the source (Recommended)". G82: "View refuses reads (Recommended)". G83: "Persist the source ID (Recommended)".
+* **Decided.** MADR rows G81 to G83 rewritten as decided, each the (a) outcome Phase P9's steps were written for; the outcomes not chosen kept as one-line notes. The MADR returns to `accepted`.
+* **Files added to scope.** None beyond Phase P9's list. Step 2 also re-runs `TestTTLClampAndExtend` (R5) and `TestDerivedViewTakesRequestedPublication` (G67); the `-race -count=50` line for G82 (b) is struck, since (b) was not chosen.
+* **Recorded.** MADR record pass 33: 250 rows, 246 decided, 4 out of scope, 0 open. This PLAN: G81 to G83 added to the map under P9 (246 of 246 decided rows mapped); the P9 scope row counts 3. P9 stays **proposed** until the owner says `do phase P9`. No code is written by this entry.
