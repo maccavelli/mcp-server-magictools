@@ -86,6 +86,17 @@ type Store struct {
 	overflow  int64
 	coalesced int64
 	evicted   int64
+	// onEvict is told each entity row P8 evicts, under mu, so the latest
+	// record kept for it leaves with it (row S35).
+	onEvict func(schemaID, entity string)
+}
+
+// OnEvict sets the function told each entity evicted at the cap (rows P8,
+// S35). It runs under the store's lock and must not call the store.
+func (s *Store) OnEvict(f func(schemaID, entity string)) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	s.onEvict = f
 }
 
 // New returns a store of at most limit entities.
@@ -149,6 +160,9 @@ func (s *Store) evictOne(now time.Time) bool {
 	}
 	delete(s.entities, keyOf(*victim))
 	s.evicted++
+	if s.onEvict != nil {
+		s.onEvict(victim.SchemaID, victim.Key)
+	}
 	return true
 }
 

@@ -485,13 +485,15 @@ func TestSnapshotContents(t *testing.T) {
 		len(s.MissingSources) != 1 || s.MissingSources[0] != "gone" {
 		t.Errorf("FAIL freshness %+v missing %v", s.Freshness, s.MissingSources)
 	}
-	if len(s.State) != 1 || s.State[0].Entity != "peer-1" || s.State[0].Expired || len(s.Latest) != 1 ||
-		s.Latest[0].Value == nil || *s.Latest[0].Value != 3 || s.Latest[0].Dimensions["tool"] != "a" {
+	// Row S35: state[] and latest[] are A.2 stored records.
+	if len(s.State) != 1 || s.State[0].State == nil || s.State[0].State.Entity != "peer-1" || len(s.Latest) != 1 ||
+		s.Latest[0].Metric == nil || s.Latest[0].Metric.Sum == nil || s.Latest[0].Metric.Sum.Value.Float() != 3 ||
+		len(s.Latest[0].Metric.Attributes) != 1 || s.Latest[0].Metric.Attributes[0].Value.Str() != "a" {
 		t.Errorf("FAIL state %+v latest %+v", s.State, s.Latest)
 	}
-	s.State[0].Payload[0] = 'X'
+	s.State[0].State.Payload[0] = 'X'
 	again, _ := r.Snapshot(bg, SnapshotQuery{})
-	if again.State[0].Payload[0] != '{' {
+	if again.State[0].State.Payload[0] != '{' {
 		t.Error("FAIL a snapshot shares memory with the engine")
 	}
 	k, err := r.Snapshot(bg, SnapshotQuery{Kinds: []string{"state"}})

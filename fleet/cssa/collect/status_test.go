@@ -49,7 +49,8 @@ func TestStaleAfterThreeIntervals(t *testing.T) {
 	if len(snap.Freshness) != 1 || snap.Freshness[0].Status != statusStale {
 		t.Errorf("FAIL the snapshot's freshness: %+v, want alpha stale", snap.Freshness)
 	}
-	if len(snap.Latest) != 1 || snap.Latest[0].Value == nil || *snap.Latest[0].Value != 7 {
+	if len(snap.Latest) != 1 || snap.Latest[0].Metric == nil || snap.Latest[0].Metric.Gauge == nil ||
+		snap.Latest[0].Metric.Gauge.Value == nil || snap.Latest[0].Metric.Gauge.Value.Float() != 7 {
 		t.Errorf("FAIL the stale source's latest values: %+v, want its last value 7 kept", snap.Latest)
 	}
 	cl.notify(wire.MethodHeartbeat, wire.HeartbeatParams{InstanceID: instA, SeqHighWater: 1, SentAt: r.fc.Now()})
@@ -115,10 +116,19 @@ func TestRespawnContinuity(t *testing.T) {
 	r, pa, cl := prodRig(t)
 	export(t, cl, instA, level(1, "a", 1), level(2, "a", 2))
 	before := records(t, r, "alpha", core.ChannelDefault)
+	_, oldHash, _ := r.c.sourceStores()[0].Descriptor("svc.level")
 	r.revoke(pa.id)
 	pb := r.producer("alpha")
 	clB, _ := r.session(producerHello(pb, wire.ProfileDefault, instB))
-	putCatalog(t, clB)
+	// Record pass 36: instance 2 replaces svc.level (another unit, another
+	// hash), so instance 1's hash is kept only for its series (row D26).
+	changed := levelDesc
+	changed.Unit = "By"
+	cat := testCatalog()
+	cat.Descriptors = []cssa.Descriptor{hitsDesc, changed}
+	if m, _, err := clB.call(wire.MethodCatalogPut, cat); err != nil || m.Error != nil {
+		t.Fatalf("instance 2's put: %+v %v", m, err)
+	}
 	exportParams(t, clB, exportOf(instB, "alpha", level(1, "a", 3)))
 	page, err := r.c.Reader().Records(context.Background(), query.RecordsQuery{Cursor: before.Next, Source: "alpha", Channel: core.ChannelDefault, Limit: 10})
 	if err != nil {
@@ -131,6 +141,7 @@ func TestRespawnContinuity(t *testing.T) {
 	if st := statusOfSource(t, r, "alpha"); st.Status != statusLive || st.Source.InstanceID != instB {
 		t.Errorf("FAIL the respawned source's status: %+v, want live, instance %s", st, instB)
 	}
+	expiryLeg(t, r, oldHash)
 }
 
 // TestSourceStatusSkewed is row D14: Skewed is true while the latest batch

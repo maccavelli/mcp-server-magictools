@@ -1,5 +1,5 @@
 {
- "record": "docs/decisions/0046-PLAN-build-cssa-into-fleet-as-the-telemetry-and-logging-engine.md phase CS1, passes 1 to 7, the S29 ruling, the S30 follow-up and CS1 follow-up 2 (record passes 20 and 21, 2026-12-22). Go tests run in fleet/ with GOWORK=off. One plant per row or review finding the passes built; the map names each row's plant.",
+ "record": "docs/decisions/0046-PLAN-build-cssa-into-fleet-as-the-telemetry-and-logging-engine.md phase CS1, passes 1 to 7, the S29 ruling, the S30 follow-up and CS1 follow-up 2 (record passes 20 and 21, 2026-12-22). Go tests run in fleet/ with GOWORK=off. One plant per row or review finding the passes built; the map names each row's plant. CS2 part (b) pass 5 (2026-12-24, record pass 36): S21's case loosens both bounds, validate.go's and the state store's (row S21); the two R14 cases re-anchored to pass 5's ingest, mutations unchanged in effect; the snapshot-sharing case re-planted at S35's decoded copy (a snapshot's payload aliasing the kept record's body), since the snapshot no longer reads the state store's payload.",
  "cases": [
   {
    "name": "S1 a record with two bodies accepted",
@@ -465,9 +465,18 @@
     "exit": "nonzero",
     "line": "--- FAIL: TestStateUpdateRules|panic: test timed out|import cycle not allowed"
    },
-   "file": "fleet/cssa/internal/state/state.go",
-   "anchor": "if len(e.Payload) > MaxPayload {",
-   "replacement": "if len(e.Payload) > MaxPayload+1 {"
+   "edits": [
+    {
+     "file": "fleet/cssa/validate.go",
+     "anchor": "if len(s.Payload) > MaxStatePayload {",
+     "replacement": "if len(s.Payload) > MaxStatePayload+1 {"
+    },
+    {
+     "file": "fleet/cssa/internal/state/state.go",
+     "anchor": "if len(e.Payload) > MaxPayload {",
+     "replacement": "if len(e.Payload) > MaxPayload+1 {"
+    }
+   ]
   },
   {
    "name": "S22 a non-matching payload accepted at Emit",
@@ -3345,8 +3354,13 @@
    "edits": [
     {
      "file": "fleet/cssa/query/snapshot.go",
-     "anchor": "Payload: jsontext.Value(bytes.Clone(v.Payload))",
-     "replacement": "Payload: jsontext.Value(bytes.TrimSpace(v.Payload))"
+     "anchor": "import (\n\t\"context\"\n",
+     "replacement": "import (\n\t\"bytes\"\n\t\"context\"\n"
+    },
+    {
+     "file": "fleet/cssa/query/snapshot.go",
+     "anchor": "\t\t\tsr.ManagedServer = managed\n",
+     "replacement": "\t\t\tsr.ManagedServer = managed\n\t\t\tif sr.State != nil {\n\t\t\t\tif i := bytes.Index(it.Record.Body, sr.State.Payload); i >= 0 {\n\t\t\t\t\tsr.State.Payload = it.Record.Body[i : i+len(sr.State.Payload)]\n\t\t\t\t}\n\t\t\t}\n"
     }
    ],
    "command": [
@@ -6392,8 +6406,8 @@
     },
     {
      "file": "fleet/cssa/engine.go",
-     "anchor": "Severity: sev, ErrorClass: errClass, Observed: e.clock.Now().UnixNano()}, body); !ok {",
-     "replacement": "Severity: sev, ErrorClass: errClass, Observed: e.clock.Now().UnixNano()}, body); false && !ok {"
+     "anchor": "Severity: sev, ErrorClass: errClass, Observed: now.UnixNano()}, body)\n\tif !ok {",
+     "replacement": "Severity: sev, ErrorClass: errClass, Observed: now.UnixNano()}, body)\n\tif false && !ok {"
     }
    ],
    "command": [
@@ -6422,8 +6436,8 @@
    "edits": [
     {
      "file": "fleet/cssa/engine.go",
-     "anchor": "\t\treturn fail(\"emit\", ErrTooLarge, \"a %s record larger than its ring partition (row R14)\", r.Kind)\n\t}\n\tswitch r.Kind {",
-     "replacement": "\t\tfor _, s := range e.sinks {\n\t\t\ts.enqueue(r, errClass)\n\t\t}\n\t\treturn fail(\"emit\", ErrTooLarge, \"a %s record larger than its ring partition (row R14)\", r.Kind)\n\t}\n\tswitch r.Kind {"
+     "anchor": "\t\treturn fail(\"emit\", ErrTooLarge, \"a %s record larger than its ring partition (row R14)\", r.Kind)\n\t}\n\t// The store step",
+     "replacement": "\t\tfor _, s := range e.sinks {\n\t\t\ts.enqueue(r, errClass)\n\t\t}\n\t\treturn fail(\"emit\", ErrTooLarge, \"a %s record larger than its ring partition (row R14)\", r.Kind)\n\t}\n\t// The store step"
     }
    ],
    "command": [

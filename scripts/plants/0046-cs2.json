@@ -1,5 +1,5 @@
 {
- "record": "docs/decisions/0046-PLAN-build-cssa-into-fleet-as-the-telemetry-and-logging-engine.md phase CS2, part (a): 0044-MADR Appendix A.6.1 in fleet/internal/handshake (0044 rows G34 to G42 and G44). Go tests run in fleet/ with GOWORK=off. One plant per plant the rows name. Pass 3 (2026-12-22, record pass 24): CSSAProtocol in fleet/cssa/wire (rows A1, A12, A16), the credential (A2) and fleet/cssa/export (W5 to W9, W11, W13 to W16, A8, A9, A14, D4, D9 to D11, P1, X2). Pass 4 (2026-12-22, record pass 25): P9 (logs.Handler's pressure floor), D16, D17, A30 and D18; P2, P11 and P12 not built (the pass stopped on their missing case). Pass 5 (2026-12-23, record pass 26): P2, P11, P12 and P13 (the pressure policy and cssa.policy.changed's registration) and P9's Handle checking both floors; three pass 4 plants re-anchored to pass 5's code (W11's tick line, P9's two Handle plants), each mutation unchanged. Pass 6 (2026-12-23, record pass 27): D19, D20, X9 and D21 (no busy wait without a session, catalog puts under the request deadline, Shutdown by its context, connecting for an installed session only); two D16 plants re-anchored to pass 6's lines, each mutation unchanged. Pass 7 (2026-12-23, record pass 28): P14, D22 and D23 (no reserve on the default lane; the heartbeat's wake only with nothing in flight; the log flush's wake only with outbox room); D9's plant and D19's two re-anchored to pass 7's lines, each mutation unchanged. Pass 8 (2026-12-23, record pass 29): D24 (a log record that fits alone but not with its scope is shed with a gap, not left queued; a record to be shed needs no outbox byte room). Part (b) pass 2 (2026-12-24, record passes 30 and 31): the ring's Trim, run cap and run bytes (D13, D25, D27), ipc.Config.EndpointName (0044 G78 to G80, whose plants 0044's PS amendment 2 places here), W3's cssaProtocol seam, the instance LOCK (A34), the ingress (S31, S32, S33, D26), the series read's * (S11) and the gateway's ring total (D13, D27). Its review fixes (2026-12-24): a released source's windows and map entry (D26), series keeping their descriptor hash (D26), the use mark taken first (S33); five ingress plants re-anchored, mutations unchanged. Part (b) pass 3's follow-up (2026-12-24, record pass 33): each * group read against its own hash's descriptor (D26, S11): a group read with the current descriptor, a kept descriptor never dropped, a hash with no descriptor read under the current one. Part (b) pass 3's review fixes (2026-12-24, record pass 34): A38's parallel closes bounded by the caller's context, A39's idle reader close, D28's store lock, W1's jsonrpc version, A20's existing Windows run directory, and D26's prune of a hash current again.",
+ "record": "docs/decisions/0046-PLAN-build-cssa-into-fleet-as-the-telemetry-and-logging-engine.md phase CS2, part (a): 0044-MADR Appendix A.6.1 in fleet/internal/handshake (0044 rows G34 to G42 and G44). Go tests run in fleet/ with GOWORK=off. One plant per plant the rows name. Pass 3 (2026-12-22, record pass 24): CSSAProtocol in fleet/cssa/wire (rows A1, A12, A16), the credential (A2) and fleet/cssa/export (W5 to W9, W11, W13 to W16, A8, A9, A14, D4, D9 to D11, P1, X2). Pass 4 (2026-12-22, record pass 25): P9 (logs.Handler's pressure floor), D16, D17, A30 and D18; P2, P11 and P12 not built (the pass stopped on their missing case). Pass 5 (2026-12-23, record pass 26): P2, P11, P12 and P13 (the pressure policy and cssa.policy.changed's registration) and P9's Handle checking both floors; three pass 4 plants re-anchored to pass 5's code (W11's tick line, P9's two Handle plants), each mutation unchanged. Pass 6 (2026-12-23, record pass 27): D19, D20, X9 and D21 (no busy wait without a session, catalog puts under the request deadline, Shutdown by its context, connecting for an installed session only); two D16 plants re-anchored to pass 6's lines, each mutation unchanged. Pass 7 (2026-12-23, record pass 28): P14, D22 and D23 (no reserve on the default lane; the heartbeat's wake only with nothing in flight; the log flush's wake only with outbox room); D9's plant and D19's two re-anchored to pass 7's lines, each mutation unchanged. Pass 8 (2026-12-23, record pass 29): D24 (a log record that fits alone but not with its scope is shed with a gap, not left queued; a record to be shed needs no outbox byte room). Part (b) pass 2 (2026-12-24, record passes 30 and 31): the ring's Trim, run cap and run bytes (D13, D25, D27), ipc.Config.EndpointName (0044 G78 to G80, whose plants 0044's PS amendment 2 places here), W3's cssaProtocol seam, the instance LOCK (A34), the ingress (S31, S32, S33, D26), the series read's * (S11) and the gateway's ring total (D13, D27). Its review fixes (2026-12-24): a released source's windows and map entry (D26), series keeping their descriptor hash (D26), the use mark taken first (S33); five ingress plants re-anchored, mutations unchanged. Part (b) pass 3's follow-up (2026-12-24, record pass 33): each * group read against its own hash's descriptor (D26, S11): a group read with the current descriptor, a kept descriptor never dropped, a hash with no descriptor read under the current one. Part (b) pass 3's review fixes (2026-12-24, record pass 34): A38's parallel closes bounded by the caller's context, A39's idle reader close, D28's store lock, W1's jsonrpc version, A20's existing Windows run directory, and D26's prune of a hash current again. Part (b) pass 5 (2026-12-24, record pass 36): D7's skewed flag and receive-time placement, D8's late refusal and count, D12's expiry sweep, S35's latest records and wire snapshot, S36's named read by stored hash, A40's idle control close, W18's seq bound, and S21's collector case loosening both bounds; A39's exact-30 s case re-anchored, mutation unchanged in effect.",
  "cases": [
   {
    "name": "G34 HFSCProtocol() sets SelectEcho",
@@ -7019,8 +7019,8 @@
    "edits": [
     {
      "file": "fleet/cssa/collect/conn.go",
-     "anchor": "\t\tif idle >= readerIdle {\n",
-     "replacement": "\t\tif idle > readerIdle {\n"
+     "anchor": "\t\tif idle >= cn.idleAfter {\n",
+     "replacement": "\t\tif idle > cn.idleAfter {\n"
     }
    ]
   },
@@ -9045,6 +9045,889 @@
      "file": "fleet/cssa/collect/reader.go",
      "anchor": "\tif hex.EncodeToString(raw[:genBytes]) != gen {\n",
      "replacement": "\tif false {\n"
+    }
+   ]
+  },
+  {
+   "name": "D7 the ring header's skewed flag never set",
+   "test": "TestClockSkew",
+   "command": [
+    "go",
+    "test",
+    "./cssa/collect",
+    "-run",
+    "^TestClockSkew$",
+    "-count=1",
+    "-v",
+    "-timeout",
+    "300s"
+   ],
+   "cwd": "fleet",
+   "env": {
+    "GOWORK": "off",
+    "GOFLAGS": "-mod=readonly"
+   },
+   "expect": {
+    "exit": "nonzero",
+    "line": "--- FAIL: TestClockSkew|^panic: "
+   },
+   "edits": [
+    {
+     "file": "fleet/cssa/ingress.go",
+     "anchor": "Observed: s.Observed.UnixNano(), Skewed: s.Skewed}",
+     "replacement": "Observed: s.Observed.UnixNano(), Skewed: false}"
+    }
+   ]
+  },
+  {
+   "name": "D7 a skewed sample placed by its own time",
+   "test": "TestClockSkew",
+   "command": [
+    "go",
+    "test",
+    "./cssa/collect",
+    "-run",
+    "^TestClockSkew$",
+    "-count=1",
+    "-v",
+    "-timeout",
+    "300s"
+   ],
+   "cwd": "fleet",
+   "env": {
+    "GOWORK": "off",
+    "GOFLAGS": "-mod=readonly"
+   },
+   "expect": {
+    "exit": "nonzero",
+    "line": "--- FAIL: TestClockSkew|^panic: "
+   },
+   "edits": [
+    {
+     "file": "fleet/cssa/ingress.go",
+     "anchor": "\t\tplace = s.Observed\n",
+     "replacement": "\t\tplace = r.Time\n"
+    }
+   ]
+  },
+  {
+   "name": "D7 skew compared on each record's time, so a replayed outbox is flagged",
+   "test": "TestReplayedOutboxNotSkewed",
+   "command": [
+    "go",
+    "test",
+    "./cssa/collect",
+    "-run",
+    "^TestReplayedOutboxNotSkewed$",
+    "-count=1",
+    "-v",
+    "-timeout",
+    "300s"
+   ],
+   "cwd": "fleet",
+   "env": {
+    "GOWORK": "off",
+    "GOFLAGS": "-mod=readonly"
+   },
+   "expect": {
+    "exit": "nonzero",
+    "line": "--- FAIL: TestReplayedOutboxNotSkewed|^panic: "
+   },
+   "edits": [
+    {
+     "file": "fleet/cssa/collect/ingest.go",
+     "anchor": "Observed: now, Skewed: skewed})",
+     "replacement": "Observed: now, Skewed: skewOf(it.rec.Time, now)})"
+    }
+   ]
+  },
+  {
+   "name": "D8 the late check removed",
+   "test": "TestLateSamples",
+   "command": [
+    "go",
+    "test",
+    "./cssa/internal/window",
+    "-run",
+    "^TestLateSamples$",
+    "-count=1",
+    "-v",
+    "-timeout",
+    "300s"
+   ],
+   "cwd": "fleet",
+   "env": {
+    "GOWORK": "off",
+    "GOFLAGS": "-mod=readonly"
+   },
+   "expect": {
+    "exit": "nonzero",
+    "line": "--- FAIL: TestLateSamples|^panic: "
+   },
+   "edits": [
+    {
+     "file": "fleet/cssa/internal/window/window.go",
+     "anchor": "sr != nil && sr.has && Late(sr.newest, place) {",
+     "replacement": "sr != nil && sr.has && false {"
+    }
+   ]
+  },
+  {
+   "name": "D8 a refused sample moving the series' previous sample",
+   "test": "TestLateSamples",
+   "command": [
+    "go",
+    "test",
+    "./cssa/internal/window",
+    "-run",
+    "^TestLateSamples$",
+    "-count=1",
+    "-v",
+    "-timeout",
+    "300s"
+   ],
+   "cwd": "fleet",
+   "env": {
+    "GOWORK": "off",
+    "GOFLAGS": "-mod=readonly"
+   },
+   "expect": {
+    "exit": "nonzero",
+    "line": "--- FAIL: TestLateSamples|^panic: "
+   },
+   "edits": [
+    {
+     "file": "fleet/cssa/internal/window/window.go",
+     "anchor": "\t\treturn ErrLate\n",
+     "replacement": "\t\tp := smp\n\t\tsr.prev = &p\n\t\treturn ErrLate\n"
+    }
+   ]
+  },
+  {
+   "name": "D8 the count never incremented",
+   "test": "TestLateSamples",
+   "command": [
+    "go",
+    "test",
+    "./cssa",
+    "-run",
+    "^TestLateSamples$",
+    "-count=1",
+    "-v",
+    "-timeout",
+    "300s"
+   ],
+   "cwd": "fleet",
+   "env": {
+    "GOWORK": "off",
+    "GOFLAGS": "-mod=readonly"
+   },
+   "expect": {
+    "exit": "nonzero",
+    "line": "--- FAIL: TestLateSamples|^panic: "
+   },
+   "edits": [
+    {
+     "file": "fleet/cssa/engine.go",
+     "anchor": "\tif sp.late {\n\t\te.late.Add(1)\n\t}\n",
+     "replacement": "\t_ = sp.late\n"
+    },
+    {
+     "file": "fleet/cssa/ingress.go",
+     "anchor": "\t\te.late.Add(1) // row D8: the gateway's engine counts it\n",
+     "replacement": "\t\t_ = e\n"
+    }
+   ]
+  },
+  {
+   "name": "D8 the bucket before the newest treated as closed",
+   "test": "TestLateSamples",
+   "command": [
+    "go",
+    "test",
+    "./cssa/internal/window",
+    "-run",
+    "^TestLateSamples$",
+    "-count=1",
+    "-v",
+    "-timeout",
+    "300s"
+   ],
+   "cwd": "fleet",
+   "env": {
+    "GOWORK": "off",
+    "GOFLAGS": "-mod=readonly"
+   },
+   "expect": {
+    "exit": "nonzero",
+    "line": "--- FAIL: TestLateSamples|^panic: "
+   },
+   "edits": [
+    {
+     "file": "fleet/cssa/internal/window/window.go",
+     "anchor": "return place.Before(newest.Truncate(FineStep).Add(-FineStep))",
+     "replacement": "return place.Before(newest.Truncate(FineStep))"
+    }
+   ]
+  },
+  {
+   "name": "D12 the sweep never run",
+   "test": "TestRespawnContinuity",
+   "command": [
+    "go",
+    "test",
+    "./cssa/collect",
+    "-run",
+    "^TestRespawnContinuity$",
+    "-count=1",
+    "-v",
+    "-timeout",
+    "300s"
+   ],
+   "cwd": "fleet",
+   "env": {
+    "GOWORK": "off",
+    "GOFLAGS": "-mod=readonly"
+   },
+   "expect": {
+    "exit": "nonzero",
+    "line": "--- FAIL: TestRespawnContinuity|^panic: "
+   },
+   "edits": [
+    {
+     "file": "fleet/cssa/ingress.go",
+     "anchor": "if !src.swept.IsZero() && now.Sub(src.swept) < sweepEvery {",
+     "replacement": "if true {"
+    }
+   ]
+  },
+  {
+   "name": "D12 a current instance's series swept",
+   "test": "TestRespawnContinuity",
+   "command": [
+    "go",
+    "test",
+    "./cssa/collect",
+    "-run",
+    "^TestRespawnContinuity$",
+    "-count=1",
+    "-v",
+    "-timeout",
+    "300s"
+   ],
+   "cwd": "fleet",
+   "env": {
+    "GOWORK": "off",
+    "GOFLAGS": "-mod=readonly"
+   },
+   "expect": {
+    "exit": "nonzero",
+    "line": "--- FAIL: TestRespawnContinuity|^panic: "
+   },
+   "edits": [
+    {
+     "file": "fleet/cssa/ingress.go",
+     "anchor": "if si.InstanceID == cur || !seen ||",
+     "replacement": "if (si.InstanceID == cur && false) || !seen ||"
+    }
+   ]
+  },
+  {
+   "name": "D12 the window kept after the sweep (its bytes not returned)",
+   "test": "TestRespawnContinuity",
+   "command": [
+    "go",
+    "test",
+    "./cssa/collect",
+    "-run",
+    "^TestRespawnContinuity$",
+    "-count=1",
+    "-v",
+    "-timeout",
+    "300s"
+   ],
+   "cwd": "fleet",
+   "env": {
+    "GOWORK": "off",
+    "GOFLAGS": "-mod=readonly"
+   },
+   "expect": {
+    "exit": "nonzero",
+    "line": "--- FAIL: TestRespawnContinuity|^panic: "
+   },
+   "edits": [
+    {
+     "file": "fleet/cssa/ingress.go",
+     "anchor": "\t\tsrc.windows.Drop(key)\n\t\tsrc.series.Delete(k)\n\t\tsrc.latest.Drop(latest.Series(key))\n",
+     "replacement": "\t\tsrc.series.Delete(k)\n\t\tsrc.latest.Drop(latest.Series(key))\n"
+    }
+   ]
+  },
+  {
+   "name": "D12 the kept descriptor not pruned at the sweep",
+   "test": "TestRespawnContinuity",
+   "command": [
+    "go",
+    "test",
+    "./cssa/collect",
+    "-run",
+    "^TestRespawnContinuity$",
+    "-count=1",
+    "-v",
+    "-timeout",
+    "300s"
+   ],
+   "cwd": "fleet",
+   "env": {
+    "GOWORK": "off",
+    "GOFLAGS": "-mod=readonly"
+   },
+   "expect": {
+    "exit": "nonzero",
+    "line": "--- FAIL: TestRespawnContinuity|^panic: "
+   },
+   "edits": [
+    {
+     "file": "fleet/cssa/ingress.go",
+     "anchor": "\tif dropped {\n\t\tsrc.cat.pruneKept(held)\n",
+     "replacement": "\tif dropped && false {\n\t\tsrc.cat.pruneKept(held)\n"
+    }
+   ]
+  },
+  {
+   "name": "S35 the wire snapshot answering 3010 again",
+   "test": "TestSnapshotStoredRecords",
+   "command": [
+    "go",
+    "test",
+    "./cssa/collect",
+    "-run",
+    "^TestSnapshotStoredRecords$",
+    "-count=1",
+    "-v",
+    "-timeout",
+    "300s"
+   ],
+   "cwd": "fleet",
+   "env": {
+    "GOWORK": "off",
+    "GOFLAGS": "-mod=readonly"
+   },
+   "expect": {
+    "exit": "nonzero",
+    "line": "--- FAIL: TestSnapshotStoredRecords|^panic: "
+   },
+   "edits": [
+    {
+     "file": "fleet/cssa/collect/methods.go",
+     "anchor": "\tcase wire.MethodSnapshotGet:\n\t\treturn cn.snapshotGet(req)\n",
+     "replacement": ""
+    }
+   ]
+  },
+  {
+   "name": "S35 an element with no stored members (position 0, no seq)",
+   "test": "TestSnapshotStoredRecords",
+   "command": [
+    "go",
+    "test",
+    "./cssa/collect",
+    "-run",
+    "^TestSnapshotStoredRecords$",
+    "-count=1",
+    "-v",
+    "-timeout",
+    "300s"
+   ],
+   "cwd": "fleet",
+   "env": {
+    "GOWORK": "off",
+    "GOFLAGS": "-mod=readonly"
+   },
+   "expect": {
+    "exit": "nonzero",
+    "line": "--- FAIL: TestSnapshotStoredRecords|^panic: "
+   },
+   "edits": [
+    {
+     "file": "fleet/cssa/query/snapshot.go",
+     "anchor": "\t\t\tsr.ManagedServer = managed\n",
+     "replacement": "\t\t\tsr.ManagedServer, sr.Position, sr.Seq = managed, 0, nil\n"
+    }
+   ]
+  },
+  {
+   "name": "S35 a refused late sample replacing the series' record",
+   "test": "TestSnapshotStoredRecords",
+   "command": [
+    "go",
+    "test",
+    "./cssa/collect",
+    "-run",
+    "^TestSnapshotStoredRecords$",
+    "-count=1",
+    "-v",
+    "-timeout",
+    "300s"
+   ],
+   "cwd": "fleet",
+   "env": {
+    "GOWORK": "off",
+    "GOFLAGS": "-mod=readonly"
+   },
+   "expect": {
+    "exit": "nonzero",
+    "line": "--- FAIL: TestSnapshotStoredRecords|^panic: "
+   },
+   "edits": [
+    {
+     "file": "fleet/cssa/engine.go",
+     "anchor": "\tif err != nil || sp.late {\n",
+     "replacement": "\tif err != nil {\n"
+    },
+    {
+     "file": "fleet/cssa/internal/latest/latest.go",
+     "anchor": "return !e.held || place > e.place ||",
+     "replacement": "return true ||"
+    }
+   ]
+  },
+  {
+   "name": "S35 LatestBytes left out of D27's total",
+   "test": "TestGatewayCapCountsLatest",
+   "command": [
+    "go",
+    "test",
+    "./cssa/collect",
+    "-run",
+    "^TestGatewayCapCountsLatest$",
+    "-count=1",
+    "-v",
+    "-timeout",
+    "300s"
+   ],
+   "cwd": "fleet",
+   "env": {
+    "GOWORK": "off",
+    "GOFLAGS": "-mod=readonly"
+   },
+   "expect": {
+    "exit": "nonzero",
+    "line": "--- FAIL: TestGatewayCapCountsLatest|^panic: "
+   },
+   "edits": [
+    {
+     "file": "fleet/cssa/collect/capacity.go",
+     "anchor": "sum, best, bestBytes := latest, -1, 0",
+     "replacement": "sum, best, bestBytes := 0, -1, 0"
+    }
+   ]
+  },
+  {
+   "name": "S35 a new key over the budget accepted",
+   "test": "TestLatestRecordBudget",
+   "command": [
+    "go",
+    "test",
+    "./cssa",
+    "-run",
+    "^TestLatestRecordBudget$",
+    "-count=1",
+    "-v",
+    "-timeout",
+    "300s"
+   ],
+   "cwd": "fleet",
+   "env": {
+    "GOWORK": "off",
+    "GOFLAGS": "-mod=readonly"
+   },
+   "expect": {
+    "exit": "nonzero",
+    "line": "--- FAIL: TestLatestRecordBudget|^panic: "
+   },
+   "edits": [
+    {
+     "file": "fleet/cssa/internal/latest/latest.go",
+     "anchor": "if !t.budget.charge(int64(cost), false) {",
+     "replacement": "if !t.budget.charge(int64(cost), true) {"
+    }
+   ]
+  },
+  {
+   "name": "S35 an entity evicted at the cap keeps its record",
+   "test": "TestLatestEntityEvicted",
+   "command": [
+    "go",
+    "test",
+    "./cssa",
+    "-run",
+    "^TestLatestEntityEvicted$",
+    "-count=1",
+    "-v",
+    "-timeout",
+    "300s"
+   ],
+   "cwd": "fleet",
+   "env": {
+    "GOWORK": "off",
+    "GOFLAGS": "-mod=readonly"
+   },
+   "expect": {
+    "exit": "nonzero",
+    "line": "--- FAIL: TestLatestEntityEvicted|^panic: "
+   },
+   "edits": [
+    {
+     "file": "fleet/cssa/internal/state/state.go",
+     "anchor": "\tif s.onEvict != nil {\n\t\ts.onEvict(victim.SchemaID, victim.Key)\n\t}\n",
+     "replacement": ""
+    }
+   ]
+  },
+  {
+   "name": "S35 the local engine keeps no latest record",
+   "test": "TestSnapshotLocal",
+   "command": [
+    "go",
+    "test",
+    "./cssa/query",
+    "-run",
+    "^TestSnapshotLocal$",
+    "-count=1",
+    "-v",
+    "-timeout",
+    "300s"
+   ],
+   "cwd": "fleet",
+   "env": {
+    "GOWORK": "off",
+    "GOFLAGS": "-mod=readonly"
+   },
+   "expect": {
+    "exit": "nonzero",
+    "line": "--- FAIL: TestSnapshotLocal|^panic: "
+   },
+   "edits": [
+    {
+     "file": "fleet/cssa/engine.go",
+     "anchor": "\tsp.keep(e.latest, ring.Record{Header: hdr, Body: body})\n",
+     "replacement": "\t_ = hdr\n"
+    }
+   ]
+  },
+  {
+   "name": "S36 the named read with the source's current descriptor",
+   "test": "TestGatewayNamedReadStoredHash",
+   "command": [
+    "go",
+    "test",
+    "./cssa/query",
+    "-run",
+    "^TestGatewayNamedReadStoredHash$",
+    "-count=1",
+    "-v",
+    "-timeout",
+    "300s"
+   ],
+   "cwd": "fleet",
+   "env": {
+    "GOWORK": "off",
+    "GOFLAGS": "-mod=readonly"
+   },
+   "expect": {
+    "exit": "nonzero",
+    "line": "--- FAIL: TestGatewayNamedReadStoredHash|^panic: "
+   },
+   "edits": [
+    {
+     "file": "fleet/cssa/query/gateway.go",
+     "anchor": "if sh := storedHash(st, d.ID); sh != \"\" && sh != hash {",
+     "replacement": "if sh := storedHash(st, d.ID); false && sh != hash {"
+    }
+   ]
+  },
+  {
+   "name": "S36 (wire) the named read with the source's current descriptor",
+   "test": "TestNamedSeriesReadStoredHashWire",
+   "command": [
+    "go",
+    "test",
+    "./cssa/collect",
+    "-run",
+    "^TestNamedSeriesReadStoredHashWire$",
+    "-count=1",
+    "-v",
+    "-timeout",
+    "300s"
+   ],
+   "cwd": "fleet",
+   "env": {
+    "GOWORK": "off",
+    "GOFLAGS": "-mod=readonly"
+   },
+   "expect": {
+    "exit": "nonzero",
+    "line": "--- FAIL: TestNamedSeriesReadStoredHashWire|^panic: "
+   },
+   "edits": [
+    {
+     "file": "fleet/cssa/query/gateway.go",
+     "anchor": "if sh := storedHash(st, d.ID); sh != \"\" && sh != hash {",
+     "replacement": "if sh := storedHash(st, d.ID); false && sh != hash {"
+    }
+   ]
+  },
+  {
+   "name": "S36 a hash with no descriptor read under the current descriptor",
+   "test": "TestGatewayNamedReadStoredHash",
+   "command": [
+    "go",
+    "test",
+    "./cssa/query",
+    "-run",
+    "^TestGatewayNamedReadStoredHash$",
+    "-count=1",
+    "-v",
+    "-timeout",
+    "300s"
+   ],
+   "cwd": "fleet",
+   "env": {
+    "GOWORK": "off",
+    "GOFLAGS": "-mod=readonly"
+   },
+   "expect": {
+    "exit": "nonzero",
+    "line": "--- FAIL: TestGatewayNamedReadStoredHash|^panic: "
+   },
+   "edits": [
+    {
+     "file": "fleet/cssa/query/gateway.go",
+     "anchor": "\t\tif !ok {\n\t\t\treturn &SeriesResult{Series: []Series{}, InsufficientData: true}, nil\n\t\t}\n\t\td = own\n",
+     "replacement": "\t\tif ok {\n\t\t\td = own\n\t\t}\n"
+    }
+   ]
+  },
+  {
+   "name": "A40 control sessions exempt from the idle close",
+   "test": "TestIdleControlClosed",
+   "command": [
+    "go",
+    "test",
+    "./cssa/collect",
+    "-run",
+    "^TestIdleControlClosed$",
+    "-count=1",
+    "-v",
+    "-timeout",
+    "300s"
+   ],
+   "cwd": "fleet",
+   "env": {
+    "GOWORK": "off",
+    "GOFLAGS": "-mod=readonly"
+   },
+   "expect": {
+    "exit": "nonzero",
+    "line": "--- FAIL: TestIdleControlClosed|^panic: "
+   },
+   "edits": [
+    {
+     "file": "fleet/cssa/collect/credentials.go",
+     "anchor": "{wire.RoleReader: readerIdle, wire.RoleControl: controlIdle}",
+     "replacement": "{wire.RoleReader: readerIdle}"
+    }
+   ]
+  },
+  {
+   "name": "A40 a control session exactly 60 s idle kept",
+   "test": "TestIdleControlClosed",
+   "command": [
+    "go",
+    "test",
+    "./cssa/collect",
+    "-run",
+    "^TestIdleControlClosed$",
+    "-count=1",
+    "-v",
+    "-timeout",
+    "300s"
+   ],
+   "cwd": "fleet",
+   "env": {
+    "GOWORK": "off",
+    "GOFLAGS": "-mod=readonly"
+   },
+   "expect": {
+    "exit": "nonzero",
+    "line": "--- FAIL: TestIdleControlClosed|^panic: "
+   },
+   "edits": [
+    {
+     "file": "fleet/cssa/collect/conn.go",
+     "anchor": "\t\tif idle >= cn.idleAfter {\n",
+     "replacement": "\t\tif idle > cn.idleAfter {\n"
+    }
+   ]
+  },
+  {
+   "name": "A40 a control session closed at the reader's 30 s",
+   "test": "TestIdleControlClosed",
+   "command": [
+    "go",
+    "test",
+    "./cssa/collect",
+    "-run",
+    "^TestIdleControlClosed$",
+    "-count=1",
+    "-v",
+    "-timeout",
+    "300s"
+   ],
+   "cwd": "fleet",
+   "env": {
+    "GOWORK": "off",
+    "GOFLAGS": "-mod=readonly"
+   },
+   "expect": {
+    "exit": "nonzero",
+    "line": "--- FAIL: TestIdleControlClosed|^panic: "
+   },
+   "edits": [
+    {
+     "file": "fleet/cssa/collect/collect.go",
+     "anchor": "\tcontrolIdle = 60 * time.Second\n",
+     "replacement": "\tcontrolIdle = readerIdle\n"
+    }
+   ]
+  },
+  {
+   "name": "A40 the close sent with no cssa.closing",
+   "test": "TestIdleControlClosed",
+   "command": [
+    "go",
+    "test",
+    "./cssa/collect",
+    "-run",
+    "^TestIdleControlClosed$",
+    "-count=1",
+    "-v",
+    "-timeout",
+    "300s"
+   ],
+   "cwd": "fleet",
+   "env": {
+    "GOWORK": "off",
+    "GOFLAGS": "-mod=readonly"
+   },
+   "expect": {
+    "exit": "nonzero",
+    "line": "--- FAIL: TestIdleControlClosed|^panic: "
+   },
+   "edits": [
+    {
+     "file": "fleet/cssa/collect/conn.go",
+     "anchor": "\t\t\tcn.closeWith(reasonIdle)\n",
+     "replacement": "\t\t\tcn.close(reasonIdle)\n"
+    }
+   ]
+  },
+  {
+   "name": "W18 the bound check removed",
+   "test": "TestLogsAppendSeqBound",
+   "command": [
+    "go",
+    "test",
+    "./cssa/collect",
+    "-run",
+    "^TestLogsAppendSeqBound$",
+    "-count=1",
+    "-v",
+    "-timeout",
+    "300s"
+   ],
+   "cwd": "fleet",
+   "env": {
+    "GOWORK": "off",
+    "GOFLAGS": "-mod=readonly"
+   },
+   "expect": {
+    "exit": "nonzero",
+    "line": "--- FAIL: TestLogsAppendSeqBound|^panic: "
+   },
+   "edits": [
+    {
+     "file": "fleet/cssa/collect/ingest.go",
+     "anchor": "if !seqsInBound(p.FirstSeq, len(p.Records)) {",
+     "replacement": "if false && !seqsInBound(p.FirstSeq, len(p.Records)) {"
+    }
+   ]
+  },
+  {
+   "name": "W18 the check off by one",
+   "test": "TestLogsAppendSeqBound",
+   "command": [
+    "go",
+    "test",
+    "./cssa/collect",
+    "-run",
+    "^TestLogsAppendSeqBound$",
+    "-count=1",
+    "-v",
+    "-timeout",
+    "300s"
+   ],
+   "cwd": "fleet",
+   "env": {
+    "GOWORK": "off",
+    "GOFLAGS": "-mod=readonly"
+   },
+   "expect": {
+    "exit": "nonzero",
+    "line": "--- FAIL: TestLogsAppendSeqBound|^panic: "
+   },
+   "edits": [
+    {
+     "file": "fleet/cssa/collect/ingest.go",
+     "anchor": "return n == 0 || uint64(n-1) <= bound-firstSeq",
+     "replacement": "return n == 0 || uint64(n) <= bound-firstSeq"
+    }
+   ]
+  },
+  {
+   "name": "S21 (collector) a payload of 4 KiB + 1 accepted",
+   "test": "TestStateUpdateRules",
+   "command": [
+    "go",
+    "test",
+    "./cssa/collect",
+    "-run",
+    "^TestStateUpdateRules$",
+    "-count=1",
+    "-v",
+    "-timeout",
+    "300s"
+   ],
+   "cwd": "fleet",
+   "env": {
+    "GOWORK": "off",
+    "GOFLAGS": "-mod=readonly"
+   },
+   "expect": {
+    "exit": "nonzero",
+    "line": "--- FAIL: TestStateUpdateRules|^panic: "
+   },
+   "edits": [
+    {
+     "file": "fleet/cssa/validate.go",
+     "anchor": "if len(s.Payload) > MaxStatePayload {",
+     "replacement": "if len(s.Payload) > MaxStatePayload+1 {"
+    },
+    {
+     "file": "fleet/cssa/internal/state/state.go",
+     "anchor": "if len(e.Payload) > MaxPayload {",
+     "replacement": "if len(e.Payload) > MaxPayload+1 {"
     }
    ]
   }

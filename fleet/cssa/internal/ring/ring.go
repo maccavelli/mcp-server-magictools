@@ -67,7 +67,15 @@ type Header struct {
 	Observed int64
 	// Boundary marks the first record of a new instance in this ring.
 	Boundary bool
+	// Skewed marks a record of a batch whose sentAt was more than 5 s from
+	// its receive time: every read returns it as skewed (0046 row D7).
+	Skewed bool
 }
+
+// Cost is the bytes a record of bodyLen bytes from instanceID is charged:
+// its body, its instance ID and the per-record overhead. A kept copy outside
+// the ring is charged the same (0046 row S35).
+func Cost(bodyLen int, instanceID string) int { return overhead + bodyLen + len(instanceID) }
 
 // Record is a header and its encoded body.
 type Record struct {
@@ -261,16 +269,23 @@ func (r *Ring) Fits(errorClass bool, instanceID string, bodyLen int) bool {
 // Append stores one record and returns its position. A record larger than
 // its partition is refused, counted, and takes no position.
 func (r *Ring) Append(h Header, body []byte) (uint64, bool) {
+	hdr, ok := r.AppendHeader(h, body)
+	return hdr.Position, ok
+}
+
+// AppendHeader is Append returning the header as stored: its position,
+// generation, format and boundary set (row S35 keeps a copy of it).
+func (r *Ring) AppendHeader(h Header, body []byte) (Header, bool) {
 	r.mu.Lock()
 	defer r.mu.Unlock()
 	p := &r.main
 	if h.ErrorClass {
 		p = &r.errp
 	}
-	e := &entry{hdr: h, body: body, cost: overhead + len(body) + len(h.InstanceID)}
+	e := &entry{hdr: h, body: body, cost: Cost(len(body), h.InstanceID)}
 	if e.cost > p.cap {
 		r.stats.Refused++
-		return 0, false
+		return Header{}, false
 	}
 	for p.bytes+e.cost > p.cap {
 		r.evictOldest(p)
@@ -286,7 +301,7 @@ func (r *Ring) Append(h Header, body []byte) (uint64, bool) {
 	r.next++
 	p.entries = append(p.entries, e)
 	p.bytes += e.cost
-	return e.hdr.Position, true
+	return e.hdr, true
 }
 
 func (r *Ring) evictOldest(p *partition) {

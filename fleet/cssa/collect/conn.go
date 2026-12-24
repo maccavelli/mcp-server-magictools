@@ -29,7 +29,7 @@ const (
 	reasonSuperseded = "superseded" // newest-wins (rows A10, W6)
 	reasonRevoked    = "revoked"    // the credential was revoked (row A7)
 	reasonShutdown   = "shutdown"   // the collector shut down
-	reasonIdle       = "idle"       // a reader sent nothing for readerIdle (row A39)
+	reasonIdle       = "idle"       // a reader or control session sent nothing for its idle limit (rows A39, A40)
 )
 
 // jsonrpcVersion is JSON-RPC 2.0's version member.
@@ -55,10 +55,12 @@ type conn struct {
 	readyOnce sync.Once
 	// done is closed when the connection closes.
 	done chan struct{}
-	// idle is a reader session's idle timer on the engine's clock, made by
-	// authorize before the auth result is written, and lastFrame the
-	// engine-clock time of its last frame, in Unix nanoseconds (row A39).
+	// idle is a reader or control session's idle timer on the engine's
+	// clock, made by authorize before the auth result is written, idleAfter
+	// its limit (readerIdle, controlIdle), and lastFrame the engine-clock
+	// time of its last frame, in Unix nanoseconds (rows A39, A40).
 	idle      cssa.Timer
+	idleAfter time.Duration
 	lastFrame atomic.Int64
 	// subs is a reader session's subscriptions (rows P5, P7).
 	subs subs
@@ -148,10 +150,10 @@ func closeAll(ctx context.Context, conns []*conn, reason string) error {
 	return nil
 }
 
-// watchIdle closes a reader session whose last frame is readerIdle old on
-// the engine's clock: it is sent cssa.closing with reason idle and closed,
-// so its slot is freed (row A39, record pass 35). It ends when the
-// connection closes.
+// watchIdle closes a reader or control session whose last frame is its idle
+// limit old on the engine's clock (readerIdle, row A39; controlIdle, row
+// A40): it is sent cssa.closing with reason idle and closed, so its slot is
+// freed (record pass 35). It ends when the connection closes.
 func (cn *conn) watchIdle() {
 	defer cn.c.connWG.Done()
 	t := cn.idle
@@ -163,11 +165,11 @@ func (cn *conn) watchIdle() {
 		case <-t.C():
 		}
 		idle := cn.c.now().Sub(time.Unix(0, cn.lastFrame.Load()))
-		if idle >= readerIdle {
+		if idle >= cn.idleAfter {
 			// cssa.closing idle, then the close (record pass 35).
 			cn.closeWith(reasonIdle)
 		} else {
-			t.Reset(readerIdle - idle)
+			t.Reset(cn.idleAfter - idle)
 		}
 		closed := cn.closedBy() == reasonIdle
 		if cn.c.idleChecked != nil {
@@ -205,8 +207,8 @@ func (cn *conn) serve() {
 	// auth result and the authenticated ceiling (found by the race repeat).
 	cn.markReady()
 	if cn.idle != nil {
-		// A reader's idle watch (row A39); this goroutine's own count keeps
-		// connWG above zero for the Add.
+		// A reader's or control session's idle watch (rows A39, A40); this
+		// goroutine's own count keeps connWG above zero for the Add.
 		cn.c.connWG.Add(1)
 		go cn.watchIdle()
 	}

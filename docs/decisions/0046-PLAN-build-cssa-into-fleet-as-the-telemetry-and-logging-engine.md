@@ -4901,3 +4901,182 @@ cases touching a file these fixes changed (109: the 55 and 54 others; `all-cases
 * **Mapped.** The map gains S35, S36, A40 and W18; D7, D8, D12, S21 and K4 are annotated; the coverage note counts 256 decided rows.
 * **Not done.** No code, test or plant; nothing staged. `docs/README.md` is not edited: the patch of the 0046 row against HEAD is `<scratch>/cssa-cs2b-rec36/readme-rows.patch`.
 * **Changed in this PLAN.** The review's fixes' Linux gate and plant rows (dated notes); the map (D7, D8, D12, S21, K4 annotated; S35, S36, A40, W18 added); the coverage note; CS2's Files, Hosts and row split (dated notes); Follow-ups for review, item 10; this entry.
+
+### Phase CS2, part (b), pass 5 (2026-12-24)
+
+**Verdict: built: every pass 5 row (D7, D8, D12's expiry, S35, S36, A40, W18) red first and green, S21's collector
+case re-added, and K4 read as amended; 28 new plants caught on this macOS machine and the Linux machine; the race
+repeats, the Windows laptop's native run and the fuzz run pass; CS2's exit check passes (below), with two findings put
+to the owner.** Nothing is staged or committed. Evidence: `<scratch>/cssa-cs2b-p5/` (`logs/`, `hostrun.py`,
+`plants_p5.py`, `touched.py`, `red_at_head.py`, `red_behaviour.py`, `lint3.py`, `k4read.py`, `record_gates.py`).
+
+**Owner's word.** "Record pass, then pass 5 (Recommended)" (Deviation 13, record pass 36, committed at `3240eac`). This
+is the last part (b) pass the owner authorised; a sixth is a stop.
+
+**Base.** HEAD `3240eac`. The working tree also holds a `docs/README.md` change that is not CS2's; it was not touched.
+
+**Step 0.** Every pass 5 row is decided (record pass 36: 258 rows, 256 decided, 2 out of scope, none open), and each
+cited line holds at `3240eac`: D7's `Stamp` (`fleet/cssa/ingress.go:83-91`) and `ring.Header`
+(`fleet/cssa/internal/ring/ring.go:55-70`); D8's `Observe` (`fleet/cssa/internal/window/window.go:282`) and the
+`cssa.late_samples` template (`fleet/cssa/templates.go:109`); D12's release (`fleet/cssa/ingress.go:137-148`); S35's
+`SnapshotGetResult` (`fleet/cssa/wire/dto.go:165-166`), the snapshot's state store reads
+(`fleet/cssa/query/snapshot.go:28-62,113-141`) and the ring's charge (`fleet/cssa/internal/ring/ring.go:29-30`); S36's
+named read (`fleet/cssa/query/gateway.go:153-157`); W18's sums (`fleet/cssa/collect/ingest.go:534,538`); S21's two
+bounds (`fleet/cssa/validate.go:388`, `fleet/cssa/internal/state/state.go:102`); A40's reader-only idle timer
+(`fleet/cssa/collect/credentials.go:280-285`). No row is open and none is a stop.
+
+**Rows built, red first.**
+
+| Row | Test | Where |
+| :--- | :--- | :--- |
+| D7 | `TestClockSkew`, `TestReplayedOutboxNotSkewed` | `collect` |
+| D8 | `TestLateSamples` | `internal/window`, `cssa`, `collect` (the wire leg) |
+| D12 (expiry) | `TestRespawnContinuity`'s expiry leg (`expiryLeg`) | `collect` |
+| S35 | `TestSnapshotStoredRecords`; `TestLatestRecordBudget` and `TestLatestEntityEvicted`; `TestSnapshotLocal`; `TestGatewayCapCountsLatest` (the D27 leg) | `collect`; `cssa`; `query`; `collect` |
+| S36 | `TestGatewayNamedReadStoredHash`; `TestNamedSeriesReadStoredHashWire` (the wire leg) | `query`; `collect` |
+| A40 | `TestIdleControlClosed` | `collect` |
+| W18 | `TestLogsAppendSeqBound` | `collect` |
+| S21 (collector plant) | `TestStateUpdateRules` (its payload already exactly 4,097 bytes) | `collect` |
+| K4 (amended) | the read, `k4read.py` | this PLAN |
+
+**Red.** Two runs on `git archive HEAD` trees (`red_at_head.py`, `logs/red-at-head.log`; `red_behaviour.py`,
+`logs/red-behaviour.log`). Laid over HEAD, each package's new test files fail to build on the new API (`ErrLate`,
+`LateSamples`, `SetLatestBudgets`, `latestBytes`, `trimRings`' third argument, `Snapshot.State` as stored records).
+The tests that compile against HEAD's API, extracted alone, fail on HEAD's behaviour: `TestClockSkew` ("skewed true
+... Skewed:false"), `TestLateSamples` (the increase not 10), `TestNamedSeriesReadStoredHashWire` and
+`TestGatewayNamedReadStoredHash` (one point, the sum's), `TestIdleControlClosed` ("0 idle timers for two control
+sessions"), `TestLogsAppendSeqBound` (the two-record append from the bound stored at seq 2^53; the one from 2^64-1 stored
+its first record there and numbered its second 0). `TestReplayedOutboxNotSkewed` passes at HEAD, as D7's pass 4 stop said it would (nothing was flagged); it is seen
+failing on its plant. Every row's behaviour was then seen failing on its plants (below).
+
+**Built.**
+
+* `fleet/cssa/internal/ring/ring.go`: `Header.Skewed` (D7); `Cost`, a record's charge, shared with S35's table;
+  `AppendHeader`, `Append` returning the header as stored.
+* `fleet/cssa/internal/window/window.go`: `Sample.Place`, the placement time (D7: a skewed sample's receive time, its
+  `Time` and `Start` kept as sent for resets and differences); `ErrLate` and `Late` (D8: the bucket holding the newest
+  placed sample and the one before it are open; a sample placed before them is refused and changes nothing).
+* `fleet/cssa/internal/latest/latest.go` (new, S35): the latest-record table, a source's budget nested in the
+  gateway's; `Admit` reserves a new key before the store (over a budget: `ErrBudget`, counted), `Cancel` drops it when
+  the store refuses, `PutEntity` keeps the greater revision, `PutSeries` the later placement (on a tie, the later
+  position); `Drop`, `Clear`, `Bytes`, `Overflow`, `Entities`, `SeriesRecords`.
+* `fleet/cssa/internal/state/state.go`: `OnEvict`, told each entity P8 evicts, so its kept record leaves with it.
+* `fleet/cssa/internal/core/core.go`: `Stores.Latest`.
+* `fleet/cssa/engine.go`: one store step for Emit and an ingress (`storeStep`): the latest table admits, the window or
+  state store takes the record, the append gives its position, the record is kept (`step.keep`); a late sample counted
+  in `late` and reported by a sampler collector registered at `New` as `cssa.late_samples` (`lateSamples`); the
+  engine's own table (2 MiB); the local store step, append and latest put under the channel's ring lock;
+  `cardinality`, the 3007 error the three cap refusals share.
+* `fleet/cssa/ingress.go`: the stamp's skew on the ring header and the receive-time placement (D7); the store step,
+  append and latest put under the store lock (D28, S35); the late count (D8); each series' last receive time; D12's
+  sweep (`sweep`) at `Store`, at an `OpenIngress` that reattaches, and at `(*Ingress).Stores`, at most once per 10 s a
+  source; the source's table in the gateway's 32 MiB, cleared at the release (D26).
+* `fleet/cssa/query/records.go` (`storedOf`, `skewed` on every read), `snapshot.go` (S35: `Snapshot.State` and
+  `Latest` are `[]StoredRecord`, built from `Stores.Latest`; `StateEntry`, `LatestPoint` and `HistogramValue` removed)
+  and `gateway.go` (the gateway's elements carry their managed server; S36's named read by stored hash).
+* `fleet/cssa/collect`: `reads.go` (`cssa.snapshot.get`) with its dispatch in `methods.go`; `collect.go`,
+  `credentials.go` and `conn.go` (A40: `controlIdle`, an idle limit per role, the watch reading it); `ingest.go` (W18:
+  `seqsInBound` before any sum); `capacity.go` (`latestBytes`, and `trimRings` counting it).
+
+**Choices this pass made within the rows, for the review.**
+
+1. S35's "the gateway total counts `LatestBytes`, so D13's trim runs" is tested in `collect`, where the trim is
+   (`TestGatewayCapCountsLatest`), not in `fleet/cssa`'s `TestLatestRecordBudget`, which tests the two budgets. The
+   rings' share is what the latest records leave of the total.
+2. A new key's charge is reserved before the window or state store takes the record, so a key over a budget is
+   refused with nothing stored (3007), and a store that then refuses gives the reservation back.
+3. The local engine's metric and state steps now run under the channel's ring lock, so a record's latest entry follows
+   its store in order; an ingress's run under its store lock.
+4. The skewed flag is not in the ring's checksum, as `ErrorClass` and `Boundary` are not.
+5. `TestLatestEntityEvicted` (`fleet/cssa`) pins the P8 eviction's drop of the kept record, which S35 decides and no
+   named test covered.
+6. The count's test reads it through the collector registered on the engine (`CollectLate`) and back as a series, not
+   through a sampler tick: no wall-clock wait decides it.
+7. Files outside the record pass 36 note, all under part (b)'s scope: `fleet/cssa/collect/methods.go` (the snapshot's
+   dispatch), `collect.go` and `credentials.go` (A40's constant and timer), `capacity.go` and `capacity_test.go` (S35's
+   D27 leg), `status_test.go` (the expiry leg), `fleet/cssa/query/query_test.go` and `fleet/cssa/metric/metric_test.go`
+   (their snapshot reads, for S35's `[]StoredRecord`).
+
+**Finding, outside the rows, for the owner.** `trimRings` (`fleet/cssa/collect/capacity.go`), D13's gateway total,
+has no caller outside its tests at `3240eac` or now: no store at the collector checks the 128 MiB total, so D13, D27
+and S35's "trims rings as D13 does" hold only for the function. Pass 5 did not wire it (no row places the call).
+* *Recommended:* a record pass places the call (after each stored batch, over every kept source's rings, under one
+  lock) with a test that stores past a small total through the wire; another build pass. Cost: a record pass and a
+  short pass.
+* Call it from the collector's `ingest` with no record change, as D13's intent. Cost: an unreviewed placement and
+  locking choice.
+* Record it as a CS3 follow-up. Cost: the gateway's memory is bounded only by each source's 8 MiB rings (16 sources
+  reach 128 MiB) until then.
+
+**Plants.** 28 new cases in `scripts/plants/0046-cs2.json` (281 to 308; `plants_p5.py` checks each anchor occurs once):
+three for D7, four for D8, four for D12, seven for S35 (the 3010 reply, the stored members, a late sample replacing
+the record, `LatestBytes` out of the total, a new key over the budget, an evicted entity's record kept, the local
+engine keeping none), three for S36 (one through the wire), four for A40, two for W18, and S21's collector case, one
+mutation loosening both bounds. 0046-cs1's S21 case now loosens both bounds too. The cases whose edits touch a file pass
+5 changed (`touched.py`: 169) were re-run; three whose anchors pass 5 moved were re-anchored, their mutations unchanged
+in effect (0046-cs2's A39 exact-30 s case; 0046-cs1's two R14 cases), and 0046-cs1's snapshot-sharing case, whose
+state-store read S35 removed, is re-planted at the decoded copy (a snapshot's payload aliasing the kept record's body).
+Two new cases first broke the build (a variable left unused) and were rewritten to keep it used; both caught after.
+
+| Host | New (28) | Touched (169) | 0046-cs1 S21 |
+| :--- | :--- | :--- | :--- |
+| this macOS machine (`run-heavy`; `logs/mac-plants-*.log`) | 28 of 28 | 168 of 168, 1 skipped by `goos` (windows) | 1 of 1 |
+| the Linux machine (`run-on-host --host` its alias; `logs/linux-plants-*.log`) | 28 of 28 | 167 of 168, 1 skipped by `goos`; the one not caught is below | 1 of 1 |
+| the Windows laptop (`run-on-host --host` its alias; `logs/windows-plants-win-cases.log`) | none carries `goos` windows | the touched case with `goos` windows (A34's): 1 of 1 | not run (no Windows leg) |
+
+Pass 4's pending Linux plant run (Deviation 13): `all-cases.json` (109) on a scratch clone of `3240eac`, the Linux
+machine (`run-on-host --host` its alias): 103 of 103 caught, 6 skipped by `goos` (windows)
+(`logs/linux-plants-p4-all-cases.log`).
+
+**Finding: 0046-cs2's "S31 the Ingress's lock removed" cannot run on Linux as written.** Its `env` pins
+`CGO_ENABLED=0` and its command adds `-race`; Linux's race detector needs cgo, so the run ends "go: -race requires cgo"
+with exit 2 and no FAIL line (`logs/linux-plants-p5-touched.log`), although its `goos` names linux. It is
+pre-existing: the case is pass 2's, and pass 3's and its review's Linux runs recorded the same refusal (their plant
+tables, above) with no ruling since. A scratch copy of the case with `CGO_ENABLED=1`, on the Linux machine
+(`run-on-host --host` its alias `--race`), is caught (`logs/linux-plants-s31-cgo.log`); on this macOS machine the case
+as written is caught. The case file is not changed.
+* *Recommended:* drop `CGO_ENABLED` from the case's `env` (the host's default, cgo on Linux), and re-run it on both
+  hosts. Cost: one edit to the case and two short runs.
+* Narrow the case's `goos` to darwin. Cost: S31's race plant never runs on Linux.
+* Leave it. Cost: every Linux plant run reports it not caught.
+
+**Hosts and gates.**
+
+| Gate | Host | Exit |
+| :--- | :--- | :--- |
+| Pass 4's pending `GOMAXPROCS=2 go test -race -count=50 ./cssa/collect`, on a scratch clone of `3240eac` | the Linux machine (`run-on-host --host` its alias `--race`; `logs/linux-race50-p4.log`) | 0 (312 s) |
+| `go test -count=1 ./cssa/... ./internal/ipc/...` | this macOS machine (`run-heavy`; `logs/mac-suite.log`) | 0 |
+| `go test -count=1 ./cssa/...`; `go test -race -count=1 ./cssa/... ./internal/ipc/...` | the Linux machine (`run-on-host --host` its alias, `--race` for the race run; `logs/linux-suite.log`, `logs/linux-race-suite.log`) | 0; 0 |
+| `GOMAXPROCS=2 go test -race -count=50 ./cssa ./cssa/collect ./cssa/internal/window ./cssa/internal/latest ./cssa/query` (A40, D12's sweep, D8 and every collect test) | this macOS machine (`run-heavy`; `logs/mac-race50.log`); the Linux machine (`run-on-host --host` its alias `--race`; `logs/linux-race50.log`) | 0 and 0 (`internal/latest` has no test file) |
+| `go test -count=1 -v ./cssa/... ./internal/ipc/...` natively | the Windows laptop (`run-on-host --host` its alias; `logs/windows-suite.log`) | 0 (17 packages with tests, no FAIL) |
+| `go test -run '^$' -fuzz '^FuzzCSSAFrame$' -fuzztime 2m ./cssa/collect` | this macOS machine (`run-heavy`; `logs/mac-fuzz.log`) | 0: 13,893,737 executions, 517 corpus entries, no failure |
+| golangci-lint over `./cssa/... ./internal/...` and `go vet`, `GOOS` darwin, linux, windows; `gofmt -l` | this macOS machine (`lint3.py`; `logs/lint-*.log`, `logs/vet-*.log`) | 0, 0, 0; 0, 0, 0; no file (after one round of fixes: errcheck, goconst, gofmt, gosec G115) |
+| `scripts/fleet_boundary_check.py`, its 12 cases (`changelog-unreleased` skipped, the tag step's) | this macOS machine (`run-heavy`; `logs/mac-boundary.log`) | 0 |
+| `go mod tidy -diff` in `fleet/` | this macOS machine | 0 |
+| `scripts/check_records.py --check-all`; markdownlint-cli2 0.23.2 over both records and the patched README | a scratch clone of HEAD with this PLAN and the README patch (`record_gates.py`; `logs/record-gates.log`) | 0; 0 (145 files linted, 0 issues) |
+
+**CS2 exit check (both parts).**
+
+* X1: `TestCSSANoImportSideEffects` walks every non-test file under `fleet/cssa`, `internal/latest` included; it
+  passes in the four suites above.
+* X3: `TestCSSAImportBoundaries` passes in the four suites; `internal/latest` imports only `internal/ring` and the
+  standard library, and `TestCSSANoImportCycle`'s source view now lists it.
+* L1 over `collect`: `TestZeroTimeLogAtCollector` passes in the suites; its plant, touched by pass 5's `ingest.go`, is
+  caught again on this macOS machine and the Linux machine.
+* K4 as amended (record pass 36): `k4read.py` over CS2's execution record, this entry included, exits 0: each of its
+  52 host-run lines names `--need` or an alias pin with `--host` (14 and 40 lines, two naming both), and none names the
+  WSL distribution flag.
+  Its two plants make it exit 1 (`k4-plant-*.md`: a line with the distribution flag; a line naming neither). The part
+  (b) packages ran natively on the Windows laptop with exit 0 in passes 2 to 5; pass 5 adds no `_windows.go` file.
+* Pass 5's rows are tested and planted on the three hosts, and S21's case is caught on both. **By its exit check, CS2
+  is complete.** The two findings above (the gateway total's trim has no caller; the S31 case's `env` on Linux) are the
+  owner's to rule; neither is a pass 5 row, and the first, if ruled a blocker, reopens D13's built behaviour.
+
+**Not done.** The finding above on `trimRings`' caller, and the S31 case's `env`, wait for the owner. The Windows
+pointer rename's bound stays a later follow-up (Deviation 13). The README row is a patch against HEAD,
+`<scratch>/cssa-cs2b-p5/readme-rows.patch`; `docs/README.md` is not edited.
+
+**Changed in this PLAN.** This entry.
+
+**Staging list.** `<scratch>/cssa-cs2b-p5/staging-list.txt`, from `git status --porcelain`, without the working tree's
+`docs/README.md` change.

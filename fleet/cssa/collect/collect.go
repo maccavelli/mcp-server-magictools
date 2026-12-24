@@ -64,6 +64,9 @@ const (
 	// none (row A39).
 	defaultHeartbeat = 10 * time.Second
 	readerIdle       = 3 * defaultHeartbeat
+	// controlIdle closes a control session that sends nothing for 60 s, so
+	// a silent one frees its credential's slot (row A40).
+	controlIdle = 60 * time.Second
 )
 
 // ErrClosed is returned once the collector has shut down.

@@ -47,7 +47,7 @@ func TestGatewayRingCapEviction(t *testing.T) {
 		before[i] = r.Stats()
 	}
 	total := totalOf(rings) - 100<<10
-	trimRings(rings, total)
+	trimRings(rings, 0, total)
 	if got := totalOf(rings); got > total {
 		t.Errorf("FAIL the total is %d after the trim, over %d", got, total)
 	}
@@ -100,7 +100,7 @@ func TestGatewayCapCountsRuns(t *testing.T) {
 	}
 	records := st.MainBytes + st.ErrorBytes
 	total := records + st.RunBytes/2
-	trimRings([]*ring.Ring{r}, total)
+	trimRings([]*ring.Ring{r}, 0, total)
 	after := r.Stats()
 	if got := charged(after); got > total {
 		t.Errorf("FAIL the run bytes took the total over and no trim ran: %d over %d", got, total)

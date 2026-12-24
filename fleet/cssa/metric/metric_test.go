@@ -243,7 +243,8 @@ func TestObservableInstrumentsOnSampler(t *testing.T) {
 	}
 	found := false
 	for _, p := range snap.Latest {
-		if p.DescriptorID == "svc.depth" && p.Value != nil && *p.Value == 7 {
+		// Row S35: latest[] is A.2 stored records.
+		if m := p.Metric; m != nil && m.DescriptorID == "svc.depth" && m.Gauge != nil && m.Gauge.Value != nil && m.Gauge.Value.Float() == 7 {
 			found = true
 		}
 	}

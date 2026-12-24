@@ -40,6 +40,9 @@ var (
 	ErrBoundsDiffer = errors.New("window: histogram bounds differ")
 	// ErrShape is a sample whose shape does not fit its series.
 	ErrShape = errors.New("window: sample does not fit the series")
+	// ErrLate is a sample placed before the series' open buckets: the bucket
+	// holding its newest placed sample and the one before it (row D8).
+	ErrLate = errors.New("window: late sample, its bucket is closed")
 )
 
 // Kind is a series' instrument.
@@ -67,13 +70,24 @@ type Hist struct {
 	Sum    float64
 }
 
-// Sample is one observation.
+// Sample is one observation. Place is its placement time, the bucket it
+// falls in: its Time, or a skewed batch's receive time (row D7); zero means
+// Time. Time and Start stay as sent and decide resets and differences.
 type Sample struct {
 	Time, Start time.Time
+	Place       time.Time
 	Value       float64
 	Hist        Hist
 	Status      string
 	Reason      string
+}
+
+// Placed is the sample's placement time: Place, or Time when Place is zero.
+func (smp *Sample) Placed() time.Time {
+	if smp.Place.IsZero() {
+		return smp.Time
+	}
+	return smp.Place
 }
 
 // Transform is a series read's transform.
@@ -177,9 +191,13 @@ type bucket struct {
 }
 
 type series struct {
-	spec    Spec
-	latest  Sample
-	prev    *Sample
+	spec   Spec
+	latest Sample
+	prev   *Sample
+	// newest is the placement time of the newest placed sample, once one is
+	// placed (has): it decides the open buckets (row D8).
+	newest  time.Time
+	has     bool
 	window  bool
 	cost    int64
 	resets  int64
@@ -278,10 +296,26 @@ func vector(sp Spec, smp Sample) ([]float64, error) {
 	}
 }
 
-// Observe adds one sample to the series key, creating it under the cap.
+// Late reports whether a sample placed at place is late for a series whose
+// newest placed sample is at newest (row D8): the bucket holding newest and
+// the one before it are open, and a sample before the start of the one
+// before is late.
+func Late(newest, place time.Time) bool {
+	return place.Before(newest.Truncate(FineStep).Add(-FineStep))
+}
+
+// Observe adds one sample to the series key, creating it under the cap. A
+// late sample (row D8) is refused with ErrLate and changes nothing: the
+// window, the series' previous sample and its latest sample are kept, so the
+// next cumulative sample still carries the total. A series' first sample is
+// never late, nor is one at or after its newest.
 func (s *Store) Observe(key string, sp Spec, smp Sample) error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
+	place := smp.Placed()
+	if sr := s.series[key]; sr != nil && sr.has && Late(sr.newest, place) {
+		return ErrLate
+	}
 	sr := s.series[key]
 	if sr == nil {
 		if len(s.series) >= s.maxSeries {
@@ -294,10 +328,11 @@ func (s *Store) Observe(key string, sp Spec, smp Sample) error {
 	}
 	if sp.Kind == Gauge || smp.Status != "" {
 		sr.latest = smp
+		sr.placedAt(place)
 		if sr.window {
-			b := sr.bucketFor(smp.Time)
+			b := sr.bucketFor(place)
 			b.value, b.status, b.reason = smp.Value, smp.Status, smp.Reason
-			b.note(smp.Time)
+			b.note(place)
 		}
 		return nil
 	}
@@ -328,8 +363,9 @@ func (s *Store) Observe(key string, sp Spec, smp Sample) error {
 	}
 	p := smp
 	sr.prev, sr.latest = &p, smp
+	sr.placedAt(place)
 	if sr.window {
-		b := sr.bucketFor(smp.Time)
+		b := sr.bucketFor(place)
 		if b.delta == nil {
 			b.delta = make([]float64, len(cur))
 		}
@@ -339,9 +375,16 @@ func (s *Store) Observe(key string, sp Spec, smp Sample) error {
 		for i := range delta {
 			b.delta[i] += delta[i]
 		}
-		b.note(smp.Time)
+		b.note(place)
 	}
 	return nil
+}
+
+// placedAt records a placed sample's placement time.
+func (sr *series) placedAt(place time.Time) {
+	if !sr.has || place.After(sr.newest) {
+		sr.newest, sr.has = place, true
+	}
 }
 
 func (b *bucket) note(t time.Time) {

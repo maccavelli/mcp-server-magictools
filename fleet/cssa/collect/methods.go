@@ -117,11 +117,11 @@ func (cn *conn) handle(body []byte) bool {
 		return cn.subscribe(req)
 	case wire.MethodUnsubscribe:
 		return cn.unsubscribe(req)
+	case wire.MethodSnapshotGet:
+		return cn.snapshotGet(req)
 	}
 	// cssa.control.setLevel: 0047's dial function is LV1's (CS3), and a
-	// collect whose host supplied none answers 3010 (A.5). cssa.snapshot.get
-	// answers 3010 until its wire form is decided (the PLAN's CS2 part (b)
-	// pass 4, stop item 4).
+	// collect whose host supplied none answers 3010 (A.5).
 	return cn.reply(req.id, nil, cssaError(cssa.CodeUnavailable, ""))
 }
 

@@ -7,7 +7,10 @@
 // in-process restart are pass 4's (the PLAN's execution record, Deviation 9).
 package collect
 
-import "github.com/maccavelli/mcp-server-magictools/fleet/cssa/internal/ring"
+import (
+	"github.com/maccavelli/mcp-server-magictools/fleet/cssa/internal/core"
+	"github.com/maccavelli/mcp-server-magictools/fleet/cssa/internal/ring"
+)
 
 // GatewayRingTotal is section 9's cap on the gateway's rings: 128 MiB over
 // every source's two rings, records and run lists (rows D13, D27).
@@ -17,17 +20,32 @@ const GatewayRingTotal = 128 << 20
 // and its run lists (row D27).
 func charged(s ring.Stats) int { return s.MainBytes + s.ErrorBytes + s.RunBytes }
 
-// trimRings brings rings under total (rows D13, D27): while the total is
-// over, the largest ring above its share (total over the number of rings)
-// is trimmed, oldest first, by the excess; error partitions are not trimmed.
-// It ends when the total is under or a Trim frees nothing.
-func trimRings(rings []*ring.Ring, total int) {
+// latestBytes is the sources' kept latest records, LatestBytes: they count
+// in the gateway's total beside the rings' records and run lists, and a
+// ring's trim never drops one (rows S35, D27).
+func latestBytes(sources []*core.Stores) int {
+	n := 0
+	for _, st := range sources {
+		if st != nil && st.Latest != nil {
+			n += st.Latest.Bytes()
+		}
+	}
+	return n
+}
+
+// trimRings brings rings under total (rows D13, D27, S35): the total counts
+// the rings' records and run lists and the sources' kept latest records
+// (latest, LatestBytes). While it is over, the largest ring above its share
+// (what the latest records leave of the total, over the number of rings) is
+// trimmed, oldest first, by the excess; error partitions are not trimmed. It
+// ends when the total is under or a Trim frees nothing.
+func trimRings(rings []*ring.Ring, latest, total int) {
 	if len(rings) == 0 {
 		return
 	}
-	share := total / len(rings)
+	share := max(total-latest, 0) / len(rings)
 	for {
-		sum, best, bestBytes := 0, -1, 0
+		sum, best, bestBytes := latest, -1, 0
 		for i, r := range rings {
 			c := charged(r.Stats())
 			sum += c

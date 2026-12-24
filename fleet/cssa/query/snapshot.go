@@ -1,15 +1,13 @@
 package query
 
 import (
-	"bytes"
 	"context"
-	"encoding/json/jsontext"
-	"maps"
 	"slices"
 	"time"
 
 	"github.com/maccavelli/mcp-server-magictools/fleet/cssa"
 	"github.com/maccavelli/mcp-server-magictools/fleet/cssa/internal/core"
+	"github.com/maccavelli/mcp-server-magictools/fleet/cssa/internal/latest"
 )
 
 // SnapshotQuery selects a snapshot's sources and kinds (A.4).
@@ -25,53 +23,19 @@ type Freshness struct {
 	Status   string    `json:"status"`
 }
 
-// StateEntry is one entity's latest state in a snapshot.
-type StateEntry struct {
-	Source    string         `json:"source"`
-	Entity    string         `json:"entity"`
-	SchemaID  cssa.SchemaID  `json:"schemaId"`
-	Revision  uint64         `json:"revision"`
-	Payload   jsontext.Value `json:"payload"`
-	Tombstone bool           `json:"tombstone,omitempty"`
-	Time      time.Time      `json:"time"`
-	ExpiresAt time.Time      `json:"expiresAt"`
-	Expired   bool           `json:"expired,omitempty"`
-}
-
-// HistogramValue is a histogram series' latest cumulative point.
-type HistogramValue struct {
-	Count        uint64    `json:"count"`
-	Sum          float64   `json:"sum"`
-	Bounds       []float64 `json:"bounds"`
-	BucketCounts []uint64  `json:"bucketCounts"`
-}
-
-// LatestPoint is one series' latest sample in a snapshot: a value, a
-// histogram, or a status with its reason (row S2: absence is never a zero).
-type LatestPoint struct {
-	Source       string            `json:"source"`
-	DescriptorID cssa.DescriptorID `json:"descriptorId"`
-	InstanceID   string            `json:"instanceId"`
-	Dimensions   map[string]string `json:"dimensions,omitempty"`
-	Time         time.Time         `json:"time"`
-	StartTime    time.Time         `json:"startTime,omitzero"`
-	Value        *float64          `json:"value,omitempty"`
-	Histogram    *HistogramValue   `json:"histogram,omitempty"`
-	Status       string            `json:"status,omitempty"`
-	Reason       string            `json:"reason,omitempty"`
-}
-
 // Snapshot is an immutable snapshot (A.4): nothing in it is shared with the
-// engine.
+// engine. State and Latest are A.2 stored records (row S35): each entity's
+// and each series' newest stored record, as cssa.records.read returns the
+// record at its position, still answered after its ring has evicted it.
 type Snapshot struct {
-	SnapshotID     string        `json:"snapshotId"`
-	Generation     string        `json:"generation"`
-	Watermark      uint64        `json:"watermark"`
-	AsOf           time.Time     `json:"asOf"`
-	Freshness      []Freshness   `json:"freshness"`
-	MissingSources []string      `json:"missingSources"`
-	State          []StateEntry  `json:"state"`
-	Latest         []LatestPoint `json:"latest"`
+	SnapshotID     string         `json:"snapshotId"`
+	Generation     string         `json:"generation"`
+	Watermark      uint64         `json:"watermark"`
+	AsOf           time.Time      `json:"asOf"`
+	Freshness      []Freshness    `json:"freshness"`
+	MissingSources []string       `json:"missingSources"`
+	State          []StoredRecord `json:"state"`
+	Latest         []StoredRecord `json:"latest"`
 }
 
 // Snapshot returns the local engine's snapshot. The watermark is the default
@@ -88,7 +52,7 @@ func (r *reader) Snapshot(ctx context.Context, q SnapshotQuery) (*Snapshot, erro
 	st := r.stores()
 	now := st.Now()
 	s := &Snapshot{SnapshotID: newID(), Generation: st.Generation, AsOf: now,
-		Freshness: []Freshness{}, MissingSources: []string{}, State: []StateEntry{}, Latest: []LatestPoint{}}
+		Freshness: []Freshness{}, MissingSources: []string{}, State: []StoredRecord{}, Latest: []StoredRecord{}}
 	if rg := st.Rings[core.ChannelDefault]; rg != nil {
 		s.Watermark = rg.Next()
 	}
@@ -104,39 +68,33 @@ func (r *reader) Snapshot(ctx context.Context, q SnapshotQuery) (*Snapshot, erro
 		return s, nil
 	}
 	s.Freshness = append(s.Freshness, Freshness{Source: st.ServiceName, LastSeen: now, Status: StatusLive})
-	addSource(s, st, q.Kinds, now)
+	addSource(s, st, q.Kinds, "")
 	return s, nil
 }
 
-// addSource adds one source's state and latest values to a snapshot (the
-// local engine's, or a gateway source's, row S32).
-func addSource(s *Snapshot, st *core.Stores, kinds []string, now time.Time) {
-	want := func(k cssa.Kind) bool { return len(kinds) == 0 || slices.Contains(kinds, string(k)) }
-	if want(cssa.KindState) {
-		for _, v := range st.State.List(now) {
-			s.State = append(s.State, StateEntry{Source: st.ServiceName, Entity: v.Key, SchemaID: cssa.SchemaID(v.SchemaID),
-				Revision: v.Revision, Payload: jsontext.Value(bytes.Clone(v.Payload)), Tombstone: v.Tombstone,
-				Time: v.Time, ExpiresAt: v.ExpiresAt, Expired: v.Expired})
-		}
+// addSource adds one source's latest records to a snapshot (row S35): the
+// local engine's, or a gateway source's (row S32), whose records carry the
+// managed server that holds them (row A3; managed is "" locally). A kept
+// record that no longer decodes is left out.
+func addSource(s *Snapshot, st *core.Stores, kinds []string, managed string) {
+	if st.Latest == nil {
+		return
 	}
-	if want(cssa.KindMetric) {
-		for _, si := range st.Series() {
-			smp, ok := st.Windows.Latest(si.Key)
-			if !ok {
+	want := func(k cssa.Kind) bool { return len(kinds) == 0 || slices.Contains(kinds, string(k)) }
+	add := func(dst *[]StoredRecord, items []latest.Item) {
+		for _, it := range items {
+			sr, err := storedOf(it.Record, core.ChannelDefault)
+			if err != nil {
 				continue
 			}
-			p := LatestPoint{Source: st.ServiceName, DescriptorID: cssa.DescriptorID(si.DescriptorID), InstanceID: si.InstanceID,
-				Dimensions: maps.Clone(si.Dimensions), Time: smp.Time, StartTime: smp.Start, Status: smp.Status, Reason: smp.Reason}
-			switch {
-			case smp.Status != "":
-			case smp.Hist.Counts != nil:
-				p.Histogram = &HistogramValue{Count: smp.Hist.Count, Sum: smp.Hist.Sum,
-					Bounds: slices.Clone(smp.Hist.Bounds), BucketCounts: slices.Clone(smp.Hist.Counts)}
-			default:
-				v := smp.Value
-				p.Value = &v
-			}
-			s.Latest = append(s.Latest, p)
+			sr.ManagedServer = managed
+			*dst = append(*dst, sr)
 		}
+	}
+	if want(cssa.KindState) {
+		add(&s.State, st.Latest.Entities())
+	}
+	if want(cssa.KindMetric) {
+		add(&s.Latest, st.Latest.SeriesRecords())
 	}
 }

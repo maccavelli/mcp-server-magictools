@@ -200,7 +200,7 @@ func TestCSSANoImportCycle(t *testing.T) {
 	}
 	// The source view catches a cycle go list reports only as an error.
 	root := cssaDir(t)
-	for _, dir := range []string{"redact", "internal/ring", "internal/window", "internal/state", "internal/schema", "internal/core", "internal/lock"} {
+	for _, dir := range []string{"redact", "internal/ring", "internal/window", "internal/state", "internal/schema", "internal/core", "internal/lock", "internal/latest"} {
 		entries, err := os.ReadDir(filepath.Join(root, dir))
 		if err != nil {
 			t.Fatal(err)

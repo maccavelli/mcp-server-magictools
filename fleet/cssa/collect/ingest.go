@@ -529,6 +529,9 @@ func (cn *conn) logsAppend(req request, frameLen int) bool {
 	if len(p.Records) == 0 && len(p.Gaps) == 0 {
 		return cn.reply(req.id, nil, cssaError(cssa.CodeInvalidRecord, "/records"))
 	}
+	if !seqsInBound(p.FirstSeq, len(p.Records)) {
+		return cn.reply(req.id, nil, cssaError(cssa.CodeInvalidRecord, "/firstSeq"))
+	}
 	b := &batch{channel: core.ChannelLogs, gaps: p.Gaps, sentAt: p.SentAt}
 	for i, le := range p.Records {
 		b.items = append(b.items, logItem(p.FirstSeq+uint64(i), le, p.Scopes))
@@ -548,6 +551,17 @@ func (cn *conn) logsAppend(req request, frameLen int) bool {
 		return cn.reply(req.id, nil, e)
 	}
 	return cn.reply(req.id, wire.LogsAppendResult(res), nil)
+}
+
+// seqsInBound is row W18: an append's seqs firstSeq to firstSeq+n-1 (n
+// records), or a gaps-only append's firstSeq (n 0), lie within A.1's seq
+// bound, checked before any sum is formed, so none wraps.
+func seqsInBound(firstSeq uint64, n int) bool {
+	const bound = uint64(cssa.IJSONMax)
+	if firstSeq > bound {
+		return false
+	}
+	return n == 0 || uint64(n-1) <= bound-firstSeq //nolint:gosec // G115: n is a record count, at most 256, and above 0 here
 }
 
 // logItem is one LogEntry as a wire log record (section 6, "Log channel").

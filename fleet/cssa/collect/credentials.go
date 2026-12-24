@@ -277,11 +277,12 @@ func (c *Collector) authorize(cn *conn, ac handshake.AuthContext) (handshake.Adm
 		cr.instances[ext.InstanceID] = true
 	}
 	cn.sess = s
-	if s.role == wire.RoleReader {
-		// Row A39: the idle timer exists before the auth result is written,
-		// so the session's clock starts at its admission.
+	if limit, ok := idleLimit[s.role]; ok {
+		// Rows A39 and A40: the idle timer exists before the auth result is
+		// written, so the session's clock starts at its admission.
 		cn.lastFrame.Store(now.UnixNano())
-		cn.idle = c.clock.NewTimer(readerIdle)
+		cn.idleAfter = limit
+		cn.idle = c.clock.NewTimer(limit)
 	}
 	gen := c.generation
 	c.mu.Unlock()
@@ -294,6 +295,10 @@ func (c *Collector) authorize(cn *conn, ac handshake.AuthContext) (handshake.Adm
 	}
 	return handshake.Admission{Result: body}, nil
 }
+
+// idleLimit is each role's idle limit: a reader's 30 s (row A39), a control
+// session's 60 s (row A40). Producer sessions have none (row D11).
+var idleLimit = map[wire.Role]time.Duration{wire.RoleReader: readerIdle, wire.RoleControl: controlIdle}
 
 // supersede is A10's newest-wins: the older session of the credential and
 // profile is sent cssa.closing with reason superseded and closed, on a

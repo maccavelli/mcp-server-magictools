@@ -23,6 +23,7 @@ import (
 	"time"
 
 	"github.com/maccavelli/mcp-server-magictools/fleet/cssa/internal/core"
+	"github.com/maccavelli/mcp-server-magictools/fleet/cssa/internal/latest"
 	"github.com/maccavelli/mcp-server-magictools/fleet/cssa/internal/lock"
 	"github.com/maccavelli/mcp-server-magictools/fleet/cssa/internal/ring"
 	"github.com/maccavelli/mcp-server-magictools/fleet/cssa/internal/schema"
@@ -141,6 +142,17 @@ type Engine struct {
 	// metric record calls it between the descriptor read and the series'
 	// record (row D28).
 	storeHook func()
+	// latest is the engine's own latest records (row S35), bounded by
+	// latest.SourceBytes and outside its rings. gwLatest is the gateway's
+	// total over its sources' tables, under e.mu. latestSourceBytes and
+	// latestGatewayBytes are test seams (export_test.go): 0 for row S35's
+	// 2 MiB and 32 MiB.
+	latest                                *latest.Table
+	gwLatest                              *latest.Budget
+	latestSourceBytes, latestGatewayBytes int64
+	// late counts the samples this engine's stores refused as late (row D8);
+	// the sampler reports it as cssa.late_samples.
+	late atomic.Int64
 
 	callersClosed atomic.Bool
 	diagClosed    atomic.Bool
@@ -225,6 +237,10 @@ func New(opts Options) (*Engine, error) {
 	e.rings[1] = ring.New(e.generation, half)
 	e.windows = window.NewStore(window.NewBudget(e.sizes.WindowBudget, nil), e.sizes.MaxSeries)
 	e.states = state.New(e.sizes.MaxEntities, state.Producer)
+	e.latest = latest.New(latest.NewBudget(latest.SourceBytes, nil))
+	e.states.OnEvict(func(schemaID, entity string) { e.latest.Drop(latest.Entity(schemaID, entity)) })
+	// Row D8's count, reported by the sampler; id 0 is never AddCollector's.
+	e.colls[0] = lateSamples{e: e}
 	for _, s := range opts.Sinks {
 		e.sinks = append(e.sinks, newSinkWorker(e, s))
 	}
@@ -591,9 +607,11 @@ func spec(d *Descriptor) window.Spec {
 	return window.Spec{Kind: window.Gauge}
 }
 
-func sample(r *Record) window.Sample {
+// sample is a metric record's window sample, placed at place: its own time,
+// or a skewed batch's receive time (row D7); zero is its own time.
+func sample(r *Record, place time.Time) window.Sample {
 	m := r.Metric
-	s := window.Sample{Time: r.Time, Start: m.StartTime}
+	s := window.Sample{Time: r.Time, Start: m.StartTime, Place: place}
 	switch {
 	case m.Gauge != nil:
 		if m.Gauge.Value != nil {
@@ -727,25 +745,35 @@ func channelOf(r *Record) (ch, sev int, errClass bool) {
 }
 
 // observeMetric is a metric record's window and series step, shared by
-// Emit and an ingress's Store (row S31). mid, a test seam, runs between the
-// descriptor read and the series' record (row D28); nil outside tests.
-func observeMetric(c *catalog, windows *window.Store, series *sync.Map, inst string, r *Record, mid func()) error {
+// Emit and an ingress's Store (row S31), the sample placed at place (row
+// D7). mid, a test seam, runs between the descriptor read and the series'
+// record (row D28); nil outside tests. A late sample (row D8) is refused by
+// the window and changes nothing there: late is true and err nil, since its
+// record is still stored.
+func observeMetric(c *catalog, windows *window.Store, series *sync.Map, inst string, r *Record, place time.Time, mid func()) (key string, late bool, err error) {
 	de, hash := c.descriptor(r.Metric.DescriptorID)
 	if mid != nil {
 		mid()
 	}
 	key, dimensions := seriesKey(de.ID, inst, r.Metric.Attributes)
-	if err := windows.Observe(key, spec(&de), sample(r)); err != nil {
+	if err := windows.Observe(key, spec(&de), sample(r, place)); err != nil {
 		switch {
+		case errors.Is(err, window.ErrLate):
+			return key, true, nil
 		case errors.Is(err, window.ErrDecrease):
-			return invalid("%s: %v (row S10)", de.ID, err)
+			return key, false, invalid("%s: %v (row S10)", de.ID, err)
 		case errors.Is(err, window.ErrCardinality):
-			return &Error{Op: "emit", Code: CodeCardinality, Err: errorf(ErrInvalid, "%v", err)}
+			return key, false, cardinality("%v", err)
 		}
-		return invalid("%s: %v", de.ID, err)
+		return key, false, invalid("%s: %v", de.ID, err)
 	}
 	series.LoadOrStore(key, core.SeriesInfo{Key: key, DescriptorID: string(de.ID), InstanceID: inst, Dimensions: dimensions, DescriptorHash: hash})
-	return nil
+	return key, false, nil
+}
+
+// cardinality is a new key refused at a cap or a budget (3007, row P4).
+func cardinality(format string, a ...any) error {
+	return &Error{Op: "emit", Code: CodeCardinality, Err: errorf(ErrInvalid, format, a...)}
 }
 
 // putState is a state record's store step, shared by Emit and an ingress's
@@ -762,11 +790,88 @@ func putState(states *state.Store, r *Record, now time.Time) error {
 	case errors.Is(err, state.ErrTooLarge):
 		return fail("emit", ErrTooLarge, "state payload over 4 KiB (row S21)")
 	case errors.Is(err, state.ErrCardinality):
-		return &Error{Op: "emit", Code: CodeCardinality, Err: errorf(ErrInvalid, "%v", err)}
+		return cardinality("%v", err)
 	case err != nil:
 		return invalid("state %s: %v (row S21)", s.Entity, err)
 	}
 	return nil
+}
+
+// stores is one source's stores that a metric or state record's step writes:
+// the engine's own, or an ingress source's (rows S31, S35).
+type stores struct {
+	cat     *catalog
+	windows *window.Store
+	series  *sync.Map
+	states  *state.Store
+	latest  *latest.Table
+}
+
+// step is a metric or state record's store step and its latest record's
+// key (row S35): put is false when the record does not become its key's
+// latest, and late when the window refused its sample (row D8).
+type step struct {
+	key        latest.Key
+	series     string
+	fresh, put bool
+	late       bool
+	revision   uint64
+	place      time.Time
+}
+
+// latestKey is a metric or state record's latest-record key: its series
+// key, or its entity (rows S25, S35).
+func latestKey(r *Record, inst string) (latest.Key, string) {
+	if r.Kind == KindMetric {
+		key, _ := seriesKey(r.Metric.DescriptorID, inst, r.Metric.Attributes)
+		return latest.Series(key), key
+	}
+	return latest.Entity(string(r.State.SchemaID), r.State.Entity), ""
+}
+
+// storeStep runs a metric or state record's store step against st (rows
+// S21, S35, D7, D8): the latest table admits a new key at the record's
+// charge first (a key over its budget is 3007, as row P4 refuses one), then
+// the window or the state store takes the record. A step that fails drops
+// the key it admitted. Other kinds have no step.
+func storeStep(st *stores, r *Record, inst string, cost int, place, now time.Time, mid func()) (step, error) {
+	if r.Kind != KindMetric && r.Kind != KindState {
+		return step{}, nil
+	}
+	k, skey := latestKey(r, inst)
+	sp := step{key: k, series: skey, place: place}
+	fresh, err := st.latest.Admit(k, cost)
+	if err != nil {
+		return sp, cardinality("%v (row S35)", err)
+	}
+	sp.fresh = fresh
+	if r.Kind == KindMetric {
+		_, sp.late, err = observeMetric(st.cat, st.windows, st.series, inst, r, place, mid)
+	} else {
+		err = putState(st.states, r, now)
+		sp.revision = r.State.Revision
+	}
+	if err != nil || sp.late {
+		if fresh {
+			st.latest.Cancel(k)
+		}
+		return sp, err
+	}
+	sp.put = true
+	return sp, nil
+}
+
+// keep puts a stored record as its key's latest (row S35), after the append
+// gave its position.
+func (sp *step) keep(t *latest.Table, rec ring.Record) {
+	if !sp.put {
+		return
+	}
+	if sp.series != "" {
+		t.PutSeries(sp.key, rec, sp.place.UnixNano())
+		return
+	}
+	t.PutEntity(sp.key, rec, sp.revision)
 }
 
 // ingest is Emit's path, shared by CSSA's own diagnostics and the sampler.
@@ -782,16 +887,8 @@ func (e *Engine) ingest(r Record, diag bool) error {
 	if !e.rings[ch].Fits(errClass, e.src.InstanceID, encodedLen(&r)) {
 		return fail("emit", ErrTooLarge, "a %s record larger than its ring partition (row R14)", r.Kind)
 	}
-	switch r.Kind {
-	case KindMetric:
-		if err := observeMetric(e.cat, e.windows, &e.series, e.src.InstanceID, &r, nil); err != nil {
-			return err
-		}
-	case KindState:
-		if err := putState(e.states, &r, e.clock.Now()); err != nil {
-			return err
-		}
-	}
+	// The store step, the append and the latest record under the ring's
+	// lock, so a record's latest entry follows its store (row S35).
 	e.ringMu[ch].Lock()
 	r.Seq = e.seq[ch]
 	body, err := r.Encode()
@@ -799,12 +896,27 @@ func (e *Engine) ingest(r Record, diag bool) error {
 		e.ringMu[ch].Unlock()
 		return invalid("encode: %v", err)
 	}
-	if _, ok := e.rings[ch].Append(ring.Header{InstanceID: e.src.InstanceID, Seq: r.Seq, HasSeq: true, Kind: kindCode(r.Kind),
-		Severity: sev, ErrorClass: errClass, Observed: e.clock.Now().UnixNano()}, body); !ok {
+	now := e.clock.Now()
+	st := &stores{cat: e.cat, windows: e.windows, series: &e.series, states: e.states, latest: e.latest}
+	sp, err := storeStep(st, &r, e.src.InstanceID, ring.Cost(len(body), e.src.InstanceID), r.Time, now, nil)
+	if err != nil {
+		e.ringMu[ch].Unlock()
+		return err
+	}
+	if sp.late {
+		e.late.Add(1)
+	}
+	hdr, ok := e.rings[ch].AppendHeader(ring.Header{InstanceID: e.src.InstanceID, Seq: r.Seq, HasSeq: true, Kind: kindCode(r.Kind),
+		Severity: sev, ErrorClass: errClass, Observed: now.UnixNano()}, body)
+	if !ok {
 		// Not reached after Fits; were it, the seq stays unused (row R14).
+		if sp.fresh {
+			e.latest.Cancel(sp.key)
+		}
 		e.ringMu[ch].Unlock()
 		return fail("emit", ErrTooLarge, "a %s record larger than its ring partition (row R14)", r.Kind)
 	}
+	sp.keep(e.latest, ring.Record{Header: hdr, Body: body})
 	e.seq[ch]++
 	e.ringMu[ch].Unlock()
 	for _, s := range e.sinks {
@@ -814,6 +926,24 @@ func (e *Engine) ingest(r Record, diag bool) error {
 		x.x.Enqueue(r, errClass) // never blocks (row D9)
 	}
 	return nil
+}
+
+// lateDescriptor is A.3's cssa.late_samples, a fleet template (row D8).
+const lateDescriptor DescriptorID = "cssa.late_samples"
+
+// lateSamples is the engine's collector of row D8's count: one cumulative
+// sum record once a sample has been refused as late, on the sampler, never
+// on a read (row C4).
+type lateSamples struct{ e *Engine }
+
+// Collect returns the count as a cumulative sum since the engine started.
+func (l lateSamples) Collect(_ context.Context, now time.Time) []Record {
+	n := l.e.late.Load()
+	if n == 0 {
+		return nil
+	}
+	return []Record{{Time: now, Scope: Scope{Name: "cssa"}, Kind: KindMetric,
+		Metric: &MetricBody{DescriptorID: lateDescriptor, StartTime: l.e.started, Sum: &SumPoint{Value: IntNum(n)}}}}
 }
 
 // kindCode is a kind's ring header code; core.KindName maps it back.
@@ -853,6 +983,7 @@ func (e *Engine) Stores(k core.Key) *core.Stores {
 		Rings:       map[string]*ring.Ring{core.ChannelDefault: e.rings[0], core.ChannelLogs: e.rings[1]},
 		Windows:     e.windows,
 		State:       e.states,
+		Latest:      e.latest,
 		Now:         e.clock.Now,
 		Clock:       e.clock,
 		Started:     e.started,

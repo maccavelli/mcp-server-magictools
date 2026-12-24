@@ -9,6 +9,7 @@ import (
 	"time"
 
 	"github.com/maccavelli/mcp-server-magictools/fleet/cssa/internal/core"
+	"github.com/maccavelli/mcp-server-magictools/fleet/cssa/internal/latest"
 	"github.com/maccavelli/mcp-server-magictools/fleet/cssa/internal/ring"
 	"github.com/maccavelli/mcp-server-magictools/fleet/cssa/internal/state"
 	"github.com/maccavelli/mcp-server-magictools/fleet/cssa/internal/window"
@@ -25,6 +26,12 @@ const (
 	// KeepStores is how long a closed ingress's stores are kept (row D26,
 	// D12's hour).
 	KeepStores = time.Hour
+	// InstanceExpiry is how long an exited instance's series are kept after
+	// its last record (row D12).
+	InstanceExpiry = time.Hour
+	// sweepEvery bounds D12's sweep to once per 10 s of the engine's clock
+	// per source.
+	sweepEvery = 10 * time.Second
 )
 
 // source is one managed server's stores at the gateway: its catalog, beside
@@ -46,12 +53,19 @@ type source struct {
 	// a store under way keeps the descriptor it read. A one-slot channel, not
 	// a sync.Mutex, so a waiter is durably blocked under testing/synctest.
 	storeLock chan struct{}
+	// latest is the source's latest records (row S35), charged to the
+	// gateway's total.
+	latest *latest.Table
+	// lastRecv is each series' last stored record's receive time, under
+	// storeLock: D12's sweep reads it.
+	lastRecv map[string]time.Time
 
-	// mu guards the current instance and the keep state.
+	// mu guards the current instance, the keep state and the last sweep.
 	mu       sync.Mutex
 	current  string
 	open     bool
 	closedAt time.Time
+	swept    time.Time
 }
 
 // Ingress is the collector's path into one managed server's stores (row
@@ -124,6 +138,7 @@ func (e *Engine) OpenIngress(k core.Key, managed string) (*Ingress, error) {
 		if open {
 			return nil, fail(op, ErrConflict, "an ingress of %q is open", managed)
 		}
+		e.sweep(src) // row D12: at OpenIngress
 	} else {
 		src = e.newSource(managed, now)
 		e.ingresses[managed] = src
@@ -142,6 +157,8 @@ func (e *Engine) releaseLocked(src *source) {
 		src.series.Delete(k)
 		return true
 	})
+	// Row S35: the kept records' charge goes back to the gateway's total.
+	src.latest.Clear()
 	if e.ingresses[src.managed] == src {
 		delete(e.ingresses, src.managed)
 	}
@@ -151,16 +168,76 @@ func (e *Engine) newSource(managed string, now time.Time) *source {
 	if e.gwBudget == nil {
 		e.gwBudget = window.NewBudget(gatewayWindowBudget, nil)
 	}
+	if e.gwLatest == nil {
+		e.gwLatest = latest.NewBudget(orDefault(e.latestGatewayBytes, latest.GatewayBytes), nil)
+	}
 	gen := randomHex()
 	size := e.ingressRingBytes
 	if size == 0 {
 		size = ingressRingBytes
 	}
 	half := size / 2
-	return &source{managed: managed, generation: gen, cat: newCatalog(),
+	src := &source{managed: managed, generation: gen, cat: newCatalog(),
 		rings:   [2]*ring.Ring{ring.New(gen, half), ring.New(gen, half)},
 		windows: window.NewStore(window.NewBudget(ingressWindowBudget, e.gwBudget), e.sizes.MaxSeries),
-		states:  state.New(e.sizes.MaxEntities, state.Collector), started: now, open: true, storeLock: make(chan struct{}, 1)}
+		states:  state.New(e.sizes.MaxEntities, state.Collector), started: now, open: true, storeLock: make(chan struct{}, 1),
+		latest:   latest.New(latest.NewBudget(orDefault(e.latestSourceBytes, latest.SourceBytes), e.gwLatest)),
+		lastRecv: map[string]time.Time{}}
+	// Row S35: an entity evicted at the cap (row P8) takes its record with it.
+	src.states.OnEvict(func(schemaID, entity string) { src.latest.Drop(latest.Entity(schemaID, entity)) })
+	return src
+}
+
+// orDefault is n, or def when n is 0 (a test seam unset).
+func orDefault(n, def int64) int64 {
+	if n == 0 {
+		return def
+	}
+	return n
+}
+
+// sweep is row D12's expiry, on the engine's clock, at most once per
+// sweepEvery a source: each series of an instance that is not the source's
+// current one, whose last record was received InstanceExpiry ago or more,
+// leaves with its window (its bytes back to the budget) and its latest
+// record (row S35); then each kept descriptor no held series names is
+// dropped (row D26), all under the store lock (row D28). A current
+// instance's series are never swept.
+func (e *Engine) sweep(src *source) {
+	now := e.clock.Now()
+	src.mu.Lock()
+	if !src.swept.IsZero() && now.Sub(src.swept) < sweepEvery {
+		src.mu.Unlock()
+		return
+	}
+	src.swept = now
+	cur := src.current
+	src.mu.Unlock()
+	src.storeLock <- struct{}{}
+	defer func() { <-src.storeLock }()
+	dropped := false
+	held := map[string]bool{}
+	src.series.Range(func(k, v any) bool {
+		key, isKey := k.(string)
+		si, ok := v.(core.SeriesInfo)
+		if !isKey || !ok {
+			return true
+		}
+		last, seen := src.lastRecv[key]
+		if si.InstanceID == cur || !seen || now.Sub(last) < InstanceExpiry {
+			held[si.DescriptorHash] = true
+			return true
+		}
+		src.windows.Drop(key)
+		src.series.Delete(k)
+		src.latest.Drop(latest.Series(key))
+		delete(src.lastRecv, key)
+		dropped = true
+		return true
+	})
+	if dropped {
+		src.cat.pruneKept(held)
+	}
 }
 
 // usable gates PutCatalog, Check and Store: a zero or closed Ingress is
@@ -261,28 +338,31 @@ func (in *Ingress) Store(c Checked, s Stamp) error {
 	if !src.rings[ch].Fits(errClass, s.InstanceID, encodedLen(&r)) {
 		return fail(op, ErrTooLarge, "a %s record larger than its ring partition (row R14)", r.Kind)
 	}
-	switch r.Kind {
-	case KindMetric:
-		// Row D28: the descriptor read and the series' record under the
-		// store lock, which PutCatalog's prune also holds.
-		src.storeLock <- struct{}{}
-		err := observeMetric(src.cat, src.windows, &src.series, s.InstanceID, &r, in.e.storeHook)
-		<-src.storeLock
-		if err != nil {
-			return err
-		}
-	case KindState:
-		if err := putState(src.states, &r, in.e.clock.Now()); err != nil {
-			return err
-		}
-	}
 	body, err := r.Encode()
 	if err != nil {
 		return invalid("encode: %v", err)
 	}
-	if _, ok := src.rings[ch].Append(ring.Header{InstanceID: s.InstanceID, Seq: s.Seq, HasSeq: true, Kind: kindCode(r.Kind),
-		Severity: sev, ErrorClass: errClass, Observed: s.Observed.UnixNano()}, body); !ok {
-		return fail(op, ErrTooLarge, "a %s record larger than its ring partition (row R14)", r.Kind)
+	in.e.sweep(src) // row D12: at Store
+	// Row D7: a skewed batch's metric sample is placed at its receive time,
+	// its time kept as sent.
+	place := r.Time
+	if s.Skewed {
+		place = s.Observed
+	}
+	hdr := ring.Header{InstanceID: s.InstanceID, Seq: s.Seq, HasSeq: true, Kind: kindCode(r.Kind),
+		Severity: sev, ErrorClass: errClass, Observed: s.Observed.UnixNano(), Skewed: s.Skewed}
+	if r.Kind == KindMetric || r.Kind == KindState {
+		// Rows D28 and S35: the descriptor read, the series' or entity's
+		// store, the append and the latest record under the store lock,
+		// which PutCatalog's prune and D12's sweep also hold.
+		src.storeLock <- struct{}{}
+		err = in.storeLocked(ch, &r, s, hdr, body, place)
+		<-src.storeLock
+	} else {
+		_, err = in.appendLocked(ch, r.Kind, hdr, body)
+	}
+	if err != nil {
+		return err
 	}
 	src.mu.Lock()
 	src.current = s.InstanceID
@@ -291,6 +371,41 @@ func (in *Ingress) Store(c Checked, s Stamp) error {
 		sk.enqueue(r, errClass)
 	}
 	return nil
+}
+
+// storeLocked is a metric or state record's step, append and latest record
+// at an ingress (rows S31, S35, D7, D8, D12), under the store lock.
+func (in *Ingress) storeLocked(ch int, r *Record, s Stamp, hdr ring.Header, body []byte, place time.Time) error {
+	src, e := in.src, in.e
+	st := &stores{cat: src.cat, windows: src.windows, series: &src.series, states: src.states, latest: src.latest}
+	sp, err := storeStep(st, r, s.InstanceID, ring.Cost(len(body), s.InstanceID), place, e.clock.Now(), e.storeHook)
+	if err != nil {
+		return err
+	}
+	if sp.late {
+		e.late.Add(1) // row D8: the gateway's engine counts it
+	}
+	stored, err := in.appendLocked(ch, r.Kind, hdr, body)
+	if err != nil {
+		if sp.fresh {
+			src.latest.Cancel(sp.key)
+		}
+		return err
+	}
+	if sp.series != "" {
+		src.lastRecv[sp.series] = s.Observed // row D12's last record
+	}
+	sp.keep(src.latest, ring.Record{Header: stored, Body: body})
+	return nil
+}
+
+// appendLocked appends one record to the source's ring of channel ch.
+func (in *Ingress) appendLocked(ch int, kind Kind, hdr ring.Header, body []byte) (ring.Header, error) {
+	stored, ok := in.src.rings[ch].AppendHeader(hdr, body)
+	if !ok {
+		return ring.Header{}, fail("store", ErrTooLarge, "a %s record larger than its ring partition (row R14)", kind)
+	}
+	return stored, nil
 }
 
 // Close closes the Ingress. Its source's stores are kept KeepStores, read by
@@ -336,6 +451,7 @@ func (in *Ingress) Stores(k core.Key) *core.Stores {
 		e.mu.Unlock()
 		return nil
 	}
+	e.sweep(src) // row D12: at a reader's take of the stores
 	src.mu.Lock()
 	cur := src.current
 	src.mu.Unlock()
@@ -347,6 +463,7 @@ func (in *Ingress) Stores(k core.Key) *core.Stores {
 		Rings:       map[string]*ring.Ring{core.ChannelDefault: src.rings[0], core.ChannelLogs: src.rings[1]},
 		Windows:     src.windows,
 		State:       src.states,
+		Latest:      src.latest,
 		Now:         e.clock.Now,
 		Clock:       e.clock,
 		Started:     src.started,

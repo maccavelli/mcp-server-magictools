@@ -1,7 +1,9 @@
 package cssa
 
 import (
+	"context"
 	"sort"
+	"time"
 
 	"github.com/maccavelli/mcp-server-magictools/fleet/cssa/internal/window"
 )
@@ -48,6 +50,38 @@ func GatewayWindowExhausted(e *Engine) int64 {
 		return 0
 	}
 	return e.gwBudget.Exhausted()
+}
+
+// SetLatestBudgets sets the latest-record budgets (row S35) of the ingress
+// sources e makes from now on, before any is opened: source bytes a source
+// and gateway bytes over them, as SetGatewayWindowBudget sets D27's test
+// total. The engine's own table keeps row S35's 2 MiB.
+func SetLatestBudgets(e *Engine, source, gateway int64) {
+	e.mu.Lock()
+	defer e.mu.Unlock()
+	e.latestSourceBytes, e.latestGatewayBytes, e.gwLatest = source, gateway, nil
+}
+
+// LatestGatewayBytes is the gateway's latest-record total (row S35).
+func LatestGatewayBytes(e *Engine) int64 {
+	e.mu.Lock()
+	defer e.mu.Unlock()
+	return e.gwLatest.Used()
+}
+
+// LateSamples is e's count of samples its stores refused as late (row D8).
+func LateSamples(e *Engine) int64 { return e.late.Load() }
+
+// CollectLate runs the sampler's collector of row D8's count, as registered
+// on e, at now.
+func CollectLate(e *Engine, now time.Time) []Record {
+	e.mu.Lock()
+	c := e.colls[0]
+	e.mu.Unlock()
+	if c == nil {
+		return nil
+	}
+	return c.Collect(context.Background(), now)
 }
 
 // IngressCount is the number of sources e holds, open or kept (row D26).

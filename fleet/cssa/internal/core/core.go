@@ -22,6 +22,7 @@ import (
 	"sync/atomic"
 	"time"
 
+	"github.com/maccavelli/mcp-server-magictools/fleet/cssa/internal/latest"
 	"github.com/maccavelli/mcp-server-magictools/fleet/cssa/internal/ring"
 	"github.com/maccavelli/mcp-server-magictools/fleet/cssa/internal/state"
 	"github.com/maccavelli/mcp-server-magictools/fleet/cssa/internal/window"
@@ -116,7 +117,10 @@ type Stores struct {
 	Rings       map[string]*ring.Ring
 	Windows     *window.Store
 	State       *state.Store
-	Now         func() time.Time
+	// Latest is the source's latest records: each entity's and each
+	// series' newest stored record, as its ring stored it (row S35).
+	Latest *latest.Table
+	Now    func() time.Time
 	// Clock is the engine's cssa.Clock (Options.Clock), held as any so this
 	// package names no cssa type; the exporter's timers run on it.
 	Clock   any

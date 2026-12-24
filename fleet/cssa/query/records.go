@@ -128,7 +128,7 @@ func readRing(st *core.Stores, q RecordsQuery) (*Page, error) {
 	}
 	page := &Page{Next: encodeCursor(st.Generation, rid, rp.Next), Records: make([]StoredRecord, 0, len(rp.Records))}
 	for _, rec := range rp.Records {
-		body, err := cssa.DecodeRecord(rec.Body)
+		sr, err := storedOf(rec, q.Channel)
 		if err != nil {
 			// The checksum held, yet the body does not decode: it is reported
 			// as corrupt, as the ring reports one, ending the page before it
@@ -139,17 +139,6 @@ func readRing(st *core.Stores, q RecordsQuery) (*Page, error) {
 			}
 			return ringError(&ring.ResumeError{Err: ring.ErrCorrupt, Resume: rec.Position + 1}, st.Generation, rid)
 		}
-		sr := StoredRecord{Record: body, InstanceID: rec.InstanceID,
-			ObservedTime: time.Unix(0, rec.Observed).UTC(), Channel: q.Channel, Position: rec.Position}
-		// A record with a seq carries it; a captured stderr line has none,
-		// and carries its spawn's child generation instead (A.2, row S8).
-		if rec.HasSeq {
-			seq := rec.Seq
-			sr.Seq = &seq
-		} else {
-			cg := rec.ChildGeneration
-			sr.ChildGeneration = &cg
-		}
 		page.Records = append(page.Records, sr)
 	}
 	page.Gaps = make([]Gap, 0, len(rp.Gaps))
@@ -157,4 +146,26 @@ func readRing(st *core.Stores, q RecordsQuery) (*Page, error) {
 		page.Gaps = append(page.Gaps, Gap{InstanceID: g.InstanceID, From: g.From, To: g.To, Reason: g.Reason})
 	}
 	return page, nil
+}
+
+// storedOf is a ring record as A.2's stored record of channel: the wire
+// record and the stored members of its header, skewed included (row D7). A
+// snapshot's elements are built the same way (row S35).
+func storedOf(rec ring.Record, channel string) (StoredRecord, error) {
+	body, err := cssa.DecodeRecord(rec.Body)
+	if err != nil {
+		return StoredRecord{}, err
+	}
+	sr := StoredRecord{Record: body, InstanceID: rec.InstanceID,
+		ObservedTime: time.Unix(0, rec.Observed).UTC(), Channel: channel, Position: rec.Position, Skewed: rec.Skewed}
+	// A record with a seq carries it; a captured stderr line has none, and
+	// carries its spawn's child generation instead (A.2, row S8).
+	if rec.HasSeq {
+		seq := rec.Seq
+		sr.Seq = &seq
+	} else {
+		cg := rec.ChildGeneration
+		sr.ChildGeneration = &cg
+	}
+	return sr, nil
 }

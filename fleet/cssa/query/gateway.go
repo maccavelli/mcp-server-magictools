@@ -101,7 +101,7 @@ func (g *gateway) Snapshot(ctx context.Context, q SnapshotQuery) (*Snapshot, err
 		return nil, err
 	}
 	all := g.list()
-	s := &Snapshot{SnapshotID: newID(), Freshness: []Freshness{}, MissingSources: []string{}, State: []StateEntry{}, Latest: []LatestPoint{}}
+	s := &Snapshot{SnapshotID: newID(), Freshness: []Freshness{}, MissingSources: []string{}, State: []StoredRecord{}, Latest: []StoredRecord{}}
 	var picked []*core.Stores
 	if len(q.Sources) == 0 {
 		picked = all
@@ -124,7 +124,7 @@ func (g *gateway) Snapshot(ctx context.Context, q SnapshotQuery) (*Snapshot, err
 			s.Watermark += rg.Next()
 		}
 		s.Freshness = append(s.Freshness, Freshness{Source: st.Source, LastSeen: now, Status: StatusLive})
-		addSource(s, st, q.Kinds, now)
+		addSource(s, st, q.Kinds, st.Source)
 	}
 	return s, nil
 }
@@ -150,11 +150,34 @@ func (g *gateway) Series(ctx context.Context, q SeriesQuery) (*SeriesResult, err
 		// from that source's stores, as NewReader computes the engine's.
 		return sourceDerived(st).derived(st, &q, windowOf(&q))
 	}
-	d, _, ok := descriptorOf(st, q.DescriptorID)
+	d, hash, ok := descriptorOf(st, q.DescriptorID)
 	if !ok {
 		return nil, qerr(opSeries, cssa.CodeUnknownDescriptor, cssa.ErrUnknownDescriptor, "%s", q.DescriptorID)
 	}
+	// Row S36: the current instance's series are read against the
+	// descriptor of the hash they were stored under, as "*" reads them (row
+	// S11), never the source's current one; a hash the catalog holds no
+	// descriptor of gives no series and insufficientData.
+	if sh := storedHash(st, d.ID); sh != "" && sh != hash {
+		own, ok := descriptorAt(st, d.ID, sh)
+		if !ok {
+			return &SeriesResult{Series: []Series{}, InsufficientData: true}, nil
+		}
+		d = own
+	}
 	return seriesOf(st, &d, &q)
+}
+
+// storedHash is the hash the current instance's series of id were stored
+// under, or "" when it holds none: an instance stores under one hash (rows
+// S4, D26).
+func storedHash(st *core.Stores, id cssa.DescriptorID) string {
+	for _, si := range st.Series() {
+		if si.DescriptorID == string(id) && si.InstanceID == st.InstanceID && si.DescriptorHash != "" {
+			return si.DescriptorHash
+		}
+	}
+	return ""
 }
 
 // sourceDerived is a source's manifests and descriptors for a derived read

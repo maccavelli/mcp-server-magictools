@@ -48,6 +48,28 @@ func (cn *conn) recordsRead(req request) bool {
 	return cn.reply(req.id, res, nil)
 }
 
+// snapshotGet is cssa.snapshot.get through the collector's Reader (rows S35,
+// D6): each source's freshness from the collector's table, and its state[]
+// and latest[] as A.2 stored records, each as cssa.records.read returns the
+// record at its position.
+func (cn *conn) snapshotGet(req request) bool {
+	var p wire.SnapshotGetParams
+	if decodeParams(req.params, &p) != nil {
+		cn.close(reasonMalformed)
+		return false
+	}
+	s, err := cn.c.Reader().Snapshot(context.Background(), query.SnapshotQuery{Sources: p.Sources, Kinds: p.Kinds})
+	if err != nil {
+		return cn.reply(req.id, nil, cssaError(codeOf(err), ""))
+	}
+	res := wire.SnapshotGetResult{SnapshotID: s.SnapshotID, Generation: s.Generation, Watermark: s.Watermark, AsOf: s.AsOf,
+		Freshness: make([]wire.Freshness, 0, len(s.Freshness)), MissingSources: s.MissingSources, State: s.State, Latest: s.Latest}
+	for _, f := range s.Freshness {
+		res.Freshness = append(res.Freshness, wire.Freshness{Source: f.Source, LastSeen: f.LastSeen, Status: f.Status})
+	}
+	return cn.reply(req.id, res, nil)
+}
+
 // seriesRead is cssa.series.read through the collector's Reader: a named
 // source, or "*" across the sources (row S11).
 func (cn *conn) seriesRead(req request) bool {
