@@ -37,11 +37,9 @@ func TestBuildEmbeddingTextGetMetricsLike(t *testing.T) {
 		SyntheticIntents: []string{"telemetry dashboard"},
 		ParameterNames:   []string{"server_name", "window"},
 		EnumValues:       []string{"1h", "24h", "7d", "30d", "90d", "180d", "365d", "all"},
-		Requires:         []string{"recall:connect"},
-		Triggers:         []string{"metrics", "health"},
 	}
 	text := BuildEmbeddingText(rec)
-	for _, want := range []string{"server_name", "window", "1h", "recall:connect", "metrics", "telemetry dashboard"} {
+	for _, want := range []string{"server_name", "window", "1h", "metrics", "telemetry dashboard"} {
 		if !strings.Contains(text, want) {
 			t.Fatalf("expected %q in embedding text, got %q", want, text)
 		}

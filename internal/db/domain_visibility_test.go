@@ -14,15 +14,13 @@ func TestIsServerVisibleInDomain(t *testing.T) {
 		want             bool
 	}{
 		{"recall user land", "recall", "metrics", "", DomainUserLand, true},
-		{"brainstorm masked user land", serverBrainstorm, "search tools", "", DomainUserLand, false},
+		// 0056 D40: brainstorm and go-modernizer are no longer masked in user land.
+		{"brainstorm visible user land", serverBrainstorm, "search tools", "", DomainUserLand, true},
 		{"brainstorm explicit query", serverBrainstorm, "brainstorm ideas", "", DomainUserLand, true},
 		{"brainstorm server constraint", serverBrainstorm, "", serverBrainstorm, DomainUserLand, true},
-		{"go-modernizer masked", serverGoModernizer, "refactor code", "", DomainUserLand, false},
+		{"go-modernizer visible user land", serverGoModernizer, "refactor code", "", DomainUserLand, true},
 		{"go-modernizer in query", serverGoModernizer, "go-modernizer upgrade", "", DomainUserLand, true},
-		{"magictools user land", serverMagictools, "align", "", DomainUserLand, true},
-		{"recall pipeline blocked", "recall", "search", "", DomainPipelineOrchestration, false},
-		{"brainstorm pipeline", serverBrainstorm, "", "", DomainPipelineOrchestration, true},
-		{"magictools pipeline", serverMagictools, "", "", DomainPipelineOrchestration, true},
+		{"magictools user land", "magictools", "align", "", DomainUserLand, true},
 		{"recall system", "recall", "", "", DomainSystem, true},
 		{"brainstorm system", serverBrainstorm, "", "", DomainSystem, true},
 	}
@@ -143,13 +141,18 @@ func TestSearchToolsFallback_domainParity(t *testing.T) {
 		t.Fatalf("unexpected top result: %s", results[0].URN)
 	}
 
+	// 0056 D40: a query that does not name brainstorm still finds its tool.
 	results, err = store.SearchToolsFallback("ideas", "", "", DomainUserLand)
 	if err != nil {
 		t.Fatalf("SearchToolsFallback: %v", err)
 	}
+	found := false
 	for _, r := range results {
-		if r.Server == serverBrainstorm {
-			t.Fatal("brainstorm should be masked when query does not target it")
+		if r.URN == "brainstorm:think" {
+			found = true
 		}
+	}
+	if !found {
+		t.Fatal("brainstorm should be visible in user land when the query does not target it")
 	}
 }

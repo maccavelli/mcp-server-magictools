@@ -53,7 +53,6 @@ func goldenSearchTools() []*ToolRecord {
 			Category:       "diagnostic",
 			ParameterNames: []string{"include_history", "window"},
 			LexicalTokens:  []string{"telemetry"},
-			Triggers:       []string{"telemetry", "metrics"},
 		},
 		{
 			URN:            "filesystem:read_file",

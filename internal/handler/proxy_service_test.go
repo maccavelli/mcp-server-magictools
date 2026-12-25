@@ -5,6 +5,7 @@ import (
 	"os"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/maccavelli/mcp-server-magictools/internal/db"
 
@@ -100,18 +101,6 @@ func TestIsZeroNumeric(t *testing.T) {
 	}
 }
 
-func TestFailClosedForMutator(t *testing.T) {
-	ps := &ProxyService{}
-	err := ps.failClosedForMutator(nil, "urn", "stage", os.ErrNotExist)
-	if err != nil {
-		t.Errorf("expected nil error for nil record, got %v", err)
-	}
-	err = ps.failClosedForMutator(&db.ToolRecord{Role: roleMutator}, "urn", "stage", os.ErrNotExist)
-	if err == nil {
-		t.Errorf("expected error for mutator role")
-	}
-}
-
 func TestRepairSimpleArgs(t *testing.T) {
 	ps := &ProxyService{}
 	raw := []byte(`{"arg": "value",}`)
@@ -125,8 +114,25 @@ func TestRepairSimpleArgs(t *testing.T) {
 	}
 }
 
+// TestResolveTimeout pins 0056 D9 and D34: the timeout is timeout_secs when
+// set and 120 s otherwise, for every tool. A tool whose description carries a
+// [ROLE: MUTATOR] tag gets no 600 s floor.
 func TestResolveTimeout(t *testing.T) {
-	if to := ResolveTimeout(&db.ToolRecord{}); to <= 0 {
-		t.Errorf("expected timeout > 0, got %v", to)
+	tagged := "[ROLE: MUTATOR] Rewrites files in place."
+	cases := []struct {
+		name string
+		rec  *db.ToolRecord
+		want time.Duration
+	}{
+		{"nil record", nil, 120 * time.Second},
+		{"untagged, no timeout_secs", &db.ToolRecord{Description: "Reads a file."}, 120 * time.Second},
+		{"tagged, no timeout_secs", &db.ToolRecord{Description: tagged}, 120 * time.Second},
+		{"tagged, timeout_secs 30", &db.ToolRecord{Description: tagged, TimeoutSecs: 30}, 30 * time.Second},
+		{"untagged, timeout_secs 900", &db.ToolRecord{TimeoutSecs: 900}, 900 * time.Second},
+	}
+	for _, tc := range cases {
+		if got := ResolveTimeout(tc.rec); got != tc.want {
+			t.Errorf("%s: ResolveTimeout = %v, want %v", tc.name, got, tc.want)
+		}
 	}
 }

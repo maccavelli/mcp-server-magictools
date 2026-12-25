@@ -340,7 +340,7 @@ func (h *OrchestratorHandler) executeProxyPipeline(ctx context.Context, ps *Prox
 			return nil, fmt.Errorf("recursion_guard: tool %q cannot self-dispatch via loopback — use the resolved sub-server tool directly", name)
 		}
 		if handler, ok := h.loopbackHandlers[name]; ok {
-			return h.proxyExecuteLoopback(ctx, req, name, arguments, urn, handler)
+			return h.proxyExecuteLoopback(ctx, req, name, arguments, handler)
 		}
 		telemetry.GlobalRouteTracker.InvalidRoutes.Add(1)
 		return nil, fmt.Errorf("unknown internal tool: %s", name)
@@ -359,8 +359,6 @@ func (h *OrchestratorHandler) executeProxyPipeline(ctx context.Context, ps *Prox
 			return nil, postErr
 		}
 		h.Telemetry.AddLatency(server, 0)
-		telemetry.GlobalDAGTracker.UpdateActiveNode(urn, 0, 0, 0, "HIT", respCacheKey)
-		telemetry.GlobalDAGTracker.CompleteNode(urn, true)
 		return processed, nil
 	}
 
@@ -395,14 +393,10 @@ func (h *OrchestratorHandler) executeProxyPipeline(ctx context.Context, ps *Prox
 	slog.Info("tool dispatch", "component", "backplane", "server", server, "tool", name, keyURN, urn, "corr_id", corrID)
 
 	timeout := ResolveTimeout(toolRecord)
-	if toolRecord != nil && toolRecord.Role == roleMutator {
-		slog.Info("gateway: MUTATOR timeout escalation", keyURN, urn, "timeout_s", int(timeout.Seconds()))
-	}
 	if budgetRes := h.proxyCheckTokenBudget(); budgetRes != nil {
 		return budgetRes, nil
 	}
 
-	telemetry.GlobalDAGTracker.UpdateActiveNode(urn, 0, 0, 0, "MISS", "")
 	res, err := ps.ExecuteProxy(ctx, server, name, arguments, timeout)
 	toolLatency := time.Since(hotStart).Milliseconds()
 	proxyEndDispatchTrace(corrID, toolLatency)
@@ -444,9 +438,7 @@ func (h *OrchestratorHandler) executeProxyPipeline(ctx context.Context, ps *Prox
 		return nil, err
 	}
 
-	rawSize, _ := proxyExtractDiagnosticSizes(res)
-	h.proxyHandleMutationMandate(ps, urn, res, bypassMinification, rawSize)
-	h.proxyFinalizeSuccess(server, name, urn, corrID, respCacheKey, cacheable, rawForCache, res, hotStart)
+	h.proxyFinalizeSuccess(respCacheKey, cacheable, rawForCache, hotStart)
 	return res, nil
 }
 

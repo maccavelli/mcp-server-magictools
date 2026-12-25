@@ -58,7 +58,6 @@ type SearchMetricsRegistry struct {
 	IndexRepairs        atomic.Int64 // BLV-1: tools missing from Bleve, re-indexed from Badger
 
 	ActionVerbBoostsApplied atomic.Int64
-	DynamicGapPassesSafe    atomic.Int64
 	BM25SquashDeltas        atomic.Uint64 // Float64 stored as Uint64 bits for delta tracking
 }
 

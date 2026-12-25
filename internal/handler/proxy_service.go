@@ -97,21 +97,25 @@ func (ps *ProxyService) ValidateArguments(ctx context.Context, urn string, recor
 		if err == nil {
 			err = fmt.Errorf("empty schema")
 		}
-		return ps.failClosedForMutator(record, urn, "schema-fetch", err)
+		logSchemaInfraSkip(urn, "schema-fetch", err)
+		return nil
 	}
 	schemaBytes, err := json.Marshal(schema)
 	if err != nil {
-		return ps.failClosedForMutator(record, urn, "schema-marshal", err)
+		logSchemaInfraSkip(urn, "schema-marshal", err)
+		return nil
 	}
 
 	c := jsonschema.NewCompiler()
 	resourceName := fmt.Sprintf("schema/%s.json", hash)
 	if err := c.AddResource(resourceName, bytes.NewReader(schemaBytes)); err != nil {
-		return ps.failClosedForMutator(record, urn, "schema-add-resource", err)
+		logSchemaInfraSkip(urn, "schema-add-resource", err)
+		return nil
 	}
 	sch, err := c.Compile(resourceName)
 	if err != nil {
-		return ps.failClosedForMutator(record, urn, "schema-compile", err)
+		logSchemaInfraSkip(urn, "schema-compile", err)
+		return nil
 	}
 	ps.Handler.schemaCache.Add(hash, sch)
 
@@ -121,16 +125,12 @@ func (ps *ProxyService) ValidateArguments(ctx context.Context, urn string, recor
 	return nil
 }
 
-// failClosedForMutator implements PROXY-M2: when the pre-flight schema firewall
-// can't run because of an INFRASTRUCTURE error (schema fetch/marshal/compile),
-// a mutator must NOT be allowed to proceed unvalidated — surface the error.
-// Read-only tools log and proceed (the firewall is best-effort for them).
-func (ps *ProxyService) failClosedForMutator(record *db.ToolRecord, urn, stage string, cause error) error {
-	if record != nil && record.Role == roleMutator {
-		return fmt.Errorf("pre-flight validation unavailable for mutator %q (%s): %w", urn, stage, cause)
-	}
+// logSchemaInfraSkip records that the pre-flight schema firewall could not run
+// because of an infrastructure error (schema fetch, marshal or compile). The
+// caller then proceeds unvalidated: the firewall is best-effort for every tool,
+// and the downstream server validates its own arguments (0056 D8, D34).
+func logSchemaInfraSkip(urn, stage string, cause error) {
 	slog.Warn("gateway: schema validation skipped (infrastructure error)", keyURN, urn, "stage", stage, keyError, cause)
-	return nil
 }
 
 // reservedEnvelopeKeys are MCP params-level metadata keys (notably keyMeta) that are

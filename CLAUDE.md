@@ -64,6 +64,19 @@ example a web search). Calling a tool over MCP does not start, stop or signal an
 
 Detail: [docs/guides/testing-and-process-safety.md](docs/guides/testing-and-process-safety.md).
 
+## Unattended tool execution requires fail-closed validation
+
+The proxy's pre-flight schema check is best-effort: when the schema cannot be fetched or compiled, the call
+proceeds unvalidated and the downstream server validates its own arguments (record 0056, rows D8 and D34). That
+is safe only while every call reaching the dispatch path (`executeProxyPipeline` in `internal/handler`) comes from
+a client's own request (`CallProxy`) or from `align_tools` inline execution (`alignTryInlineExecution`), which falls
+back to discovery when validation fails.
+
+Any change that executes tools without a client asking for each call (a new caller of the dispatch path, an agent
+loop inside magictools, a revived executor) must first reintroduce fail-closed-on-validation-error, decided in its
+own record. Widening the caller allowlist that `TestDispatchCallersAllowlist` enforces is that record's decision,
+never a test fix (record 0056, rows D35 and D36).
+
 ## Dependencies
 
 The Go module and `go.sum` are already in the tree. No dependency may be

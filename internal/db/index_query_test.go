@@ -30,14 +30,3 @@ func TestFallbackTextMatchIntent(t *testing.T) {
 		t.Fatal("expected intent field match in fallback")
 	}
 }
-
-func TestFallbackTextMatchRequires(t *testing.T) {
-	t.Parallel()
-	rec := &ToolRecord{
-		Name:     "compose",
-		Requires: []string{"discover_project"},
-	}
-	if !fallbackTextMatch(rec, []string{"discover"}, "discover") {
-		t.Fatal("expected requires field match in fallback")
-	}
-}

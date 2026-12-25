@@ -2,14 +2,12 @@ package db
 
 import (
 	"context"
-	"crypto/sha256"
 	"fmt"
 	"log/slog"
 	"os"
 	"path/filepath"
 	"regexp"
 	"strings"
-	"time"
 
 	"sync"
 	"sync/atomic"
@@ -21,7 +19,6 @@ import (
 	"github.com/blevesearch/bleve/v2/analysis/token/lowercase"
 	"github.com/blevesearch/bleve/v2/analysis/tokenizer/unicode"
 	"github.com/blevesearch/bleve/v2/registry"
-	"github.com/blevesearch/bleve/v2/search/query"
 
 	"github.com/maccavelli/mcp-server-magictools/internal/telemetry"
 )
@@ -78,11 +75,6 @@ type BleveToolDocument struct {
 	UsageCount       int64    `json:"usage_count"`
 	ProxyReliability float64  `json:"proxy_reliability"`
 	EnumValues       []string `json:"enum_values"`
-	Role             string   `json:"role"`
-
-	// DAG discovery fields wired into the lexical query (buildDAGDiscoveryQueries).
-	Requires []string `json:"requires"`
-	Triggers []string `json:"triggers"`
 
 	// Materialized parameter names + exact-lookup keyword copies.
 	ParameterNames []string `json:"parameter_names"`
@@ -120,27 +112,9 @@ func ToBleveDoc(r *ToolRecord) BleveToolDocument {
 		UsageCount:       r.UsageCount,
 		ProxyReliability: r.Metrics.ProxyReliability,
 		EnumValues:       r.EnumValues,
-		Role:             r.Role,
-
-		// DAG discovery fields wired into the lexical query.
-		Requires: r.Requires,
-		Triggers: r.Triggers,
 
 		ParameterNames: r.ParameterNames,
 	}
-}
-
-// SyntheticIntent represents a successfully validated Prompt-to-DAG vector pairing organically tracked locally.
-type SyntheticIntent struct {
-	TypeField string   `json:"_type"`
-	ID        string   `json:"id"`
-	Prompt    string   `json:"prompt"`
-	DAG       []string `json:"dag"`
-	Timestamp int64    `json:"timestamp"` // Unix timestamp for confidence decay
-}
-
-func (s SyntheticIntent) Type() string {
-	return "intent_cache"
 }
 
 // HFSCTraceDocument represents a single Socratic LLM execution natively indexed for historical auditing.
@@ -249,23 +223,9 @@ func NewSearchIndex(dbPath string) (*SearchIndex, error) {
 	reliabilityFieldMapping := bleve.NewNumericFieldMapping()
 	toolMapping.AddFieldMappingsAt("proxy_reliability", reliabilityFieldMapping)
 
-	// - Role: Keyword (Exact match for pipeline DAG filtering — ANALYZER, MUTATOR, CRITIC, etc.)
-	roleFieldMapping := bleve.NewKeywordFieldMapping()
-	toolMapping.AddFieldMappingsAt("role", roleFieldMapping)
-
 	// - NegativeTriggers: Keyword array for anti-intent exclusion filtering
 	negativeTriggersFieldMapping := bleve.NewKeywordFieldMapping()
 	toolMapping.AddFieldMappingsAt("negative_triggers", negativeTriggersFieldMapping)
-
-	// ═══ DAG discovery fields (queried by buildDAGDiscoveryQueries / param matching) ═══
-
-	// - Requires: Keyword array for dependency graph queries ("find tools that require discover_project")
-	requiresFieldMapping := bleve.NewKeywordFieldMapping()
-	toolMapping.AddFieldMappingsAt("requires", requiresFieldMapping)
-
-	// - Triggers: Keyword array for forward edge queries
-	triggersFieldMapping := bleve.NewKeywordFieldMapping()
-	toolMapping.AddFieldMappingsAt("triggers", triggersFieldMapping)
 
 	// - ParameterNames: Keyword array for schema-aware parameter matching ("tools with session_id")
 	parameterNamesFieldMapping := bleve.NewKeywordFieldMapping()
@@ -279,24 +239,12 @@ func NewSearchIndex(dbPath string) (*SearchIndex, error) {
 	// BLV-8: make the tool mapping authoritative. Every indexed tool field above is
 	// explicitly mapped, so disabling dynamic indexing changes nothing today — but it
 	// stops a future BleveToolDocument field from being silently indexed (and bloating
-	// every segment) without a deliberate mapping + schema bump. The intent_cache and
-	// hfsc_trace mappings deliberately stay dynamic (they index unmapped fields like
+	// every segment) without a deliberate mapping + schema bump. The hfsc_trace
+	// mapping deliberately stays dynamic (it indexes unmapped fields like
 	// received_at, which pruneSyntheticDocs sorts on).
 	toolMapping.Dynamic = false
 
 	indexMapping.AddDocumentMapping("tool", toolMapping)
-
-	// 🛡️ INTENT CACHE MAPPING
-	intentCacheMapping := bleve.NewDocumentMapping()
-	intentCacheMapping.AddFieldMappingsAt("_type", typeFieldMapping)
-	promptFieldMapping := bleve.NewTextFieldMapping()
-	promptFieldMapping.Analyzer = "en"
-	intentCacheMapping.AddFieldMappingsAt("prompt", promptFieldMapping)
-
-	dagFieldMapping := bleve.NewKeywordFieldMapping()
-	intentCacheMapping.AddFieldMappingsAt("dag", dagFieldMapping)
-
-	indexMapping.AddDocumentMapping("intent_cache", intentCacheMapping)
 
 	// 🛡️ HFSC TRACE MAPPING
 	traceMapping := bleve.NewDocumentMapping()
@@ -313,7 +261,7 @@ func NewSearchIndex(dbPath string) (*SearchIndex, error) {
 
 	indexMapping.AddDocumentMapping("hfsc_trace", traceMapping)
 
-	const bleveSchemaVersion = "v7" // Bump when mapping changes require rebuild (v7: BLV-8 pruned 9 unread tool fields + tool mapping non-dynamic)
+	const bleveSchemaVersion = "v8" // Bump when mapping changes require rebuild (v7: BLV-8 pruned 9 unread tool fields + tool mapping non-dynamic; v8: 0056 dropped role/requires/triggers and the intent_cache mapping)
 
 	// 🛡️ PERSIST-01: Use persistent disk-backed index when dbPath is provided.
 	// Falls back to in-memory for tests or when no path is given.
@@ -420,44 +368,6 @@ func (si *SearchIndex) Search(ctx context.Context, queryStr string, category str
 	boostWrapper.AddShould(highUsageQuery)
 	finalQuery = boostWrapper
 
-	// 🛡️ DOMAIN-AWARE SHARDING: Enforce strict visibility boundaries
-	switch domain {
-	case DomainUserLand:
-		var mustNot []query.Query
-		for _, srv := range []string{serverBrainstorm, serverGoModernizer} {
-			if !IsServerVisibleInDomain(srv, queryStr, serverConstraint, DomainUserLand) {
-				q := bleve.NewTermQuery(srv)
-				q.SetField("server")
-				mustNot = append(mustNot, q)
-			}
-		}
-		if len(mustNot) > 0 {
-			bq := bleve.NewBooleanQuery()
-			bq.AddMust(finalQuery)
-			bq.AddMustNot(mustNot...)
-			finalQuery = bq
-		}
-	case DomainPipelineOrchestration:
-		bq := bleve.NewBooleanQuery()
-		bq.AddMust(finalQuery)
-
-		var allowed []query.Query
-		for _, srv := range []string{serverMagictools, serverBrainstorm, serverGoModernizer} {
-			if IsServerVisibleInDomain(srv, queryStr, serverConstraint, DomainPipelineOrchestration) {
-				q := bleve.NewTermQuery(srv)
-				q.SetField("server")
-				allowed = append(allowed, q)
-			}
-		}
-		if len(allowed) > 0 {
-			dis := bleve.NewDisjunctionQuery(allowed...)
-			bq.AddMust(dis)
-		}
-		finalQuery = bq
-	case DomainSystem:
-		// No sharding, show all tools natively
-	}
-
 	// 5. HIERARCHICAL ROUTING: Strict category filter (keyword field — exact match)
 	if category != "" {
 		catQuery := bleve.NewTermQuery(strings.ToLower(category))
@@ -473,7 +383,7 @@ func (si *SearchIndex) Search(ctx context.Context, queryStr string, category str
 		finalQuery = bleve.NewConjunctionQuery(finalQuery, serverQuery)
 	}
 
-	// BLV-6: constrain to tool documents. intent_cache / hfsc_trace traces share
+	// BLV-6: constrain to tool documents. hfsc_trace traces share
 	// the index; without this a whitespace query (which collapses to Wildcard("*"))
 	// or any future shared field could surface non-tool docs into tool search.
 	typeQuery := bleve.NewTermQuery("tool")
@@ -501,21 +411,6 @@ func (si *SearchIndex) Search(ctx context.Context, queryStr string, category str
 	return results, nil
 }
 
-// IndexSyntheticIntent maps a successful Socratic interaction vector dynamically into the secondary GhostIndex
-func (si *SearchIndex) IndexSyntheticIntent(prompt string, dag []string) error {
-	si.mu.RLock()
-	defer si.mu.RUnlock()
-	id := fmt.Sprintf("intent:%x", sha256.Sum256([]byte(prompt)))
-	doc := SyntheticIntent{
-		TypeField: "intent_cache",
-		ID:        id,
-		Prompt:    prompt,
-		DAG:       dag,
-		Timestamp: time.Now().Unix(),
-	}
-	return si.index.Load().(bleve.Index).Index(id, doc)
-}
-
 // IndexHFSCTrace adds a single HFSC telemetry payload to the Bleve index for historical auditing.
 func (si *SearchIndex) IndexHFSCTrace(doc HFSCTraceDocument) error {
 	si.mu.RLock()
@@ -524,7 +419,7 @@ func (si *SearchIndex) IndexHFSCTrace(doc HFSCTraceDocument) error {
 	return si.index.Load().(bleve.Index).Index(doc.ID, doc)
 }
 
-// maxSyntheticDocsPerType caps how many intent_cache / hfsc_trace documents are
+// maxSyntheticDocsPerType caps how many hfsc_trace documents are
 // retained. These accrete without bound otherwise (BLV-11), inflating index size
 // and segment-merge cost while contributing nothing to tool ranking.
 const maxSyntheticDocsPerType = 2000
@@ -545,7 +440,6 @@ func (si *SearchIndex) pruneSyntheticDocs(keep int) (int, error) {
 	}
 
 	types := []struct{ typ, tsField string }{
-		{"intent_cache", "timestamp"},
 		{"hfsc_trace", "received_at"},
 	}
 
@@ -570,54 +464,6 @@ func (si *SearchIndex) pruneSyntheticDocs(keep int) (int, error) {
 		}
 	}
 	return total, nil
-}
-
-// GhostResult holds a URN and its associated timestamp for decay computation.
-type GhostResult struct {
-	URN       string
-	Timestamp int64
-}
-
-// SearchSyntheticIntents performs a localized semantic probe across past successful orchestrations extracting pure DAG URIs dynamically.
-func (si *SearchIndex) SearchSyntheticIntents(prompt string) ([]GhostResult, error) {
-	si.mu.RLock()
-	defer si.mu.RUnlock()
-	idx, ok := si.index.Load().(bleve.Index)
-	if !ok || idx == nil {
-		return nil, fmt.Errorf("search index not initialized")
-	}
-
-	query := bleve.NewMatchQuery(prompt)
-	query.SetField("prompt")
-
-	req := bleve.NewSearchRequest(query)
-	req.Size = 1 // Only load highest confidence Ghost DAG natively
-	req.Fields = []string{"dag", "timestamp"}
-
-	res, err := idx.Search(req)
-	if err != nil || len(res.Hits) == 0 {
-		return nil, err
-	}
-
-	hit := res.Hits[0]
-
-	// Extract timestamp for decay
-	var ts int64
-	if tsRaw, ok := hit.Fields["timestamp"].(float64); ok {
-		ts = int64(tsRaw)
-	}
-
-	// Extract string slices gracefully natively
-	var results []GhostResult
-	if dagRaw, ok := hit.Fields["dag"].([]any); ok {
-		for _, u := range dagRaw {
-			results = append(results, GhostResult{URN: fmt.Sprintf("%v", u), Timestamp: ts})
-		}
-	} else if dagSingle, ok := hit.Fields["dag"].(string); ok {
-		results = append(results, GhostResult{URN: dagSingle, Timestamp: ts})
-	}
-
-	return results, nil
 }
 
 // GetToolsByServer natively interrogates the search index extracting raw URIs for a specific server instance.

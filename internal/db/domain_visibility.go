@@ -8,40 +8,14 @@ import (
 const (
 	serverBrainstorm   = "brainstorm"
 	serverGoModernizer = "go-modernizer"
-	serverMagictools   = "magictools"
 )
 
-func isUserLandRestrictedServer(server string) bool {
-	return server == serverBrainstorm || server == serverGoModernizer
-}
-
-func isPipelineAllowedServer(server string) bool {
-	return server == serverMagictools || server == serverBrainstorm || server == serverGoModernizer
-}
-
 // IsServerVisibleInDomain reports whether tools from server are eligible for retrieval
-// in the given search domain, considering query intent and optional server constraint.
+// in the given search domain. Every server is visible in every domain: brainstorm and
+// go-modernizer were masked in DomainUserLand only for the removed pipeline (0056 D40),
+// and the pipeline's own domain is gone (0056 D14).
 func IsServerVisibleInDomain(server, query, serverConstraint string, domain SearchDomain) bool {
-	switch domain {
-	case DomainSystem:
-		return true
-	case DomainUserLand:
-		if !isUserLandRestrictedServer(server) {
-			return true
-		}
-		if serverConstraint != "" && strings.EqualFold(serverConstraint, server) {
-			return true
-		}
-		qLower := strings.ToLower(query)
-		if strings.Contains(qLower, strings.ToLower(server)) {
-			return true
-		}
-		return false
-	case DomainPipelineOrchestration:
-		return isPipelineAllowedServer(server)
-	default:
-		return true
-	}
+	return true
 }
 
 // matchesNegativeTriggers reports whether every token of any negative trigger appears

@@ -4,7 +4,6 @@ import (
 	"context"
 	"fmt"
 	"log/slog"
-	"math"
 	"slices"
 	"strings"
 	"time"
@@ -37,19 +36,13 @@ func (h *OrchestratorHandler) alignTryInlineExecution(
 		return nil, ""
 	}
 	topResult := results[0]
+	// One gap for every tool (0056 D51, 0057 D28): no tool name loosens it.
 	gap := h.Config.ConfidenceGap
 	if gap == 0 {
 		gap = config.Intelligence.ConfidenceGap
 	}
-	isMutative := alignIsMutativeTool(topResult)
-	if !isMutative {
-		gap = math.Max(gap*0.75, 0.10)
-	}
 	clearSeparation := len(results) == 1 ||
 		(len(results) > 1 && topResult.ConfidenceScore-results[1].ConfidenceScore > gap)
-	if !isMutative && clearSeparation && len(results) > 1 {
-		telemetry.SearchMetrics.DynamicGapPassesSafe.Add(1)
-	}
 	serverTrusted := slices.Contains(h.Config.GetTrustServers(), topResult.Server)
 	inlineMinConfidence := h.Config.ScoreThreshold
 	if inlineMinConfidence <= 0 {
@@ -84,23 +77,6 @@ func (h *OrchestratorHandler) alignTryInlineExecution(
 	telemetry.ProxyOptimization.InlineSkipped.Add(1)
 	slog.Info("align_tools: inline execution skipped, falling back to discovery", "reason", "execution_error", "results", len(results))
 	return nil, "execution_error"
-}
-
-func alignIsMutativeTool(top *db.ToolRecord) bool {
-	if top.Role == roleMutator {
-		return true
-	}
-	mutativeVerbs := []string{
-		verbDelete, "write", "create", verbUpdate, "remove", "drop", "purge",
-		"destroy", "reset", "set", "put", "patch", "overwrite", "rm", "truncate", "clear",
-	}
-	nameLower := strings.ToLower(top.Name)
-	for _, v := range mutativeVerbs {
-		if strings.Contains(nameLower, v) {
-			return true
-		}
-	}
-	return false
 }
 
 func alignInlineSkipReason(clearSeparation, confident, serverTrusted bool) string {

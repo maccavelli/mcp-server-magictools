@@ -12,58 +12,6 @@ import (
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 )
 
-func TestResponseContainsMutationRequired(t *testing.T) {
-	tests := []struct {
-		name     string
-		res      *mcp.CallToolResult
-		expected bool
-	}{
-		{
-			name:     "nil response",
-			res:      &mcp.CallToolResult{},
-			expected: false,
-		},
-		{
-			name: "has in struct content",
-			res: &mcp.CallToolResult{
-				StructuredContent: map[string]any{
-					"mutation_required": true,
-				},
-			},
-			expected: true,
-		},
-		{
-			name: "has in text content",
-			res: &mcp.CallToolResult{
-				Content: []mcp.Content{
-					&mcp.TextContent{Text: `some text "mutation_required":true more text`},
-				},
-			},
-			expected: true,
-		},
-		{
-			name: "does not have",
-			res: &mcp.CallToolResult{
-				StructuredContent: map[string]any{
-					"mutation_required": false,
-				},
-				Content: []mcp.Content{
-					&mcp.TextContent{Text: `some text`},
-				},
-			},
-			expected: false,
-		},
-	}
-
-	for _, tt := range tests {
-		t.Run(tt.name, func(t *testing.T) {
-			if got := responseContainsMutationRequired(tt.res); got != tt.expected {
-				t.Errorf("responseContainsMutationRequired() = %v, want %v", got, tt.expected)
-			}
-		})
-	}
-}
-
 func TestProxyEvaluateSqueezeBypass(t *testing.T) {
 	h := &OrchestratorHandler{
 		Config: &config.Config{
@@ -97,27 +45,6 @@ func TestProxyIsRingBufferTarget(t *testing.T) {
 
 	if h.proxyIsRingBufferTarget("other:tool") {
 		t.Error("expected false for unmatched target")
-	}
-}
-
-func TestProxyExtractDiagnosticSizes(t *testing.T) {
-	res := &mcp.CallToolResult{
-		Meta: map[string]any{
-			"_diagnostics": map[string]any{
-				"raw_bytes":  int64(100),
-				"post_bytes": int64(50),
-			},
-		},
-	}
-
-	raw, post := proxyExtractDiagnosticSizes(res)
-	if raw != 100 || post != 50 {
-		t.Errorf("expected 100, 50, got %d, %d", raw, post)
-	}
-
-	raw, post = proxyExtractDiagnosticSizes(&mcp.CallToolResult{})
-	if raw != 0 || post != 0 {
-		t.Errorf("expected 0, 0 for empty meta, got %d, %d", raw, post)
 	}
 }
 
@@ -159,7 +86,7 @@ func TestProxyFinalizeSuccess(t *testing.T) {
 	defer os.RemoveAll(tmpDir)
 	defer store.Close()
 	res := &mcp.CallToolResult{}
-	h.proxyFinalizeSuccess("server", "name", "urn", "corr-id", "cache-key", true, res, res, time.Now())
+	h.proxyFinalizeSuccess("cache-key", true, res, time.Now())
 }
 
 func TestProxyExecuteLoopback(t *testing.T) {
@@ -168,7 +95,7 @@ func TestProxyExecuteLoopback(t *testing.T) {
 	req := &mcp.CallToolRequest{
 		Params: &mcp.CallToolParamsRaw{},
 	}
-	res, err := h.proxyExecuteLoopback(ctx, req, "name", map[string]any{}, "urn", func(ctx context.Context, req *mcp.CallToolRequest) (*mcp.CallToolResult, error) {
+	res, err := h.proxyExecuteLoopback(ctx, req, "name", map[string]any{}, func(ctx context.Context, req *mcp.CallToolRequest) (*mcp.CallToolResult, error) {
 		return &mcp.CallToolResult{}, nil
 	})
 	if err != nil {
@@ -177,17 +104,4 @@ func TestProxyExecuteLoopback(t *testing.T) {
 	if res == nil {
 		t.Error("expected non-nil result")
 	}
-}
-
-func TestProxyHandleMutationMandate(t *testing.T) {
-	h, store, _, tmpDir := newTestHandler(t)
-	defer os.RemoveAll(tmpDir)
-	defer store.Close()
-	ps := &ProxyService{Handler: h}
-	res := &mcp.CallToolResult{
-		StructuredContent: map[string]any{
-			"mutation_required": true,
-		},
-	}
-	h.proxyHandleMutationMandate(ps, "test:urn", res, false, 100)
 }

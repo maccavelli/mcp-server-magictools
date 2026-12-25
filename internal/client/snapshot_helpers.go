@@ -81,7 +81,6 @@ func buildBaseSnapshot(ctx snapshotContext, recallDBMetrics any, databasesHistor
 		"lifecycle":           buildLifecycleSnapshot(),
 		"recent_errors":       telemetry.RecentErrors.GetAll(),
 		"collisions":          telemetry.Collisions.Snapshot(),
-		"dag_status":          telemetry.GlobalDAGTracker.Snapshot(),
 		"cross_server_routes": telemetry.GlobalRouteTracker.Snapshot(),
 	}
 }

@@ -86,28 +86,6 @@ func buildPhraseQueries(queryStr string, parts []string) []query.Query {
 	return queries
 }
 
-// buildDAGDiscoveryQueries wires indexed DAG metadata fields into the disjunction.
-func buildDAGDiscoveryQueries(queryStr string) []query.Query {
-	var queries []query.Query
-
-	requiresQ := bleve.NewMatchQuery(queryStr)
-	requiresQ.SetField("requires")
-	requiresQ.SetBoost(2.0)
-	queries = append(queries, requiresQ)
-
-	triggersQ := bleve.NewMatchQuery(queryStr)
-	triggersQ.SetField("triggers")
-	triggersQ.SetBoost(2.0)
-	queries = append(queries, triggersQ)
-
-	roleQ := bleve.NewMatchQuery(queryStr)
-	roleQ.SetField("role")
-	roleQ.SetBoost(1.5)
-	queries = append(queries, roleQ)
-
-	return queries
-}
-
 // assembleCoreSearchQuery builds the primary disjunction with negative-trigger exclusion.
 func assembleCoreSearchQuery(queryStr string) query.Query {
 	if strings.TrimSpace(queryStr) == "" {
@@ -189,7 +167,6 @@ func assembleCoreSearchQuery(queryStr string) query.Query {
 		prefixQuery, wildcardQuery, synthIntentQuery, lexicalQuery, paramQuery, enumQuery,
 	}
 	disjunctParts = append(disjunctParts, buildPhraseQueries(queryStr, parts)...)
-	disjunctParts = append(disjunctParts, buildDAGDiscoveryQueries(queryStr)...)
 
 	core := bleve.NewDisjunctionQuery(disjunctParts...)
 

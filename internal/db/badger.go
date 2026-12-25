@@ -42,10 +42,8 @@ type CacheMetrics struct {
 type SearchDomain string
 
 const (
-	// DomainUserLand: Mask brainstorm and go-modernizer tools (Default for align_tools)
+	// DomainUserLand: the default for align_tools; every server's tools are visible
 	DomainUserLand SearchDomain = "user_land"
-	// DomainPipelineOrchestration: Search only brainstorm, go-modernizer, and magictools synthesizers
-	DomainPipelineOrchestration SearchDomain = "pipeline_orchestration"
 	// DomainSystem: Search all tools without sharding (Diagnostics/Maintenance)
 	DomainSystem SearchDomain = "system"
 )
@@ -100,17 +98,6 @@ type ToolRecord struct {
 	OutputSchema map[string]any `json:"output_schema,omitempty"`
 	LiteSummary  string         `json:"lite_summary"`
 	Category     string         `json:"category"`
-	DependsOn    []string       `json:"depends_on"` // Required URNs for topological DAG sorting
-	Requires     []string       `json:"requires,omitempty,omitzero"`
-	Triggers     []string       `json:"triggers,omitempty,omitzero"`
-
-	// 🛡️ PIPELINE TAXONOMY: Role and Phase classification for compose_pipeline DAG intelligence.
-	// Role: ANALYZER, MUTATOR, CRITIC, SYNTHESIZER, DIAGNOSTIC
-	// Phase: 1=DISCOVERY, 2=ANALYSIS, 3=PROPOSAL, 4=ADVERSARIAL, 5=SYNTHESIS
-	Role           string `json:"role,omitempty,omitzero"`
-	Phase          int    `json:"phase,omitempty,omitzero"`
-	InputContract  string `json:"input_contract,omitempty,omitzero"`
-	OutputContract string `json:"output_contract,omitempty,omitzero"`
 
 	SchemaHash     string         `json:"schema_hash"`
 	LastSyncedAt   int64          `json:"last_synced_at"`
@@ -1622,9 +1609,6 @@ func fallbackTextMatch(r *ToolRecord, words []string, queryLower string) bool {
 		strings.ToLower(strings.Join(r.LexicalTokens, " ")),
 		strings.ToLower(strings.Join(r.ParameterNames, " ")),
 		strings.ToLower(strings.Join(r.EnumValues, " ")),
-		strings.ToLower(strings.Join(r.Requires, " ")),
-		strings.ToLower(strings.Join(r.Triggers, " ")),
-		strings.ToLower(r.Role),
 	}
 	for _, word := range words {
 		if len(word) < 2 {

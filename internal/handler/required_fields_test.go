@@ -340,22 +340,24 @@ func TestS9_EmptySchemaHashEarlyReturn(t *testing.T) {
 	}
 }
 
-// TestS10_SchemaInfraErrorRoleSplit pins S10 through ValidateArguments:
-// a hash whose schema cannot be fetched fails closed for a mutator and
-// proceeds for a read-only tool.
-func TestS10_SchemaInfraErrorRoleSplit(t *testing.T) {
+// TestSchemaInfraErrorProceeds pins 0056 D8 and D34 through ValidateArguments
+// (it replaces TestS10_SchemaInfraErrorRoleSplit): a hash whose schema cannot
+// be fetched lets the call proceed unvalidated, with a nil error, both for a
+// tool whose description carries a [ROLE: MUTATOR] tag and for an untagged one.
+func TestSchemaInfraErrorProceeds(t *testing.T) {
 	h, store, _, tmpDir := newTestHandler(t)
 	defer os.RemoveAll(tmpDir)
 	defer store.Close()
 
 	ps := NewProxyService(h)
-	mutator := &db.ToolRecord{URN: "test-server:mut", Name: "mut", Server: "test-server", SchemaHash: "absent-hash", Role: roleMutator}
-	if err := ps.ValidateArguments(context.Background(), mutator.URN, mutator, map[string]any{}); err == nil {
-		t.Fatal("mutator must fail closed when the schema cannot be fetched")
-	}
-	reader := &db.ToolRecord{URN: "test-server:read", Name: "read", Server: "test-server", SchemaHash: "absent-hash"}
-	if err := ps.ValidateArguments(context.Background(), reader.URN, reader, map[string]any{}); err != nil {
-		t.Fatalf("read-only tool must proceed on schema infrastructure error, got: %v", err)
+	tagged := &db.ToolRecord{URN: "test-server:mut", Name: "mut", Server: "test-server", SchemaHash: "absent-hash",
+		Description: "[ROLE: MUTATOR] Rewrites files in place."}
+	untagged := &db.ToolRecord{URN: "test-server:read", Name: "read", Server: "test-server", SchemaHash: "absent-hash",
+		Description: "Reads a file."}
+	for _, rec := range []*db.ToolRecord{tagged, untagged} {
+		if err := ps.ValidateArguments(context.Background(), rec.URN, rec, map[string]any{}); err != nil {
+			t.Errorf("%s: a schema infrastructure error must let the call proceed, got: %v", rec.URN, err)
+		}
 	}
 }
 

@@ -38,13 +38,6 @@ func BuildEmbeddingText(rec *ToolRecord) string {
 		limit := min(len(rec.EnumValues), 10)
 		parts = append(parts, strings.Join(rec.EnumValues[:limit], " "))
 	}
-	if len(rec.Requires) > 0 {
-		parts = append(parts, strings.Join(rec.Requires, " "))
-	}
-	if len(rec.Triggers) > 0 {
-		parts = append(parts, strings.Join(rec.Triggers, " "))
-	}
-
 	return strings.Join(parts, " | ")
 }
 
