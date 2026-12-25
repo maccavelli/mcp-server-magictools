@@ -130,6 +130,8 @@ This tree holds three kinds of document:
 | 0059 | PLAN | [0059-PLAN-ignore-console-wrapping-in-the-powershell-installer-test.md](decisions/0059-PLAN-ignore-console-wrapping-in-the-powershell-installer-test.md) | in-progress |
 | 0060 | MADR | [0060-MADR-decode-plant-py-test-output-as-utf-8.md](decisions/0060-MADR-decode-plant-py-test-output-as-utf-8.md) | accepted 2026-12-24 (owner ruling: fix both copies) |
 | 0060 | PLAN | [0060-PLAN-decode-plant-py-test-output-as-utf-8.md](decisions/0060-PLAN-decode-plant-py-test-output-as-utf-8.md) | complete |
+| 0061 | MADR | [0061-MADR-point-recall-templates-at-api.md](decisions/0061-MADR-point-recall-templates-at-api.md) | accepted 2026-12-25 (M9 ruled: warn at boot); follows recall 0018 (cut-over to `/api`); lands after recall's `/api` release; no row open |
+| 0061 | PLAN | [0061-PLAN-point-recall-templates-at-api.md](decisions/0061-PLAN-point-recall-templates-at-api.md) | proposed |
 
 ## I want to…
 
