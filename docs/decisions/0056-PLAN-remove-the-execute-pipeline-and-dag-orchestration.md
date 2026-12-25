@@ -454,7 +454,7 @@ Pass 1. Branch `remove/execute-pipeline-dag` created from `main` at `79f01b8` in
 * **0.5:** the dashboard golden was produced in-process in the scratch clone through `renderPipelineOpt` and `buildOrchestrationTab` (four renders: option metrics, option metrics empty, tab 3 empty, tab 3 with a populated `dag_status`); two runs gave identical bytes. It is kept outside the tree, for the Phase 4 absence comparison (D28).
 * **0.6:** `git status --porcelain` on the branch prints nothing.
 * **0.7:** `git log` over `cmd/` and `internal/` with a message search for P6, CS4, CS5, 0044 and 0046 finds no such commit, and nothing there changed since `f7efcdf`; D33 met.
-* **0.8:** `git status --porcelain=v1 -- Makefile docs/README.md` prints nothing at the branch point. First seen failing on a scratch clone with one line appended to `Makefile`: it prints ` M Makefile`, which the step treats as the stop.
+* **0.8:** `git status --porcelain=v1 -- Makefile docs/README.md` prints nothing at the branch point. First seen failing on a scratch clone with one line appended to `Makefile`: it prints the line `M Makefile` (with a leading space), which the step treats as the stop.
 
 Exit: branch ready, baseline recorded, no product file modified.
 
