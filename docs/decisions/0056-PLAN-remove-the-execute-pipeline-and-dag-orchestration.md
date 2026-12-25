@@ -443,6 +443,21 @@ run_test.sh                                     (D39 (c))
 
 (To be appended during execution: baseline outputs, commit hashes, the Bleve v8 rebuild log, cross-host results, and the final `git grep` evidence.)
 
+### Phase 0 (2026-12-24)
+
+Pass 1. Branch `remove/execute-pipeline-dag` created from `main` at `79f01b8` in the main working tree (step 0.2, deviation 3); the tree was clean. Stop rule, quoted: "An unexpected state, a cite that no longer holds at Phase 0, or the same step failing twice ends the phase: the agent records the state with its evidence and stops." No stop was hit. No product file was modified; the one tracked change is this entry.
+
+* **0.0 re-ground:** `git diff --stat f7efcdf HEAD` over `cmd/`, `internal/`, `go.mod`, `go.sum`, `CLAUDE.md`, `README.md`, `.golangci.yml`, `scripts/go_pin_check.py`, `run_test.sh`, `docs/guides/`, `docs/architecture.md` and `Makefile` is empty, and the only commit after `f7efcdf` is `79f01b8` (records). The 242 cites verified at `f7efcdf` therefore hold unchanged at the Phase 0 head.
+* **0.1:** `git merge-base --is-ancestor 906746b HEAD` exit 0; `c43562c` exit 0; no 0045 commit after `c43562c`.
+* **0.3 baseline:** (a) `go build ./...` exit 0. (b) `go test ./...` exit 0 through `run-heavy` on this macOS machine: 24 packages `ok`, 0 failed, 2 with no test files; `go test -json` counts 1,472 tests and subtests passed, 0 failed. (c) `python3 scripts/check_records.py --check-all` and `--check` exit 0. (d) inventory: 18 tools in `InternalToolsInventoryJSON` (`"name":` count 18; `inventory_test.go:17-18` asserts 18) and 1 prompt (`prompts.go:12`): **`nativeToolBaseline` = 18**. (e) go1.27.5, darwin/arm64.
+* **0.4:** the in-process v7 fixture was run in a scratch clone outside the tree (`TestBleveSchemaV8Rebuild`: one Badger tool record saved, store closed, `.schema_version` set to v7, store reopened, expects v8 and the document found). At this head it fails with `schema_version after reopen = "v7" ..., want v8`, only because `bleveSchemaVersion` is still v7 (`db/index.go:316`). It is not committed and is first run green in Phase 2.
+* **0.5:** the dashboard golden was produced in-process in the scratch clone through `renderPipelineOpt` and `buildOrchestrationTab` (four renders: option metrics, option metrics empty, tab 3 empty, tab 3 with a populated `dag_status`); two runs gave identical bytes. It is kept outside the tree, for the Phase 4 absence comparison (D28).
+* **0.6:** `git status --porcelain` on the branch prints nothing.
+* **0.7:** `git log` over `cmd/` and `internal/` with a message search for P6, CS4, CS5, 0044 and 0046 finds no such commit, and nothing there changed since `f7efcdf`; D33 met.
+* **0.8:** `git status --porcelain=v1 -- Makefile docs/README.md` prints nothing at the branch point. First seen failing on a scratch clone with one line appended to `Makefile`: it prints ` M Makefile`, which the step treats as the stop.
+
+Exit: branch ready, baseline recorded, no product file modified.
+
 ### Deviations
 
 1. *2026-12-22.* **D18 is split out and built first.** Found: `fleet/recall` `TestClose` fails under the CI fault scan at HEAD (reported in the 0046 execution record, deviation 4), and the package has no importer. Decision (owner, 2026-12-22): "I think I do not want to migrate /fleet/recall i want to do away with it", then "Delete it now as a slice of 0056 (Recommended)". Effect: the phase "D18 slice: delete fleet/recall" is added above and runs before everything else; step 4.4 is struck from Phase 4 by that slice; the rest of 0056 stays `proposed`. Added to scope beyond 4.4: the consumer-smoke, boundary-test and plants references, `fleet/doc.go`, `docs/architecture.md` and the CHANGELOG entry, none of which 4.4 named. ~~4.4 "`fleet/go.mod`/`go.sum` unchanged"~~ is confirmed by `go mod tidy -diff`, not assumed. The commit message of Phase 4's Commit 5 drops "delete fleet/recall" and "D18".
