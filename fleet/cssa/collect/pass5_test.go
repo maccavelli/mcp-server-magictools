@@ -11,6 +11,7 @@ import (
 	"github.com/maccavelli/mcp-server-magictools/fleet/cssa"
 	"github.com/maccavelli/mcp-server-magictools/fleet/cssa/internal/core"
 	"github.com/maccavelli/mcp-server-magictools/fleet/cssa/internal/ring"
+	"github.com/maccavelli/mcp-server-magictools/fleet/cssa/internal/window"
 	"github.com/maccavelli/mcp-server-magictools/fleet/cssa/query"
 	"github.com/maccavelli/mcp-server-magictools/fleet/cssa/wire"
 )
@@ -372,8 +373,22 @@ func expiryLeg(t *testing.T, r *rig, oldHash string) {
 	if !old || !kept || err != nil || !inSnap {
 		t.Fatalf("FAIL at 59 min: instance 1's series held %v, its descriptor kept %v, in the snapshot %v (%v)", old, kept, inSnap, err)
 	}
+	// Record pass 37: the swept windows' bytes come back to the budget.
+	windows := 0
+	for _, k := range st.Windows.Keys() {
+		if strings.Contains(k, "|"+instA+"|") {
+			windows++
+		}
+	}
+	usedBefore := st.Windows.Used()
+	if windows != 1 || usedBefore <= 0 {
+		t.Fatalf("FAIL at 59 min: %d windows of instance 1, %d bytes charged; want its one gauge window charged", windows, usedBefore)
+	}
 	r.fc.Advance(70 * time.Second)
 	old, cur, st := held()
+	if got, want := st.Windows.Used(), usedBefore-window.SeriesCost(window.Spec{Kind: window.Gauge}); got != want {
+		t.Errorf("FAIL the window bytes after the sweep: %d, want %d (instance 1's gauge window given back)", got, want)
+	}
 	if old {
 		t.Errorf("FAIL instance 1's series held at 60 min 10 s, want swept")
 	}

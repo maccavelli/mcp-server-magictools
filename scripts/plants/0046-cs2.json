@@ -1,5 +1,5 @@
 {
- "record": "docs/decisions/0046-PLAN-build-cssa-into-fleet-as-the-telemetry-and-logging-engine.md phase CS2, part (a): 0044-MADR Appendix A.6.1 in fleet/internal/handshake (0044 rows G34 to G42 and G44). Go tests run in fleet/ with GOWORK=off. One plant per plant the rows name. Pass 3 (2026-12-22, record pass 24): CSSAProtocol in fleet/cssa/wire (rows A1, A12, A16), the credential (A2) and fleet/cssa/export (W5 to W9, W11, W13 to W16, A8, A9, A14, D4, D9 to D11, P1, X2). Pass 4 (2026-12-22, record pass 25): P9 (logs.Handler's pressure floor), D16, D17, A30 and D18; P2, P11 and P12 not built (the pass stopped on their missing case). Pass 5 (2026-12-23, record pass 26): P2, P11, P12 and P13 (the pressure policy and cssa.policy.changed's registration) and P9's Handle checking both floors; three pass 4 plants re-anchored to pass 5's code (W11's tick line, P9's two Handle plants), each mutation unchanged. Pass 6 (2026-12-23, record pass 27): D19, D20, X9 and D21 (no busy wait without a session, catalog puts under the request deadline, Shutdown by its context, connecting for an installed session only); two D16 plants re-anchored to pass 6's lines, each mutation unchanged. Pass 7 (2026-12-23, record pass 28): P14, D22 and D23 (no reserve on the default lane; the heartbeat's wake only with nothing in flight; the log flush's wake only with outbox room); D9's plant and D19's two re-anchored to pass 7's lines, each mutation unchanged. Pass 8 (2026-12-23, record pass 29): D24 (a log record that fits alone but not with its scope is shed with a gap, not left queued; a record to be shed needs no outbox byte room). Part (b) pass 2 (2026-12-24, record passes 30 and 31): the ring's Trim, run cap and run bytes (D13, D25, D27), ipc.Config.EndpointName (0044 G78 to G80, whose plants 0044's PS amendment 2 places here), W3's cssaProtocol seam, the instance LOCK (A34), the ingress (S31, S32, S33, D26), the series read's * (S11) and the gateway's ring total (D13, D27). Its review fixes (2026-12-24): a released source's windows and map entry (D26), series keeping their descriptor hash (D26), the use mark taken first (S33); five ingress plants re-anchored, mutations unchanged. Part (b) pass 3's follow-up (2026-12-24, record pass 33): each * group read against its own hash's descriptor (D26, S11): a group read with the current descriptor, a kept descriptor never dropped, a hash with no descriptor read under the current one. Part (b) pass 3's review fixes (2026-12-24, record pass 34): A38's parallel closes bounded by the caller's context, A39's idle reader close, D28's store lock, W1's jsonrpc version, A20's existing Windows run directory, and D26's prune of a hash current again. Part (b) pass 5 (2026-12-24, record pass 36): D7's skewed flag and receive-time placement, D8's late refusal and count, D12's expiry sweep, S35's latest records and wire snapshot, S36's named read by stored hash, A40's idle control close, W18's seq bound, and S21's collector case loosening both bounds; A39's exact-30 s case re-anchored, mutation unchanged in effect.",
+ "record": "docs/decisions/0046-PLAN-build-cssa-into-fleet-as-the-telemetry-and-logging-engine.md phase CS2, part (a): 0044-MADR Appendix A.6.1 in fleet/internal/handshake (0044 rows G34 to G42 and G44). Go tests run in fleet/ with GOWORK=off. One plant per plant the rows name. Pass 3 (2026-12-22, record pass 24): CSSAProtocol in fleet/cssa/wire (rows A1, A12, A16), the credential (A2) and fleet/cssa/export (W5 to W9, W11, W13 to W16, A8, A9, A14, D4, D9 to D11, P1, X2). Pass 4 (2026-12-22, record pass 25): P9 (logs.Handler's pressure floor), D16, D17, A30 and D18; P2, P11 and P12 not built (the pass stopped on their missing case). Pass 5 (2026-12-23, record pass 26): P2, P11, P12 and P13 (the pressure policy and cssa.policy.changed's registration) and P9's Handle checking both floors; three pass 4 plants re-anchored to pass 5's code (W11's tick line, P9's two Handle plants), each mutation unchanged. Pass 6 (2026-12-23, record pass 27): D19, D20, X9 and D21 (no busy wait without a session, catalog puts under the request deadline, Shutdown by its context, connecting for an installed session only); two D16 plants re-anchored to pass 6's lines, each mutation unchanged. Pass 7 (2026-12-23, record pass 28): P14, D22 and D23 (no reserve on the default lane; the heartbeat's wake only with nothing in flight; the log flush's wake only with outbox room); D9's plant and D19's two re-anchored to pass 7's lines, each mutation unchanged. Pass 8 (2026-12-23, record pass 29): D24 (a log record that fits alone but not with its scope is shed with a gap, not left queued; a record to be shed needs no outbox byte room). Part (b) pass 2 (2026-12-24, record passes 30 and 31): the ring's Trim, run cap and run bytes (D13, D25, D27), ipc.Config.EndpointName (0044 G78 to G80, whose plants 0044's PS amendment 2 places here), W3's cssaProtocol seam, the instance LOCK (A34), the ingress (S31, S32, S33, D26), the series read's * (S11) and the gateway's ring total (D13, D27). Its review fixes (2026-12-24): a released source's windows and map entry (D26), series keeping their descriptor hash (D26), the use mark taken first (S33); five ingress plants re-anchored, mutations unchanged. Part (b) pass 3's follow-up (2026-12-24, record pass 33): each * group read against its own hash's descriptor (D26, S11): a group read with the current descriptor, a kept descriptor never dropped, a hash with no descriptor read under the current one. Part (b) pass 3's review fixes (2026-12-24, record pass 34): A38's parallel closes bounded by the caller's context, A39's idle reader close, D28's store lock, W1's jsonrpc version, A20's existing Windows run directory, and D26's prune of a hash current again. Part (b) pass 5 (2026-12-24, record pass 36): D7's skewed flag and receive-time placement, D8's late refusal and count, D12's expiry sweep, S35's latest records and wire snapshot, S36's named read by stored hash, A40's idle control close, W18's seq bound, and S21's collector case loosening both bounds; A39's exact-30 s case re-anchored, mutation unchanged in effect. Trim fix pass (2026-12-24, record pass 37, Deviation 14): D29 (the gateway total's trim after each stored batch) and D12's 10 s limit and swept window bytes; the S31 lock case's env drops CGO_ENABLED, so Linux's -race can run it. Its delta review (2026-12-24, \"Recompute share each pass (Recommended)\"): D13/D29's share recomputed over the rings still trimmable.",
  "cases": [
   {
    "name": "G34 HFSCProtocol() sets SelectEcho",
@@ -4009,8 +4009,7 @@
    "cwd": "fleet",
    "env": {
     "GOWORK": "off",
-    "GOFLAGS": "-mod=readonly",
-    "CGO_ENABLED": "0"
+    "GOFLAGS": "-mod=readonly"
    },
    "expect": {
     "exit": "nonzero",
@@ -4523,8 +4522,8 @@
    "edits": [
     {
      "file": "fleet/cssa/collect/capacity.go",
-     "anchor": "\t\t\tif c > share && c > bestBytes {",
-     "replacement": "\t\t\tif c > 0 && share > 0 && (best < 0 || c < bestBytes) {"
+     "anchor": "\t\t\tif c := charges[i]; !done[i] && c > share && c > bestBytes {",
+     "replacement": "\t\t\tif c := charges[i]; !done[i] && c > 0 && share > 0 && (best == nil || c < bestBytes) {"
     }
    ]
   },
@@ -9518,8 +9517,8 @@
    "edits": [
     {
      "file": "fleet/cssa/collect/capacity.go",
-     "anchor": "sum, best, bestBytes := latest, -1, 0",
-     "replacement": "sum, best, bestBytes := 0, -1, 0"
+     "anchor": "sum, held, left := latest, 0, 0",
+     "replacement": "sum, held, left := 0, 0, 0"
     }
    ]
   },
@@ -9928,6 +9927,223 @@
      "file": "fleet/cssa/internal/state/state.go",
      "anchor": "if len(e.Payload) > MaxPayload {",
      "replacement": "if len(e.Payload) > MaxPayload+1 {"
+    }
+   ]
+  },
+  {
+   "name": "D29 the trim's call removed from ingest",
+   "test": "TestGatewayTotalTrimmed",
+   "command": [
+    "go",
+    "test",
+    "./cssa/collect",
+    "-run",
+    "^TestGatewayTotalTrimmed$",
+    "-count=1",
+    "-v",
+    "-timeout",
+    "300s"
+   ],
+   "cwd": "fleet",
+   "env": {
+    "GOWORK": "off",
+    "GOFLAGS": "-mod=readonly"
+   },
+   "expect": {
+    "exit": "nonzero",
+    "line": "--- FAIL: TestGatewayTotalTrimmed|^panic: "
+   },
+   "edits": [
+    {
+     "file": "fleet/cssa/collect/ingest.go",
+     "anchor": "\t\tc.trimGateway() // row D29: once a batch that stored a record\n",
+     "replacement": ""
+    }
+   ]
+  },
+  {
+   "name": "D29 LatestBytes left out of the trim's total",
+   "test": "TestGatewayTotalTrimmed",
+   "command": [
+    "go",
+    "test",
+    "./cssa/collect",
+    "-run",
+    "^TestGatewayTotalTrimmed$",
+    "-count=1",
+    "-v",
+    "-timeout",
+    "300s"
+   ],
+   "cwd": "fleet",
+   "env": {
+    "GOWORK": "off",
+    "GOFLAGS": "-mod=readonly"
+   },
+   "expect": {
+    "exit": "nonzero",
+    "line": "--- FAIL: TestGatewayTotalTrimmed|^panic: "
+   },
+   "edits": [
+    {
+     "file": "fleet/cssa/collect/capacity.go",
+     "anchor": "trimRings(rings, latestBytes(stores), c.gatewayTotal())",
+     "replacement": "trimRings(rings, 0, c.gatewayTotal())"
+    }
+   ]
+  },
+  {
+   "name": "D12 the sweep's 10 s guard removed",
+   "test": "TestSweepAtMostEvery10s",
+   "command": [
+    "go",
+    "test",
+    "./cssa",
+    "-run",
+    "^TestSweepAtMostEvery10s$",
+    "-count=1",
+    "-v",
+    "-timeout",
+    "300s"
+   ],
+   "cwd": "fleet",
+   "env": {
+    "GOWORK": "off",
+    "GOFLAGS": "-mod=readonly"
+   },
+   "expect": {
+    "exit": "nonzero",
+    "line": "--- FAIL: TestSweepAtMostEvery10s|^panic: "
+   },
+   "edits": [
+    {
+     "file": "fleet/cssa/ingress.go",
+     "anchor": "if !src.swept.IsZero() && now.Sub(src.swept) < sweepEvery {",
+     "replacement": "if false {"
+    }
+   ]
+  },
+  {
+   "name": "D12 the sweep's 10 s bound inclusive",
+   "test": "TestSweepAtMostEvery10s",
+   "command": [
+    "go",
+    "test",
+    "./cssa",
+    "-run",
+    "^TestSweepAtMostEvery10s$",
+    "-count=1",
+    "-v",
+    "-timeout",
+    "300s"
+   ],
+   "cwd": "fleet",
+   "env": {
+    "GOWORK": "off",
+    "GOFLAGS": "-mod=readonly"
+   },
+   "expect": {
+    "exit": "nonzero",
+    "line": "--- FAIL: TestSweepAtMostEvery10s|^panic: "
+   },
+   "edits": [
+    {
+     "file": "fleet/cssa/ingress.go",
+     "anchor": "now.Sub(src.swept) < sweepEvery {",
+     "replacement": "now.Sub(src.swept) <= sweepEvery {"
+    }
+   ]
+  },
+  {
+   "name": "D12 a dropped window's bytes not released",
+   "test": "TestRespawnContinuity",
+   "command": [
+    "go",
+    "test",
+    "./cssa/collect",
+    "-run",
+    "^TestRespawnContinuity$",
+    "-count=1",
+    "-v",
+    "-timeout",
+    "300s"
+   ],
+   "cwd": "fleet",
+   "env": {
+    "GOWORK": "off",
+    "GOFLAGS": "-mod=readonly"
+   },
+   "expect": {
+    "exit": "nonzero",
+    "line": "--- FAIL: TestRespawnContinuity|^panic: "
+   },
+   "edits": [
+    {
+     "file": "fleet/cssa/internal/window/window.go",
+     "anchor": "\t\tif sr.window {\n\t\t\ts.budget.release(sr.cost)\n\t\t}\n\t\tdelete(s.series, key)",
+     "replacement": "\t\tdelete(s.series, key)"
+    }
+   ]
+  },
+  {
+   "name": "D13 the trim returning when a ring frees nothing",
+   "test": "TestGatewayTrimUntrimmable",
+   "command": [
+    "go",
+    "test",
+    "./cssa/collect",
+    "-run",
+    "^TestGatewayTrimUntrimmable$",
+    "-count=1",
+    "-v",
+    "-timeout",
+    "300s"
+   ],
+   "cwd": "fleet",
+   "env": {
+    "GOWORK": "off",
+    "GOFLAGS": "-mod=readonly"
+   },
+   "expect": {
+    "exit": "nonzero",
+    "line": "--- FAIL: TestGatewayTrimUntrimmable|^panic: "
+   },
+   "edits": [
+    {
+     "file": "fleet/cssa/collect/capacity.go",
+     "anchor": "\t\t\tdone[at] = true // row D13: it leaves the trimmable pool",
+     "replacement": "\t\t\t_ = at\n\t\t\treturn"
+    }
+   ]
+  },
+  {
+   "name": "D13 the share fixed at the first pass",
+   "test": "TestGatewayTrimUntrimmable",
+   "command": [
+    "go",
+    "test",
+    "./cssa/collect",
+    "-run",
+    "^TestGatewayTrimUntrimmable$",
+    "-count=1",
+    "-v",
+    "-timeout",
+    "300s"
+   ],
+   "cwd": "fleet",
+   "env": {
+    "GOWORK": "off",
+    "GOFLAGS": "-mod=readonly"
+   },
+   "expect": {
+    "exit": "nonzero",
+    "line": "--- FAIL: TestGatewayTrimUntrimmable|^panic: "
+   },
+   "edits": [
+    {
+     "file": "fleet/cssa/collect/capacity.go",
+     "anchor": "share := max(total-latest-held, 0) / left",
+     "replacement": "share := max(total-latest, 0) / len(rings)"
     }
    ]
   }

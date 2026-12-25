@@ -27,6 +27,14 @@ func KeptHashes(in *Ingress) []string {
 	return out
 }
 
+// IngressSweeps is how many times D12's sweep has run past its 10 s limit at
+// in's source.
+func IngressSweeps(in *Ingress) int {
+	in.src.mu.Lock()
+	defer in.src.mu.Unlock()
+	return in.src.sweeps
+}
+
 // SetIngressRingBytes sets the ring bytes of the ingress sources e makes
 // from now on: a test seam for row R14's case at ingress (row S31), whose
 // records cannot outgrow section 9's 8 MiB.

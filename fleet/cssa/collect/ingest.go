@@ -351,7 +351,8 @@ func (b *batch) checkGaps() *rpcError {
 // deduplicated by seq and content hash in its (managed server, instanceId,
 // channel) window, checked and stored through the managed server's ingress
 // with the collector's stamp; a missing seq nobody reported is labelled
-// unknown. It returns the dispositions, or an error reply.
+// unknown. Once a batch has stored a record, the gateway's total is trimmed
+// (row D29). It returns the dispositions, or an error reply.
 func (cn *conn) ingest(b *batch) (wire.ExportResult, *rpcError) {
 	s, c := cn.sess, cn.c
 	if e := b.checkGaps(); e != nil {
@@ -409,6 +410,9 @@ func (cn *conn) ingest(b *batch) (wire.ExportResult, *rpcError) {
 	}
 	if len(kinds) > 0 {
 		c.changed(s.cred.managed, kinds)
+	}
+	if len(res.Accepted) > 0 {
+		c.trimGateway() // row D29: once a batch that stored a record
 	}
 	return res, nil
 }

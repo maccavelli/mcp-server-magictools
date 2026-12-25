@@ -585,7 +585,7 @@ rulings follow the phase rows; out-of-scope rows close the table.
 | D9 | CS2 | `TestBusinessUnaffectedByTelemetry` | `Emit` blocks when the exporter queue is full, so a tool call stalls |
 | D10 | CS2 | `TestCoalesceOnlyUnsent` | a sent batch rewritten on replay; `sentAt` not re-stamped |
 | D11 | CS2 | `TestIdleProducerStaysLive` | an interval of 1 accepted at hello; the idle heartbeat sent at a fixed 30 s |
-| D12 | CS2 (*record pass 36:* the expiry leg in part (b) pass 5) | `TestRespawnContinuity`, `TestSourceStoppedVsUnavailable` | a respawn opens a new ring; an intentional stop shown `unavailable`; *record pass 36:* the sweep never run; a current instance's series swept; the window kept after the sweep; the kept descriptor not pruned at the sweep |
+| D12 | CS2 (*record pass 36:* the expiry leg in part (b) pass 5) | `TestRespawnContinuity`, `TestSourceStoppedVsUnavailable` | a respawn opens a new ring; an intentional stop shown `unavailable`; *record pass 36:* the sweep never run; a current instance's series swept; the window kept after the sweep; the kept descriptor not pruned at the sweep; *record pass 37, 2026-12-24 (Deviation 14):* `TestSweepAtMostEvery10s` (`fleet/cssa`) and the expiry leg's window bytes; the 10 s guard removed; the guard's bound inclusive; `window.Store.Drop` not releasing its bytes |
 | D13 | CS2 | `TestGatewayRingCapEviction`; *record pass 30, 2026-12-24:* `TestRingTrim` (`fleet/cssa/internal/ring`) | the smallest ring trimmed first; an error partition trimmed; *record pass 30:* `Trim` evicting the newest; `Trim` evicting from the error partition; `Trim` not recording runs (*record pass 31, 2026-12-24:* D25's one exception and D27's run bytes are pinned by their own rows) |
 | D14 | CS2 | `TestSourceStatusSkewed` | `Skewed` stays true after a later batch within 5 s |
 | D15 | CS2 | `TestDedupPerInstance` | the window keyed without `instanceId`, so a respawn's `seq` is `too_old`; the hash taken over the frame, so a re-stamped replay is a conflict |
@@ -631,6 +631,7 @@ rulings follow the phase rows; out-of-scope rows close the table.
 | S36 | CS2 part (b) pass 5 (*record pass 36*) | `TestGatewayNamedReadStoredHash` (`fleet/cssa/query`; a wire leg in `fleet/cssa/collect`) | the named read with the source's current descriptor; a hash with no descriptor read under the current descriptor |
 | A40 | CS2 part (b) pass 5 (*record pass 36*; `-race -count=50`) | `TestIdleControlClosed` (`fleet/cssa/collect`, the engine's fake clock) | control sessions exempt from the idle close; a control session exactly 60 s idle kept; a control session closed at 30 s; the close sent with no `cssa.closing` |
 | W18 | CS2 part (b) pass 5 (*record pass 36*) | `TestLogsAppendSeqBound` (`fleet/cssa/collect`) | the bound check removed; the check off by one |
+| D29 | CS2 part (b), the trim fix pass (*record pass 37, 2026-12-24*; Deviation 14; `-race -count=50`) | `TestGatewayTotalTrimmed` (`fleet/cssa/collect`, the wire; a concurrent leg); *delta review, 2026-12-24 (D13's recomputed share):* `TestGatewayTrimUntrimmable` | the trim's call removed from `ingest`; `LatestBytes` left out of the trim's total; *delta review:* the trim returning when a ring frees nothing; the share fixed at the first pass |
 | T1 | CS3 (the gateway's outbound `_meta` in CS4) | `TestTraceparentPropagation`, `TestInboundTraceContinued`; CS0's seam check (shared with 0044 A1) | the key written as `io.github.maccavelli/traceparent`; an inbound `traceparent` ignored, so a new trace starts; (CS4) the gateway's outbound call carries no `traceparent` |
 | T2 | CS3 (gated by CS0's check, PR6) | `TestToolCallSignals`, `TestObservationSlotNotReplaced` | the middleware installed with `UseMiddleware`, so a gate rejection records no `protocol_error`; `cssamcp.Install` replaces an installed observer |
 | T4 | CS3 (MagicTools' wiring in CS4) | `TestHFSCObserverMapping` | an event's digest copied into a payload field; a URI used as a dimension; (CS4) MagicTools' `hfsc.Store` built with no `Observer` |
@@ -706,7 +707,7 @@ rulings follow the phase rows; out-of-scope rows close the table.
 | Y8 | — | out of scope (the DuckDuckGo pilot, held by the owner on 2026-12-15) | — |
 
 Coverage: ~~184 of 184~~ 185 of 185 decided rows mapped (*record pass 5, 2026-12-15:* L21 added; *record pass 9:*
-191 of 191, with S22, S23, S24, Q30, Q31 and Q32; *record pass 13, 2026-12-20:* 193 of 193, with P8 (record pass 11) and C5; *record pass 23, 2026-12-22:* A28 and A29 added under CS2, and A27 decided with no test of its own; *record pass 31, 2026-12-24:* 248 decided rows, with S31 to S33, A31 to A37 and D25 to D27 mapped; *record pass 32, 2026-12-24:* 249 decided rows, with S34 mapped, and the collector rows placed in part (b)'s passes 3 and 4 (Deviation 9); *record pass 33, 2026-12-24:* 249 decided rows, D26, S11 and A34 amended (Deviation 10); *record pass 34, 2026-12-24:* 252 decided rows, with A38, A39 and D28 mapped, and W1, A7, A20 and D26 amended (Deviation 11); *record pass 35, 2026-12-24:* 252 decided rows, A39 amended (Deviation 12); *record pass 36, 2026-12-24:* 256 decided rows, with S35, S36, A40 and W18 mapped, and D7, D8, D12, S21 and K4 amended (Deviation 13); C9's test is mapped in CS1 follow-up 2's pass 2 table, not here). Three rows (O2, J2, Y5) are verified wholly by another record; five (Y2,
+191 of 191, with S22, S23, S24, Q30, Q31 and Q32; *record pass 13, 2026-12-20:* 193 of 193, with P8 (record pass 11) and C5; *record pass 23, 2026-12-22:* A28 and A29 added under CS2, and A27 decided with no test of its own; *record pass 31, 2026-12-24:* 248 decided rows, with S31 to S33, A31 to A37 and D25 to D27 mapped; *record pass 32, 2026-12-24:* 249 decided rows, with S34 mapped, and the collector rows placed in part (b)'s passes 3 and 4 (Deviation 9); *record pass 33, 2026-12-24:* 249 decided rows, D26, S11 and A34 amended (Deviation 10); *record pass 34, 2026-12-24:* 252 decided rows, with A38, A39 and D28 mapped, and W1, A7, A20 and D26 amended (Deviation 11); *record pass 35, 2026-12-24:* 252 decided rows, A39 amended (Deviation 12); *record pass 36, 2026-12-24:* 256 decided rows, with S35, S36, A40 and W18 mapped, and D7, D8, D12, S21 and K4 amended (Deviation 13); *record pass 37, 2026-12-24:* 257 decided rows, with D29 mapped, and D12 amended (Deviation 14); C9's test is mapped in CS1 follow-up 2's pass 2 table, not here). Three rows (O2, J2, Y5) are verified wholly by another record; five (Y2,
 J1, K1, K2, K3) are verified in part by another record and in part here. Confirmation's fuzz targets are placed as
 above (`FuzzRecord`, `FuzzManifest` and `FuzzCatalog` in CS1, `FuzzCSSAFrame` in CS2); `testing/slogtest` runs over
 `logs.Handler` in CS1; the race detector runs on `cssa`, `query` and `ring` from CS1 and on `collect` and `export`
@@ -914,6 +915,7 @@ other `fleet/cssa/logs` file changes.
 *Record pass 33, 2026-12-24 (Deviation 10; owner rulings, verbatim: "Read each group with its own descriptor (Recommended)" and "Fix the test; add the file (Recommended)"):* part (b)'s Files also list `fleet/cssa/query/derived.go` (S34's derived read shared with the local reader, `derivedSource`; pass 3's finding 1); gap b changes `fleet/cssa/catalog.go` (the kept descriptors, `descriptorAt`, the prune), `fleet/cssa/ingress.go` and `fleet/cssa/engine.go` (`Stores.DescriptorAt`; the prune after an ingress's `PutCatalog`), `fleet/cssa/internal/core/core.go` (`Stores.DescriptorAt`), `fleet/cssa/query/gateway.go` (each group's own descriptor) and the tests `fleet/cssa/ingress_test.go` and `fleet/cssa/query/gateway_test.go`; the lock test fix changes `fleet/cssa/internal/lock/lock_test.go`.
 *Record pass 34, 2026-12-24 (Deviation 11; owner rulings, verbatim: "Parallel, bounded by ctx (Recommended)", "Idle timeout from heartbeat (Recommended)" and "Prune only unheld hashes atomically (Recommended)"):* the review's fixes change `fleet/cssa/collect/collect.go`, `conn.go`, `credentials.go` and `runfiles_windows.go` (A38, A39, A20) and the tests `session_test.go`, `handshake_test.go`, `runfiles_windows_test.go` and a new `fleet/cssa/collect/close_test.go`; `fleet/cssa/ingress.go` and `fleet/cssa/engine.go` (D28's store lock and its test seam), `fleet/cssa/export_test.go` (`SetStoreHook`, `KeptHashes`) and `fleet/cssa/ingress_test.go`; and `scripts/plants/0046-cs1.json` (three anchors) and `scripts/plants/0046-cs2.json`.
 *Record pass 36, 2026-12-24 (Deviation 13; the owner's rulings on pass 4's stop items, quoted there):* pass 5 changes `fleet/cssa/internal/ring/ring.go` and its test (D7's header flag), `fleet/cssa/internal/window/window.go` and its test (D8's `ErrLate`), `fleet/cssa/internal/state/state.go` (S35: an evicted entity's record dropped with it), `fleet/cssa/ingress.go` (D7's flag and placement, D8's count, D12's sweep, S35's table and `LatestBytes`), `fleet/cssa/engine.go` (`observeMetric`'s placement time, D8's count, the local engine's table), `fleet/cssa/catalog.go` (only if the sweep's call to the kept-descriptor prune changes its shape), `fleet/cssa/internal/core/core.go` (S35's `Stores` member), `fleet/cssa/query/records.go` (`skewed`), `fleet/cssa/query/snapshot.go` and `gateway.go` (S35's elements, S36's named read), `fleet/cssa/collect/reads.go` (the wire `cssa.snapshot.get`), `fleet/cssa/collect/conn.go` (A40), `fleet/cssa/collect/ingest.go` (W18); adds `fleet/cssa/internal/latest/**` (S35); `fleet/cssa/boundary_test.go` where X3's test lists internal packages; the tests beside each changed file and `fleet/cssa/export_test.go` for seams; and `scripts/plants/0046-cs2.json` and `scripts/plants/0046-cs1.json` (S21's case), with 0046-cs1's S21 test file if its payload is not exactly 4,097 bytes.
+*Record pass 37, 2026-12-24 (Deviation 14; owner rulings, verbatim: "Record pass, then a fix pass (Recommended)" and "Fix with the trimRings work (Recommended)"):* the trim fix pass changes `fleet/cssa/collect/capacity.go` (D29's trim over the kept sources), `ingest.go` (its call), `collect.go` (the trim lock and the total's test setting) and the tests `capacity_test.go`, `pass5_test.go` (the expiry leg's bytes) and `helpers_test.go` if a rig helper is needed; `fleet/cssa/ingress.go` (the sweep count seam), `fleet/cssa/export_test.go` and `fleet/cssa/ingress_test.go` (`TestSweepAtMostEvery10s`); `fleet/cssa/internal/window/window.go` (`Store.Used`); and `scripts/plants/0046-cs2.json` (five new cases; the S31 case's `env`).
 
 *Merge order with 0044's P4, 2026-12-22 (owner: "start HFSC P4 alongside CS2").* P4 builds beside CS2. The two phases
 share `fleet/go.mod` and `fleet/go.sum` and no other file: P4's are `fleet/hfsc/media/**`, `fleet/hfsc/httpsrc/**`,
@@ -958,6 +960,8 @@ in its pass 4. *Record pass 26, 2026-12-23:* P2, P11 and P12 are built in pass 5
 *Record pass 32, 2026-12-24 (Deviation 9; owner ruling, verbatim: "Two passes split by rows (Recommended)").* ~~Part (b)'s pass 2 builds the whole of part (b).~~ Pass 2 built the primitives (D13, D25, D27, S31 to S33, D26, A34, 0044's G78 to G80 and the first halves of S11, W3, A31 and A36). The rest is two passes. Pass 3, the listener, the handshake server, credentials and sessions: S9; W1 (with `FuzzCSSAFrame`), W2, W4, W10; A3 to A7, A10, A11, A17 to A21, A24 to A26, A28, A29; S34 (new); the collector halves of A9 (the frame tap), A14, A16, D11, W6 and W14; the unfinished halves of W3 (`TestSchemaHashMismatch`), A31 (`TestInstanceLockAbsent`, the collector's start) and A36 (`TestCollectWaitsForLock`, with its `-race -count=50`). Pass 4, the method handlers, dedup, the run files, discovery and restart: W12, W17; A13, A22, A32, A33, A37; D1 to D3, D5 to D8, D12, D14, D15; P3, P5, P7; the collector halves of S18 to S22, L2, P4, W5, W13 and W15 (the cases at the collector's ingress); the unfinished half of S11 (the wire read of `*`). The owner authorised both; a fifth pass of part (b) is a stop.
 
 *Record pass 36, 2026-12-24 (Deviation 13; owner ruling, verbatim: "Record pass, then pass 5 (Recommended)").* Part (b)'s pass 5 builds D7, D8, D12's expiry leg, S35, S36, A40 and W18, and re-adds S21's collector plant; its gates carry pass 4's pending Linux race-50 and plant runs. The owner authorised pass 5; a sixth pass of part (b) is a stop.
+
+*Record pass 37, 2026-12-24 (Deviation 14; owner ruling, verbatim: "Record pass, then a fix pass (Recommended)").* The owner authorised one more part (b) pass, the trim fix pass: D29 and D12's two test gaps, and the S31 plant case's `env`. A further pass is a stop.
 
 ### Phase CS3: adapters, the version 2 signal, and the tag
 
@@ -1208,6 +1212,10 @@ Not decided by this PLAN; for the owner or the PLAN's review.
    (`fleet/cssa/internal/schema/union.go`); with three or more facets a variant can pass every pair while no full
    combination of variants is satisfiable. Strengthening the rule, and its wording, needs a row there.
 10. *Added 2026-12-24 (record pass 36; pass 4's review's fixes), for the owner:* the Windows pointer rename retries a refused rename 20 times 25 ms apart (`fleet/cssa/collect/discover.go:70-77` at `41b0958`), about 0.5 s, so a dashboard that holds `current.json` open longer than that makes `Start` fail and shut the collector down. A longer bound, a pointer write that does not fail `Start`, or readers that open with `FILE_SHARE_DELETE` each need a row; not a pass 5 row.
+11. *Added 2026-12-24 (the trim fix pass's delta review, a minor finding; a follow-up, not a fix):* D29's trim walks
+    every kept latest record of every source (`latestBytes`, through `latest.Table.Bytes`) under the trim lock once a
+    stored batch, so its cost grows with the kept records (up to 2,500 a source). A running byte count kept by the
+    latest-record table would make the count O(1) a source. No outcome changes; it needs no row until it is built.
 
 ## Execution record
 
@@ -5080,3 +5088,154 @@ pointer rename's bound stays a later follow-up (Deviation 13). The README row is
 
 **Staging list.** `<scratch>/cssa-cs2b-p5/staging-list.txt`, from `git status --porcelain`, without the working tree's
 `docs/README.md` change.
+
+### Deviation 14 of Phase CS2 (2026-12-24): record pass 37, the gateway total's trim and pass 5's review gaps
+
+* **Found.** Pass 5's finding (above): `trimRings` (`fleet/cssa/collect/capacity.go:42`) has no caller outside its tests,
+  so D13's, D27's and S35's 128 MiB gateway total is never enforced. Pass 5's code review, at `4ee8615`, confirmed it
+  (`latestBytes`, `:26`, has no caller at all) and found three test gaps: D12's "at most once per 10 s" guard
+  (`fleet/cssa/ingress.go:209`) is untested, since `if false {` in its place passed every test; the expiry leg
+  (`fleet/cssa/collect/pass5_test.go:383-387`) checks that the swept window's key is gone, not that its bytes came back
+  to the budget; and `scripts/plants/0046-cs2.json`'s "S31 the Ingress's lock removed" sets `CGO_ENABLED=0` beside
+  `-race`, which Linux refuses ("-race requires cgo"), the finding pass 5 also recorded.
+* **Owner rulings, 2026-12-24, verbatim.** "Record pass, then a fix pass (Recommended)": a record row decides where
+  `trimRings` runs and its locking, then a small fix pass with a test that the total stays under 128 MiB, and a plant.
+  "Fix with the trimRings work (Recommended)": in the same pass, drop `CGO_ENABLED` from the S31 case; add a plant for
+  the expiry sweep's 10 s guard; add the bytes-returned check to the expiry test.
+* **Decided (MADR record pass 37).** D29 (new): the trim runs in `ingest` once after each batch that stored a record,
+  over every kept source's two rings and latest records, under a collector trim lock taken before `c.mu` and never under
+  a store lock, with no clock limit; D13's rule decides what it trims. D12 (test only): `TestSweepAtMostEvery10s`, and
+  the expiry leg's window bytes. Pointer notes on D13, D27 and S35. The S31 case's `env` loses `CGO_ENABLED` (this
+  PLAN's change; its mutation and command are unchanged).
+* **The pass's scope.** A fresh agent, tests red first, plants in `scripts/plants/0046-cs2.json`. Rows: D29 and D12's two
+  test gaps; the S31 case's `env`. Files: CS2's Files paragraph, the record pass 37 note.
+
+  | Gate | Host |
+  | :--- | :--- |
+  | Red at `4ee8615`: the new tests over a `git archive` tree of it fail; each new plant caught | this macOS machine |
+  | `go test -count=1 ./cssa/...` | this macOS machine (`run-heavy`) and the Linux machine (`run-on-host --host` its alias) |
+  | `go test -count=1 ./cssa/...` natively | the Windows laptop (`run-on-host --host` its alias) |
+  | `GOMAXPROCS=2 go test -race -count=50` of `TestGatewayTotalTrimmed`, `TestRespawnContinuity` (`./cssa/collect`) and `TestSweepAtMostEvery10s` (`./cssa`) | this macOS machine (`run-heavy`) and the Linux machine (`run-on-host --host` its alias `--race`) |
+  | Plants: the five new cases, the S31 case as changed, and every case whose edit touches a file this pass changes | this macOS machine (`run-heavy`) and the Linux machine (`run-on-host --host` its alias) |
+  | golangci-lint over `./cssa/... ./internal/...` and `go vet`, `GOOS` darwin, linux and windows; `gofmt -l` | this macOS machine |
+  | `scripts/fleet_boundary_check.py`; `go mod tidy -diff` in `fleet/` | this macOS machine |
+  | `scripts/check_records.py --check-all`; markdownlint-cli2 0.23.2 over both records and the patched README | a scratch clone of HEAD with the records and the README patch |
+
+* **Exit.** D29 and D12's legs tested and planted on these hosts with no blocker, and the S31 case caught on Linux.
+* **Mapped.** The map gains D29; D12 is annotated; the coverage note counts 257 decided rows.
+* **Changed in this PLAN.** The map (D12 annotated; D29 added); the coverage note; CS2's Files and row split (dated
+  notes); this entry.
+
+### Phase CS2, part (b): the trim fix pass (2026-12-24)
+
+**Verdict: built.** D29 and D12's two test gaps red first and green, five new plants caught, and the S31 lock case
+caught on the Linux machine; every gate below exits 0. Nothing is staged or committed. Evidence: `<scratch>/cssa-trim/`
+(`logs/`, `hostrun.py`, `plants_trim.py`, `touched.py`, `redcheck.py`, `lint3.py`, `record_gates.py`).
+
+**Owner's word.** "Record pass, then a fix pass (Recommended)" and "Fix with the trimRings work (Recommended)"
+(Deviation 14, record pass 37).
+
+**Base.** HEAD `4ee8615`. The working tree also holds a `docs/README.md` change that is not CS2's; it was not touched.
+
+**Step 0.** Record pass 37 was written first (259 rows: 257 decided, 2 out of scope, none open), and
+`check_records.py --check-all` and markdownlint-cli2 0.23.2 passed on a scratch clone of HEAD with both records and the
+README patch, before any code. Each cited line holds at `4ee8615` with the meaning D29 gives it.
+
+**Rows built, red first.**
+
+| Row | Test | Where |
+| :--- | :--- | :--- |
+| D29 | `TestGatewayTotalTrimmed` (a sequential and a concurrent leg) | `collect` |
+| D12 (the 10 s limit) | `TestSweepAtMostEvery10s` | `cssa` |
+| D12 (the swept window's bytes) | `TestRespawnContinuity`'s expiry leg (`expiryLeg`) | `collect` |
+
+**Red.** Laid over a `git archive 4ee8615` tree the new tests fail to build on the new seams (`gatewayTotal`,
+`ringTotal`, `window.Store.Used`, the sweep count) (`redcheck.py`, `logs/redcheck.log`). Behaviour, on each plant in a
+scratch copy: with the trim's call removed, as at `4ee8615`, "after alpha's batch 1 the gateway holds 82984 bytes, over
+its total 65536", rising to 273,316 by batch 4; with `LatestBytes` left out, "67164 bytes, over its total 65536"; with
+the 10 s guard removed, "a second Store and a Stores take at the same instant: 3 sweeps, want 1"; with the bound
+inclusive, "a Store exactly 10 s after the sweep: 1 sweeps, want 2"; with `Drop` not releasing, "the window bytes after
+the sweep: 57600, want 28800".
+
+**Built.**
+
+* `fleet/cssa/collect/capacity.go`: `trimGateway` (D29: under `tmu`, the kept sources' stores in managed-server name
+  order, both rings of each, `trimRings` with `latestBytes`) and `gatewayTotal` (the test setting, else
+  `GatewayRingTotal`).
+* `fleet/cssa/collect/ingest.go`: the call, once after a batch with an accepted record. `collect.go`: `tmu` and
+  `ringTotal`.
+* `fleet/cssa/ingress.go`: `source.sweeps`, counted under `src.mu` when a sweep passes the 10 s limit;
+  `fleet/cssa/export_test.go`: `IngressSweeps`.
+* `fleet/cssa/internal/window/window.go`: `Budget.Used` and `Store.Used` (reads only).
+* `scripts/plants/0046-cs2.json`: five new cases (313 in all) and the S31 lock case's `env` without `CGO_ENABLED`
+  (`plants_trim.py`, which checks the file round-trips unchanged and each anchor occurs once).
+
+**Plants.** New (5) and the S31 lock case: 6 of 6 caught on this macOS machine (`run-heavy`) and 6 of 6 on the Linux
+machine (`run-on-host --host` its alias `--race`; the S31 case "CAUGHT ... --- FAIL: TestIngressConcurrent", where pass 5
+recorded "go: -race requires cgo"). Touched (`touched.py`: every case in `scripts/plants/*.json` whose edit names a file
+this pass changed; 65, all in 0046-cs2, none with `goos`): 65 of 65 on each of the two hosts.
+
+**Hosts and gates.**
+
+| Gate | Host | Exit |
+| :--- | :--- | :--- |
+| `go test -count=1 ./cssa/...` | this macOS machine (`run-heavy`; `logs/mac-suite.log`); the Linux machine (`run-on-host --host` its alias; `logs/linux-suite.log`) | 0; 0 |
+| `go test -count=1 -v ./cssa/...` natively | the Windows laptop (`run-on-host --host` its alias; `logs/windows-suite.log`) | 0 (16 packages, no FAIL) |
+| `GOMAXPROCS=2 go test -race -count=50 -run '^(TestGatewayTotalTrimmed\|TestRespawnContinuity\|TestSweepAtMostEvery10s)$' ./cssa ./cssa/collect` | this macOS machine (`run-heavy`; `logs/mac-race50.log`); the Linux machine (`run-on-host --host` its alias `--race`; `logs/linux-race50.log`) | 0; 0 |
+| Plants, new and touched (above) | this macOS machine (`run-heavy`); the Linux machine (`run-on-host --host` its alias `--race`) | 0; 0 |
+| golangci-lint over `./cssa/... ./internal/...` and `go vet`, `GOOS` darwin, linux, windows; `gofmt -l` | this macOS machine (`lint3.py`) | 0, 0, 0 (0 issues); 0, 0, 0; no file |
+| `scripts/fleet_boundary_check.py`, its 12 cases | this macOS machine (`run-heavy`; `logs/mac-boundary.log`) | 0 |
+| `go mod tidy -diff` in `fleet/` | this macOS machine | 0 |
+| `scripts/check_records.py --check-all`; markdownlint-cli2 0.23.2 over both records and the patched README | a scratch clone of HEAD with both records and the README patch (`record_gates.py`) | 0; 0 |
+
+**Choices this pass made within the rows, for the review.**
+
+1. The trim runs inside `ingest`, under the batch's stream lock, so the reply follows it; D29's lock order puts the
+   stream lock first.
+2. The trim lock (`tmu`) has no plant: removing it races no memory (each ring locks itself) and changes no outcome a
+   test can pin without a timing window; it only stops two trims evicting one excess twice.
+3. `TestGatewayTotalTrimmed` uses 64 KiB as the total and 100-record gauge batches (about 27 KiB each), so twenty
+   batches pass it about eight times; its concurrent leg sends ten batches from each of two goroutines.
+
+**Not done.** The Windows pointer rename's bound stays a later follow-up (Deviation 13). The README row is a patch
+against HEAD, `<scratch>/cssa-trim/readme-rows.patch`; `docs/README.md` is not edited.
+
+**Changed in this PLAN.** This entry.
+
+**Staging list.** `<scratch>/cssa-trim/staging-list.txt`, from `git status --porcelain`, without the working tree's
+`docs/README.md` change.
+
+### Phase CS2, part (b): the trim fix pass's delta review (2026-12-24)
+
+* **Found.** The delta review of the trim fix pass found one Important defect within D13 and D29: `trimRings`
+  (`fleet/cssa/collect/capacity.go:91-93` in the pass's tree) returned when the largest ring above its share freed
+  nothing, so a ring holding only error-partition bytes stopped the trim while another ring could still be trimmed. Its
+  scratch case: ring A 95,850 bytes, all error partition; ring B 63,900 main bytes; the cap 30,000 below their sum; the
+  total stayed 159,750 over 129,750. In production this starts at about 160 sources. A minor finding, the cost of
+  `latestBytes` under the trim lock, is follow-up 11, not a fix.
+* **Deviation, before any change.** The first framing of the fix (skip a ring that frees nothing; stop when no ring above
+  its share is left) could not turn the case green: the share stayed at the first pass's 64,875 and B (63,900) is below
+  it. The agent stopped with three options and changed nothing.
+* **Owner rulings, 2026-12-24, verbatim.** "Accept D29 as built (Recommended)". "Recompute share each pass
+  (Recommended)": at each pass the share is the cap, less the latest records, less the bytes of every ring that freed
+  nothing, over the rings left; such a ring is done and leaves the trimmable pool; the trim stops at the cap or when no
+  ring left is above its share.
+* **Records.** MADR record pass 37's delta-review notes on D13, D27 and D29 and the amendment's bullet, written before the
+  code; the D29 map row; follow-up 11.
+* **Built, red first.** `TestGatewayTrimUntrimmable` (`fleet/cssa/collect/capacity_test.go`) failed on the pass's code
+  with the review's numbers ("the total after the trim: 159750, over the cap 129750 ... b's main bytes 63900 still
+  trimmable") and passes after `trimRings` (`capacity.go`) recomputes the share each pass over the rings not done; its
+  second leg, two error-only rings, returns with every byte kept. The ring is now picked while ranging over `rings`, as
+  before, since indexing `rings` by a position found over the charges drew gosec G602.
+* **Plants.** Two new cases in `scripts/plants/0046-cs2.json` (315 in all): the early return restored (kept compiling with
+  `_ = at`, after its first run on both hosts broke the build with the position unused; not a behaviour miss) and the
+  share fixed at the first pass; each fails with the review's line. Three capacity.go cases re-anchored to the new loop,
+  their mutations unchanged in effect: pass 2's "D13 the smallest ring trimmed first", pass 5's "S35 LatestBytes left
+  out of D27's total", and the early return. The pass's 6 earlier cases plus these 2: 8 of 8 caught on this macOS machine
+  (`run-heavy`) and on the Linux machine (`run-on-host --host` its alias `--race`); the touched cases, 65 of 65 on each.
+* **Gates.** `go test -count=1 ./cssa/...`: 0 on this macOS machine (`run-heavy`) and 0 on the Linux machine
+  (`run-on-host --host` its alias). `GOMAXPROCS=2 go test -race -count=50` of the trim tests (`TestGatewayTotalTrimmed`,
+  `TestGatewayTrimUntrimmable`, `TestGatewayRingCapEviction`, `TestGatewayCapCountsRuns`, `TestGatewayCapCountsLatest`),
+  `TestRespawnContinuity` and `TestSweepAtMostEvery10s`: 0 on both. golangci-lint and `go vet` for `GOOS` darwin,
+  linux and windows: 0 issues; `gofmt -l`: no file. `check_records.py --check-all` and markdownlint-cli2 0.23.2 on a
+  scratch clone with the README patch: 0 and 0. Logs: `<scratch>/cssa-trim/logs/delta/`.

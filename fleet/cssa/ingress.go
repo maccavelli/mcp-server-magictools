@@ -60,12 +60,15 @@ type source struct {
 	// storeLock: D12's sweep reads it.
 	lastRecv map[string]time.Time
 
-	// mu guards the current instance, the keep state and the last sweep.
+	// mu guards the current instance, the keep state, the last sweep and
+	// sweeps, the sweeps run past the 10 s limit (a count its test reads,
+	// row D12).
 	mu       sync.Mutex
 	current  string
 	open     bool
 	closedAt time.Time
 	swept    time.Time
+	sweeps   int
 }
 
 // Ingress is the collector's path into one managed server's stores (row
@@ -211,6 +214,7 @@ func (e *Engine) sweep(src *source) {
 		return
 	}
 	src.swept = now
+	src.sweeps++
 	cur := src.current
 	src.mu.Unlock()
 	src.storeLock <- struct{}{}

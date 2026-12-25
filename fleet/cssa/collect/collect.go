@@ -150,6 +150,13 @@ type Collector struct {
 	gaps    map[gapKey]*gapLog
 	// watermark counts stored batches: cssa.changed's hint (row P5).
 	watermark atomic.Uint64
+
+	// tmu serializes the gateway's trims (row D29). It is taken after a
+	// batch's stream lock and before mu, never under a store lock.
+	tmu sync.Mutex
+	// ringTotal is a test seam: the gateway's total, 0 for GatewayRingTotal
+	// (rows D13, D27, D29).
+	ringTotal int
 }
 
 // New returns a collector for e. It starts nothing. A nil engine is an error.

@@ -165,6 +165,13 @@ func (b *Budget) Exhausted() int64 {
 	return b.exhausted
 }
 
+// Used is the bytes charged to this budget.
+func (b *Budget) Used() int64 {
+	b.mu.Lock()
+	defer b.mu.Unlock()
+	return b.used
+}
+
 // SeriesCost is the bytes a series' window is charged: every bucket at its
 // real size, a histogram's bucket counts included.
 func SeriesCost(sp Spec) int64 {
@@ -217,6 +224,10 @@ type Store struct {
 func NewStore(b *Budget, maxSeries int) *Store {
 	return &Store{budget: b, maxSeries: maxSeries, series: map[string]*series{}}
 }
+
+// Used is the bytes the store's budget holds charged: a source's windows at
+// the gateway (row D12's sweep gives a dropped window's bytes back).
+func (s *Store) Used() int64 { return s.budget.Used() }
 
 // Overflow counts new series refused at the cap (row P4).
 func (s *Store) Overflow() int64 {

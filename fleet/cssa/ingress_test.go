@@ -590,6 +590,53 @@ func TestIngressReleaseReturnsWindows(t *testing.T) {
 	}
 }
 
+// TestSweepAtMostEvery10s (0046 row D12, record pass 37): D12's sweep runs at
+// most once per 10 s of the engine's clock a source. The first Store sweeps;
+// another Store and a Stores take at the same instant, and a Store 9.999 s
+// on, do not; a Store exactly 10 s after the sweep does; a reattaching
+// OpenIngress 5 s after that does not, and a Stores take 10 s after it does.
+func TestSweepAtMostEvery10s(t *testing.T) {
+	fc := newFakeClock()
+	e := newEngine(t, func(o *cssa.Options) { o.Clock = fc })
+	in := openIngress(t, e, "s")
+	if err := in.PutCatalog(ctx, instA, basics()); err != nil {
+		t.Fatal(err)
+	}
+	store := func(seq uint64) {
+		t.Helper()
+		if err := checkStore(in, gaugeRec(int64(seq)), seq); err != nil {
+			t.Fatal(err)
+		}
+	}
+	want := func(step string, of *cssa.Ingress, n int) {
+		t.Helper()
+		if got := cssa.IngressSweeps(of); got != n {
+			t.Errorf("FAIL %s: %d sweeps, want %d", step, got, n)
+		}
+	}
+	want("at the open", in, 0)
+	store(1)
+	want("the first Store", in, 1)
+	store(2)
+	in.Stores(core.Mint())
+	want("a second Store and a Stores take at the same instant", in, 1)
+	fc.Advance(10*time.Second - time.Millisecond)
+	store(3)
+	want("a Store 9.999 s after the sweep", in, 1)
+	fc.Advance(time.Millisecond)
+	store(4)
+	want("a Store exactly 10 s after the sweep", in, 2)
+	if err := in.Close(); err != nil {
+		t.Fatal(err)
+	}
+	fc.Advance(5 * time.Second)
+	again := openIngress(t, e, "s")
+	want("a reattaching OpenIngress 5 s after the sweep", again, 2)
+	fc.Advance(5 * time.Second)
+	again.Stores(core.Mint())
+	want("a Stores take 10 s after the sweep", again, 3)
+}
+
 // TestIngressDescriptorReplacedOnRespawn (0046 row D26, record pass 31): a
 // changed descriptor hash from the instance that registered it is 3004; from
 // a new instance it replaces the descriptor, later checks use it, and a "*"
