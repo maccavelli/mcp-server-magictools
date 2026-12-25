@@ -20,8 +20,9 @@ func TestInventorySchemaDraft(t *testing.T) {
 	if err := json.Unmarshal(InternalToolsInventoryJSON, &tools); err != nil {
 		t.Fatalf("unmarshal inventory: %v", err)
 	}
-	if len(tools) != 18 {
-		t.Fatalf("inventory has %d tools, want 18", len(tools))
+	// 0056 D27: the Phase 0 baseline minus the four removed pipeline tools.
+	if want := nativeToolBaseline - len(removedPipelineTools); len(tools) != want {
+		t.Fatalf("inventory has %d tools, want %d", len(tools), want)
 	}
 	for _, tl := range tools {
 		got, ok := tl.InputSchema["$schema"]

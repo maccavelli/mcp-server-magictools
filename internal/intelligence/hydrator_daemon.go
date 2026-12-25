@@ -14,21 +14,21 @@ import (
 // exclusively owns the intelligence execution lifecycle. It strictly serializes
 // LLM tool sweep batches and contextual empirical database updates, preventing
 // overlapping lock contention and memory exhaustion.
-func StartHydratorDaemon(ctx context.Context, store *db.Store, cfg *config.Config, rc RecallMiner, triggerChan <-chan struct{}, pool *llm.Pool) {
+func StartHydratorDaemon(ctx context.Context, store *db.Store, cfg *config.Config, stats ToolStatsSource, triggerChan <-chan struct{}, pool *llm.Pool) {
 	slog.Info("hydrator daemon initialized", "component", "hydrator_daemon")
 
 	// Load providers once completely bypassing constant initialization overhead.
 	// When pool is available, use its rate-limited provider for isolation.
 	providers := initProviders(ctx, cfg, pool)
 
-	// Create the calibration ticker for periodic Recall ML mining
+	// Create the ticker for periodic reliability calibration.
 	calibrationTicker := time.NewTicker(5 * time.Minute)
 	defer calibrationTicker.Stop()
 
-	// Wait for the initial 30s delay before mining recall (mirrors previous startBackgroundWorkers delay)
-	recallDelayTimer := time.NewTimer(30 * time.Second)
-	defer recallDelayTimer.Stop()
-	recallMiningReady := false
+	// Wait for the initial 30s delay before the first calibration.
+	calibrationDelayTimer := time.NewTimer(30 * time.Second)
+	defer calibrationDelayTimer.Stop()
+	calibrationReady := false
 
 	// Continuous event stream processor
 	for {
@@ -59,20 +59,15 @@ func StartHydratorDaemon(ctx context.Context, store *db.Store, cfg *config.Confi
 				}
 			}
 
-		case <-recallDelayTimer.C:
-			// Initial activation of RecallMiner
-			recallMiningReady = true
-			if rc != nil && rc.RecallEnabled() {
-				slog.Debug("hydrator daemon initiating first recall calibration tick", "component", "hydrator_daemon")
-				MineRecallPatterns(ctx, rc, store)
-				CalibrateFromRecall(ctx, rc, store)
-			}
+		case <-calibrationDelayTimer.C:
+			calibrationReady = true
+			slog.Debug("hydrator daemon initiating first reliability calibration tick", "component", "hydrator_daemon")
+			CalibrateReliability(store, stats)
 
 		case <-calibrationTicker.C:
-			if recallMiningReady && rc != nil && rc.RecallEnabled() {
-				slog.Debug("hydrator daemon initiating scheduled recall calibration tick", "component", "hydrator_daemon")
-				MineRecallPatterns(ctx, rc, store)
-				CalibrateFromRecall(ctx, rc, store)
+			if calibrationReady {
+				slog.Debug("hydrator daemon initiating scheduled reliability calibration tick", "component", "hydrator_daemon")
+				CalibrateReliability(store, stats)
 			}
 		}
 	}

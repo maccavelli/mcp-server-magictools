@@ -2,11 +2,9 @@ package client
 
 // Managed server and taxonomy identifiers.
 const (
-	serverMagictools   = "magictools"
-	serverRecall       = "recall"
-	serverGoModernizer = "go-modernizer"
-	serverBrainstorm   = "brainstorm"
-	serverUnknownName  = "unknown"
+	serverMagictools  = "magictools"
+	serverRecall      = "recall"
+	serverUnknownName = "unknown"
 )
 
 // Tool category labels (deriveCategory and hydrator).

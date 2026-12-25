@@ -56,7 +56,7 @@ example a web search). Calling a tool over MCP does not start, stop or signal an
 - Call `align_tools` with `full_schema=true` first, and build `call_proxy` arguments from the schema it returns for
   that URN. Do not guess argument names or types.
 - Pass the URN exactly as `align_tools` reports it (for example `ddg-search:search_web`).
-- Other magictools tools (`reload_servers`, `wake_servers`, `sync_servers`, `update_config`, `execute_pipeline`) change
+- Other magictools tools (`reload_servers`, `wake_servers`, `sync_servers`, `update_config`) change
   the service's state or configuration, so they are not covered by this permission; use them only when the owner
   asks for that call by name.
 - The downstream servers' tools may reach the network or write state of their own; read the schema and description

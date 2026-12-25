@@ -208,7 +208,6 @@ func (m *WarmRegistry) buildToolRecord(sc config.ServerConfig, t *mcp.Tool) (*db
 		Category:     m.deriveCategory(sc.Name),
 		IsNative:     sc.Name == serverMagictools,
 	}
-	hydrateRoleAndPhase(record)
 	schemaMap := m.toSchemaMap(st.InputSchema)
 	record.OutputSchema = m.toSchemaMap(st.OutputSchema)
 	record.ParameterNames = parameterNamesFromSchema(schemaMap)

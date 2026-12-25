@@ -378,9 +378,9 @@ MagicTools imports `*mcplib.RecallClient` in its application and handler types.
 It uses convenience methods including `SearchStandards`, `GetSession`,
 `ListSessionsByFilter`, `ListStandardsCategories` and `CheckApprovalExists` in
 addition to generic database calls. Examples are in
-[internal/handler/pipeline_tools.go](../../internal/handler/pipeline_tools.go),
+`internal/handler/pipeline_tools.go` (deleted by 0056, 2026-12-24),
 lines 408-409 and 478-497, and
-[internal/handler/execute_pipeline_compose_helpers.go](../../internal/handler/execute_pipeline_compose_helpers.go),
+`internal/handler/execute_pipeline_compose_helpers.go` (deleted by 0056, 2026-12-24),
 lines 12-20.
 
 The newer `go-mcp-lib/fleet/recall/recall.go:353-493` exposes generic `Call`,
@@ -460,7 +460,7 @@ A scoped import search identified these production import sites:
 | [internal/logging/buffer.go](../../internal/logging/buffer.go), lines 3-6 | `NewLogBuffer` |
 | [internal/handler/diagnostic_handlers.go](../../internal/handler/diagnostic_handlers.go), line 22 | `RegisterDiagnosticTool` |
 | [internal/client/sync_save_helpers.go](../../internal/client/sync_save_helpers.go), lines 111-129 | `IsOptionalTelemetryField` during required-field promotion |
-| [internal/handler/generate_audit_report.go](../../internal/handler/generate_audit_report.go), line 33 | `StringValue` |
+| `internal/handler/generate_audit_report.go` (deleted by 0056, 2026-12-24), line 33 | `StringValue` |
 
 [internal/util/io_test.go](../../internal/util/io_test.go) also imports `mcplib`
 to test old I/O helpers. The strings naming forbidden provider imports in

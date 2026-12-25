@@ -1140,7 +1140,55 @@ func (s *Store) SaveIntelligence(urn string, intel *ToolIntelligence) error {
 	if isNew {
 		s.intelCount.Add(1)
 	}
+	s.publishIntelligence(urn, intel)
+	return nil
+}
 
+// UpdateIntelligence reads intel:<urn>, lets fn change it, and writes it back in one
+// read-write transaction, retried on a conflict (UpdateWithRetry). A write to the same
+// record that commits between the read and the write makes the commit conflict, and the
+// retry reads the newer record, so that write is never overwritten by a stale copy
+// (0056 D50). fn runs inside the transaction, once per attempt, on that attempt's read,
+// and returns false to write nothing. A missing record returns badger.ErrKeyNotFound
+// without calling fn. UpdateIntelligence reports whether it wrote; after a write it
+// overlays the cache and re-indexes as SaveIntelligence does.
+func (s *Store) UpdateIntelligence(urn string, fn func(intel *ToolIntelligence) bool) (bool, error) {
+	var updated *ToolIntelligence
+	err := s.UpdateWithRetry(func(txn *badger.Txn) error {
+		updated = nil // retry-safe
+		item, err := txn.Get([]byte("intel:" + urn))
+		if err != nil {
+			return err
+		}
+		var intel ToolIntelligence
+		if err := item.Value(func(val []byte) error {
+			return json.Unmarshal(val, &intel)
+		}); err != nil {
+			return err
+		}
+		if !fn(&intel) {
+			return nil
+		}
+		data, err := json.Marshal(&intel)
+		if err != nil {
+			return err
+		}
+		if err := txn.Set([]byte("intel:"+urn), data); err != nil {
+			return err
+		}
+		updated = &intel
+		return nil
+	})
+	if err != nil || updated == nil {
+		return false, err
+	}
+	s.publishIntelligence(urn, updated)
+	return true, nil
+}
+
+// publishIntelligence makes a committed intel:<urn> record visible: it overlays the
+// cached tool record and re-indexes the tool in the background.
+func (s *Store) publishIntelligence(urn string, intel *ToolIntelligence) {
 	// 🛡️ CACHE-AWARE OVERLAY: merge into a private copy and replace the cache entry
 	// rather than mutating the shared cached object in place. In-place mutation races
 	// with concurrent GetTool readers and the async indexer below (BDG-1): cached
@@ -1191,7 +1239,6 @@ func (s *Store) SaveIntelligence(urn string, intel *ToolIntelligence) error {
 			slog.Warn("Failed to update search index for intelligence overlay", "urn", urn, "error", err)
 		}
 	})
-	return nil
 }
 
 type metricDelta struct {

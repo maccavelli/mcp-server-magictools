@@ -9,7 +9,7 @@ import (
 	"github.com/charmbracelet/lipgloss"
 )
 
-// ── Tab 3: Orchestration & DAG ───────────────────────────────────────────────
+// ── Tab 3: Optimization ──────────────────────────────────────────────────────
 
 func renderPipelineOpt(snapshot map[string]any) string {
 	optRaw, ok := snapshot["opt_metrics"].(map[string]any)
@@ -40,117 +40,11 @@ func renderPipelineOpt(snapshot map[string]any) string {
 	return lipgloss.JoinHorizontal(lipgloss.Top, sqBox, hfBox, csBox)
 }
 
-func renderExecutionCascade(dagRaw map[string]any) string {
-	var cascadeContent string
-	nodesRaw, nOk := dagRaw["nodes"].([]any)
-	if nOk && len(nodesRaw) > 0 {
-		var rows [][]string
-		for i, n := range nodesRaw {
-			node := mapFrom(n)
-			state := str(node, "state")
-			stateStr := state
-			switch state {
-			case "DONE":
-				stateStr = successStyle.Render(state)
-			case "EXECUTING":
-				stateStr = warningStyle.Render("▶ " + state)
-			case "WAITING", "READY":
-				stateStr = grayStyle.Render(state)
-			case "FAILED":
-				stateStr = errorStyle.Render("✖ " + state)
-			}
-			rows = append(rows, []string{fmt.Sprintf("%d", i+1), str(node, "name"), stateStr, str(node, "latency")})
-		}
-		cascadeContent = renderStyledTable([]string{"Step", "Node / Tool URN", "State", "Latency"}, rows)
-	} else {
-		cascadeContent = "No nodes generated."
-	}
-	return cardStyle.Render(subTitleStyle.Render("Execution Cascade") + "\n" + cascadeContent)
-}
-
-func renderPayloadInspector(activeNode map[string]any) string {
-	inspectorContent := "Waiting for node activation..."
-	if len(activeNode) > 0 {
-		inspectorContent = renderStyledTable([]string{colMetric, colValue}, [][]string{
-			{"Active Target", cyanStyle.Render(str(activeNode, "name"))},
-			{"Raw Payload (bytes)", fmt.Sprint(numI64(activeNode, "bytes_raw"))},
-			{"Minified (bytes)", fmt.Sprint(numI64(activeNode, "bytes_minified"))},
-			{"Tokens Processed", fmt.Sprint(numI64(activeNode, "tokens"))},
-			{"Cache Action", str(activeNode, "cache_action")},
-			{"CSSA Matrix Hash", str(activeNode, "cssa_hash")},
-		})
-	}
-	return cardStyle.Render(subTitleStyle.Render("Payload Inspector") + "\n" + inspectorContent)
-}
-
-func renderStructuralEntropy(dagRaw map[string]any) string {
-	entropyStr := dashNA
-	if eRaw := numF64(dagRaw, "entropy_ratio"); eRaw > 0 {
-		eStr := fmt.Sprintf("%.2f", eRaw)
-		if eRaw > 1.5 {
-			entropyStr = errorStyle.Render(eStr + " (Highly Complex)")
-		} else if eRaw > 1.0 {
-			entropyStr = warningStyle.Render(eStr + " (Elevated)")
-		} else {
-			entropyStr = successStyle.Render(eStr + " (Optimized)")
-		}
-	}
-	entropyTbl := renderStyledTable([]string{colMetric, colValue}, [][]string{
-		{"Graph Entropy Ratio", entropyStr},
-		{"Topological Mutation Depth", fmt.Sprint(numI64(dagRaw, "mutation_depth"))},
-		{"Total Edges", fmt.Sprint(numI64(dagRaw, "total_edges"))},
-		{"Tree Depth", fmt.Sprint(numI64(dagRaw, "tree_depth"))},
-	})
-	return cardStyle.Render(subTitleStyle.Render("Structural Entropy") + "\n" + entropyTbl)
-}
-
-func renderSelfHealing(activeNode map[string]any) string {
-	healContent := "No faults detected in active node."
-	if faultsRaw := numI64(activeNode, "faults"); faultsRaw > 0 {
-		healContent = errorStyle.Render(fmt.Sprintf("Soft-Failures Detected: %d", faultsRaw)) + "\n"
-		healContent += fmt.Sprintf("Rollback Strategy: %s\n", str(activeNode, "rollback_strategy"))
-		healContent += fmt.Sprintf("Retry Limit: %d/%d\n", numI64(activeNode, "retry_count"), numI64(activeNode, "retry_limit"))
-		healContent += warningStyle.Render("Alternative URN Route: ") + str(activeNode, "fallback_urn")
-	}
-	return cardStyle.Render(subTitleStyle.Render("Self-Healing Trajectory") + "\n" + healContent)
-}
-
+// buildOrchestrationTab renders tab 3, Optimization: the Squeeze, HFSC and
+// CSSA cards of renderPipelineOpt. It reads no dag_status key; the DAG panels
+// went with the pipeline executor (0056 D16, D28).
 func buildOrchestrationTab(snapshot map[string]any) string {
-	dagRaw, ok := snapshot["dag_status"].(map[string]any)
-	if !ok || len(dagRaw) == 0 {
-		return cardStyle.Render(subTitleStyle.Render("DAG Pipeline Status") + "\n" + "Waiting for real-time compose_pipeline DAG data...")
-	}
-
-	sessionID := str(dagRaw, "session_id")
-	status := str(dagRaw, "status")
-	totalNodes := numI64(dagRaw, "total_nodes")
-	currentNode := numI64(dagRaw, "current_node_index")
-	globalLatency := str(dagRaw, "global_latency")
-
-	statusColor := cyanStyle
-	switch status {
-	case "EXECUTING":
-		statusColor = warningStyle
-	case "FAILED":
-		statusColor = errorStyle
-	case "COMPLETED":
-		statusColor = successStyle
-	}
-
-	header := statusColor.Render(fmt.Sprintf(" [STATUS: %s] | Session: %s | Nodes: %d | Current: %d | Latency: %s ", status, sessionID, totalNodes, currentNode, globalLatency))
-
-	activeNode := mapFrom(dagRaw["active_node"])
-
-	cascadeBox := renderExecutionCascade(dagRaw)
-	entropyBox := renderStructuralEntropy(dagRaw)
-	inspectorBox := renderPayloadInspector(activeNode)
-	healBox := renderSelfHealing(activeNode)
-	optBox := renderPipelineOpt(snapshot)
-
-	topRow := lipgloss.JoinHorizontal(lipgloss.Top, cascadeBox, entropyBox)
-	midRow := lipgloss.JoinHorizontal(lipgloss.Top, inspectorBox, healBox)
-
-	return header + "\n" + lipgloss.JoinVertical(lipgloss.Left, topRow, midRow, optBox)
+	return renderPipelineOpt(snapshot)
 }
 
 // ── Tab 6: Storage ──────────────────────────────────────────────────────────

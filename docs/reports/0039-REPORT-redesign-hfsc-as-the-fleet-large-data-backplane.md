@@ -244,7 +244,7 @@ Logging and transfer statistics remain CSSA signals; large business content does
 
 ### F8 — Antigravity audit fan-out is separate but real
 
-[internal/handler/audit_report_helpers.go](../../internal/handler/audit_report_helpers.go),
+`internal/handler/audit_report_helpers.go` (deleted by 0056, 2026-12-24),
 `auditFanoutArtifact`, lines 232-246, writes a walkthrough and proprietary metadata
 under the user's `.gemini/antigravity/brain` tree. `generate_audit_report.go:75`
 launches it asynchronously. HFSC does not call that helper.

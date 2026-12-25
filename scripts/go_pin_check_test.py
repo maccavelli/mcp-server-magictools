@@ -44,7 +44,6 @@ TREE_CASES = (
 ALLOWED_LINES = {
     "internal/util/jsonindent_test.go": "// f82ea37 on go1.27.4 (record 0023 J0).",
     "internal/client/cloexec_unix.go": "// Uses golang.org/x/sys/unix.CloseOnExec() for Go 1.26.5 idiom compliance",
-    "internal/handler/go_binary.go": "// glob, in this order. The stale go1.26.5 and go1.26.1 names are not among them",
 }
 SETUP_GO = (
     "      - name: Set up Go\n"
@@ -111,7 +110,6 @@ def good_tree(root: Path) -> None:
     write(root, "docs/architecture.md", "The module uses selfupdate v1.26.3.\n")
     write(root, "docs/decisions/0001-MADR-x.md", f"The old pin was go{OLD}, go {OLD} and Go {OLD}.\n")
     write(root, "docs/reports/0002-REPORT-x.md", f"Measured under go{OLD}.\n")
-    write(root, "internal/handler/go_binary_test.go", f'var fixtures = []string{{"go1.26.11", "go{OLD}"}}\n')
     for rel, line in ALLOWED_LINES.items():
         write(root, rel, f"package x\n\n{line}\n")
     write(root, "internal/vector/store.go", 'package vector\n\nimport (\n\t"example.com/m/internal/forks/hnsw"\n)\n')
@@ -269,10 +267,6 @@ def cloexec_second_line(root: Path) -> None:
     append(root, "internal/client/cloexec_unix.go", "// Also Go 1.26.5 idiom\n")
 
 
-def go_binary_edited(root: Path) -> None:
-    edit(root, "internal/handler/go_binary.go", "go1.26.5 and go1.26.1", "go1.26.6 and go1.26.1")
-
-
 CASES: dict[str, Callable[[Path], str | None]] = {
     "good-tree": tree_case(lambda root: None, set()),
     "go-line": tree_case(lambda root: edit(root, "go.mod", f"go {PIN}", f"go {OLD}"), {"go-line", "stray-version"}),
@@ -292,7 +286,6 @@ CASES: dict[str, Callable[[Path], str | None]] = {
     "guide-version": tree_case(lambda root: edit(root, "docs/guides/platform-installation.md", f"`go {PIN}`", f"`go {OLD}`"), {"guide-version", "stray-version"}),
     "stray-version": tree_case(stray(f"stale go{OLD}\n"), {"stray-version"}),
     "stray-version-cloexec": tree_case(cloexec_second_line, {"stray-version"}),
-    "stray-version-go-binary": tree_case(go_binary_edited, {"stray-version"}),
     "stray-form-nospace": tree_case(stray(f"built with go{OLD} here\n"), {"stray-version"}),
     "stray-form-space": tree_case(stray(f"built with go {OLD} here\n"), {"stray-version"}),
     "stray-form-capital": tree_case(stray(f"built with Go {OLD} here\n"), {"stray-version"}),

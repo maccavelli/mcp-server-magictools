@@ -31,7 +31,7 @@ The navigation contains ten information pages plus Quit:
 
 1. **Summary** — high-level process, fleet, search, and activity state.
 2. **Fleet & Transport** — managed-server and IPC connection metrics.
-3. **Orchestration & DAG** — pipeline and orchestration state.
+3. **Optimization** — Squeeze, HFSC, and CSSA optimization counters.
 4. **Tool Intelligence** — hydration, ranking, and search signals.
 5. **Tool Analytics** — tool usage, latency, and collision information.
 6. **System Backplane** — internal queues, cache, and runtime state.

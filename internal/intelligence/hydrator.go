@@ -3,10 +3,12 @@ package intelligence
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"log/slog"
 	"math"
 	"strings"
+	"sync/atomic"
 	"time"
 
 	"github.com/dgraph-io/badger/v4"
@@ -517,51 +519,82 @@ Do not use markdown blocks, just return the raw JSON object string.`
 	return nil, fmt.Errorf("all models failed for %s, last error: %w", cfg.Intelligence.Provider, lastErr)
 }
 
-// RecallMiner abstracts the recall client APIs needed by the intelligence
-// package. This prevents a direct dependency on the external package.
-type RecallMiner interface {
-	RecallEnabled() bool
-	AggregateSessionFromRecall(ctx context.Context, serverID, projectID string) (map[string]any, error)
-	ListSessionsByFilter(ctx context.Context, projectID, serverID, outcome string, limit int) string
-}
+// ToolStatsSource returns per-URN call and fault counts. The daemon is given
+// telemetry.GlobalToolTracker.GetAll; tests pass their own.
+type ToolStatsSource func() map[string]telemetry.ToolMetrics
 
-// MineRecallPatterns queries recall for historical session data and feeds
-// empirically validated tool-to-intent mappings into the Ghost Index.
-// This creates a feedback loop: successful pipeline executions stored in
-// recall feed back into compose_pipeline's scoring, making future DAG
-// compositions grounded in real usage patterns.
-func MineRecallPatterns(ctx context.Context, rc RecallMiner, store *db.Store) {
-	if rc == nil || !rc.RecallEnabled() || store == nil {
-		return
+// calibrationServers are the servers whose tools CalibrateReliability adjusts.
+var calibrationServers = []string{serverBrainstorm, serverGoModernizer}
+
+const (
+	calibrationMinCalls      = 3
+	calibrationKeepWeight    = 0.6
+	calibrationEmpiricWeight = 0.4
+	calibrationFloor         = 0.5
+	calibrationCeiling       = 1.3
+)
+
+// CalibrateReliability moves ProxyReliability toward the success rate
+// magictools observed for each tool of the calibration servers since boot.
+// A failure is a dispatch error: a result with isError counts as a success.
+// For each URN with at least calibrationMinCalls calls and an intel: record,
+// score = (current * 0.6) + (rate * 0.4), clamped to [0.5, 1.3], saved only
+// when it changed. It returns the number of tools whose score was saved.
+func CalibrateReliability(store *db.Store, source ToolStatsSource) int {
+	if store == nil || source == nil {
+		return 0
 	}
-
-	var totalIndexed int
-	for _, serverID := range recallMinerServers {
-		totalIndexed += mineServerRecallPatterns(ctx, rc, store, serverID)
+	stats := source()
+	var calibrated int
+	for urn, m := range stats {
+		if !isCalibrationURN(urn) || m.Calls < calibrationMinCalls {
+			continue
+		}
+		if calibrateOne(store, urn, m) {
+			calibrated++
+		}
 	}
-
-	if totalIndexed > 0 {
-		slog.Info("recall_miner: empirical patterns indexed into Ghost Index", "count", totalIndexed)
-	}
-}
-
-// CalibrateFromRecall mines recall session outcomes to empirically adjust
-// ProxyReliability scores. Tools with high real-world success rates get
-// boosted, while tools that consistently error get penalized.
-// Final score = (z_normalized * 0.6) + (empirical_rate * 0.4)
-func CalibrateFromRecall(ctx context.Context, rc RecallMiner, store *db.Store) {
-	if rc == nil || !rc.RecallEnabled() || store == nil {
-		return
-	}
-
-	stats := collectRecallCalibrationStats(ctx, rc)
-	if len(stats) == 0 {
-		return
-	}
-
-	calibrated := applyRecallCalibration(store, stats)
 	if calibrated > 0 {
-		slog.Info("recall_calibration: ProxyReliability adjusted from empirical data",
+		slog.Info("reliability_calibration: ProxyReliability adjusted from observed dispatches",
 			"tools_calibrated", calibrated, "total_tracked", len(stats))
 	}
+	return calibrated
+}
+
+func isCalibrationURN(urn string) bool {
+	for _, serverID := range calibrationServers {
+		if strings.HasPrefix(urn, serverID+":") {
+			return true
+		}
+	}
+	return false
+}
+
+// calibrationReadHook, when a test sets it, runs inside calibrateOne's
+// transaction after the intel: record is read and before it is written
+// (0056 D50). It is nil in production.
+var calibrationReadHook atomic.Pointer[func(urn string)]
+
+// calibrateOne blends one tool's score in a single read-write transaction,
+// so a record another writer commits between the read and the write (a sync's
+// pending mark, a metrics flush) is re-read rather than overwritten (0056 D50).
+func calibrateOne(store *db.Store, urn string, m telemetry.ToolMetrics) bool {
+	faults := min(max(m.Faults, 0), m.Calls)
+	rate := float64(m.Calls-faults) / float64(m.Calls)
+	wrote, err := store.UpdateIntelligence(urn, func(intel *db.ToolIntelligence) bool {
+		if h := calibrationReadHook.Load(); h != nil {
+			(*h)(urn)
+		}
+		blended := (intel.Metrics.ProxyReliability * calibrationKeepWeight) + (rate * calibrationEmpiricWeight)
+		blended = math.Max(calibrationFloor, math.Min(calibrationCeiling, blended))
+		if blended == intel.Metrics.ProxyReliability {
+			return false
+		}
+		intel.Metrics.ProxyReliability = blended
+		return true
+	})
+	if err != nil && !errors.Is(err, badger.ErrKeyNotFound) {
+		slog.Warn("reliability_calibration: failed to update intelligence", "urn", urn, "error", err)
+	}
+	return wrote
 }

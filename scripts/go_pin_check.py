@@ -52,7 +52,6 @@ STEP_START = re.compile(r"^\s*-\s+(?:name|uses):")
 # Files whose Go versions are test data or the check's own examples (S19).
 ALLOWED_FILES = frozenset(
     {
-        "internal/handler/go_binary_test.go",
         "scripts/go_pin_check.py",
         "scripts/go_pin_check_test.py",
         "scripts/plants/0042-phase-1.json",
@@ -63,9 +62,6 @@ ALLOWED_LINES = {
     "internal/util/jsonindent_test.go": frozenset({"// f82ea37 on go1.27.4 (record 0023 J0)."}),
     "internal/client/cloexec_unix.go": frozenset(
         {"// Uses golang.org/x/sys/unix.CloseOnExec() for Go 1.26.5 idiom compliance"}
-    ),
-    "internal/handler/go_binary.go": frozenset(
-        {"// glob, in this order. The stale go1.26.5 and go1.26.1 names are not among them"}
     ),
 }
 RECORD_DIRS = ("docs/decisions/", "docs/reports/")

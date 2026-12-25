@@ -74,8 +74,6 @@ type OrchestratorApp struct {
 	hydratorSignal chan struct{}        // 🛡️ HYDRATOR GATE: Signaled when boot or sync actions complete
 	recallClient   *mcplib.RecallClient // 🛡️ RECALL CLIENT: HTTP streaming connection to mcp-server-recall
 
-	activePipelineEnabled atomic.Bool // 🛡️ PIPELINE GATE: True when recall + brainstorm + go-modernizer are all online
-
 	ProcessStartTime time.Time // 🛡️ TELEMETRY: Anchors the boot duration calculation at the physical binary entry point
 
 	llmPool    *llm.Pool                    // Shared LLM backplane pool (nil if disabled)
@@ -392,11 +390,10 @@ func (app *OrchestratorApp) Start() error {
 	// 🛡️ [BOILERPLATE] Standard MCP Tool Registration
 	h := handler.NewHandler(app.store, app.reg, app.cfg)
 	h.SetLogLevel(app.levelVar)
-	h.RecallClient = app.recallClient              // 🛡️ RECALL WIRING: Direct HTTP client for PM pipeline tools
-	h.PipelineEnabled = &app.activePipelineEnabled // 🛡️ PIPELINE WIRING: Conditional enablement flag
-	h.HydratorSignal = app.hydratorSignal          // 🛡️ HYDRATOR WIRING: Daemon continuation channel
-	h.Responses.SetStore(app.store)                // ── Phase 5: L2 Persistent Cache Wire-up ──
-	app.handler = h                                // 🛡️ HANDLER REF: Stored for post-init LLM pool wiring
+	h.RecallClient = app.recallClient     // 🛡️ RECALL WIRING: Direct HTTP client for the recall integration
+	h.HydratorSignal = app.hydratorSignal // 🛡️ HYDRATOR WIRING: Daemon continuation channel
+	h.Responses.SetStore(app.store)       // ── Phase 5: L2 Persistent Cache Wire-up ──
+	app.handler = h                       // 🛡️ HANDLER REF: Stored for post-init LLM pool wiring
 
 	// 🛡️ HOT LOADING ACTIVATION: Start the config watcher
 	w := config.NewWatcher(app.cfg.Viper(), app.cfg, h)
@@ -406,9 +403,8 @@ func (app *OrchestratorApp) Start() error {
 
 	app.server = mcp.NewServer(
 		&mcp.Implementation{Name: "mcp-server-magictools", Version: Version},
-		&mcp.ServerOptions{
-			Logger: slog.Default(),
-			InitializedHandler: func(handlerCtx context.Context, req *mcp.InitializedRequest) {
+		newServerOptions(
+			func(handlerCtx context.Context, req *mcp.InitializedRequest) {
 				sessionID := req.Session.ID()
 				if sessionID == "" {
 					sessionID = "active-session"
@@ -455,18 +451,31 @@ func (app *OrchestratorApp) Start() error {
 					})
 				}
 			},
-		},
+		),
 	)
 
 	h.Register(app.server)
-	h.RegisterPipelineTools(app.server) // 🛡️ PM TOOLS: execute_pipeline, validate_pipeline_step, cross_server_quality_gate
-	h.RegisterPrompts(app.server)       // 🛡️ PROMPT WIRING: pipeline-start
 
 	// 🛡️ TRANSPORT FORK: Service mode uses HTTP, stdio mode uses IOTransport
 	if config.IsServiceMode() {
 		return app.startHTTPMode()
 	}
 	return app.startStdioMode()
+}
+
+// newServerOptions builds the MCP server options run uses. magictools
+// registers no prompt of its own, so HasPrompts keeps the prompts capability
+// advertised for the downstream prompts PromptsMiddleware lists and routes
+// (0056 D37).
+func newServerOptions(initialized func(context.Context, *mcp.InitializedRequest)) *mcp.ServerOptions {
+	return &mcp.ServerOptions{
+		Logger:             slog.Default(),
+		InitializedHandler: initialized,
+		// go-sdk v1.6.1 marks HasPrompts deprecated in favour of Capabilities,
+		// but a set Capabilities replaces the SDK's default Logging capability;
+		// revisit when 0053 moves the runtime onto go-mcp-lib (0056 D37).
+		HasPrompts: true, //nolint:staticcheck // SA1019: kept deliberately, see the comment above (0056 D37).
+	}
 }
 
 // startStdioMode runs the orchestrator in traditional stdio mode (IDE-managed child process).
@@ -1090,6 +1099,17 @@ func (app *OrchestratorApp) performGracefulShutdown() {
 	slog.Info("graceful shutdown complete")
 }
 
+// startHydratorDaemon is the daemon runHydratorDaemon starts; a test replaces it
+// to see what the wiring passes (0056 D48).
+var startHydratorDaemon = intelligence.StartHydratorDaemon
+
+// runHydratorDaemon runs the hydrator daemon until app.egCtx ends. The daemon
+// calibrates ProxyReliability from the dispatch counts the tool tracker keeps
+// since boot (0056 D48).
+func (app *OrchestratorApp) runHydratorDaemon() {
+	startHydratorDaemon(app.egCtx, app.store, app.cfg, telemetry.GlobalToolTracker.GetAll, app.hydratorSignal, app.llmPool)
+}
+
 func (app *OrchestratorApp) startBackgroundWorkers() {
 	util.TraceFunc(app.egCtx, "step", "starting_background_loops")
 
@@ -1174,14 +1194,7 @@ func (app *OrchestratorApp) startBackgroundWorkers() {
 	})
 
 	app.eg.Go(func() error {
-		// Guard against Go's nil-interface trap: a typed nil *MCPClient passed
-		// as RecallMiner creates a non-nil interface value, causing a nil pointer
-		// dereference when RecallEnabled() is called on the nil receiver.
-		var rc intelligence.RecallMiner
-		if app.recallClient != nil {
-			rc = app.recallClient
-		}
-		intelligence.StartHydratorDaemon(app.egCtx, app.store, app.cfg, rc, app.hydratorSignal, app.llmPool)
+		app.runHydratorDaemon()
 		return nil
 	})
 
@@ -1196,7 +1209,7 @@ func (app *OrchestratorApp) startBackgroundWorkers() {
 	app.eg.Go(func() error {
 		defer func() {
 			if r := recover(); r != nil {
-				panicAudit(app, "RecallMiner", r)
+				panicAudit(app, "RecallPriming", r)
 			}
 		}()
 
@@ -1578,11 +1591,6 @@ func (app *OrchestratorApp) executeBootSequence() {
 		})
 		app.server.RemoveTools("__magic_sync_signal__")
 
-		// 🛡️ PIPELINE GATE: Final boot verdict — enable the active pipeline
-		// only when ALL required servers are online. Must be LAST in boot.
-		pipelineReady := app.checkPipelineServers()
-		app.activePipelineEnabled.Store(pipelineReady)
-
 		// 🛡️ TIMELINE CLOSURE: Wait for all asynchronous daemon tasks to settle before reporting the exact boot duration.
 		go func() {
 			asyncTimelineWg.Wait()
@@ -1598,15 +1606,9 @@ func (app *OrchestratorApp) executeBootSequence() {
 			}
 
 			if vector.GetEngine() != nil && vector.GetEngine().VectorEnabled() {
-				slog.Info("compose_pipeline vector search: ENABLED")
+				slog.Info("align_tools vector search: ENABLED")
 			} else {
-				slog.Warn("compose_pipeline vector search: DISABLED")
-			}
-
-			if pipelineReady {
-				slog.Info("Active code generation pipeline: ENABLED (recall + brainstorm + go-modernizer online)", "component", "pipeline")
-			} else {
-				slog.Warn("Active code generation pipeline: DISABLED (missing required servers)", "component", "pipeline")
+				slog.Warn("align_tools vector search: DISABLED")
 			}
 
 			slog.Info(fmt.Sprintf("Boot duration: %.2f seconds", time.Since(app.ProcessStartTime).Seconds()))
@@ -1615,25 +1617,6 @@ func (app *OrchestratorApp) executeBootSequence() {
 
 		return nil
 	})
-}
-
-// checkPipelineServers verifies that all 3 required servers (recall,
-// brainstorm, go-modernizer) are online. Returns true only when the
-// full pipeline is available.
-func (app *OrchestratorApp) checkPipelineServers() bool {
-	required := []string{"recall", "brainstorm", "go-modernizer"}
-	for _, name := range required {
-		ss, ok := app.reg.GetServer(name)
-		if !ok {
-			slog.Warn("Required server not registered", "component", "pipeline", "server", name)
-			return false
-		}
-		if ss.Status != client.StatusReady && ss.Status != client.StatusHealthy {
-			slog.Warn("Required server not online", "component", "pipeline", "server", name, "status", ss.Status)
-			return false
-		}
-	}
-	return true
 }
 
 // panicAudit implements fail-safe crash recovery for background goroutines.

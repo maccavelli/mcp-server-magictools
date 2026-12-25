@@ -45,8 +45,8 @@ landing page and code-grounded guides.
   health, proxy safety, and process management.
 - `internal/db` uses Badger as source storage and Bleve as a derived lexical
   index. `internal/vector` adds optional HNSW persistence.
-- `internal/handler` exposes 18 native tools, a `pipeline-start` prompt, and a
-  raw-output resource template.
+- `internal/handler` exposes 14 native tools and a raw-output resource
+  template.
 - `internal/config` embeds three YAML documents. Log and search fields the
   watcher copies, including `logFormat` on the running configuration, apply on
   reload. The slog handler is built once at process start. Fast and thinking
@@ -96,23 +96,17 @@ multi-client architecture.
 - `deferred_boot` is documented in the template as lazy first invocation, but
   code starts deferred servers in the background immediately after critical
   boot. It is deferred, not on-demand.
-- `normalizeRRFBiases` treats non-positive weights as unset. Consequently the
-  generated `.7/.3/.0` vector/synergy/role values do not remain those effective
-  weights. Related default comments also disagree with runtime normalization.
 - API keys can be persisted as plaintext YAML. No configuration encryption
   facility is present.
 
 ## MCP and orchestration findings
 
-- Static inventory and registration agree on 18 native tools.
+- Static inventory and registration agree on 14 native tools.
 - Downstream tool exposure is dynamic and namespaced. Proxy calls validate
   schemas by default.
 - `trustServers` is correctly separated from `pinnedServers`, making inline
   execution an explicit authorization setting.
-- Pipeline tools are always advertised but correctly gate calls on Recall,
-  Brainstorm, and Go Modernizer health.
-- The native pipeline is Go-focused and includes mutation/build validation.
-  The old README incorrectly presented the Go toolchain as a universal
+- The old README incorrectly presented the Go toolchain as a universal
   MagicTools prerequisite; it is a source-build or downstream workflow
   requirement.
 - Large proxy outputs can be retained behind
@@ -189,8 +183,8 @@ Remaining tracked artifacts should be reviewed:
 
 - `internal/handler/cov.txt` is generated coverage output.
 - `internal/handler/proxy_service_extra_test.go.orig` is a backup file.
-- `fix_test.sh`, `run_test.sh`, and `leak_finder.sh` are ad hoc root scripts with
-  unclear supported-workflow status.
+- `fix_test.sh` and `leak_finder.sh` are ad hoc root scripts with unclear
+  supported-workflow status.
 
 The repository also contains a large amount of defensive-comment annotation in
 production code. It communicates history, but sometimes preserves obsolete
@@ -225,5 +219,5 @@ This documentation rewrite:
   [0026-MADR-run-the-windows-service-as-the-logged-in-user.md](../decisions/0026-MADR-run-the-windows-service-as-the-logged-in-user.md));
 - replaces stale health, timeout, config path, and log path claims;
 - treats Go as workflow-specific rather than universally required;
-- documents actual MCP inventory, pipeline gates, and transport authentication;
+- documents actual MCP inventory and transport authentication;
 - makes destructive, security-sensitive, and incomplete behaviors explicit.

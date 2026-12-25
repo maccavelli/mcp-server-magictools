@@ -10,7 +10,7 @@ import (
 
 // What 0005-MADR-make-execute-pipeline-schema-and-handler-agree.md relies on (row E-2 of
 // the 0008 behaviour table), through the registration the binary uses
-// (Register, RegisterPipelineTools, RegisterPrompts) and a real in-memory
+// (Register) and a real in-memory
 // session: base tools come out as registered (sanitised once, at registration),
 // and a tool the session cache holds comes out after them exactly as the cache
 // holds it. The middleware sanitises, retypes and copies nothing.
@@ -21,8 +21,6 @@ func TestListToolsThroughRegister(t *testing.T) {
 
 	s := mcp.NewServer(&mcp.Implementation{Name: "t", Version: "0"}, nil)
 	h.Register(s)
-	h.RegisterPipelineTools(s)
-	h.RegisterPrompts(s)
 
 	ct, st := mcp.NewInMemoryTransports()
 	ss, err := s.Connect(ctx, st, nil)

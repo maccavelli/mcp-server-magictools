@@ -36,6 +36,4 @@ func TestHandlerCoverageSafe(t *testing.T) {
 	// Register all tools onto a dummy server to hit all register logic
 	srv := mcp.NewServer(&mcp.Implementation{Name: "test", Version: "1"}, &mcp.ServerOptions{})
 	h.Register(srv)
-	h.RegisterPipelineTools(srv)
-	h.RegisterPrompts(srv)
 }

@@ -60,7 +60,7 @@ windows-amd64: ## Compiles for Windows AMD64
 clean: ## Removes all build artifacts
 	rm -rf $(DIST_DIR)
 
-test: ## Runs all tests with verbose output (magictoolstestseam enables the pipeline test seams)
+test: ## Runs all tests with verbose output (magictoolstestseam enables the test seams)
 	go test -v -tags magictoolstestseam ./...
 	cd fleet && GOWORK=off go test -v -tags magictoolstestseam ./...
 

@@ -67,7 +67,7 @@ const (
 var navItems = []string{
 	"Summary",
 	"Fleet & Transport",
-	"Orchestration & DAG",
+	"Optimization",
 	"Tool Intelligence",
 	"Tool Analytics",
 	"System Backplane",

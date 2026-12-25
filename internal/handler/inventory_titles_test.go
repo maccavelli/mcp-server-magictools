@@ -10,24 +10,20 @@ import (
 // The MADR is the source; a wording refinement updates both in one commit.
 func d3Titles() map[string]string {
 	return map[string]string{
-		"sync_servers":              "Refresh server tool index",
-		"wake_servers":              "Start sleeping servers",
-		"reload_servers":            "Restart servers",
-		"get_internal_logs":         "Read gateway logs",
-		"get_session_stats":         "Show session metrics",
-		"get_health_report":         "Show server health",
-		"analyze_system_logs":       "Filter gateway logs by severity",
-		"align_tools":               "Find the right tool",
-		"call_proxy":                "Run a downstream tool",
-		"update_config":             "Change a gateway setting",
-		"self_check":                "Run gateway self-diagnostics",
-		"list_tools":                "List a server's tools",
-		"semantic_similarity":       "Find overlapping tools",
-		"query_compliance":          "Search coding standards",
-		"execute_pipeline":          "Run an analysis pipeline",
-		"validate_pipeline_step":    "Check a pipeline step's output",
-		"cross_server_quality_gate": "Check pipeline readiness",
-		"generate_audit_report":     "Build a pipeline audit report",
+		"sync_servers":        "Refresh server tool index",
+		"wake_servers":        "Start sleeping servers",
+		"reload_servers":      "Restart servers",
+		"get_internal_logs":   "Read gateway logs",
+		"get_session_stats":   "Show session metrics",
+		"get_health_report":   "Show server health",
+		"analyze_system_logs": "Filter gateway logs by severity",
+		"align_tools":         "Find the right tool",
+		"call_proxy":          "Run a downstream tool",
+		"update_config":       "Change a gateway setting",
+		"self_check":          "Run gateway self-diagnostics",
+		"list_tools":          "List a server's tools",
+		"semantic_similarity": "Find overlapping tools",
+		"query_compliance":    "Search coding standards",
 	}
 }
 

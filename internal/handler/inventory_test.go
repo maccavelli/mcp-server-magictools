@@ -14,8 +14,9 @@ func TestInventoryJSON(t *testing.T) {
 	if len(tools) == 0 {
 		t.Error("InternalToolsInventoryJSON is empty")
 	}
-	if len(tools) != 18 {
-		t.Errorf("expected exactly 18 internal tools, got %d — update inventory.go and this test together", len(tools))
+	// 0056 D27: the Phase 0 baseline minus the four removed pipeline tools.
+	if want := nativeToolBaseline - len(removedPipelineTools); len(tools) != want {
+		t.Errorf("expected exactly %d internal tools, got %d — update inventory.go and this test together", want, len(tools))
 	}
 
 	// Verify key tools are present

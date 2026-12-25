@@ -56,7 +56,7 @@ configuration:
 ```
 
 The generated template is the authoritative field catalog, but read the
-[known drift](#known-configuration-drift) before tuning synthesis weights.
+[known drift](#known-configuration-drift) before relying on its comments.
 
 `maxResponseTokens` is the inline `json:data` budget for tools the gateway
 renders. The default is 5000 tokens when the key is absent. `0` means
@@ -218,10 +218,6 @@ printed by `showvars` omits that nesting and is currently misleading.
 
 ## Known configuration drift
 
-- The generated synthesis values `.7/.3/.0` are passed through normalization
-  that treats non-positive values as missing, replaces the zero role weight,
-  and renormalizes all three. The effective weights therefore differ from the
-  comments.
 - Several normalization comments and fallback defaults disagree with the
   generated template.
 - Root help labels the default log under the config directory as

@@ -76,7 +76,6 @@ func TestHydratorSweepHelpers_NativeSemantics(t *testing.T) {
 	cases := []string{
 		toolAlignTools,
 		"call_proxy",
-		"execute_pipeline",
 		"sync_ecosystem",
 		"list_tools",
 		"get_health_report",

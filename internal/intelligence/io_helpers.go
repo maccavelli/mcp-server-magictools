@@ -34,24 +34,6 @@ func waitGroupOrWarn(eg *errgroup.Group) {
 	}
 }
 
-func stringFrom(v any) string {
-	s, ok := v.(string)
-	if !ok {
-		return ""
-	}
-	return s
-}
-
-func mapFrom(v any) (map[string]any, bool) {
-	m, ok := v.(map[string]any)
-	return m, ok
-}
-
-func anySliceFrom(v any) ([]any, bool) {
-	s, ok := v.([]any)
-	return s, ok
-}
-
 func safeUint64FromInt(n int) uint64 {
 	if n < 0 {
 		return 0

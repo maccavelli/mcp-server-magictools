@@ -107,8 +107,9 @@ servers directly in that client; MagicTools owns their processes.
 ## 6. Verify operation
 
 From the client, list tools or call `get_health_report`. A healthy installation
-exposes 18 native tools, one `pipeline-start` prompt, the
-`mcp://magictools/raw/{id}` resource template, and any indexed downstream tools.
+exposes 14 native tools, no prompt of its own (downstream prompts are listed
+under their server's namespace), the `mcp://magictools/raw/{id}` resource
+template, and any indexed downstream tools.
 
 For a shared service:
 
@@ -144,9 +145,3 @@ direct instances, or use one service with `proxy` for all client windows.
 
 Lexical Bleve search remains available. Configure a supported embedding provider
 and enable vector search, or deliberately operate in lexical-only mode.
-
-### Pipeline calls return `pipeline_disabled`
-
-The pipeline requires three managed servers to be ready: `recall`,
-`brainstorm`, and `go-modernizer`. Ordinary orchestration does not require that
-trio.

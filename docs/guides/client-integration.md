@@ -97,8 +97,8 @@ Provider keys may be supplied through environment variables, but embedding-key
 resolution and wizard support vary by provider. Avoid checking client configs
 containing secrets into source control.
 
-Set `MCP_GO_BIN_PATH` in a managed server's `env` when that downstream tool
-needs Go and the GUI process has a restricted `PATH`. MagicTools itself does not
+Extend `PATH` in a managed server's `env` when that downstream tool needs Go
+and the GUI process has a restricted `PATH`. MagicTools itself does not
 need Go when installed from a release binary.
 
 ## Verify the service endpoint

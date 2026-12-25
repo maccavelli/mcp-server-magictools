@@ -222,8 +222,8 @@ const defaultConfigTemplate = `configuration:
   intelligence:
 
     # === 1. Fast Tier (Primary LLM) ========================================
-    # The primary LLM used for parsing tasks, composing DAG pipelines,
-    # hydrating tool intelligence, and servicing sub-server requests via
+    # The primary LLM used for parsing tasks, hydrating tool intelligence,
+    # and servicing sub-server requests via
     # the shared LLM backplane.
     # Fast-tier providers: gemini, claude, openai, grok, opencode-zen,
     # opencode-go, huggingface, kilo, together, ollama.
@@ -360,7 +360,6 @@ const defaultServersTemplate = `# ==============================================
 #                     PATH:           Extend to include Go, Python, Node bins.
 #                     MCP_REC_URL:    Internal HTTP endpoint for recall connectivity.
 #                     MCP_SOC_URL:    Internal HTTP endpoint for socratic connectivity.
-#                     MCP_GO_BIN_PATH: Absolute path to Go binary for AST tools.
 #                     PYTHONUNBUFFERED: Set to "1" for Python MCP servers.
 #
 #                   The orchestrator automatically injects these variables when
@@ -539,14 +538,12 @@ servers:
   # -----------------------------------------------------------------------
   # The Go Refactor server provides AST analysis, complexity scanning,
   # dead code pruning, implementation plan generation, and vetted code edits.
-  # Requires Go toolchain (MCP_GO_BIN_PATH) for build validation.
+  # Requires the Go toolchain on PATH for build validation.
   - name: go-modernizer
     command: /usr/local/bin/mcp-server-go-modernizer
     env:
       HOME: /home/your-user
       PATH: /usr/local/go/bin:/usr/local/bin:/usr/bin:/bin
-      # Absolute path to the Go binary — required for AST mutation validation.
-      MCP_GO_BIN_PATH: /usr/local/go/bin/go
       # MCP_REC_URL: http://localhost:47669/mcp
       # MCP_SOC_URL: http://localhost:47779/mcp
     disabled_tools: []
@@ -583,7 +580,6 @@ servers:
       - serve
     env:
       HOME: /home/your-user
-      MCP_GO_BIN_PATH: /usr/local/go/bin/go
       # MCP_ENDPOINT_API_PORT: "47669"
       # MCP_REC_URL: http://localhost:47669/mcp
     disabled_tools: []
@@ -690,7 +686,6 @@ const defaultServersTemplateWindows = `# =======================================
 #                     PATH:            Extend to include Go, Python, Node bins.
 #                     MCP_REC_URL:     Internal HTTP endpoint for recall connectivity.
 #                     MCP_SOC_URL:     Internal HTTP endpoint for socratic connectivity.
-#                     MCP_GO_BIN_PATH: Absolute path to Go binary for AST tools.
 #                     PYTHONUNBUFFERED: Set to "1" for Python MCP servers.
 #
 #                   The orchestrator automatically injects these variables when
@@ -869,14 +864,12 @@ servers:
   # -----------------------------------------------------------------------
   # The Go Refactor server provides AST analysis, complexity scanning,
   # dead code pruning, implementation plan generation, and vetted code edits.
-  # Requires Go toolchain (MCP_GO_BIN_PATH) for build validation.
+  # Requires the Go toolchain on PATH for build validation.
   - name: go-modernizer
     command: C:/Program Files/magictools/mcp-server-go-modernizer.exe
     env:
       USERPROFILE: C:/Users/your-user
       PATH: C:/Program Files/Go/bin;C:/Program Files/magictools;C:/Windows/System32
-      # Absolute path to the Go binary — required for AST mutation validation.
-      MCP_GO_BIN_PATH: C:/Program Files/Go/bin/go.exe
       # MCP_REC_URL: http://localhost:47669/mcp
       # MCP_SOC_URL: http://localhost:47779/mcp
     disabled_tools: []
@@ -913,7 +906,6 @@ servers:
       - serve
     env:
       USERPROFILE: C:/Users/your-user
-      MCP_GO_BIN_PATH: C:/Program Files/Go/bin/go.exe
       # MCP_ENDPOINT_API_PORT: "47669"
       # MCP_REC_URL: http://localhost:47669/mcp
     disabled_tools: []
@@ -987,7 +979,7 @@ overrides:
   #   commit_changes:
   #     # The overriding description text. This completely replaces the original.
   #     description: |
-  #       [ROLE: MUTATOR] [DIRECTIVE: Version Control] Commits all staged changes 
+  #       [DIRECTIVE: Version Control] Commits all staged changes 
   #       to the active Git repository with a standardized commit message. 
   #       This tool follows conventional commit formats and automatically computes 
   #       diff deltas for the commit log. You MUST stage files via add_files 

@@ -3,32 +3,21 @@ package handler
 // Server identifiers.
 const (
 	serverMagictools = "magictools"
-	serverBrainstorm = "brainstorm"
 )
 
 // Tool names (MCP tool registration).
 const (
-	toolAnalyzeSystemLogs    = "analyze_system_logs"
-	toolExecutePipeline      = "execute_pipeline"
-	toolValidatePipelineStep = "validate_pipeline_step"
-	toolGenerateAuditReport  = "generate_audit_report"
-	toolAlignTools           = "align_tools"
-	toolCallProxy            = "call_proxy"
-	toolSyncServers          = "sync_servers"
-	toolReloadServers        = "reload_servers"
+	toolAnalyzeSystemLogs = "analyze_system_logs"
+	toolAlignTools        = "align_tools"
+	toolCallProxy         = "call_proxy"
+	toolSyncServers       = "sync_servers"
+	toolReloadServers     = "reload_servers"
 )
 
-// Tool URNs used in pipeline orchestration.
+// Tool URNs the mutation mandate still names (0056: deleted with it in Phase 2, D7).
 const (
-	urnGoModernizerGoTestValidation   = "go-modernizer:go_test_validation"
-	urnMagictoolsGenerateAuditReport  = "magictools:generate_audit_report"
-	urnBrainstormDiscoverProject      = "brainstorm:discover_project"
-	urnBrainstormThesisArchitect      = "brainstorm:thesis_architect"
-	urnBrainstormAntithesisSkeptic    = "brainstorm:antithesis_skeptic"
-	urnBrainstormAporiaEngine         = "brainstorm:aporia_engine"
-	urnGoModernizerGoASTSuiteAnalyzer = "go-modernizer:go_ast_suite_analyzer"
-	urnGoModernizerGenerateImplPlan   = "go-modernizer:generate_implementation_plan"
-	urnBrainstormGenerateFinalReport  = "brainstorm:generate_final_report"
+	urnBrainstormAntithesisSkeptic  = "brainstorm:antithesis_skeptic"
+	urnGoModernizerGenerateImplPlan = "go-modernizer:generate_implementation_plan"
 )
 
 // Pipeline roles.
@@ -43,26 +32,11 @@ const (
 	roleMutator     = "MUTATOR"
 )
 
-// Status and outcome literals.
+// Outcome literals.
 const (
-	statusFailed    = "FAILED"
-	statusBlocked   = "BLOCKED"
-	statusDone      = "DONE"
-	statusCompleted = "COMPLETED"
-	statusError     = "error"
-	statusFailedAlt = "failed"
-
 	outcomeApproved        = "approved"
 	outcomeDAGState        = "dag_state"
 	outcomeReportGenerated = "report_generated"
-)
-
-// Socratic verdicts.
-const (
-	verdictAdopt               = "ADOPT"
-	verdictApprove             = "APPROVE"
-	verdictAdoptWithMitigation = "ADOPT_WITH_MITIGATION"
-	verdictReject              = "REJECT"
 )
 
 // Envelope and metadata map keys.
@@ -110,12 +84,10 @@ const (
 
 // Proxy and repair constants.
 const (
-	planHashAutoApproved        = "auto-approved-orchestrator-override"
 	proxyStatusNoLocalToolMatch = "NO_LOCAL_TOOL_MATCH"
 	repairTypeXMLStripped       = "xml_stripped"
 	errorMissingRequiredFields  = "MISSING_REQUIRED_FIELDS"
 	dryRunType                  = "dry_run"
-	planHashApprovalFmt         = `{"plan_hash":%q,"approved_by":"orchestrator_socratic_gate"}`
 )
 
 // Cache and limit defaults.
@@ -128,15 +100,6 @@ const (
 const (
 	verbDelete = "delete"
 	verbUpdate = "update"
-)
-
-// Intent signal tokens for pipeline role inference.
-const (
-	signalFix       = "fix"
-	signalRefactor  = "refactor"
-	signalAudit     = "audit"
-	signalPlan      = "plan"
-	signalModernize = "modernize"
 )
 
 // Summary envelope keys.

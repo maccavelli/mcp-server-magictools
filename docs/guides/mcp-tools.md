@@ -1,6 +1,6 @@
 # MCP tools and orchestration
 
-MagicTools registers 18 native tools. It also exposes tools, prompts, and
+MagicTools registers 14 native tools. It also exposes tools, prompts, and
 resources discovered from managed servers through namespaced routing.
 
 ## Tool discovery and execution
@@ -85,40 +85,6 @@ tool list is generated from indexed schemas rather than a hard-coded catalog.
 The schema-exposed `update_config` keys are documented in
 [Configuration](configuration.md#runtime-changes-and-reload-behavior).
 
-## Pipeline tools
-
-| Tool | Behavior |
-| :--- | :--- |
-| `execute_pipeline` | Compose a dry-run DAG or continue/reject an existing pipeline session |
-| `validate_pipeline_step` | Validate a proposed pipeline stage |
-| `cross_server_quality_gate` | Aggregate cross-server review evidence |
-| `generate_audit_report` | Produce a report from pipeline execution evidence |
-
-All four tools are registered unconditionally, but calls are gated until
-`recall`, `brainstorm`, and `go-modernizer` are all healthy. Without that trio,
-they return a `pipeline_disabled` result.
-
-The `execute_pipeline` safety flow is intentionally two-stage:
-
-1. Submit `intent`, `target`, and `dry_run: true` to compose and store a plan.
-   The result returns a server-issued `session_id`, its 24-hour expiry, and the
-   approval disclosure: approval covers the analysis stages, not file writes.
-   Mutating stages are added at run time, after the reporting stage, when the
-   Socratic verdict and the analysis call for them. A plan holding a mutating
-   stage is shown but not stored.
-2. Review the plan and either continue using its `session_id` alone, or reject
-   it by sending the `session_id` with `reject: true`. A continuation runs the
-   exact stored plan; a repeated continuation never re-runs. A stored plan whose
-   tool no longer resolves is refused before anything runs (`plan_stale`).
-
-The `pipeline-start` MCP prompt instructs the client to preserve structured
-artifact paths and obtain explicit user confirmation of intent, target, and
-blast radius before continuing. Pipeline implementation is Go-oriented and can
-invoke the Go toolchain for build validation. Set `MCP_GO_BIN_PATH` where the
-managed process cannot discover `go` on `PATH`. Without that variable, the
-newest `go*` directory under the home directory's `sdk` folder is used before
-the other fixed locations and `PATH`.
-
 ## Presentation and bypass
 
 A downstream tool owns its presentation when its resolved input schema declares
@@ -190,8 +156,8 @@ the datastore and disappears if the relevant data is wiped.
 
 ## Prompts and downstream namespaces
 
-MagicTools owns one native prompt, `pipeline-start`. Prompt and resource
-middleware also routes namespaced capabilities from downstream servers. Exact
+MagicTools owns no native prompt. Prompt and resource middleware lists and
+routes namespaced capabilities from downstream servers. Exact
 downstream availability is runtime-dependent: it reflects enabled servers,
 successful handshakes, disabled tool lists, and health state.
 
@@ -199,7 +165,6 @@ successful handshakes, disabled tool lists, and health state.
 
 - Treat `trustServers` as an execution authorization boundary.
 - Keep schema validation enabled.
-- Review a pipeline dry run before continuation.
 - A proxied tool inherits the filesystem, network, and credential capabilities
   granted to its managed server process; MagicTools is not a sandbox.
 - Keep the service endpoint loopback-only. See

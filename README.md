@@ -10,7 +10,7 @@
 MagicTools is a local Model Context Protocol (MCP) orchestrator and gateway. It
 starts and supervises downstream stdio MCP servers, indexes their tools, aligns
 natural-language intent to those tools, proxies calls, and exposes fleet health,
-search, pipeline, and observability features through one MCP entry point.
+search, and observability features through one MCP entry point.
 
 Use the default stdio mode for one MCP client process. Use the background
 service with either the stdio proxy or direct Streamable HTTP when multiple
@@ -53,8 +53,6 @@ targets are Linux amd64, macOS arm64, and Windows amd64.
 - Executes downstream tools through a schema-validating proxy.
 - Supports critical and deferred fleet boot, health monitoring, restart, and
   runtime configuration reload.
-- Provides an optional multi-server DAG pipeline when Recall, Brainstorm, and
-  Go Modernizer are online.
 - Exposes a terminal dashboard backed by a persistent telemetry ring.
 - Can provide a shared, authenticated LLM backplane to managed servers.
 
@@ -159,8 +157,8 @@ loopback-only.
 
 Release binaries are cgo-free and do not require Go at runtime. Go 1.27.5 or
 later is required to build this repository (CI builds with Go 1.27.5). A
-managed server or pipeline tool may impose its own runtime requirements; for
-example, Go-aware mutation tools can require `MCP_GO_BIN_PATH`.
+managed server may impose its own runtime requirements; a Go-aware server, for
+example, needs the Go toolchain on the `PATH` of its `env`.
 
 ## Documentation library
 
@@ -187,8 +185,6 @@ The existing architectural decision and implementation-plan artifacts are in
 - The datastore lock prevents concurrent direct instances using the same data
   directory.
 - `dash --find` initializes search but does not currently return query results.
-- Pipeline tools are visible but return `pipeline_disabled` unless Recall,
-  Brainstorm, and Go Modernizer are all online.
 - The IDE-facing service endpoint has no bearer authentication. The runtime
   rejects non-loopback binds unless explicitly overridden; do not override that
   guard on an untrusted network.

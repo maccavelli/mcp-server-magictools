@@ -223,8 +223,6 @@ func nativeToolSemantics(name string) (intents, tokens []string) {
 		return []string{"search tools", "find tool", "discover", "lookup URN"}, []string{"discovery", "search", "directory", "URN"}
 	case "call_proxy":
 		return []string{"execute tool", "run", "invoke", "proxy call"}, []string{"execute", "dispatch", "proxy", "run"}
-	case toolStageExecutePipeline:
-		return []string{"DAG", "pipeline", "execution plan", "analysis graph"}, []string{"DAG", "pipeline", serverBrainstorm, serverGoModernizer, "sequence"}
 	case "sync_ecosystem":
 		return []string{"synchronize", "refresh all", "update local cache", "resync"}, []string{"sync", "ecosystem", "refresh", "index"}
 	case "list_tools":

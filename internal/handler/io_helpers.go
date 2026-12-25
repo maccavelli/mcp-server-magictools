@@ -5,15 +5,12 @@ import (
 	"encoding/json"
 	"log/slog"
 	"os"
-	"path/filepath"
 
 	lru "github.com/hashicorp/golang-lru/v2"
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 	"github.com/santhosh-tekuri/jsonschema/v5"
 
-	"github.com/maccavelli/mcp-server-magictools/internal/db"
 	"github.com/maccavelli/mcp-server-magictools/internal/util"
-	"github.com/maccavelli/mcplib"
 )
 
 func marshalJSONOrEmpty(v any) []byte {
@@ -92,55 +89,6 @@ func newLRUOrWarn[K comparable, V any](size int) *lru.Cache[K, V] {
 	return c
 }
 
-func homeDirOrDot() string {
-	home, err := os.UserHomeDir()
-	if err != nil {
-		slog.Warn("handler: user home dir unavailable", "error", err)
-		return "."
-	}
-	return home
-}
-
-func relPathOrBase(base, path string) string {
-	rel, err := filepath.Rel(base, path)
-	if err != nil {
-		slog.Warn("handler: filepath.Rel failed", "base", base, "path", path, "error", err)
-		return path
-	}
-	return rel
-}
-
-func schemaFromStoreOrWarn(store *db.Store, hash string) map[string]any {
-	if store == nil || hash == "" {
-		return nil
-	}
-	schema, err := store.GetSchema(hash)
-	if err != nil {
-		slog.Warn("handler: GetSchema failed", "hash", hash, "error", err)
-		return nil
-	}
-	return schema
-}
-
-func searchToolsOrEmpty(
-	ctx context.Context,
-	store *db.Store,
-	query, category, serverConstraint string,
-	scoreThreshold, alpha float64,
-	domain db.SearchDomain,
-	skipVector bool,
-) []*db.ToolRecord {
-	if store == nil {
-		return nil
-	}
-	records, err := store.SearchTools(ctx, query, category, serverConstraint, scoreThreshold, alpha, domain, skipVector)
-	if err != nil {
-		slog.Warn("handler: SearchTools failed", "query", query, "error", err)
-		return nil
-	}
-	return records
-}
-
 func writeFileOrWarn(path string, data []byte, perm os.FileMode) {
 	if path == "" {
 		return
@@ -156,24 +104,6 @@ func mkdirAllOrWarn(path string, perm os.FileMode) {
 	}
 	if err := os.MkdirAll(path, perm); err != nil {
 		slog.Warn("handler: MkdirAll failed", "path", path, "error", err)
-	}
-}
-
-func walkDirOrWarn(root string, fn filepath.WalkFunc) {
-	if root == "" {
-		return
-	}
-	if err := filepath.Walk(root, fn); err != nil {
-		slog.Warn("handler: filepath.Walk failed", "root", root, "error", err)
-	}
-}
-
-func saveToRecallOrWarn(ctx context.Context, client *mcplib.RecallClient, sessionID, target string, data map[string]any) {
-	if client == nil {
-		return
-	}
-	if err := client.SaveToRecall(ctx, sessionID, target, data); err != nil {
-		slog.Warn("handler: SaveToRecall failed", "session_id", sessionID, "error", err)
 	}
 }
 
@@ -197,15 +127,4 @@ func recoverOrWarn() {
 	if r := recover(); r != nil {
 		slog.Warn("handler: recovered from panic", "panic", r)
 	}
-}
-
-func combinedOutputOrEmpty(cmd interface{ CombinedOutput() ([]byte, error) }) []byte {
-	if cmd == nil {
-		return nil
-	}
-	out, err := cmd.CombinedOutput()
-	if err != nil {
-		slog.Warn("handler: command CombinedOutput failed", "error", err)
-	}
-	return out
 }

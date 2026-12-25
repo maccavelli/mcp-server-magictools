@@ -39,8 +39,6 @@ func TestRegisterWhileConfigReloads(t *testing.T) {
 	for range 20 {
 		s := mcp.NewServer(&mcp.Implementation{Name: "t", Version: "0"}, nil)
 		h.Register(s)
-		h.RegisterPipelineTools(s)
-		h.RegisterPrompts(s)
 	}
 	close(stop)
 	writer.Wait()

@@ -3,11 +3,64 @@
 package handler
 
 import (
+	"context"
+	"encoding/json"
 	"testing"
 
 	"github.com/maccavelli/mcp-server-magictools/internal/util"
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 )
+
+// emittedToolsList registers a handler as the binary does and reads tools/list
+// over the SDK's in-memory line-delimited transport (0005's R1 method).
+// Moved here, with findTool and schemaMap, from a test file 0056 step 1.1
+// deletes (0056 deviation 6).
+func emittedToolsList(t *testing.T, h *OrchestratorHandler) []*mcp.Tool {
+	t.Helper()
+	ctx := context.Background()
+	s := mcp.NewServer(&mcp.Implementation{Name: "magictools-test", Version: "0"}, nil)
+	h.Register(s)
+
+	ct, st := mcp.NewInMemoryTransports()
+	ss, err := s.Connect(ctx, st, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = ss.Close() })
+	cs, err := mcp.NewClient(&mcp.Implementation{Name: "c", Version: "0"}, nil).Connect(ctx, ct, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = cs.Close() })
+
+	res, err := cs.ListTools(ctx, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return res.Tools
+}
+
+func findTool(tools []*mcp.Tool, name string) *mcp.Tool {
+	for _, tl := range tools {
+		if tl.Name == name {
+			return tl
+		}
+	}
+	return nil
+}
+
+func schemaMap(t *testing.T, tl *mcp.Tool) map[string]any {
+	t.Helper()
+	raw, err := json.Marshal(tl.InputSchema)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var m map[string]any
+	if err := json.Unmarshal(raw, &m); err != nil {
+		t.Fatal(err)
+	}
+	return m
+}
 
 // TestAnnotationsOnWire proves registered tools/list carries each tool's
 // annotations as the SDK emits them (including omitempty of the plain-bool
@@ -56,8 +109,8 @@ func TestAnnotationsOnWire(t *testing.T) {
 			t.Errorf("%s: wire idempotentHint = %v, want %v", tl.Name, a.IdempotentHint, *row.idempotent)
 		}
 	}
-	// get_internal_logs is mcplib-registered (no annotations); the other 17
-	// must all be present.
+	// get_internal_logs is mcplib-registered (no annotations); every other
+	// own tool must be present.
 	if seen != len(want)-1 {
 		t.Fatalf("saw %d annotated own tools on the wire, want %d (all but mcplib's get_internal_logs)", seen, len(want)-1)
 	}
