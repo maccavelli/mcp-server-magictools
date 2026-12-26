@@ -652,7 +652,7 @@ rulings follow the phase rows; out-of-scope rows close the table.
 | K8 | CS3 | `TestDeadInstanceReclaimed` (extended; Windows leg on the laptop) | `RemoveAll` restored; the age guard removed; the self-skip removed |
 | K9 | CS3 | `TestPointerRenameRetries` (extended; Windows leg on the laptop) | the share flag dropped |
 | K10 | CS3 | `TestInjectWritesVersion2` (the `Success` x `isError` table); `TestOutcomeSignalFromMetaOnly` (extended); `TestInjectConfidenceIntentMembers`; `TestInjectIntentContextCap`; `TestIntentContextNeverLogged` (`fleet/cssa`); `TestDenyListIntentContext` (`fleet/cssa/redact`) | `Inject` restored to the version 1 body; `Middleware` replacing a `v: 2` value; `Success` false with `isError` true mapped to `empty`; `isError` ignored; the 256-byte cap removed or cut mid-rune; NaN `confidence` written; `SetOutcome` writing `intent_context`; `intent_context` removed from `denyList`; `intent_context` copied into a record attribute or log message |
-| K11 | CS4 (and 0057) | `TestMagicToolsMeasurementInventory` holds no `learning_*` field; 0057's `TestMetricsRegistered` is 0057's | a `learning_*` field added to the legacy snapshot with no inventory entry |
+| K11 | CS4 (and 0057) | ~~`TestMagicToolsMeasurementInventory` holds no `learning_*` field; 0057's `TestMetricsRegistered` is 0057's~~ *2026-12-26:* `TestMagicToolsMeasurementInventory` lists every `learning_*` field the tree holds (CS4, if 0057 has landed); 0057's PLAN maps them into the inventory and runs the same test (0057, if CS4 has landed); 0057's `TestMetricsRegistered` is 0057's | a `learning_*` field in the snapshot with no inventory entry fails the inventory test |
 | O2 | CS4; verified by 0025-PLAN-make-observability-truthful-and-wire-or-retire-dead-metrics.md (Phase 6) | 0025's `TestCSSAWorkerAndCssaSyncDeleted`, green before CS4's first CSSA commit; CS4 adds no writer to `CSSASyncOperations` | 0025's: `cssaWorker` restored in a scratch copy fails it |
 | O4 | CS4 | `TestMagicToolsMeasurementInventory`: every snapshot and `self_check` field, E1 to E8 included, maps to a descriptor or a recorded retirement; no field outside CSSA is named "cssa" | a snapshot field added with no inventory entry; `cssa_offload` kept under its name |
 | O6 | CS4 | `TestProxyProcessLocalOnly` | a `proxy` process's engine given an exporter |
@@ -1072,9 +1072,9 @@ writes no code until 0056 lands (owner).
 
 Order: 0056, then CS3 (its files are `fleet/` and `scripts/fleet_*` only, so it needs neither the S4 change nor
 0053, still `proposed`), then the S4 change with 0044's P6, CS4 and CS5, as the owner's ledger order and 0056's D33
-have it. K6 (ruled 2026-12-25) puts 0044's `fleet/v0.4.0` tag for G81 to G84 before CS3's tag step. K11 (ruled 2026-12-25): 0057 builds after CS4 ("after 0046 CS4"), on CSSA's `metric` API.
+have it. K6 (ruled 2026-12-25) puts 0044's `fleet/v0.4.0` tag for G81 to G84 before CS3's tag step. ~~K11 (ruled 2026-12-25): 0057 builds after CS4 ("after 0046 CS4"), on CSSA's `metric` API.~~ K11 (revisited 2026-12-26, owner, verbatim: "revisit K11 so 0057 doesn't wait for CS4"): 0057 does not wait for CS4 and registers through `internal/telemetry`; whichever of 0057 and CS4 lands later maps the `learning_*` counters into CS4's inventory (O4).
 
-Rows K5 to K11 are ruled (owner, 2026-12-25) and `accepted`; no row is open. Their tests join this phase's map below; K11's is CS4's and 0057's.
+Rows K5 to K11 are ruled (owner, 2026-12-25) and `accepted`; no row is open. Their tests join this phase's map below; K11's is CS4's and 0057's (2026-12-26: the mapping duty).
 
 ### Phase CS4: MagicTools self-adoption, with or after P6
 
@@ -1099,7 +1099,7 @@ Steps:
    - the read API and the TUI dashboard on the engine: logs with their time, severity and body from
      `query.StoredRecord` (`TestDashboardLogsFromReadAPI`, J1's F1 to F3), escaping per L5, `cssa_*` keys per I2;
    - the measurement inventory (O4, I1, I3): every snapshot and `self_check` field, E1 to E8 included, mapped to a
-     descriptor or a recorded retirement; `cssa_offload` and `cssa_hash` renamed or retired; legacy "CSSA" labels
+     descriptor or a recorded retirement; *K11 (2026-12-26):* if 0057 has landed, its `learning_*` fields are included and listed by the test, and CS4 records which case held; if not, 0057 maps them when it lands; `cssa_offload` and `cssa_hash` renamed or retired; legacy "CSSA" labels
      renamed or removed;
    - the `proxy` processes' local engine with no exporter (O6);
    - `hfsccssa` wired onto MagicTools' `hfsc.Store`'s `Observer` (T4), where 0044 U3 removed the HFSC cards;
