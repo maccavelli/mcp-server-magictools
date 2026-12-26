@@ -310,6 +310,8 @@ func (m *WarmRegistry) indexServer(ctx context.Context, sc config.ServerConfig) 
 }
 
 func (m *WarmRegistry) parseAndSaveTools(ctx context.Context, sc config.ServerConfig, srv *SubServer, tools *mcp.ListToolsResult) (int, error) {
+	// Every sync writes its tool: records here; while it runs, 0056 D41's orphan pass waits or stops (deviation 14).
+	defer m.Store.BeginToolSync()()
 	rawList := loadRawToolList(srv, sc.Name)
 	m.normalizeToolsBeforeSave(sc, srv, tools, rawList)
 	m.Logger.Log(logging.SYNC, sc.Name, fmt.Sprintf("%d Tools Indexed", len(tools.Tools)))

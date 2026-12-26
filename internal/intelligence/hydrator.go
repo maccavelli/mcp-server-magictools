@@ -173,6 +173,8 @@ func hydrateVectorGraph(ctx context.Context, store *db.Store, cfg *config.Config
 	if e == nil || !e.VectorEnabled() || store == nil {
 		return
 	}
+	// The only production writer of graph nodes; while it runs, 0056 D41's orphan pass waits or stops (deviation 14).
+	defer store.BeginToolSync()()
 
 	providerModel := embeddingProviderModel(cfg)
 	vecCtx, cancel := context.WithTimeout(ctx, 2*time.Minute)

@@ -32,7 +32,6 @@ func (s *Store) runBackgroundGCTick() {
 	}
 
 	s.reconcileBleveDrift(validKeys)
-	s.pruneSynergyOnGCTick()
 
 	var gcCount int
 	for {
@@ -78,12 +77,6 @@ func (s *Store) reconcileBleveDrift(validKeys map[string]bool) {
 	}
 	if pruned := pruneSyntheticDocsOrWarn(s.Index); pruned > 0 {
 		slog.Info("database: pruned old synthetic search documents", "count", pruned)
-	}
-}
-
-func (s *Store) pruneSynergyOnGCTick() {
-	if pruned := s.PruneSynergyWeights(); pruned > 0 {
-		slog.Info("database: pruned low-value synergy weights", "count", pruned)
 	}
 }
 

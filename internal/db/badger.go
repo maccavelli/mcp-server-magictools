@@ -12,8 +12,6 @@ import (
 	"path/filepath"
 	"regexp"
 	"runtime"
-	"sort"
-	"strconv"
 	"strings"
 	"sync"
 	"sync/atomic"
@@ -58,15 +56,13 @@ type Store struct {
 	PendingHydrations atomic.Int64 // 🛡️ DIRTY FLAG: Tracks pending hydration count for optimistic skip
 	toolsCount        atomic.Int64
 	intelCount        atomic.Int64
-	SynergySuccess    sync.Map               // Tracks RRF synergy strengths
-	SynergyPenalty    sync.Map               // Tracks RRF synergy rejections
-	synergyMu         sync.Mutex             // Protects synergy counter decay
 	metricsBuf        sync.Map               // 🛡️ BATCHING: Accumulates ToolMetrics to prevent LSM write contention
 	SearchGates       SearchGateConfig       // Per-leg confidence floors (synced from orchestrator config)
 	Fusion            FusionConfig           // Score-fusion + ranking-boost weights (synced from orchestrator config)
 	closing           chan struct{}          // 🛡️ LIFECYCLE: Signaled on Close() to abort background goroutines
 	bgWg              sync.WaitGroup         // 🛡️ LIFECYCLE: Blocks Close() until background goroutines halt
 	gate              writeGate              // admits every write; Close refuses new ones and waits, bounded, for admitted ones
+	toolSync          toolSyncGate           // running syncs, for 0056 D41's orphan pass (PLAN deviation 14)
 	drainWait         time.Duration          // how long Close waits for admitted writes; 0 means storeDrainTimeout
 	closeOnce         sync.Once              // Close tears down once; a later or concurrent Close waits and gets the same result
 	closeErr          error                  // the result of that one teardown
@@ -190,243 +186,6 @@ func (s *Store) GetMetrics() CacheMetrics {
 	return metrics
 }
 
-// RecordSynergy synchronously updates RAM models and dispatches an async BadegerDB transaction safely.
-func (s *Store) RecordSynergy(hash string, success bool) {
-	if s == nil || s.DB == nil {
-		return
-	}
-	succKey := []byte("synergy:success:" + hash)
-	penKey := []byte("synergy:penalty:" + hash)
-
-	succCounter := synergyCounterOrNew(&s.SynergySuccess, hash)
-	penCounter := synergyCounterOrNew(&s.SynergyPenalty, hash)
-
-	s.synergyMu.Lock()
-	currSucc := succCounter.Load()
-	currPen := penCounter.Load()
-
-	// 🚀 CHRONOLOGICAL ENTROPY DECAY CEILING GUARD
-	decayTriggered := false
-	if currSucc+currPen > 500 {
-		currSucc /= 2
-		currPen /= 2
-		succCounter.Store(currSucc)
-		penCounter.Store(currPen)
-		decayTriggered = true
-	}
-
-	var newSucc, newPen int64
-	if success {
-		newSucc = succCounter.Add(1)
-		newPen = penCounter.Load()
-	} else {
-		newPen = penCounter.Add(1)
-		newSucc = succCounter.Load()
-	}
-	s.synergyMu.Unlock()
-
-	// 🛡️ LIFECYCLE: Register async disk flush with bgWg so Close() waits for completion.
-	// Without this, Store.Close() can close the badger DB while this goroutine is
-	// mid-transaction, causing "send on closed channel" panics during test teardown.
-	// goBackground refuses the start once Close has begun (the flush is then dropped).
-	sK, pK, sV, pV, updateBoth, isSuccess := succKey, penKey, newSucc, newPen, decayTriggered, success
-	s.goBackground("synergy flush", func() {
-		// Abort if the store is shutting down — the DB may already be closed.
-		select {
-		case <-s.closing:
-			return
-		default:
-		}
-
-		err := s.update(func(txn *badger.Txn) error {
-			if updateBoth {
-				if err := txn.Set(sK, []byte(strconv.FormatInt(sV, 10))); err != nil {
-					return err
-				}
-				return txn.Set(pK, []byte(strconv.FormatInt(pV, 10)))
-			}
-			if isSuccess {
-				return txn.Set(sK, []byte(strconv.FormatInt(sV, 10)))
-			}
-			return txn.Set(pK, []byte(strconv.FormatInt(pV, 10)))
-		})
-		if err != nil {
-			slog.Error("database: failed to persist RRF synergy weight", "hash", hash, "error", err)
-		}
-	})
-	s.updateGlobalLearningWeight()
-}
-
-// updateGlobalLearningWeight scans synergy map and updates the global telemetry metric
-func (s *Store) updateGlobalLearningWeight() {
-	if s == nil {
-		return
-	}
-	var totalSucc, totalPen int64
-	s.SynergySuccess.Range(func(k, v any) bool {
-		if counter, ok := v.(*atomic.Int64); ok {
-			totalSucc += counter.Load()
-		}
-		return true
-	})
-	s.SynergyPenalty.Range(func(k, v any) bool {
-		if counter, ok := v.(*atomic.Int64); ok {
-			totalPen += counter.Load()
-		}
-		return true
-	})
-	totalEvents := totalSucc + totalPen
-	if totalEvents > 0 {
-		rate := float64(totalSucc) / float64(totalEvents)
-		telemetry.SearchMetrics.LearningWeight.Store(math.Float64bits(rate))
-	} else {
-		telemetry.SearchMetrics.LearningWeight.Store(0)
-	}
-}
-
-// GetSynergy returns the active heuristic trust models for the given Hash transition in O(1) latency.
-func (s *Store) GetSynergy(hash string) (successes int64, penalties int64) {
-	if s == nil {
-		return 0, 0
-	}
-	if v, ok := s.SynergySuccess.Load(hash); ok {
-		if counter, ok := atomicInt64FromMapVal(v); ok {
-			successes = counter.Load()
-		}
-	}
-	if v, ok := s.SynergyPenalty.Load(hash); ok {
-		if counter, ok := atomicInt64FromMapVal(v); ok {
-			penalties = counter.Load()
-		}
-	}
-	return successes, penalties
-}
-
-// maxSynergyHashes caps how many intent→tool transition weights are retained.
-// BDG-9: these keys accrete one per unique transition and are never removed (the
-// decay ceiling only halves values), so the on-disk set and the boot seed scan
-// grow without bound. Eviction keeps the most-reinforced transitions.
-const maxSynergyHashes = 25000
-
-// PruneSynergyWeights trims the synergy weight set to the retention cap, evicting
-// the lowest-weight (least-reinforced) transitions first. Intended for the GC tick.
-func (s *Store) PruneSynergyWeights() int {
-	return s.evictSynergyWeightsBeyondCap(maxSynergyHashes)
-}
-
-func (s *Store) evictSynergyWeightsBeyondCap(maxKeys int) int {
-	if s == nil || s.DB == nil {
-		return 0
-	}
-
-	// Snapshot every hash with its combined (success+penalty) weight.
-	weights := make(map[string]int64)
-	s.SynergySuccess.Range(func(k, v any) bool {
-		key, keyOK := stringFromMapKey(k)
-		if c, ok := atomicInt64FromMapVal(v); keyOK && ok {
-			weights[key] += c.Load()
-		}
-		return true
-	})
-	s.SynergyPenalty.Range(func(k, v any) bool {
-		key, keyOK := stringFromMapKey(k)
-		if c, ok := atomicInt64FromMapVal(v); keyOK && ok {
-			weights[key] += c.Load()
-		}
-		return true
-	})
-	if len(weights) <= maxKeys {
-		return 0
-	}
-
-	type hashWeight struct {
-		hash   string
-		weight int64
-	}
-	list := make([]hashWeight, 0, len(weights))
-	for h, w := range weights {
-		list = append(list, hashWeight{h, w})
-	}
-	// Ascending by weight — evict the lowest-value transitions.
-	sort.Slice(list, func(i, j int) bool { return list[i].weight < list[j].weight })
-	evict := list[:len(list)-maxKeys]
-
-	s.synergyMu.Lock()
-	for _, e := range evict {
-		s.SynergySuccess.Delete(e.hash)
-		s.SynergyPenalty.Delete(e.hash)
-	}
-	s.synergyMu.Unlock()
-
-	if err := s.write(func() error {
-		wb := s.DB.NewWriteBatch()
-		for _, e := range evict {
-			wbDeleteOrWarn(wb, []byte("synergy:success:"+e.hash))
-			wbDeleteOrWarn(wb, []byte("synergy:penalty:"+e.hash))
-		}
-		return wb.Flush()
-	}); err != nil {
-		slog.Warn("database: failed to flush synergy weight prune", "error", err)
-	}
-
-	s.updateGlobalLearningWeight()
-	return len(evict)
-}
-
-// seedSynergyWeights parses historical synergy on boot.
-func (s *Store) seedSynergyWeights() {
-	viewOrWarn(s.DB, func(txn *badger.Txn) error {
-		opts := badger.DefaultIteratorOptions
-		opts.PrefetchValues = true
-
-		// BDG-11: count corrupt values rather than silently dropping them.
-		var parseFailures int
-
-		// Load Successes
-		it := txn.NewIterator(opts)
-		defer it.Close()
-		prefixS := []byte("synergy:success:")
-		for it.Seek(prefixS); it.ValidForPrefix(prefixS); it.Next() {
-			item := it.Item()
-			hash := strings.TrimPrefix(string(item.Key()), string(prefixS))
-			itemValueOrWarn(item, func(v []byte) error {
-				if val, err := strconv.ParseInt(string(v), 10, 64); err == nil {
-					counter := &atomic.Int64{}
-					counter.Store(val)
-					s.SynergySuccess.Store(hash, counter)
-				} else {
-					parseFailures++
-				}
-				return nil
-			})
-		}
-
-		// Load Penalties
-		it2 := txn.NewIterator(opts)
-		defer it2.Close()
-		prefixP := []byte("synergy:penalty:")
-		for it2.Seek(prefixP); it2.ValidForPrefix(prefixP); it2.Next() {
-			item := it2.Item()
-			hash := strings.TrimPrefix(string(item.Key()), string(prefixP))
-			itemValueOrWarn(item, func(v []byte) error {
-				if val, err := strconv.ParseInt(string(v), 10, 64); err == nil {
-					counter := &atomic.Int64{}
-					counter.Store(val)
-					s.SynergyPenalty.Store(hash, counter)
-				} else {
-					parseFailures++
-				}
-				return nil
-			})
-		}
-		if parseFailures > 0 {
-			slog.Warn("database: skipped corrupt synergy weight values during seed", "count", parseFailures)
-		}
-		return nil
-	})
-	s.updateGlobalLearningWeight()
-}
-
 // ResolveGCInterval returns the BadgerDB GC ticker interval.
 // Default: 30 minutes. Configurable via MAGICTOOLS_BADGER_GC_INTERVAL env var.
 // Accepts any value parseable by time.ParseDuration (e.g. "5m", "1h", "30s").
@@ -542,7 +301,7 @@ func NewStore(path string, limitOpts ...int) (*Store, error) {
 	// 🛡️ COLD BOOT ATOMIC SEEDING
 	s.toolsCount.Store(int64(keyCount))
 	s.intelCount.Store(int64(countKeysOrZero(s, "intel:")))
-	s.seedSynergyWeights()
+	s.sweepLegacyData() // 0056 D41: once, removes the data the deleted pipeline and feedback loop left
 
 	// Lazy-reindex if the search index is empty or drifted (Backgrounded to avoid IDE handshake timeouts)
 	if index.IsEmpty() || drifting {
@@ -1971,7 +1730,13 @@ func (s *Store) PurgeStaleServerTools(serverName string, validURNs []string) err
 	for _, urn := range validURNs {
 		validMap[urn] = true
 	}
+	return s.purgeServerToolsWhere(serverName, func(urn string) bool { return !validMap[urn] })
+}
 
+// purgeServerToolsWhere removes the tool records of serverName whose URN stale reports true: the tool:, cat:,
+// intel:, vec: and usage: keys in one retried transaction, the search-index document, the cache entry, and the
+// HNSW node (one batched tombstone after the transaction). PurgeStaleServerTools and the 0056 boot sweep share it.
+func (s *Store) purgeServerToolsWhere(serverName string, stale func(urn string) bool) error {
 	var purgedCount int64
 	var purgedIntel int64
 	var purgedURNs []string // IDX-8: tombstone the HNSW docs once, after the txn
@@ -1996,7 +1761,7 @@ func (s *Store) PurgeStaleServerTools(serverName string, validURNs []string) err
 			keyStr := string(item.Key())
 			urn := keyStr[5:] // strip "tool:" prefix
 
-			if validMap[urn] {
+			if !stale(urn) {
 				continue // tool is current, keep it
 			}
 

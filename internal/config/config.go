@@ -301,9 +301,6 @@ type ConfigurationBlock struct {
 	TrustServers          []string           `json:"trustServers,omitempty,omitzero" mapstructure:"trustServers" yaml:"trustServers,omitempty"`
 	TokenSpendThresh      int                `json:"tokenSpendThresh,omitempty,omitzero" mapstructure:"tokenSpendThresh" yaml:"tokenSpendThresh,omitempty"`
 	LRULimit              int                `json:"lruLimit,omitempty,omitzero" mapstructure:"lruLimit" yaml:"lruLimit,omitempty"`
-	SynthesisBiasVector   float64            `json:"synthesisBiasVector,omitempty,omitzero" mapstructure:"synthesisBiasVector" yaml:"synthesisBiasVector,omitempty"`
-	SynthesisBiasSynergy  float64            `json:"synthesisBiasSynergy,omitempty,omitzero" mapstructure:"synthesisBiasSynergy" yaml:"synthesisBiasSynergy,omitempty"`
-	SynthesisBiasRole     float64            `json:"synthesisBiasRole,omitempty,omitzero" mapstructure:"synthesisBiasRole" yaml:"synthesisBiasRole,omitempty"`
 	ScoreFusionAlpha      float64            `json:"scoreFusionAlpha,omitempty,omitzero" mapstructure:"scoreFusionAlpha" yaml:"scoreFusionAlpha,omitempty"`
 	CorroborationBonus    float64            `json:"corroborationBonus,omitempty,omitzero" mapstructure:"corroborationBonus" yaml:"corroborationBonus,omitempty"`
 	ReliabilityBoost      float64            `json:"reliabilityBoost,omitempty,omitzero" mapstructure:"reliabilityBoost" yaml:"reliabilityBoost,omitempty"`
@@ -393,9 +390,6 @@ type Config struct {
 	TrustServers          []string            // Servers authorized for inline auto-execution in align_tools
 	TokenSpendThresh      int                 // Session LLM token circuit-breaker limit
 	LRULimit              int                 // Max items for ResponseCache and RegistryCache
-	SynthesisBiasVector   float64             // Engine weight in tri-factor scoring
-	SynthesisBiasSynergy  float64             // Synergy (ghost index) weight in tri-factor scoring
-	SynthesisBiasRole     float64             // Role boost weight in tri-factor scoring
 	ScoreFusionAlpha      float64             // Vector weight in direct score fusion (0.0=pure BM25, 1.0=pure vector)
 	CorroborationBonus    float64             // Dual-leg match bonus added during score fusion (default 0.05)
 	ReliabilityBoost      float64             // Post-fusion multiplier on (ProxyReliability-1.0) (default 0.15)
@@ -577,9 +571,6 @@ func New(version, flagPath string) (*Config, error) {
 		v.SetDefault("configuration.disableSearchFallback", true)
 		v.SetDefault("configuration.tokenSpendThresh", 1500000)
 		v.SetDefault("configuration.lruLimit", 2048)
-		v.SetDefault("configuration.synthesisBiasVector", 0.7)
-		v.SetDefault("configuration.synthesisBiasSynergy", 0.3)
-		v.SetDefault("configuration.synthesisBiasRole", 0.0)
 		v.SetDefault("configuration.scoreFusionAlpha", 0.5)
 		v.SetDefault("configuration.corroborationBonus", 0.05)
 		v.SetDefault("configuration.reliabilityBoost", 0.15)
@@ -714,9 +705,6 @@ func (c *Config) SaveConfiguration() error {
 	setNodeValue(cfgNode, "validateProxyCalls", c.ValidateProxyCalls)
 	setNodeValue(cfgNode, "tokenSpendThresh", c.TokenSpendThresh)
 	setNodeValue(cfgNode, "lruLimit", c.LRULimit)
-	setNodeValue(cfgNode, "synthesisBiasVector", c.SynthesisBiasVector)
-	setNodeValue(cfgNode, "synthesisBiasSynergy", c.SynthesisBiasSynergy)
-	setNodeValue(cfgNode, "synthesisBiasRole", c.SynthesisBiasRole)
 	setNodeValue(cfgNode, "scoreFusionAlpha", c.ScoreFusionAlpha)
 	if c.ConfidenceGap != 0 {
 		setNodeValue(cfgNode, "confidenceGap", c.ConfidenceGap)
@@ -1135,9 +1123,6 @@ func LoadFromViper(v *viper.Viper) (*Config, error) {
 		MCPLogLevel:           ide.Configuration.MCPLogLevel,
 		TokenSpendThresh:      ide.Configuration.TokenSpendThresh,
 		LRULimit:              ide.Configuration.LRULimit,
-		SynthesisBiasVector:   ide.Configuration.SynthesisBiasVector,
-		SynthesisBiasSynergy:  ide.Configuration.SynthesisBiasSynergy,
-		SynthesisBiasRole:     ide.Configuration.SynthesisBiasRole,
 		ScoreFusionAlpha:      ide.Configuration.ScoreFusionAlpha,
 		CorroborationBonus:    ide.Configuration.CorroborationBonus,
 		ReliabilityBoost:      ide.Configuration.ReliabilityBoost,
@@ -1288,26 +1273,8 @@ func Load(path string) (*Config, error) {
 	return cfg, nil
 }
 
-// normalizeRRFBiases mathematically enforces the 3-way constraint where
-// SynthesisBiasVector + SynthesisBiasSynergy + SynthesisBiasRole must equal 1.0.
-// Defaults: Engine=0.5, Synergy=0.2, Role=0.3. ScoreFusionAlpha defaults to 0.6.
+// normalizeRRFBiases clamps ScoreFusionAlpha to (0, 1], defaulting it to 0.6.
 func normalizeRRFBiases(cfg *Config) {
-	if cfg.SynthesisBiasVector <= 0 && cfg.SynthesisBiasSynergy <= 0 && cfg.SynthesisBiasRole <= 0 {
-		cfg.SynthesisBiasVector = 0.5
-		cfg.SynthesisBiasSynergy = 0.2
-		cfg.SynthesisBiasRole = 0.3
-	}
-	if cfg.SynthesisBiasRole <= 0 {
-		cfg.SynthesisBiasRole = 0.3
-	}
-
-	total := cfg.SynthesisBiasVector + cfg.SynthesisBiasSynergy + cfg.SynthesisBiasRole
-	if total != 1.0 && total > 0 {
-		cfg.SynthesisBiasVector = cfg.SynthesisBiasVector / total
-		cfg.SynthesisBiasSynergy = cfg.SynthesisBiasSynergy / total
-		cfg.SynthesisBiasRole = cfg.SynthesisBiasRole / total
-	}
-
 	if cfg.ScoreFusionAlpha <= 0 {
 		cfg.ScoreFusionAlpha = 0.6
 	}

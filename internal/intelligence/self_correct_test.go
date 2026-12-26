@@ -1,44 +1,10 @@
 package intelligence
 
 import (
-	"context"
 	"testing"
 
 	"github.com/maccavelli/mcp-server-magictools/internal/db"
 )
-
-func TestSelfCorrectIntentOutcome(t *testing.T) {
-	dbPath := t.TempDir()
-
-	store, err := db.NewStore(dbPath)
-	if err != nil {
-		t.Fatalf("failed to create store: %v", err)
-	}
-	defer store.Close()
-
-	intent := "Search the web for Go tutorials"
-	tool := "ddg-search:search_web"
-
-	// Initial score should be 0.0 (neutral)
-	score := GetIntentToolScore(store, intent, tool)
-	if score != 0.0 {
-		t.Errorf("expected 0.0, got %f", score)
-	}
-
-	// Record success
-	RecordIntentOutcome(store, intent, tool, true)
-	score = GetIntentToolScore(store, intent, tool)
-	if score <= 0.0 || score >= 1.0 {
-		t.Errorf("expected score in (0, 1) due to Laplace smoothing, got %f", score)
-	}
-
-	// Record failure
-	RecordIntentOutcome(store, intent, tool, false)
-	score2 := GetIntentToolScore(store, intent, tool)
-	if score2 >= score {
-		t.Errorf("expected score to decrease after failure, got %f -> %f", score, score2)
-	}
-}
 
 func TestExtractPRFTerms(t *testing.T) {
 	topHits := []*db.ToolRecord{
@@ -120,49 +86,5 @@ func TestClassifyError(t *testing.T) {
 		if got != tt.want {
 			t.Errorf("ClassifyError(%q) = %s, want %s", tt.err, got, tt.want)
 		}
-	}
-}
-
-func TestFailureAnchorsNoVector(t *testing.T) {
-	// Verify that failure anchor functions don't panic when vector engine is nil
-	ctx := context.Background()
-	RecordFailureAnchor(ctx, "tool1", "intent1", "TIMEOUT")
-
-	penalty := CheckFailureProximity(ctx, nil, "intent1", "tool1")
-	if penalty != 1.0 {
-		t.Errorf("expected penalty 1.0 when vector is offline, got %f", penalty)
-	}
-
-	PruneFailureAnchors(nil, "tool1", 2.0)
-
-	if isToolPruned(nil, "tool1") {
-		t.Error("expected false for nil store")
-	}
-}
-
-func TestPruneFailureAnchors(t *testing.T) {
-	dbPath := t.TempDir()
-
-	store, err := db.NewStore(dbPath)
-	if err != nil {
-		t.Fatalf("failed to create store: %v", err)
-	}
-	defer store.Close()
-
-	// Before pruning
-	if isToolPruned(store, "tool1") {
-		t.Error("expected false")
-	}
-
-	// Insufficient reliability
-	PruneFailureAnchors(store, "tool1", 1.0)
-	if isToolPruned(store, "tool1") {
-		t.Error("expected false after pruning with low reliability")
-	}
-
-	// Sufficient reliability
-	PruneFailureAnchors(store, "tool1", 2.0)
-	if !isToolPruned(store, "tool1") {
-		t.Error("expected true after pruning")
 	}
 }

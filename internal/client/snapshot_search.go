@@ -36,7 +36,6 @@ func searchSnapshotFromMetrics(modeLabel, fusionMode string, bTop, hTop []string
 		"fusion_mode":              fusionMode,
 		"bleve_top_5":              bTop,
 		"hnsw_top_5":               hTop,
-		"learning_weight":          math.Float64frombits(telemetry.SearchMetrics.LearningWeight.Load()),
 		"gate_rejections":          telemetry.SearchMetrics.GateRejections.Load(),
 		"vector_attempts":          telemetry.SearchMetrics.VectorSearchAttempts.Load(),
 		"vector_errors":            telemetry.SearchMetrics.VectorSearchErrors.Load(),

@@ -2,6 +2,10 @@ package vector
 
 import (
 	"context"
+	"errors"
+	"fmt"
+	"os"
+	"path/filepath"
 	"strings"
 	"testing"
 )
@@ -16,98 +20,6 @@ func buildMockEngine() *Engine {
 	}
 	e.initialized = true
 	return e
-}
-
-// TestPruneOrphanedNodes_PreservesFailureAnchors is the INT-1 regression: a
-// graph-reconciliation sweep against the tool set must NOT delete fail:<...>
-// anchors, or the contrastive-penalty feature dies on the first GC tick.
-func TestPruneOrphanedNodes_PreservesFailureAnchors(t *testing.T) {
-	e := buildMockEngine()
-	ctx := context.Background()
-
-	if err := e.AddVector(ctx, "srv:tool", []float32{1, 0, 0}); err != nil {
-		t.Fatal(err)
-	}
-	anchorID := FailureAnchorPrefix + "srv:tool:abc123"
-	if err := e.AddVector(ctx, anchorID, []float32{0, 1, 0}); err != nil {
-		t.Fatal(err)
-	}
-
-	// Reconcile against the tool set ONLY — anchors are never tool URNs, exactly
-	// as the GC/purge call sites build validKeys.
-	if pruned := e.PruneOrphanedNodes(map[string]bool{"srv:tool": true}); pruned != 0 {
-		t.Errorf("expected 0 pruned (anchor must survive), got %d", pruned)
-	}
-	if !e.HasDocument(anchorID) {
-		t.Error("failure anchor was pruned; contrastive-penalty feature would be dead")
-	}
-	if !e.HasDocument("srv:tool") {
-		t.Error("valid tool was pruned")
-	}
-
-	// A genuinely orphaned tool (not in validKeys, no reserved prefix) must still prune.
-	if err := e.AddVector(ctx, "srv:gone", []float32{0, 0, 1}); err != nil {
-		t.Fatal(err)
-	}
-	if pruned := e.PruneOrphanedNodes(map[string]bool{"srv:tool": true}); pruned != 1 {
-		t.Errorf("expected 1 pruned (orphan tool), got %d", pruned)
-	}
-	if e.HasDocument("srv:gone") {
-		t.Error("orphaned tool should have been pruned")
-	}
-	if !e.HasDocument(anchorID) {
-		t.Error("failure anchor must still survive a sweep that prunes a real orphan")
-	}
-}
-
-// TestSearchWithScores_ExcludesFailureAnchors is the INT-5 regression: tool
-// search must not return failure anchors (they would consume top-k slots), while
-// the dedicated SearchFailureAnchors path must return exactly the anchors.
-func TestSearchWithScores_ExcludesFailureAnchors(t *testing.T) {
-	e := buildMockEngine() // mock embedder returns {1,0,0} for any text
-	ctx := context.Background()
-
-	anchorID := FailureAnchorPrefix + "srv:tool:hash"
-	if err := e.AddVector(ctx, "srv:tool", []float32{1, 0, 0}); err != nil {
-		t.Fatal(err)
-	}
-	if err := e.AddVector(ctx, anchorID, []float32{1, 0, 0}); err != nil { // equally close
-		t.Fatal(err)
-	}
-
-	tools, err := e.SearchWithScores(ctx, "q", 10)
-	if err != nil {
-		t.Fatal(err)
-	}
-	sawTool := false
-	for _, r := range tools {
-		if strings.HasPrefix(r.Key, FailureAnchorPrefix) {
-			t.Errorf("failure anchor %q leaked into tool search", r.Key)
-		}
-		if r.Key == "srv:tool" {
-			sawTool = true
-		}
-	}
-	if !sawTool {
-		t.Error("real tool missing from SearchWithScores")
-	}
-
-	anchors, err := e.SearchFailureAnchors(ctx, "q", 10)
-	if err != nil {
-		t.Fatal(err)
-	}
-	sawAnchor := false
-	for _, r := range anchors {
-		if !strings.HasPrefix(r.Key, FailureAnchorPrefix) {
-			t.Errorf("non-anchor %q returned by SearchFailureAnchors", r.Key)
-		}
-		if r.Key == anchorID {
-			sawAnchor = true
-		}
-	}
-	if !sawAnchor {
-		t.Error("anchor missing from SearchFailureAnchors")
-	}
 }
 
 // TestRebuildGraph_ReapsRedundantTombstones is the HNW-7 regression: after a
@@ -234,5 +146,132 @@ func TestSearchByNode_SortedByScore(t *testing.T) {
 	}
 	if top2[0].Key != "a" || top2[1].Key != "b" {
 		t.Errorf("expected top-2 [a b], got [%s %s]", top2[0].Key, top2[1].Key)
+	}
+}
+
+// prunePassEngine returns an engine saving to graphPath that holds n "keep:" nodes and two "drop:" nodes.
+func prunePassEngine(t *testing.T, graphPath string, n int) *Engine {
+	t.Helper()
+	e := NewTestEngineAt(&mockEmbedder{vector: []float32{1, 0, 0}}, 3, graphPath)
+	ctx := context.Background()
+	for i := range n {
+		if err := e.AddVector(ctx, fmt.Sprintf("keep:%02d", i), []float32{1, float32(i), 0}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	for _, id := range []string{"drop:a", "drop:b"} {
+		if err := e.AddVector(ctx, id, []float32{0, 0, 1}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	return e
+}
+
+func isDropKey(key string) bool { return strings.HasPrefix(key, "drop:") }
+
+// TestTryPruneNodesAndSaveBusy pins 0056 D41's exclusion (PLAN deviation 13):
+// while another prune pass holds the engine, TryPruneNodesAndSave returns
+// ErrPruneBusy and changes nothing, in memory or on disk.
+func TestTryPruneNodesAndSaveBusy(t *testing.T) {
+	graphPath := filepath.Join(t.TempDir(), "graph.blob")
+	e := prunePassEngine(t, graphPath, 3)
+
+	e.pruneMu.Lock()
+	n, err := e.TryPruneNodesAndSave(context.Background(), isDropKey)
+	e.pruneMu.Unlock()
+	if !errors.Is(err, ErrPruneBusy) || n != 0 {
+		t.Fatalf("TryPruneNodesAndSave with the prune lock held = %d, %v; want 0, ErrPruneBusy", n, err)
+	}
+	if !e.HasDocument("drop:a") || e.Len() != 5 {
+		t.Errorf("a busy pass changed the graph: drop:a present %v, %d nodes; want true, 5", e.HasDocument("drop:a"), e.Len())
+	}
+	if _, statErr := os.Stat(graphPath); !errors.Is(statErr, os.ErrNotExist) {
+		t.Errorf("a busy pass saved the graph: stat = %v", statErr)
+	}
+
+	// Free again, the same call drops the two nodes and saves.
+	if n, err := e.TryPruneNodesAndSave(context.Background(), isDropKey); err != nil || n != 2 {
+		t.Fatalf("TryPruneNodesAndSave on a free engine = %d, %v; want 2, nil", n, err)
+	}
+	if _, statErr := os.Stat(graphPath); statErr != nil {
+		t.Errorf("the pass did not save the graph: %v", statErr)
+	}
+}
+
+// TestPrunePassesExcludeEachOther pins that the pass the GC tick and the sync
+// paths run (PruneOrphanedNodes) holds the same prune lock: a second pass tried
+// from inside it is refused, and the first still completes.
+func TestPrunePassesExcludeEachOther(t *testing.T) {
+	e := prunePassEngine(t, filepath.Join(t.TempDir(), "graph.blob"), 3)
+
+	var (
+		calls      int
+		nestedN    int
+		nestedErr  error
+		nestedTook bool
+	)
+	restore := SetPruneHeldHookForTest(func(held *Engine) {
+		if held != e {
+			return
+		}
+		calls++
+		if calls > 1 {
+			return
+		}
+		nestedTook = true
+		nestedN, nestedErr = e.TryPruneNodesAndSave(context.Background(), isDropKey)
+	})
+	defer restore()
+
+	valid := map[string]bool{"keep:00": true, "keep:01": true, "keep:02": true}
+	if n := e.PruneOrphanedNodes(valid); n != 2 {
+		t.Fatalf("PruneOrphanedNodes pruned %d, want 2", n)
+	}
+	if !nestedTook {
+		t.Fatal("the held-lock hook never ran")
+	}
+	if !errors.Is(nestedErr, ErrPruneBusy) || nestedN != 0 {
+		t.Errorf("a pass tried inside a PruneOrphanedNodes pass = %d, %v; want 0, ErrPruneBusy", nestedN, nestedErr)
+	}
+}
+
+// errAfterCtx is a context whose Err reports context.Canceled from its
+// (live+1)th call on, so a test can end a pass partway through its rebuild
+// without a clock.
+type errAfterCtx struct {
+	context.Context
+	live  int
+	calls int
+}
+
+func (c *errAfterCtx) Err() error {
+	c.calls++
+	if c.calls > c.live {
+		return context.Canceled
+	}
+	return nil
+}
+
+// TestTryPruneNodesAndSaveCancelled pins 0056 D41's cancel (PLAN deviation
+// 13): a context that ends during the rebuild leaves the engine's graph as it
+// was, saves nothing, and returns the context's error.
+func TestTryPruneNodesAndSaveCancelled(t *testing.T) {
+	graphPath := filepath.Join(t.TempDir(), "graph.blob")
+	e := prunePassEngine(t, graphPath, 8)
+
+	ctx := &errAfterCtx{Context: context.Background(), live: 2}
+	n, err := e.TryPruneNodesAndSave(ctx, isDropKey)
+	if !errors.Is(err, context.Canceled) || n != 0 {
+		t.Fatalf("TryPruneNodesAndSave cancelled mid-rebuild = %d, %v; want 0, context.Canceled", n, err)
+	}
+	if e.Len() != 10 || !e.HasDocument("drop:a") || !e.HasDocument("keep:07") {
+		t.Errorf("a cancelled pass changed the graph: %d nodes, drop:a %v, keep:07 %v; want 10, true, true",
+			e.Len(), e.HasDocument("drop:a"), e.HasDocument("keep:07"))
+	}
+	if _, statErr := os.Stat(graphPath); !errors.Is(statErr, os.ErrNotExist) {
+		t.Errorf("a cancelled pass saved the graph: stat = %v", statErr)
+	}
+	if res, sErr := e.SearchWithScores(context.Background(), "x", 10); sErr != nil || len(res) == 0 {
+		t.Errorf("the kept graph does not answer a search: %d results, %v", len(res), sErr)
 	}
 }

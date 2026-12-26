@@ -227,21 +227,12 @@ func (h *OrchestratorHandler) alignCacheDiscoveryResults(cacheKey string, args *
 	})
 }
 
-func alignApplyFailureProximityPenalties(ctx context.Context, h *OrchestratorHandler, query string, results []*db.ToolRecord) {
+// alignSortByConfidence orders the merged results (cache or search order, a
+// retry's results, appended internal matches) by descending confidence, ties in
+// input order, so inline execution reads the best match first (0056 D38).
+func alignSortByConfidence(query string, results []*db.ToolRecord) {
 	if query == "" || len(results) <= 1 {
 		return
-	}
-	urns := make([]string, len(results))
-	for i, r := range results {
-		urns[i] = r.URN
-	}
-	penalties := intelligence.CheckFailureProximityBatch(ctx, h.Store, query, urns)
-	for _, r := range results {
-		p, exists := penalties[r.URN]
-		if !exists {
-			p = 1.0
-		}
-		r.ConfidenceScore *= p
 	}
 	sort.SliceStable(results, func(i, j int) bool {
 		return results[i].ConfidenceScore > results[j].ConfidenceScore

@@ -46,7 +46,7 @@ const defaultConfigTemplate = `configuration:
   # Hot-reload: fsnotify watches this file. These fields apply at runtime:
   # logLevel, mcpLogLevel (the managed fleet is recycled), scoreThreshold,
   # strictGates, vectorMinCosine, bm25MinNormalized, disableSearchFallback,
-  # the synthesis biases, scoreFusionAlpha, the fusion weights, and
+  # scoreFusionAlpha, the fusion weights, and
   # confidenceGap. logFormat is stored on reload; rebuilding the slog handler
   # still needs a process restart.
   # Fast and thinking providers, the shared LLM backplane (listener, port,
@@ -144,13 +144,6 @@ const defaultConfigTemplate = `configuration:
   reliabilityBoost: 0.15
   usageBoost: 0.02
   nativeBoost: 0.10
-
-  # Tri-factor scoring weights for advanced intent matching. These three
-  # biases govern how the Bleve engine ranks tools dynamically.
-  # CONSTRAINT: These three values MUST sum to exactly 1.0.
-  synthesisBiasVector: 0.7   # Weight of baseline semantic/vector similarity.
-  synthesisBiasSynergy: 0.3  # Weight of synergy index (structural tool mappings).
-  synthesisBiasRole: 0.0     # Weight of deterministic role-based overrides.
 
   # confidenceGap sets the minimum score difference between the #1 and #2
   # search results required for align_tools to auto-execute a tool inline.

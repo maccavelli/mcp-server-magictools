@@ -41,7 +41,6 @@ type SearchMetricsRegistry struct {
 	AlignCacheHits         atomic.Int64  // L1 Intent Cache Hits
 	AlignCacheMisses       atomic.Int64  // L1 Intent Cache Misses
 	SchemaMutations        atomic.Int64  // Semantic index schema mutations
-	LearningWeight         atomic.Uint64 // Float64 stored as Uint64 bits
 
 	// Top 5 Index Decision Matrix Pointers (for dashboard tracking)
 	LastBleveTop5  atomic.Pointer[[]string]

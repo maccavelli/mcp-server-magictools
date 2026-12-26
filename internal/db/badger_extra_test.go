@@ -37,7 +37,5 @@ func TestExtraDBMethods(t *testing.T) {
 
 	store.GetMetrics()
 	store.WarmCache()
-	store.RecordSynergy("server1:tool1", true)
-	store.GetSynergy("server1:tool1")
 	store.ReconcileMetrics()
 }

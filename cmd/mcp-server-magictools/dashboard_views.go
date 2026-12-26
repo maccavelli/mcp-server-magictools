@@ -611,7 +611,6 @@ func renderSearchIntelligence(snapshot map[string]any) (string, string) { //noli
 		[]string{"Vector Ratio", vectorRatioStr},
 		[]string{"Search Latency (avg)", fmt.Sprintf("%.1f ms", avgLatency)},
 		[]string{"Cumulative Latency", fmt.Sprintf("%d ms", numI64(searchRaw, "total_latency_ms"))},
-		[]string{"Learning Weight", fmt.Sprintf("%.4f", numF64(searchRaw, "learning_weight"))},
 		[]string{"Index Path", str(semRaw, "index_path")},
 		[]string{"Index Size", fmt.Sprintf("%.2f MB", numF64(semRaw, "index_size_mb"))},
 		[]string{"Bleve Documents", fmt.Sprint(bleveDocs)},

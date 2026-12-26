@@ -11,8 +11,8 @@ import (
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 )
 
-// TestStore_CloseWhileStoreGoroutinesStart: the four places that start one of the store's own goroutines
-// (RecordSynergy's flush, SaveIntelligence's re-index, the L2 response-cache write, the post-flush tool refresh) keep
+// TestStore_CloseWhileStoreGoroutinesStart: the three places that start one of the store's own goroutines
+// (SaveIntelligence's re-index, the L2 response-cache write, the post-flush tool refresh) keep
 // starting while Close runs at a random point. Close must not panic (a start counted after Close's bgWg.Wait began
 // panics with "sync: WaitGroup is reused before previous Wait has returned") and nothing may hang.
 func TestStore_CloseWhileStoreGoroutinesStart(t *testing.T) {
@@ -47,7 +47,6 @@ func TestStore_CloseWhileStoreGoroutinesStart(t *testing.T) {
 				}
 			})
 		}
-		start("RecordSynergy", func(i int) { s.RecordSynergy(fmt.Sprintf("h%d", i%32), i%2 == 0) })
 		start("ResponseCache.Set", func(i int) { rc.Set(fmt.Sprintf("k%d", i%32), &mcp.CallToolResult{}, time.Hour) })
 		start("SaveIntelligence", func(i int) { _ = s.SaveIntelligence(fmt.Sprintf("srv:t%d", i%8), &ToolIntelligence{}) })
 		start("FlushMetrics", func(i int) {
@@ -110,9 +109,11 @@ func TestStore_StartAdmittedBeforeCloseIsCountedFirst(t *testing.T) {
 		})
 	}
 	s.startHook.Store(&hook)
+	rc := NewResponseCache()
+	rc.SetStore(s)
 
 	started := make(chan struct{})
-	go func() { s.RecordSynergy("h", true); close(started) }()
+	go func() { rc.Set("h", &mcp.CallToolResult{}, time.Hour); close(started) }()
 	<-parked
 	if countedUnlocked {
 		close(release)
@@ -149,7 +150,6 @@ func TestStore_StartedGoroutineWriteIsRefusedWhileClosing(t *testing.T) {
 		start func(s *Store)
 		key   string
 	}{
-		{"RecordSynergy", func(s *Store) { s.RecordSynergy("started", true) }, "synergy:success:started"},
 		{"ResponseCache.Set", func(s *Store) {
 			rc := NewResponseCache()
 			rc.SetStore(s)
@@ -204,7 +204,7 @@ func neverLogged(logs *warnCapture, prefix string, d time.Duration) bool {
 	return n == 0
 }
 
-// TestStore_BackgroundStartsAreRefusedOnceClosing: once Close has shut the gate, none of the four start sites starts its
+// TestStore_BackgroundStartsAreRefusedOnceClosing: once Close has shut the gate, none of the three start sites starts its
 // goroutine; each logs the refusal (once per store, at info level, naming the work) and does none of the work.
 func TestStore_BackgroundStartsAreRefusedOnceClosing(t *testing.T) {
 	// closeWhile runs Close while a write is held, calls site once the gate is shut, then lets Close finish.
@@ -229,15 +229,6 @@ func TestStore_BackgroundStartsAreRefusedOnceClosing(t *testing.T) {
 		}
 	}
 
-	t.Run("RecordSynergy", func(t *testing.T) {
-		logs := captureLogs(t)
-		s, _ := openForCloseTest(t)
-		closeWhile(t, s, func() { s.RecordSynergy("h", true) })
-		wantRefused(t, logs, "synergy flush")
-		if !neverLogged(logs, "database: failed to persist RRF synergy weight", 500*time.Millisecond) {
-			t.Error("the refused synergy flush still ran (its failed write was logged)")
-		}
-	})
 	t.Run("ResponseCache.Set", func(t *testing.T) {
 		logs := captureLogs(t)
 		s, _ := openForCloseTest(t)

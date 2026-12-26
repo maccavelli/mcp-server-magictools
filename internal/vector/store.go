@@ -5,12 +5,12 @@ import (
 	"context"
 	"crypto/sha256"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"log/slog"
 	"math"
 	"os"
 	"sort"
-	"strings"
 	"sync"
 	"sync/atomic"
 	"time"
@@ -21,16 +21,10 @@ import (
 	"github.com/maccavelli/mcp-server-magictools/internal/util"
 )
 
-// FailureAnchorPrefix is the namespace prefix for contrastive failure-anchor
-// nodes stored in the HNSW graph. These nodes are NOT tools and are managed by
-// their own lifecycle (intelligence.PruneFailureAnchors), so graph reconciliation
-// against the tool set must preserve them. The intelligence package aliases this
-// constant so there is a single source of truth.
-const FailureAnchorPrefix = "fail:"
-
 // Engine is the central abstraction for semantic intelligence inside magictools.
 type Engine struct {
 	mu              sync.RWMutex
+	pruneMu         sync.Mutex // one prune pass (rebuild plus save) at a time (0056 D41, deviation 13)
 	metaMu          sync.Mutex // Protects metadata file read/write operations
 	graph           *hnsw.Graph[string]
 	embedder        Embedder
@@ -114,6 +108,13 @@ func NewTestEngine(embedder Embedder, dims int) *Engine {
 		expectedDims: dims,
 		initialized:  true,
 	}
+}
+
+// NewTestEngineAt is NewTestEngine with a graph path, so Save writes to dbPath (0056 D41's sweep test).
+func NewTestEngineAt(embedder Embedder, dims int, dbPath string) *Engine {
+	e := NewTestEngine(embedder, dims)
+	e.dbPath = dbPath
+	return e
 }
 
 // Save serializes the HNSW graph to disk.
@@ -424,12 +425,100 @@ func (e *Engine) Keys() []string {
 // subsequent Search calls), we extract all valid node embeddings and
 // reconstruct the graph from scratch. This is safe because Lookup()
 // returns stored vectors without any API calls.
+//
+// A failed Save is logged and the count still returned; a caller that must
+// know whether the rebuilt graph reached disk uses PruneOrphanedNodesAndSave.
 func (e *Engine) PruneOrphanedNodes(validKeys map[string]bool) int {
+	pruned, err := e.PruneOrphanedNodesAndSave(validKeys)
+	if err != nil {
+		slog.Warn("vector engine: failed to persist rebuilt graph",
+			"component", "vector", "error", err)
+	}
+	return pruned
+}
+
+// PruneOrphanedNodesAndSave is PruneOrphanedNodes returning Save's error
+// instead of logging it. The error is nil when nothing was pruned, since
+// nothing is then saved (0056 D41's sweep marks itself done only after a save).
+// It waits for any other prune pass on the engine to finish first.
+func (e *Engine) PruneOrphanedNodesAndSave(validKeys map[string]bool) (int, error) {
 	if !e.VectorEnabled() || e.graph == nil {
-		return 0
+		return 0, nil
+	}
+	e.pruneMu.Lock()
+	defer e.pruneMu.Unlock()
+	return e.pruneAndSaveHeld(context.Background(), staticKeep(func(key string) bool { return validKeys[key] }))
+}
+
+// staticKeep is a keep test fixed before the pass takes the graph lock.
+func staticKeep(keep func(key string) bool) func() (func(key string) bool, error) {
+	return func() (func(key string) bool, error) { return keep, nil }
+}
+
+// ErrPruneBusy is TryPruneNodesAndSave's answer when another prune pass holds the engine (0056 D41, deviation 13).
+var ErrPruneBusy = errors.New("vector engine: another prune pass is running")
+
+// pruneHeldHook, when set, runs while a prune pass holds pruneMu, before the rebuild (tests only).
+var pruneHeldHook atomic.Pointer[func(*Engine)]
+
+// SetPruneHeldHookForTest makes f run, with the engine, each time a prune pass has taken the engine's prune lock and
+// before it rebuilds, and returns a func that removes it. Tests only (0056 D41's exclusion tests).
+func SetPruneHeldHookForTest(f func(*Engine)) (restore func()) {
+	pruneHeldHook.Store(&f)
+	return func() { pruneHeldHook.Store(nil) }
+}
+
+// TryPruneNodesAndSave drops every node for which drop reports true, rebuilding and saving the graph as
+// PruneOrphanedNodesAndSave does, and returns how many it dropped with Save's error. When another prune pass holds
+// the engine it does nothing and returns ErrPruneBusy. ctx is checked at each node of the rebuild: when it has ended,
+// the new graph is dropped, the engine keeps its old graph, nothing is saved, and ctx's error is returned with 0.
+func (e *Engine) TryPruneNodesAndSave(ctx context.Context, drop func(key string) bool) (int, error) {
+	if !e.VectorEnabled() || e.graph == nil {
+		return 0, nil
+	}
+	if !e.pruneMu.TryLock() {
+		return 0, ErrPruneBusy
+	}
+	defer e.pruneMu.Unlock()
+	return e.pruneAndSaveHeld(ctx, staticKeep(func(key string) bool { return !drop(key) }))
+}
+
+// TryPruneOrphansAndSave drops every node whose key validKeys does not name, as TryPruneNodesAndSave does: it returns
+// ErrPruneBusy when another prune pass holds the engine, and ctx ending at any check drops the rebuilt graph and saves
+// nothing. validKeys is called once, while the pass holds the graph lock, so no node can be added between the read
+// and the rebuild, and the set cannot go stale while the pass runs (0056 D41, PLAN deviation 14). An error from
+// validKeys aborts the pass: nothing is dropped, nothing saved, and the error is returned with 0 (0056 D52).
+func (e *Engine) TryPruneOrphansAndSave(ctx context.Context, validKeys func() (map[string]bool, error)) (int, error) {
+	if !e.VectorEnabled() || e.graph == nil {
+		return 0, nil
+	}
+	if !e.pruneMu.TryLock() {
+		return 0, ErrPruneBusy
+	}
+	defer e.pruneMu.Unlock()
+	return e.pruneAndSaveHeld(ctx, func() (func(key string) bool, error) {
+		keys, err := validKeys()
+		if err != nil {
+			return nil, err
+		}
+		return func(key string) bool { return keys[key] }, nil
+	})
+}
+
+// pruneAndSaveHeld is one prune pass: it rebuilds the graph from the nodes the keep test accepts and saves it when any
+// node was dropped. keepFor is called once the graph lock is held; its error ends the pass with nothing changed. The
+// caller holds pruneMu.
+func (e *Engine) pruneAndSaveHeld(ctx context.Context, keepFor func() (func(key string) bool, error)) (int, error) {
+	if hook := pruneHeldHook.Load(); hook != nil {
+		(*hook)(e)
 	}
 
 	e.mu.Lock()
+	keep, keepErr := keepFor()
+	if keepErr != nil {
+		e.mu.Unlock()
+		return 0, keepErr
+	}
 	allKeys := e.graph.Keys()
 
 	// Collect valid nodes with their embeddings
@@ -440,10 +529,7 @@ func (e *Engine) PruneOrphanedNodes(validKeys map[string]bool) int {
 	var validNodes []nodeEntry
 	var pruned int
 	for _, key := range allKeys {
-		// Failure-anchor nodes (fail:<urn>:<hash>) are not tools; they have their
-		// own lifecycle and must survive tool-set reconciliation. Preserving them
-		// here keeps the contrastive-penalty feature alive across GC/purge sweeps.
-		if validKeys[key] || strings.HasPrefix(key, FailureAnchorPrefix) {
+		if keep(key) {
 			if vec, ok := e.graph.Lookup(key); ok && len(vec) > 0 {
 				validNodes = append(validNodes, nodeEntry{key: key, vec: vec})
 			}
@@ -455,8 +541,18 @@ func (e *Engine) PruneOrphanedNodes(validKeys map[string]bool) int {
 	if pruned > 0 {
 		// Rebuild the graph from valid nodes only
 		newGraph := createHNSWGraph()
+		// ctx is checked before the first node and after each one, so the last check comes just before the rebuilt
+		// graph replaces the old one: a ctx that has ended by then still leaves the engine's graph as it was.
+		if err := ctx.Err(); err != nil {
+			e.mu.Unlock()
+			return 0, err
+		}
 		for _, entry := range validNodes {
 			newGraph.Add(hnsw.MakeNode(entry.key, entry.vec))
+			if err := ctx.Err(); err != nil {
+				e.mu.Unlock()
+				return 0, err
+			}
 		}
 		e.graph = newGraph
 		e.corrupt.Store(false)
@@ -469,12 +565,11 @@ func (e *Engine) PruneOrphanedNodes(validKeys map[string]bool) int {
 			"pruned", pruned,
 			"remaining", e.Len())
 		if err := e.Save(); err != nil {
-			slog.Warn("vector engine: failed to persist rebuilt graph",
-				"component", "vector", "error", err)
+			return pruned, err
 		}
 	}
 
-	return pruned
+	return pruned, nil
 }
 
 // rebuildGraph extracts all valid node embeddings from the current graph
@@ -661,10 +756,10 @@ type ScoredResult struct {
 	Score float64
 }
 
-// searchScored is the shared scoring core: embed the intent, compute true cosine
-// for every candidate the HNSW graph returns, drop tombstoned and !keep(key)
-// nodes, sort by descending score, and truncate to k. keep==nil keeps everything.
-func (e *Engine) searchScored(ctx context.Context, intent string, k int, keep func(key string) bool) ([]ScoredResult, error) {
+// searchScored is the scoring core: embed the intent, compute true cosine for
+// every candidate the HNSW graph returns, drop tombstoned nodes, sort by
+// descending score, and truncate to k.
+func (e *Engine) searchScored(ctx context.Context, intent string, k int) ([]ScoredResult, error) {
 	if !e.VectorEnabled() {
 		return nil, fmt.Errorf("cannot search: Vector capability is offline")
 	}
@@ -703,9 +798,6 @@ func (e *Engine) searchScored(ctx context.Context, intent string, k int, keep fu
 		if _, deleted := e.tombstones.Load(n.Key); deleted {
 			continue
 		}
-		if keep != nil && !keep(n.Key) {
-			continue
-		}
 		cosineScore := 1.0 - float64(hnsw.CosineDistance(targetVec, n.Value))
 		results = append(results, ScoredResult{Key: n.Key, Score: cosineScore})
 	}
@@ -717,16 +809,10 @@ func (e *Engine) searchScored(ctx context.Context, intent string, k int, keep fu
 	return results, nil
 }
 
-// notFailureAnchor reports whether a key is a real document (not a failure anchor).
-func notFailureAnchor(key string) bool { return !strings.HasPrefix(key, FailureAnchorPrefix) }
-
 // SearchWithScores queries the HNSW index and returns actual cosine similarity scores
 // for every returned node, replacing rank-based approximations with mathematically precise values.
-//
-// INT-5: failure anchors are excluded so they never consume top-k slots and starve
-// real-tool recall. Anchor proximity has its own path (SearchFailureAnchors).
 func (e *Engine) SearchWithScores(ctx context.Context, intent string, k int) ([]ScoredResult, error) {
-	results, err := e.searchScored(ctx, intent, k, notFailureAnchor)
+	results, err := e.searchScored(ctx, intent, k)
 	if err != nil {
 		return nil, err
 	}
@@ -753,15 +839,6 @@ func (e *Engine) SearchWithScores(ctx context.Context, intent string, k int) ([]
 	}
 
 	return results, nil
-}
-
-// SearchFailureAnchors returns only failure-anchor nodes near the intent. The
-// self-correction penalty path needs to see the anchors that SearchWithScores
-// deliberately hides from tool search.
-func (e *Engine) SearchFailureAnchors(ctx context.Context, intent string, k int) ([]ScoredResult, error) {
-	return e.searchScored(ctx, intent, k, func(key string) bool {
-		return strings.HasPrefix(key, FailureAnchorPrefix)
-	})
 }
 
 // SearchByNode looks up a pre-embedded URN natively within the HNSW graph and computes actual Cosine Distances.

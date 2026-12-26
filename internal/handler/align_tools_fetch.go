@@ -35,7 +35,7 @@ func (h *OrchestratorHandler) alignToolsResolveResults(
 
 	results = h.alignCollectInternalMatches(ctx, args, results)
 	h.alignCacheDiscoveryResults(cacheKey, args, fromCache, results)
-	alignApplyFailureProximityPenalties(ctx, h, args.Query, results)
+	alignSortByConfidence(args.Query, results)
 
 	return results, err
 }

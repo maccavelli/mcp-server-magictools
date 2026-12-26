@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
+	"fmt"
 	"go/ast"
 	"go/parser"
 	"go/token"
@@ -533,5 +534,65 @@ func TestTokenBudgetBreakerTrips(t *testing.T) {
 	}
 	if got := f.calls.Load(); got != 0 {
 		t.Errorf("downstream calls = %d, want 0 past the budget", got)
+	}
+}
+
+// TestAlignResultsSortedByConfidence pins 0056 D38: with the anchor penalty
+// gone, the merged align_tools list (cache or search order, a retry's result,
+// an appended internal match) still comes out in descending confidence, ties
+// in input order, so inline execution reads the best match first; with no
+// query the list is left as it is.
+func TestAlignResultsSortedByConfidence(t *testing.T) {
+	merged := func() []*db.ToolRecord {
+		return []*db.ToolRecord{
+			{URN: "cache:first", ConfidenceScore: 0.40},
+			{URN: "cache:second", ConfidenceScore: 0.70},
+			{URN: "retry:result", ConfidenceScore: 0.55},
+			{URN: "tie:earlier", ConfidenceScore: 0.70},
+			{URN: "magictools:internal_match", ConfidenceScore: 0.90},
+		}
+	}
+	urns := func(rs []*db.ToolRecord) []string {
+		out := make([]string, len(rs))
+		for i, r := range rs {
+			out[i] = r.URN
+		}
+		return out
+	}
+
+	got := merged()
+	alignSortByConfidence("find a tool", got)
+	want := []string{"magictools:internal_match", "cache:second", "tie:earlier", "retry:result", "cache:first"}
+	if strings.Join(urns(got), ",") != strings.Join(want, ",") {
+		t.Errorf("sorted order = %v, want %v", urns(got), want)
+	}
+
+	unsorted := merged()
+	alignSortByConfidence("", unsorted)
+	if strings.Join(urns(unsorted), ",") != strings.Join(urns(merged()), ",") {
+		t.Errorf("with no query the order changed: %v", urns(unsorted))
+	}
+
+	// Ties keep input order on a list longer than 12: at 12 or fewer items Go's
+	// sort.Slice runs an insertion sort, which is stable by accident, so only a
+	// longer list tells SliceStable from Slice (Phase 3 pass 2, 2026-12-26).
+	scores := []float64{0.55, 0.70, 0.40, 0.70, 0.90, 0.55, 0.70, 0.40, 0.55, 0.90,
+		0.70, 0.40, 0.55, 0.70, 0.90, 0.40, 0.55, 0.70, 0.40, 0.55}
+	long := make([]*db.ToolRecord, len(scores))
+	for i, sc := range scores {
+		long[i] = &db.ToolRecord{URN: fmt.Sprintf("tie:%02d", i), ConfidenceScore: sc}
+	}
+	// The oracle needs no sort: each score, highest first, then its records in input order.
+	var wantLong []string
+	for _, sc := range []float64{0.90, 0.70, 0.55, 0.40} {
+		for _, r := range long {
+			if r.ConfidenceScore == sc {
+				wantLong = append(wantLong, r.URN)
+			}
+		}
+	}
+	alignSortByConfidence("find a tool", long)
+	if strings.Join(urns(long), ",") != strings.Join(wantLong, ",") {
+		t.Errorf("tie order on %d records = %v, want %v", len(scores), urns(long), wantLong)
 	}
 }

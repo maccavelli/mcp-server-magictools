@@ -5,7 +5,6 @@ import (
 	"encoding/json"
 	"errors"
 	"strings"
-	"sync/atomic"
 	"testing"
 	"time"
 
@@ -94,11 +93,7 @@ func TestStore_EveryWriteSiteIsRefusedWhileClosing(t *testing.T) {
 	}
 	tool, _ := json.Marshal(ToolRecord{URN: "purgesrv:t1", Name: "t1", Server: "purgesrv"})
 	seed("tool:purgesrv:t1", tool)
-	seed("synergy:success:seeded", []byte("7"))
 	seed("keep:me", []byte("v"))
-	seeded := &atomic.Int64{}
-	seeded.Store(7)
-	s.SynergySuccess.Store("seeded", seeded)
 
 	release, held := holdAdmittedWrite(t, s)
 	closed := make(chan error, 1)
@@ -106,10 +101,6 @@ func TestStore_EveryWriteSiteIsRefusedWhileClosing(t *testing.T) {
 	waitGateShut(t, s)
 
 	withErr := map[string]error{}
-	// badger.go:245, RecordSynergy's flush (a store goroutine; no error result).
-	s.RecordSynergy("recorded", true)
-	// badger.go:365, synergy eviction (no error result).
-	s.evictSynergyWeightsBeyondCap(0)
 	// badger.go:592, UpdateWithRetryCtx.
 	withErr["UpdateWithRetry"] = s.UpdateWithRetry(func(txn *badger.Txn) error { return txn.Set([]byte("w:retry"), []byte("v")) })
 	// badger.go:637, BatchSaveTools.
@@ -139,7 +130,7 @@ func TestStore_EveryWriteSiteIsRefusedWhileClosing(t *testing.T) {
 	rc := NewResponseCache()
 	rc.SetStore(s)
 	rc.Set("rc1", &mcp.CallToolResult{}, time.Hour)
-	// The two store goroutines above must have run (and been refused) before the held write lets Close go on.
+	// The store goroutine above must have run (and been refused) before the held write lets Close go on.
 	s.bgWg.Wait()
 
 	for name, err := range withErr {
@@ -162,7 +153,7 @@ func TestStore_EveryWriteSiteIsRefusedWhileClosing(t *testing.T) {
 	}
 	defer reopened.Close()
 	for _, key := range []string{
-		"synergy:success:recorded", "w:retry", "tool:batchsrv:t", "schema:h1", "raw:raw1", "trigger:kw", "w:ttl",
+		"w:retry", "tool:batchsrv:t", "schema:h1", "raw:raw1", "trigger:kw", "w:ttl",
 		"trigger:github", "telemetry:trace:trace1", "llm:quota:global", "cache:l2:rc1",
 	} {
 		if keyPresent(t, reopened, key) {
@@ -174,7 +165,7 @@ func TestStore_EveryWriteSiteIsRefusedWhileClosing(t *testing.T) {
 			t.Errorf("a %s key was written while the store was closing", prefix)
 		}
 	}
-	for _, key := range []string{"tool:purgesrv:t1", "synergy:success:seeded", "keep:me"} {
+	for _, key := range []string{"tool:purgesrv:t1", "keep:me"} {
 		if !keyPresent(t, reopened, key) {
 			t.Errorf("%s was removed while the store was closing", key)
 		}

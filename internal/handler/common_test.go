@@ -30,14 +30,11 @@ func newTestHandler(t *testing.T) (*OrchestratorHandler, *db.Store, *client.Warm
 		ManagedServers: []config.ServerConfig{
 			{Name: "test-server", Command: "true"},
 		},
-		MaxResponseTokens:    1000,
-		SynthesisBiasVector:  0.4,
-		SynthesisBiasSynergy: 0.3,
-		SynthesisBiasRole:    0.3,
-		ScoreFusionAlpha:     0.5,
-		SessionLRUSize:       30,
-		PRFConfidenceSkip:    0.7,
-		AlignMaxResults:      5,
+		MaxResponseTokens: 1000,
+		ScoreFusionAlpha:  0.5,
+		SessionLRUSize:    30,
+		PRFConfidenceSkip: 0.7,
+		AlignMaxResults:   5,
 	}
 	reg := client.NewWarmRegistry(pidsDir, store, cfg)
 	h := NewHandler(store, reg, cfg)

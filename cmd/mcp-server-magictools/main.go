@@ -249,6 +249,8 @@ func NewOrchestratorApp(ctx context.Context, cancel context.CancelFunc, configPa
 	if err := vector.InitGlobalEngine(dbPath, cfg); err != nil {
 		slog.Warn("Failed to initialize HNSW vector engine natively", "error", err)
 	}
+	// 0056 D41: the HNSW half of the one-time legacy sweep runs in the background after boot
+	// (startLegacyVectorSweep, from executeBootSequence), not here before the server answers.
 
 	// 🛡️ TELEMETRY BRIDGE: Wire vector stats callback to avoid circular imports
 	telemetry.VectorStatsFunc = func() telemetry.VectorStats {
@@ -1110,6 +1112,30 @@ func (app *OrchestratorApp) runHydratorDaemon() {
 	startHydratorDaemon(app.egCtx, app.store, app.cfg, telemetry.GlobalToolTracker.GetAll, app.hydratorSignal, app.llmPool)
 }
 
+// legacyVectorSweep is the HNSW half of 0056 D41's one-time sweep that
+// startLegacyVectorSweep runs; a test replaces it with a blocking or panicking
+// fake (PLAN deviation 13).
+var legacyVectorSweep = func(ctx context.Context, store *db.Store, e *vector.Engine) {
+	store.SweepLegacyVectorNodes(ctx, e)
+}
+
+// startLegacyVectorSweep runs the HNSW half of 0056 D41's sweep on the app's
+// errgroup, so the server answers without waiting for its rebuild and save
+// (owner ruling 2026-12-26, "Run it in the background after boot"). app.egCtx
+// bounds it: shutdown cancels it, and a cancelled sweep writes no marker. A
+// panic in it is recovered and audited as in the other background workers.
+func (app *OrchestratorApp) startLegacyVectorSweep() {
+	app.eg.Go(func() error {
+		defer func() {
+			if r := recover(); r != nil {
+				panicAudit(app, "LegacyVectorSweep", r)
+			}
+		}()
+		legacyVectorSweep(app.egCtx, app.store, vector.GetEngine())
+		return nil
+	})
+}
+
 func (app *OrchestratorApp) startBackgroundWorkers() {
 	util.TraceFunc(app.egCtx, "step", "starting_background_loops")
 
@@ -1525,6 +1551,9 @@ func (app *OrchestratorApp) executeBootSequence() {
 
 		// 🛡️ SYNC COMPLETION: Signal that the ecosystem is now considered synced.
 		app.reg.IsSynced.Store(true)
+
+		// 0056 D41: the HNSW half of the one-time legacy sweep, now that the server answers.
+		app.startLegacyVectorSweep()
 
 		// 🛡️ HYDRATOR GATE: Send non-blocking pulse to wake the hydrator daemon
 		select {

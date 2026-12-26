@@ -217,45 +217,6 @@ func TestLive_disableSearchFallback(t *testing.T) {
 	a.mustNotRestart()
 }
 
-func TestLive_synthesisBiasVector(t *testing.T) {
-	a := newActivation(t)
-	a.reload(activationYAML(map[string]string{
-		"synthesisBiasVector":  "0.25",
-		"synthesisBiasSynergy": "0.25",
-		"synthesisBiasRole":    "0.5",
-	}, nil))
-	if got := a.cfg.SynthesisBiasVector; got != 0.25 {
-		t.Errorf("synthesis bias vector = %v, want 0.25", got)
-	}
-	a.mustNotRestart()
-}
-
-func TestLive_synthesisBiasSynergy(t *testing.T) {
-	a := newActivation(t)
-	a.reload(activationYAML(map[string]string{
-		"synthesisBiasVector":  "0.25",
-		"synthesisBiasSynergy": "0.5",
-		"synthesisBiasRole":    "0.25",
-	}, nil))
-	if got := a.cfg.SynthesisBiasSynergy; got != 0.5 {
-		t.Errorf("synthesis bias synergy = %v, want 0.5", got)
-	}
-	a.mustNotRestart()
-}
-
-func TestLive_synthesisBiasRole(t *testing.T) {
-	a := newActivation(t)
-	a.reload(activationYAML(map[string]string{
-		"synthesisBiasVector":  "0.25",
-		"synthesisBiasSynergy": "0.25",
-		"synthesisBiasRole":    "0.5",
-	}, nil))
-	if got := a.cfg.SynthesisBiasRole; got != 0.5 {
-		t.Errorf("synthesis bias role = %v, want 0.5", got)
-	}
-	a.mustNotRestart()
-}
-
 func TestLive_scoreFusionAlpha(t *testing.T) {
 	a := newActivation(t)
 	a.reload(activationYAML(map[string]string{"scoreFusionAlpha": "0.25"}, nil))
@@ -394,9 +355,6 @@ func activationYAML(top, intel map[string]string) string {
 		"vectorMinCosine":       "0.75",
 		"bm25MinNormalized":     "0.25",
 		"disableSearchFallback": "false",
-		"synthesisBiasVector":   "0.5",
-		"synthesisBiasSynergy":  "0.25",
-		"synthesisBiasRole":     "0.25",
 		"scoreFusionAlpha":      "0.5",
 		"corroborationBonus":    "0.25",
 		"reliabilityBoost":      "0.25",
@@ -431,7 +389,6 @@ func activationYAML(top, intel map[string]string) string {
 	for _, k := range []string{
 		"logLevel", "mcpLogLevel", "logFormat", "scoreThreshold", "strictGates",
 		"vectorMinCosine", "bm25MinNormalized", "disableSearchFallback",
-		"synthesisBiasVector", "synthesisBiasSynergy", "synthesisBiasRole",
 		"scoreFusionAlpha", "corroborationBonus", "reliabilityBoost", "usageBoost",
 		"nativeBoost", "confidenceGap",
 	} {

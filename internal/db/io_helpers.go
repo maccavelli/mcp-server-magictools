@@ -5,7 +5,6 @@ import (
 	"os"
 	"regexp"
 	"sync"
-	"sync/atomic"
 
 	"github.com/dgraph-io/badger/v4"
 )
@@ -66,15 +65,6 @@ func itemValueOrWarn(item *badger.Item, fn func(val []byte) error) {
 	}
 }
 
-func wbDeleteOrWarn(wb *badger.WriteBatch, key []byte) {
-	if wb == nil {
-		return
-	}
-	if err := wb.Delete(key); err != nil {
-		slog.Warn("db: write batch delete failed", "key", string(key), "error", err)
-	}
-}
-
 func syncOrWarn(db *badger.DB) {
 	if db == nil {
 		return
@@ -100,24 +90,6 @@ func closeIndexOrWarn(idx *SearchIndex) {
 	if err := idx.Close(); err != nil {
 		slog.Warn("db: failed to close search index", "error", err)
 	}
-}
-
-func synergyCounterOrNew(m *sync.Map, hash string) *atomic.Int64 {
-	v, loaded := m.LoadOrStore(hash, &atomic.Int64{})
-	if c, ok := v.(*atomic.Int64); ok {
-		if !loaded {
-			slog.Debug("db: initialized synergy counter", "hash", hash)
-		}
-		return c
-	}
-	c := &atomic.Int64{}
-	m.Store(hash, c)
-	return c
-}
-
-func atomicInt64FromMapVal(v any) (*atomic.Int64, bool) {
-	c, ok := v.(*atomic.Int64)
-	return c, ok
 }
 
 func stringFromMapKey(k any) (string, bool) {

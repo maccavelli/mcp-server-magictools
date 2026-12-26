@@ -383,46 +383,6 @@ func TestCFG03_SaveConfigurationLeavesStaleKeysOnClear(t *testing.T) {
 	}
 }
 
-// TestCFG07_UnrelatedSaveMutatesRRFBiases documents CFG-07:
-// Runtime normalization (e.g. normalizeRRFBiases) alters default zero role weights,
-// causing an unrelated SaveConfiguration to persist mutated search weights.
-func TestCFG07_UnrelatedSaveMutatesRRFBiases(t *testing.T) {
-	tmpDir := t.TempDir()
-	path := filepath.Join(tmpDir, "config.yaml")
-	initialYAML := `logLevel: INFO
-search:
-  rrf_biases:
-    semantic: 0.7
-    keyword: 0.3
-    role: 0.0
-`
-	os.WriteFile(path, []byte(initialYAML), 0644)
-
-	cfg, err := Load(path)
-	if err != nil {
-		t.Fatalf("Load failed: %v", err)
-	}
-
-	cfg.ConfigPath = path
-	cfg.Intelligence.Provider = "gemini"
-	cfg.Intelligence.Model = "gemini-2.5-flash"
-
-	if err := cfg.SaveConfiguration(); err != nil {
-		t.Fatalf("SaveConfiguration failed: %v", err)
-	}
-
-	data, err := os.ReadFile(path)
-	if err != nil {
-		t.Fatal(err)
-	}
-
-	strData := string(data)
-	// Role bias 0.0 gets normalized to non-zero 0.230769..., mutating search settings on unrelated save
-	if !strings.Contains(strData, "synthesisBiasRole: 0.23") && !strings.Contains(strData, "synthesisBiasRole: 0.3") {
-		t.Fatalf("[CFG-07] expected RRF role bias synthesisBiasRole to be mutated into saved YAML by normalizeRRFBiases before WP2 fix:\n%s", strData)
-	}
-}
-
 // TestSaveConfigurationCorruptFileRefused pins MADR row X1: a file that fails
 // to parse is left byte-for-byte unchanged, and the error names that file and
 // the line yaml reported.

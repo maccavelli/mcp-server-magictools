@@ -213,9 +213,6 @@ func (w *Watcher) handleChange() {
 	w.liveConfig.TrustServers = cfg.TrustServers
 	w.liveConfig.TokenSpendThresh = cfg.TokenSpendThresh
 	w.liveConfig.LRULimit = cfg.LRULimit
-	w.liveConfig.SynthesisBiasVector = cfg.SynthesisBiasVector
-	w.liveConfig.SynthesisBiasSynergy = cfg.SynthesisBiasSynergy
-	w.liveConfig.SynthesisBiasRole = cfg.SynthesisBiasRole
 	w.liveConfig.ScoreFusionAlpha = cfg.ScoreFusionAlpha
 	w.liveConfig.CorroborationBonus = cfg.CorroborationBonus
 	w.liveConfig.ReliabilityBoost = cfg.ReliabilityBoost
