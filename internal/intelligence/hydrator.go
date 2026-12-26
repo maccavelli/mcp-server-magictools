@@ -252,7 +252,8 @@ func hydrateVectorGraph(ctx context.Context, store *db.Store, cfg *config.Config
 // differentiation is preserved even when raw scores cluster together.
 //
 // Native tools (IsNative) are excluded from normalization to preserve their
-// static 1.5 override. Requires ≥3 non-native tools with non-zero stdev.
+// static 2.0 trust score (set by hydrateNativeTool). Requires ≥3 non-native
+// tools with non-zero stdev.
 //
 // Formula: normalized = 0.8 + ((raw - mean) / stdev) × 0.25
 // Clamped to [0.5, 1.3].

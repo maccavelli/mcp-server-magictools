@@ -199,7 +199,8 @@ tests and concise current contracts when touching those areas.
 4. Remove rejected `configure` flags and correct root log/help and `showvars`.
 5. Protect or remove the non-loopback IDE bind override, or add mandatory auth
    and TLS for remote exposure.
-6. Align synthesis-weight defaults, normalization, comments, and tests.
+6. ~~Align synthesis-weight defaults, normalization, comments, and tests.~~
+   Moot: the weights were removed with the learned-feedback loop (record 0056).
 7. ~~Remove the stale Windows `schtasks` preflight.~~ Done 2026-12-03 by
    [0026-MADR-run-the-windows-service-as-the-logged-in-user.md](../decisions/0026-MADR-run-the-windows-service-as-the-logged-in-user.md).
 8. Stamp a coherent source fallback version.
