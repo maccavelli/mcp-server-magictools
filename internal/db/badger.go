@@ -63,6 +63,7 @@ type Store struct {
 	bgWg              sync.WaitGroup         // 🛡️ LIFECYCLE: Blocks Close() until background goroutines halt
 	gate              writeGate              // admits every write; Close refuses new ones and waits, bounded, for admitted ones
 	toolSync          toolSyncGate           // running syncs, for 0056 D41's orphan pass (PLAN deviation 14)
+	toolCache         toolCacheGuard         // serialises writes of the cache's tool:<urn> entries (0056 D53); a leaf lock
 	drainWait         time.Duration          // how long Close waits for admitted writes; 0 means storeDrainTimeout
 	closeOnce         sync.Once              // Close tears down once; a later or concurrent Close waits and gets the same result
 	closeErr          error                  // the result of that one teardown
@@ -70,6 +71,8 @@ type Store struct {
 	startHook         atomic.Pointer[func()] // tests only: runs in countStart, just after bgWg.Add, inside the admission
 	runHook           atomic.Pointer[func()] // tests only: runs first on each goroutine goBackground starts
 	txnStartHook      atomic.Pointer[func()] // tests only: runs at the start of each transaction function of UpdateWithRetryCtx
+	toolCacheCASHook  atomic.Pointer[func()] // tests only: runs in cacheToolOverlay between its peek and its compare-and-set
+	toolCacheFillHook atomic.Pointer[func()] // tests only: runs in cacheToolFill after the fill's read, before its set
 	ctx               context.Context        // 🛡️ LIFECYCLE: Unified context for DB operations
 	cancel            context.CancelFunc     // 🛡️ LIFECYCLE: Triggers ctx.Done() during Close()
 }
@@ -698,7 +701,7 @@ func (s *Store) BatchSaveTools(records []*ToolRecord, schemas map[string]map[str
 			record.OverlayIntelligence(intel)
 		}
 		bleveBatch = append(bleveBatch, ToBleveDoc(record))
-		s.Cache.Set("tool:"+record.URN, record, 2*time.Hour)
+		s.cacheToolSet(record)
 	}
 
 	if len(bleveBatch) > 0 {
@@ -836,7 +839,7 @@ func (s *Store) SaveTool(record *ToolRecord) error {
 	// returns from the vector-free blob (and doesn't pin the embedding in the cache).
 	cached := *record
 	cached.Vector = nil
-	s.Cache.Set("tool:"+record.URN, &cached, 2*time.Hour)
+	s.cacheToolSet(&cached)
 	// Invalidate category cache (new category could have been added)
 	s.Cache.SetCategories(nil)
 	return nil
@@ -938,22 +941,14 @@ func (s *Store) publishIntelligence(urn string, intel *ToolIntelligence) {
 	// 🛡️ CACHE-AWARE OVERLAY: merge into a private copy and replace the cache entry
 	// rather than mutating the shared cached object in place. In-place mutation races
 	// with concurrent GetTool readers and the async indexer below (BDG-1): cached
-	// *ToolRecord objects are treated as immutable once published.
-	var merged *ToolRecord
-	if val, ok := s.Cache.Peek("tool:" + urn); ok {
-		if record, ok := val.(*ToolRecord); ok {
-			cp := *record
-			cp.OverlayIntelligence(intel)
-			merged = &cp
-			s.Cache.Set("tool:"+urn, merged, 2*time.Hour)
-		}
-	} else {
-		// Cache cold — drop any stale entry; the indexer fetches a fresh record.
-		s.Cache.Delete("tool:" + urn)
-	}
+	// *ToolRecord objects are treated as immutable once published. The copy replaces
+	// the entry only if it is still the record peeked (0056 D53): a newer save that
+	// set the entry meanwhile is kept, never overwritten with the older record.
+	merged := s.cacheToolOverlay(urn, func(cp *ToolRecord) { cp.OverlayIntelligence(intel) })
 
 	// Async Bleve re-index. Use the already-merged private snapshot when we have
-	// one; otherwise fetch a fresh (copied) record inside the goroutine. Once Close
+	// one; otherwise (cache cold, or a newer entry kept) fetch a fresh (copied)
+	// record inside the goroutine. Once Close
 	// has begun the re-index is not started: the intelligence is saved, the index
 	// entry keeps its old fields until the tool is next re-indexed.
 	ctx, snapshot := s.ctx, merged
@@ -1114,6 +1109,9 @@ func (s *Store) GetTool(urn string) (*ToolRecord, error) {
 		}
 	}
 
+	// The stamp is taken before the read, so a write recorded after it keeps this
+	// fill's older copy out of the cache (0056 D53).
+	stamp := s.cacheToolStamp()
 	var record ToolRecord
 	err := s.DB.View(func(txn *badger.Txn) error {
 		item, err := txn.Get([]byte("tool:" + urn))
@@ -1140,8 +1138,8 @@ func (s *Store) GetTool(urn string) (*ToolRecord, error) {
 
 	s.HydrateToolSchema(&record)
 
-	// Pop the cache for next time
-	s.Cache.Set("tool:"+urn, &record, 2*time.Hour)
+	// Pop the cache for next time, unless a write landed since the stamp.
+	s.cacheToolFill(&record, stamp)
 	return &record, nil
 }
 
@@ -1553,15 +1551,12 @@ func (s *Store) UpdateToolUsage(urn string) {
 
 	// 🛡️ CACHE-AWARE: keep the cached record's counters fresh so a cache-hit GetTool
 	// (which returns early, before the usage overlay) doesn't serve a stale count.
-	// Replace with an updated copy rather than mutating the shared object in place.
-	if val, ok := s.Cache.Peek("tool:" + urn); ok {
-		if record, ok := val.(*ToolRecord); ok {
-			cp := *record
-			cp.UsageCount = newCount
-			cp.LastUsedAt = newLast
-			s.Cache.Set("tool:"+urn, &cp, 2*time.Hour)
-		}
-	}
+	// Replace with an updated copy rather than mutating the shared object in place,
+	// and only if the entry is still the record peeked (0056 D53).
+	s.cacheToolOverlay(urn, func(cp *ToolRecord) {
+		cp.UsageCount = newCount
+		cp.LastUsedAt = newLast
+	})
 }
 
 // ReindexAllTools performs a full scan of Badger and updates the Bleve index.
@@ -1621,6 +1616,9 @@ func (s *Store) ReindexAllTools() error {
 // View transaction with pre-loaded intelligence for the overlay merge.
 func (s *Store) WarmCache() int {
 	var warmed int
+	// One stamp before the scan: a record written or purged after it is left to its
+	// writer, not replaced by the scan's older copy (0056 D53).
+	stamp := s.cacheToolStamp()
 	viewOrWarn(s.DB, func(txn *badger.Txn) error {
 		intelMap := loadIntelMapInTxn(txn)
 
@@ -1639,8 +1637,9 @@ func (s *Store) WarmCache() int {
 					if len(r.ZeroValues) == 0 {
 						r.ZeroValues = ComputeZeroValues(r.InputSchema)
 					}
-					s.Cache.Set("tool:"+r.URN, &r, 2*time.Hour)
-					warmed++
+					if s.cacheToolFill(&r, stamp) {
+						warmed++
+					}
 				}
 				return nil
 			})
@@ -1806,8 +1805,8 @@ func (s *Store) purgeServerToolsWhere(serverName string, stale func(urn string) 
 			deleteKeyOrWarn(txn, []byte("usage:"+entry.urn))
 			// IDX-8: collect for a single batched HNSW tombstone after the txn.
 			purgedURNs = append(purgedURNs, entry.urn)
-			// Clear cache
-			s.Cache.Delete("tool:" + entry.urn)
+			// Clear cache (through the guard, 0056 D53)
+			s.cacheToolDelete(entry.urn)
 		}
 
 		if len(toDelete) > 0 {
@@ -2535,8 +2534,8 @@ func (s *Store) WipeAll() error {
 		s.Index = newIndex
 	}
 
-	// 3. Clear in-memory cache to prevent stale GetTool hits
-	s.Cache.Clear()
+	// 3. Clear in-memory cache to prevent stale GetTool hits (through the guard, 0056 D53)
+	s.cacheToolClear()
 
 	return nil
 }
@@ -2576,8 +2575,8 @@ func (s *Store) WipeDatabase() error {
 		s.Index = newIndex
 	}
 
-	// 3. Clear Caches
-	s.Cache.Clear()
+	// 3. Clear Caches (through the guard, 0056 D53)
+	s.cacheToolClear()
 
 	slog.Info("database: COMPLETE data wipe successful")
 	return nil

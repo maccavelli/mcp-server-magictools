@@ -2,14 +2,14 @@ package db
 
 import (
 	"context"
-	"os"
+	"path/filepath"
 	"testing"
 )
 
 func TestSearchEvolution(t *testing.T) {
-	path := "test_search_index"
-	_ = os.RemoveAll(path)
-	defer os.RemoveAll(path)
+	// Outside the source tree: an index here is an unignored file the
+	// repository scans read while it is open (0056 deviation 16, pass 3).
+	path := filepath.Join(t.TempDir(), "test_search_index")
 
 	store, err := NewStore(path)
 	if err != nil {

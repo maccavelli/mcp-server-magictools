@@ -3,7 +3,7 @@ package telemetry
 import (
 	"context"
 	"log/slog"
-	"os"
+	"path/filepath"
 	"testing"
 	"time"
 )
@@ -16,13 +16,23 @@ func (m *mockSlogHandler) WithAttrs(attrs []slog.Attr) slog.Handler        { ret
 func (m *mockSlogHandler) WithGroup(name string) slog.Handler              { return m }
 
 func TestRingBufferHandler(t *testing.T) {
-	tmpFile := "test_ring_buffer_handler.mmap"
-	defer os.Remove(tmpFile)
+	// Outside the source tree, and unmapped and closed before t.TempDir's
+	// cleanup, which Windows refuses for a mapped file (0056 deviation 16,
+	// pass 3).
+	tmpFile := filepath.Join(t.TempDir(), "test_ring_buffer_handler.mmap")
 
 	rb, err := NewRingBuffer(tmpFile)
 	if err != nil {
 		t.Fatalf("failed to create ring buffer: %v", err)
 	}
+	defer func() {
+		if err := rb.mmap.Unmap(); err != nil {
+			t.Errorf("unmap ring buffer: %v", err)
+		}
+		if err := rb.file.Close(); err != nil {
+			t.Errorf("close ring buffer: %v", err)
+		}
+	}()
 
 	mock := &mockSlogHandler{}
 	h := NewRingBufferHandler(mock, rb)

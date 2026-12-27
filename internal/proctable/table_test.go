@@ -10,6 +10,7 @@ import (
 	"os"
 	"os/exec"
 	"os/signal"
+	"path/filepath"
 	"runtime"
 	"slices"
 	"strconv"
@@ -90,7 +91,12 @@ func startHelper(t *testing.T, mode string) *helperChild {
 	owner := client.Owner{Lineage: randomHex(t, 32), PID: safePID(os.Getpid()), Start: 1}
 	mark := randomHex(t, 16)
 	cmd := exec.Command(os.Args[0], "-test.run=^TestOSTableHelperChild$")
-	cmd.Env = append(cleanEnv(os.Environ()), helperEnv+"="+mode, owner.EnvEntry(), markEnv+"="+mark)
+	// The child's temporary directory is private to it, so that the check below
+	// sees only what the child itself leaked (pass 6: its TestMain once ran
+	// configtest.Isolate and left a magictools-tests-* directory behind).
+	childTmp := t.TempDir()
+	cmd.Env = append(cleanEnv(os.Environ()), helperEnv+"="+mode, owner.EnvEntry(), markEnv+"="+mark,
+		"TMPDIR="+childTmp, "TMP="+childTmp, "TEMP="+childTmp)
 	prepareChild(cmd)
 	stdin, err := cmd.StdinPipe()
 	if err != nil {
@@ -113,6 +119,9 @@ func startHelper(t *testing.T, mode string) *helperChild {
 		case <-time.After(5 * time.Second):
 			_ = cmd.Process.Kill() // our own child, through its handle
 			<-h.done
+		}
+		if leaked, _ := filepath.Glob(filepath.Join(childTmp, "magictools-tests-*")); len(leaked) > 0 {
+			t.Errorf("the helper child leaked temporary directories: %v", leaked)
 		}
 	})
 	lines := make(chan string, 1)

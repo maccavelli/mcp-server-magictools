@@ -137,7 +137,7 @@ func (s *Store) schedulePostFlushToolRefresh(loaded map[string]*loadedMetric) {
 			}
 		}
 		for urn := range loaded {
-			s.Cache.Delete("tool:" + urn)
+			s.cacheToolDelete(urn) // through the guard (0056 D53); the GetTool below fills afresh
 			mergedRecord, err := s.GetTool(urn)
 			if err == nil && mergedRecord != nil {
 				if err := s.Index.IndexRecord(ToBleveDoc(mergedRecord)); err != nil {

@@ -194,8 +194,12 @@ func (m *WarmRegistry) RefreshServerTools(ctx context.Context, name string) erro
 }
 
 func (m *WarmRegistry) refreshAfterConnect(ctx context.Context, name string) {
-	if err := m.RefreshServerTools(ctx, name); err != nil {
+	err := m.RefreshServerTools(ctx, name)
+	if err != nil {
 		slog.Warn("lifecycle: tool refresh failed; keeping existing records", "server", name, "error", err)
+	}
+	if hook := m.refreshDoneHook.Load(); hook != nil {
+		(*hook)(name, err)
 	}
 }
 

@@ -1,15 +1,25 @@
 package vector
 
 import (
+	"sync"
 	"testing"
 
 	"github.com/maccavelli/mcp-server-magictools/internal/config"
 )
 
 func TestInitGlobalEngineExtra(t *testing.T) {
-	// Initialize with nil config or empty embedder
-	c, _ := config.New("", "")
-	InitGlobalEngine(t.TempDir(), c)
+	initOnce = sync.Once{}
+	GlobalEngine = nil
+
+	// config.New reads the default config TestMain's temporary directory
+	// gets, never the machine's real one (0056-PLAN deviation 16).
+	c, err := config.New("", "")
+	if err != nil {
+		t.Fatalf("config.New: %v", err)
+	}
+	if err := InitGlobalEngine(t.TempDir(), c); err != nil {
+		t.Fatalf("InitGlobalEngine: %v", err)
+	}
 
 	if GetEngine() == nil {
 		t.Error("Expected engine to be initialized")

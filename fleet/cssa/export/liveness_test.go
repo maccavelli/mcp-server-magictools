@@ -14,33 +14,87 @@ import (
 )
 
 // idleBound is the most loop passes a lane with nothing due may make after it
-// settles: a pending wake can cost one. idleWindow is how long the passes are
-// watched; it decides nothing, because a lane that waits makes no more passes
-// however long it is watched, and the watch ends early once the bound is
-// passed (row D19).
-const (
-	idleBound  = 2
-	idleWindow = 200 * time.Millisecond
-)
+// settles: a pending wake, or a timer value left from the settling pass, can
+// cost one each (row D19).
+const idleBound = 2
 
 // passesWhileIdle settles a lane at the clock's current time, then counts its
-// loop passes (its wait traces) with the clock fixed.
+// loop passes (its wait traces) with the clock fixed until the lane is seen
+// waiting, or until the count passes idleBound. The caller makes sure nothing
+// signals the lane while it is counted (no reply can arrive: the collector
+// holds them, or there is no session), so a lane that waits makes at most
+// idleBound passes and then none until the clock moves; a lane that does not
+// wait never is seen waiting and passes the bound. No wall-clock window ends
+// the count; the guard only bounds a hung test (0056 deviation 16, pass 3).
+//
+// Seen waiting reads the lane's state, the function its loop arms its timer
+// with, so on its own it cannot see a loop that spins with that state idle:
+// one that arms its timer for now, or signals its own wake. So the count also
+// ends only if nothing woke the lane since a mark taken before the settling
+// pass: no timer fired (on a fixed clock only one armed for now fires) and no
+// wake was sent but the test's own (0056 deviation 16, pass 4). A pass arms
+// its timer after its trace, so once the lane is seen waiting the helper
+// settles it once more: that pass's trace comes after every pass counted, the
+// settling pass's included, armed its timer and sent any wake, and only then
+// is the check read.
 func (r *rig) passesWhileIdle(profile string) int {
 	r.t.Helper()
-	r.settle(profile)
+	b, f := r.tr.mark(), r.fc.fired()
+	r.settle(profile) // the test's own wake
 	m := r.tr.mark()
-	window := time.After(idleWindow)
+	l := r.lane(profile)
+	hung := time.After(guard)
 	for {
 		ch := r.tr.changed()
-		if n := r.tr.countFrom(m, profile, "wait"); n > idleBound {
+		n := r.tr.countFrom(m, profile, "wait")
+		if n > idleBound || r.wokenSince(profile, b, f, 1, n) {
+			return n
+		}
+		if r.waiting(l) {
+			r.settle(profile) // the test's second wake
+			r.wokenSince(profile, b, f, 2, n)
 			return n
 		}
 		select {
 		case <-ch:
-		case <-window:
-			return r.tr.countFrom(m, profile, "wait")
+		case <-hung:
+			r.t.Fatalf("FAIL timed out counting the %s lane's loop passes: it neither waited nor passed the bound of %d", profile, idleBound)
 		}
 	}
+}
+
+// wokenSince fails the test, and reports true, if anything but the test woke
+// a lane since the trace mark from and the fire count fired, both taken with
+// the clock fixed: a timer fire, or a wake sent beyond the test's own.
+//
+// Wakes are counted for the lane's profile only; timer fires on the whole
+// clock, every lane's. That cannot pass a spinning lane (another lane's fires
+// only add to the count), and cannot fail a waiting engine: with the clock
+// fixed the only timer that fires is one reset for now or earlier, and the
+// engine's timers are each lane's loop timer, reset from its next wake, and a
+// call's request deadline, armed for 10 s. So a fire means some lane armed its
+// loop timer for now, a busy wait; the message may then name the counted lane
+// when another spun (0056 deviation 16, pass 5).
+func (r *rig) wokenSince(profile string, from, fired, own, passes int) bool {
+	r.t.Helper()
+	fires := r.fc.fired() - fired
+	wakes := r.tr.countFrom(from, profile, "wake") - own
+	if fires > 0 || wakes > 0 {
+		r.t.Errorf("FAIL the %s lane was woken with the clock fixed, counted at %d loop passes: %d timer fires (a timer armed for now) and %d wakes besides the test's own: it does not wait", profile, passes, fires, wakes)
+		return true
+	}
+	return false
+}
+
+// waiting reports whether a lane is waiting at the clock's current time: its
+// next wake is later than now, so the timer it sets will not fire until the
+// clock moves, and no wake is pending. Read under the lane's lock.
+func (r *rig) waiting(l *lane) bool {
+	now := r.fc.Now()
+	l.mu.Lock()
+	next := l.nextWakeLocked(now)
+	l.mu.Unlock()
+	return next.After(now) && len(l.wake) == 0
 }
 
 // TestNoBusyWaitWithoutSession is row D19 (record pass 27): with no session a
@@ -268,10 +322,15 @@ func TestLogRecordWithScopeShed(t *testing.T) {
 	if a, b := sizeOf(r, 0), sizeOf(r, 1); a != room || b != room+1 {
 		t.Fatalf("FAIL the records' sizes are %d and %d, want %d and %d", a, b, room, room+1)
 	}
+	// The replies are held while the passes are counted: each reply signals the
+	// lane, and a pass it causes is not a busy wait.
+	r.col.setHold(wire.ProfileLogs, true)
 	r.advance(250 * time.Millisecond) // every record past its 200 ms flush
 	if n := r.passesWhileIdle(wire.ProfileLogs); n > idleBound {
 		t.Errorf("FAIL the log lane, a record that fits alone but not with its scope, made %d loop passes with the clock fixed, over the bound of %d: it does not wait", n, idleBound)
 	}
+	r.col.setHold(wire.ProfileLogs, false)
+	r.col.release(wire.ProfileLogs, -1)
 	r.col.waitFor(t, "the two sendable records appended", func() bool {
 		got := 0
 		for _, p := range decodeAppends(t, r.col.requests(wire.ProfileLogs, wire.MethodLogsAppend)) {

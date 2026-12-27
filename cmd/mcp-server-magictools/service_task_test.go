@@ -14,6 +14,8 @@ import (
 	"github.com/maccavelli/go-selfupdate-lib/selfupdate"
 	"github.com/maccavelli/go-selfupdate-lib/selfupdate/service"
 	"github.com/maccavelli/go-selfupdate-lib/selfupdate/service/taskscheduler"
+
+	"github.com/maccavelli/mcp-server-magictools/internal/configtest"
 )
 
 // TestMain keeps every test of this package away from the real Task
@@ -21,14 +23,25 @@ import (
 // refresh and the expected executable, and a test that has not installed a
 // fake gets this error rather than reading the machine's task
 // (0026-PLAN Phase 3).
+//
+// It also isolates the binary from the operator's real configuration and
+// data, and fails the run if a test reaches them anyway:
+// TestMiddlewaresAndHandlers calls config.New("", ""), which read the
+// machine's real config.yaml, or wrote the default template there, before
+// this existed (0056-PLAN deviation 16).
 func TestMain(m *testing.M) {
+	guard, err := configtest.Isolate()
+	if err != nil {
+		fmt.Fprintf(os.Stderr, "TestMain: %v\n", err)
+		os.Exit(1)
+	}
 	newWindowsTaskFn = func(string) (windowsTask, error) {
 		return nil, errors.New("a test reached the real Task Scheduler: install a fake with useFakeWindowsTask")
 	}
 	// Nor the real Service Control Manager, where the legacy service may
 	// really exist (0026-PLAN Phase 4).
 	newLegacySCMFn = func() legacySCM { return reachedRealSCM{} }
-	os.Exit(m.Run())
+	os.Exit(guard.Finish(m.Run()))
 }
 
 // reachedRealSCM is the guard TestMain installs for the legacy service.

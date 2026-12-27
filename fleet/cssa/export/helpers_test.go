@@ -28,11 +28,13 @@ var t0 = time.Date(2026, 12, 22, 12, 0, 0, 0, time.UTC)
 const guard = 20 * time.Second
 
 // fakeClock is the engine's clock seam (Options.Clock): timers fire only on
-// Advance, or at once for a non-positive duration.
+// Advance, or at once for a non-positive duration. fires counts every fire of
+// either kind, so a test can see a timer that fired while the clock was fixed.
 type fakeClock struct {
 	mu     sync.Mutex
 	now    time.Time
 	timers []*fakeTimer
+	fires  int
 }
 
 type fakeTimer struct {
@@ -70,6 +72,7 @@ func (f *fakeClock) Advance(d time.Duration) {
 			due = append(due, t)
 		}
 	}
+	f.fires += len(due)
 	f.mu.Unlock()
 	for _, t := range due {
 		select {
@@ -77,6 +80,14 @@ func (f *fakeClock) Advance(d time.Duration) {
 		default:
 		}
 	}
+}
+
+// fired is the number of timer fires so far: on Advance, or at once on a
+// non-positive Reset.
+func (f *fakeClock) fired() int {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	return f.fires
 }
 
 func (t *fakeTimer) C() <-chan time.Time { return t.c }
@@ -94,6 +105,9 @@ func (t *fakeTimer) Reset(d time.Duration) bool {
 	was := t.active
 	t.at, t.active = t.fc.now.Add(d), d > 0
 	now := t.fc.now
+	if d <= 0 {
+		t.fc.fires++
+	}
 	t.fc.mu.Unlock()
 	if d <= 0 {
 		select {
@@ -786,12 +800,16 @@ func (r *rig) until(profile, what string, pred func(*lane) bool) {
 }
 
 // lost kills a profile's sessions at the collector and waits until the lane
-// has seen the loss.
+// has seen the loss, and until onLost's own wake, which it traces after
+// "lost", is traced too: the reader's goroutine sends it, so without this wait
+// it could be traced after a later passesWhileIdle's mark and counted there
+// as a wake besides the test's own (0056 deviation 16, pass 5).
 func (r *rig) lost(profile string) {
 	r.t.Helper()
 	m := r.tr.mark()
 	r.col.kill(profile)
-	r.tr.wait(r.t, m, profile+" lost", func(e event) bool { return e.profile == profile && e.name == "lost" })
+	i := r.tr.wait(r.t, m, profile+" lost", func(e event) bool { return e.profile == profile && e.name == "lost" })
+	r.tr.wait(r.t, i+1, profile+" lost's wake", func(e event) bool { return e.profile == profile && e.name == "wake" })
 }
 
 // advance moves the clock and settles both lanes.

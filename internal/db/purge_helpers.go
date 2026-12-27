@@ -46,7 +46,7 @@ func collectServerPurgePlan(txn *badger.Txn, s *Store, serverName string) server
 				[]byte("vec:"+r.URN),
 				[]byte("usage:"+r.URN))
 			plan.toolURNs = append(plan.toolURNs, r.URN)
-			s.Cache.Delete("tool:" + r.URN)
+			s.cacheToolDelete(r.URN) // through the guard (0056 D53)
 			return nil
 		})
 	}

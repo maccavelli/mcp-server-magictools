@@ -236,7 +236,10 @@ func (l *lane) emitPolicy(trigger string, shedding bool, now time.Time) {
 	}
 }
 
+// signal wakes the lane's sender. Each call is traced as "wake" (a test seam,
+// nil in production), so a test can see what woke the lane.
 func (l *lane) signal() {
+	l.x.traceEvent(l.profile, "wake", time.Time{})
 	select {
 	case l.wake <- struct{}{}:
 	default:

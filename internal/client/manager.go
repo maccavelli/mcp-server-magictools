@@ -73,6 +73,9 @@ type WarmRegistry struct {
 
 	// toolRefreshGroup coalesces reconnect and list_changed refreshes per server.
 	toolRefreshGroup singleflight.Group
+	// refreshDoneHook, tests only, runs at the end of each refreshAfterConnect with the server's name and the
+	// refresh's error, so a test waits on the refresh rather than on a clock (0056 D53). nil in production.
+	refreshDoneHook atomic.Pointer[func(name string, err error)]
 
 	// Shared LLM Backplane connection details (set by orchestrator at startup)
 	LLMEnabled atomic.Bool

@@ -3,7 +3,10 @@ package logging
 import (
 	"bytes"
 	"io"
+	"log"
 	"log/slog"
+	"os"
+	"path/filepath"
 	"testing"
 	"time"
 )
@@ -78,12 +81,33 @@ func TestSetupGlobalLogger(t *testing.T) {
 	levelVar := new(slog.LevelVar)
 	levelVar.Set(slog.LevelDebug)
 
-	logger := SetupGlobalLogger(nil, "test.log", "text", levelVar, false, false, io.Discard, nil)
+	// The log file goes under the test's temporary directory, not into the
+	// package folder (0056-PLAN deviation 16, pass 5). SetupGlobalLogger
+	// installs the file as the slog default and the log package's output, so
+	// both are restored, and the files closed, before the directory is removed.
+	logPath := filepath.Join(t.TempDir(), "test.log")
+	// slog.SetDefault also sets the log package's flags to 0, so they are saved
+	// and restored with the output (pass 6).
+	prevDefault, prevOutput, prevFlags := slog.Default(), log.Writer(), log.Flags()
+	t.Cleanup(func() {
+		slog.SetDefault(prevDefault)
+		log.SetOutput(prevOutput)
+		log.SetFlags(prevFlags)
+	})
+	closeLog := func(f *os.File) {
+		if f != nil && f != os.Stderr {
+			t.Cleanup(func() { _ = f.Close() })
+		}
+	}
+
+	logger := SetupGlobalLogger(nil, logPath, "text", levelVar, false, false, io.Discard, nil)
+	closeLog(logger)
 	if logger == nil {
 		t.Error("expected logger")
 	}
 
-	logger2 := SetupGlobalLogger(nil, "test.log", "json", levelVar, false, false, io.Discard, nil)
+	logger2 := SetupGlobalLogger(nil, logPath, "json", levelVar, false, false, io.Discard, nil)
+	closeLog(logger2)
 	if logger2 == nil {
 		t.Error("expected logger")
 	}

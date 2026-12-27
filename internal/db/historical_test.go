@@ -1,15 +1,15 @@
 package db
 
 import (
-	"os"
+	"path/filepath"
 	"testing"
 
 	"github.com/maccavelli/mcp-server-magictools/internal/telemetry"
 )
 
 func TestFlushMetricBucket(t *testing.T) {
-	dbPath := "test_badger_historical"
-	defer os.RemoveAll(dbPath)
+	// Outside the source tree, as TestSearchEvolution (0056 deviation 16, pass 3).
+	dbPath := filepath.Join(t.TempDir(), "test_badger_historical")
 
 	store, err := NewStore(dbPath)
 	if err != nil {

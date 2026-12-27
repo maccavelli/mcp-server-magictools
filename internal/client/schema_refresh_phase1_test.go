@@ -144,29 +144,46 @@ func (f *refreshFixture) connect(t *testing.T) error {
 	return f.registry.Connect(t.Context(), refreshTestServer, "", nil, nil, "same-config")
 }
 
-func (f *refreshFixture) waitForEnum(t *testing.T, want bool) *db.ToolRecord {
+// requireEnum reads the tool once and fails at once unless its format property's enum is present as wanted. It
+// does not wait: a refresh saves its records before it returns, so the caller reads after the refresh has finished
+// (0056 D53, PLAN deviation 16; this replaces waitForEnum's 3-second wall-clock poll).
+func (f *refreshFixture) requireEnum(t *testing.T, want bool) *db.ToolRecord {
 	t.Helper()
-	deadline := time.Now().Add(3 * time.Second)
-	for {
-		record, err := f.store.GetTool(refreshTestServer + ":search")
-		if err == nil {
-			schema := record.InputSchema
-			if schema == nil {
-				schema = f.store.ResolveToolSchema(record)
-			}
-			properties, _ := schema["properties"].(map[string]any)
-			format, _ := properties["format"].(map[string]any)
-			_, hasEnum := format["enum"]
-			if hasEnum == want {
-				record.InputSchema = schema
-				return record
-			}
-		}
-		if time.Now().After(deadline) {
-			t.Fatalf("schema enum=%v, want %v; record=%#v, err=%v", !want, want, record, err)
-		}
-		time.Sleep(10 * time.Millisecond)
+	record, err := f.store.GetTool(refreshTestServer + ":search")
+	if err != nil {
+		t.Fatalf("GetTool: %v", err)
 	}
+	schema := record.InputSchema
+	if schema == nil {
+		schema = f.store.ResolveToolSchema(record)
+	}
+	properties, _ := schema["properties"].(map[string]any)
+	format, _ := properties["format"].(map[string]any)
+	_, hasEnum := format["enum"]
+	if hasEnum != want {
+		t.Fatalf("schema enum=%v, want %v; record=%#v", hasEnum, want, record)
+	}
+	record.InputSchema = schema
+	return record
+}
+
+// refreshDone installs the registry's refresh-completion hook and returns the channel on which it reports each
+// finished refresh of the fixture's server. A wait on it has no deadline; the go test timeout is only a hang guard.
+func (f *refreshFixture) refreshDone(t *testing.T) <-chan error {
+	t.Helper()
+	done := make(chan error, 8)
+	hook := func(name string, err error) {
+		if name != refreshTestServer {
+			return
+		}
+		select {
+		case done <- err:
+		default: // the test reads only the first refreshes; never block the refresh
+		}
+	}
+	f.registry.refreshDoneHook.Store(&hook)
+	t.Cleanup(func() { f.registry.refreshDoneHook.Store(nil) })
+	return done
 }
 
 // watchToolWrites proves that a refresh did not write target tool records.
@@ -226,10 +243,11 @@ func TestReconnectRefreshesChangedSchema(t *testing.T) {
 	changed := refreshTool("old schema", "string", true)
 	f := newRefreshFixture(t, changed)
 	f.seed(t, old)
+	// Connect runs the refresh, and so its save, before it returns: the record is read once, with no wait.
 	if err := f.connect(t); err != nil {
 		t.Fatal(err)
 	}
-	record := f.waitForEnum(t, true)
+	record := f.requireEnum(t, true)
 	if got := record.InputSchema["properties"].(map[string]any)["format"].(map[string]any)["type"]; got != "string" {
 		t.Fatalf("format type=%v", got)
 	}
@@ -261,11 +279,17 @@ func TestListChangedRefreshesOnce(t *testing.T) {
 		old := refreshTool("before notification", "string", false)
 		f := newRefreshFixture(t, old)
 		f.seed(t, old)
-		f.server.RemoveTools("search")
+		done := f.refreshDone(t)
+		// One change, one list_changed notification: AddTool replaces the tool of the same name. (RemoveTools then
+		// AddTool coalesced into one notification only inside the SDK's 10 ms debounce timer, a clock this test
+		// does not own.)
 		f.server.AddTool(refreshTool("before notification", "string", true), func(context.Context, *mcp.CallToolRequest) (*mcp.CallToolResult, error) {
 			return &mcp.CallToolResult{}, nil
 		})
-		f.waitForEnum(t, true)
+		if err := <-done; err != nil {
+			t.Fatalf("the list_changed refresh failed: %v", err)
+		}
+		f.requireEnum(t, true)
 		if got := f.listCalls.Load(); got != 1 {
 			t.Fatalf("tools/list calls=%d, want 1", got)
 		}
@@ -326,7 +350,7 @@ func TestRefreshFailureKeepsRecords(t *testing.T) {
 	if err := f.connect(t); err != nil {
 		t.Fatalf("refresh failure must not fail the call path: %v", err)
 	}
-	f.waitForEnum(t, false)
+	f.requireEnum(t, false)
 	if got := f.listCalls.Load(); got != 1 {
 		t.Fatalf("failed refresh attempts=%d, want 1", got)
 	}
@@ -334,7 +358,7 @@ func TestRefreshFailureKeepsRecords(t *testing.T) {
 	if err := f.connect(t); err != nil {
 		t.Fatal(err)
 	}
-	f.waitForEnum(t, true)
+	f.requireEnum(t, true)
 	if got := f.listCalls.Load(); got != 2 {
 		t.Fatalf("next connect did not retry; tools/list calls=%d", got)
 	}
