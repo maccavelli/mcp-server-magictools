@@ -682,13 +682,15 @@ rows, `TestClassifyErrorTable` 7 rows then a nil-error panic, `TestRecordToolErr
 | `*url.Error` whose cause reports a timeout | `TOOL_ERROR` | `TIMEOUT` |
 | `*jsonrpc.Error` -32602 ("invalid params") | `TOOL_ERROR` | `SCHEMA_MISMATCH` |
 | a typed error whose message names another class (the six `TestClassifyTypedErrorsFirst` rows) | the message's class | the type's class |
+| *added pass 2:* a class phrase touched by a word character ("request exceeds limits", "input does not match schemas", "write: broken pipes", "payload too large_error") | the phrase's class | `TOOL_ERROR` |
 
-Unchanged: the whole-word phrases (`context deadline exceeded`, `i/o timeout`, `unexpected EOF`, `broken pipe`, `epipe`,
+~~Unchanged: the whole-word phrases (`context deadline exceeded`, `i/o timeout`, `unexpected EOF`, `broken pipe`, `epipe`,
 `connection refused`, `missing properties`, `does not match schema`, `too large`, `exceeds limit`), wrapped
-`context.DeadlineExceeded`, `io.EOF`, wrapped `syscall.ECONNREFUSED`, other JSON-RPC codes, unclassified messages.
+`context.DeadlineExceeded`, `io.EOF`, wrapped `syscall.ECONNREFUSED`, other JSON-RPC codes, unclassified messages.~~ Corrected in pass 2: unchanged are the phrases as whole words, and the rest
+of that list; a phrase with a letter, digit or `_` touching it changed (last row above).
 
 **Plants** (`scripts/plants/0057-p1.json`, go-shared `scripts/plant.py` at `6597b8c`, shipped as an extra; through
-`run-on-host --need any --no-wsl`, on the native Windows laptop): 15 plants, one per sort (eight sorts), the map order, and
+`run-on-host --need any --no-wsl`, on the native Windows laptop): 15 plants, one per sort (~~eight sorts~~ nine sorts: 9 + 1 + 5 = 15, corrected in pass 2), the map order, and
 D38's: substring match restored, strings read before types, one row's label changed (table, and `RecordToolError`), and
 `RecordToolError` fed the message instead of the error. First run "plants: 15 run, 14 caught, 1 not caught": the map-order
 plant deleted `AnalyzeIntent`'s only use of `sort`, so `internal/db` "failed outside any test" (an unused import). The plant
@@ -715,6 +717,56 @@ leg fails) and "D38 RecordToolError classifies the message, not the error: row 1
 - `go mod tidy`: `go.mod` and `go.sum` unchanged. `make check-records`: exit 0. `make markdownlint`: exit 0, "0 issues in
   0 files" over 148 files. Both re-run after this entry was written, before the commit.
 
-**Not done here.** Phase 2 onward needs the owner's word. Follow-ups, not rows: `ExtractPRFTerms` ranks terms with an
+**Not done here.** Phase 2 onward needs the owner's word. Follow-ups, not rows: ~~`ExtractPRFTerms` ranks terms with an
 unstable `sort.Slice` by frequency alone (`self_correct.go`), outside D29's facts list, so equal-frequency PRF terms can
-still vary; JSON-RPC codes other than -32602 are classed by message.
+still vary~~ (pulled into pass 2 by the owner); JSON-RPC codes other than -32602 are classed by message.
+
+### Phase 1, pass 2 (2026-12-27)
+
+The code review of pass 1 found the code correct and asked for three record or test fixes; the owner ruled one scope
+question. Owner's word, verbatim, 2026-12-27: "Pull it in (Recommended)" (`ExtractPRFTerms` joins Phase 1; D29 amended,
+dated, in the MADR).
+
+**Review fixes.**
+
+1. Step 1.5's table is completed: a row "a class phrase touched by a word character → `TOOL_ERROR`" (examples:
+   "request exceeds limits", "input does not match schemas", "write: broken pipes", "payload too large_error"), and the
+   "Unchanged" line is struck through and corrected. Under D8 these labels carry the −1 weight now, where they carried
+   their class's weight before.
+2. `TestClassifyWordBoundary` gains the rows "request exceeds limits", "input does not match schemas", "payload too
+   large_error" and "write: broken pipes" (each `TOOL_ERROR`) and one whole-word schema row. Two plants, one per
+   previously unpinned pattern, each with only that pattern's `\b` removed: "D38 schema pattern word boundary removed"
+   and "D38 overflow pattern word boundary removed". Each is caught alone (`ClassifyError("input does not match
+   schemas") = SCHEMA_MISMATCH, want TOOL_ERROR`; `ClassifyError("request exceeds limits") = CONTEXT_OVERFLOW, want
+   TOOL_ERROR`). A first plants run was 17 of 18: a positive overflow row ("the request exceeds limit") added in this
+   pass made the "one row's label changed (table)" plant fail `TestClassifyWordBoundary` as well as its own test, so
+   that plant's failure was "not the row's". That new row was removed before the commit (the match itself is covered by
+   `TestClassifyErrorTable`, and the two boundary plants do not need it) and the plants were re-run.
+3. Step 1.5's plants line says nine sorts (9 + 1 + 5 = 15), the old text struck through.
+
+**Scope ruling: `ExtractPRFTerms` (D29).** `ExtractPRFTerms` (`internal/intelligence/self_correct.go`) breaks
+equal-frequency ties by term ascending (it was a frequency-only `sort.Slice`). `TestExtractPRFTermsTieOrder`: twenty
+terms of frequency one and two of frequency two (`maxTerms` 5, 100 calls) must give exactly `[yankee zulus alpha bravo
+charlie]` every time. Plant "D29 ExtractPRFTerms frequency ties left to sort order" (the term tie-break removed):
+caught, "call 0: ExtractPRFTerms = [yankee zulus delta charlie golfs], want [yankee zulus alpha bravo charlie]". The two
+plants runs gave different wrong orders for it (`[zulus yankee papaa oscar novem]` in the first), which shows the
+instability.
+
+**Plants.** `scripts/plants/0057-p1.json` now holds 18 plants (the 15 plus these 3), run by go-shared
+`scripts/plant.py` at `6597b8c` with `run-on-host`: "plants: 18 run, 18 caught, 0 not caught".
+
+**Gates.** `gofmt -l internal/intelligence`: nothing. `make vet`: exit 0. `make lint` on this macOS machine for darwin,
+and with `CGO_ENABLED=0` for linux and for windows: exit 0 each. Tests with the seam tag over `internal/db`,
+`internal/vector`, `internal/intelligence`, `internal/handler`, `internal/configtest` (one host, chosen by
+`run-on-host`, a Windows laptop): exit 0, five `ok`; that run preceded the removal of the one row above, and the plants
+run and the race run exercise the final tree. `-race` (`run-on-host --need any --no-wsl --race`, a Windows laptop):
+exit 0, five `ok`, no `DATA RACE`. A first `-race` request pinned to the Linux machine was cancelled while queued:
+that machine's queue was twelve deep. `go mod tidy`: `go.mod` and `go.sum` unchanged. `make check-records`: exit 0.
+`make markdownlint`: exit 0, 0 issues. 0056 step 2.6a's grep: no match, exit 1. No goroutine or timer test was added.
+
+**Follow-ups (not rows, not fixed).**
+
+- On Windows the typed `syscall.ECONNREFUSED` check in `ClassifyError` never fires: a refused dial returns
+  `WSAECONNREFUSED`, a different errno. Such an error falls to the message match ("connection refused").
+- `telemetry.ErrorTaxonomy.Classify` (`internal/telemetry/error_taxonomy.go:87`), at the same call site, still uses
+  substring matching.

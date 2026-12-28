@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"io"
 	"net/url"
+	"slices"
 	"syscall"
 	"testing"
 
@@ -38,6 +39,22 @@ func TestExtractPRFTerms(t *testing.T) {
 	}
 	if !found {
 		t.Errorf("expected 'internet' or 'duckduckgo' in PRF terms, got %v", terms)
+	}
+}
+
+// TestExtractPRFTermsTieOrder: equal-frequency terms come out by term ascending, the same on every call (0057 D29).
+// Twenty terms of frequency one and two of frequency two: the two come first, then the first three of the rest in
+// alphabetical order. A frequency-only unstable sort over map order does not give this on every call.
+func TestExtractPRFTermsTieOrder(t *testing.T) {
+	tokens := []string{"tango", "sierra", "romeo", "quebec", "papaa", "oscar", "novem", "mikes", "limas", "kilos",
+		"juliet", "india", "hotel", "golfs", "foxtrot", "echoes", "delta", "charlie", "bravo", "alpha"}
+	hit := &db.ToolRecord{URN: "server:tool1", LexicalTokens: tokens, SyntheticIntents: []string{"zulus yankee yankee zulus"}}
+	want := []string{"yankee", "zulus", "alpha", "bravo", "charlie"}
+	for i := range 100 {
+		got := ExtractPRFTerms([]*db.ToolRecord{hit}, "query", 5)
+		if !slices.Equal(got, want) {
+			t.Fatalf("call %d: ExtractPRFTerms = %v, want %v", i, got, want)
+		}
 	}
 }
 
@@ -154,6 +171,11 @@ func TestClassifyWordBoundary(t *testing.T) {
 		{"read tcp: i/o timeout", "TIMEOUT"},
 		{"Timeout.", "TIMEOUT"},
 		{"stream closed (EOF)", "SERVER_UNAVAILABLE"},
+		{"request exceeds limits", "TOOL_ERROR"},
+		{"input does not match schemas", "TOOL_ERROR"},
+		{"input does not match schema", "SCHEMA_MISMATCH"},
+		{"payload too large_error", "TOOL_ERROR"},
+		{"write: broken pipes", "TOOL_ERROR"},
 	} {
 		if got := ClassifyError(errors.New(tt.msg)); got != tt.want {
 			t.Errorf("ClassifyError(%q) = %s, want %s", tt.msg, got, tt.want)

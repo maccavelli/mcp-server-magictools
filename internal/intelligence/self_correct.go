@@ -38,7 +38,7 @@ var stopWords = map[string]bool{
 
 // ExtractPRFTerms extracts discriminative terms from the top-K search results'
 // descriptions and synthetic intents for query expansion. Returns the top-T
-// terms sorted by frequency, excluding terms already in the original query.
+// terms sorted by frequency (ties by term), excluding terms already in the original query.
 func ExtractPRFTerms(topHits []*db.ToolRecord, originalQuery string, maxTerms int) []string {
 	if len(topHits) == 0 {
 		return nil
@@ -82,7 +82,7 @@ func ExtractPRFTerms(topHits []*db.ToolRecord, originalQuery string, maxTerms in
 		return nil
 	}
 
-	// Sort by frequency descending.
+	// Sort by frequency descending, equal frequencies by term ascending (0057 D29: the same input gives the same terms).
 	type termEntry struct {
 		term string
 		freq int
@@ -92,7 +92,10 @@ func ExtractPRFTerms(topHits []*db.ToolRecord, originalQuery string, maxTerms in
 		entries = append(entries, termEntry{t, f})
 	}
 	sort.Slice(entries, func(i, j int) bool {
-		return entries[i].freq > entries[j].freq
+		if entries[i].freq != entries[j].freq {
+			return entries[i].freq > entries[j].freq
+		}
+		return entries[i].term < entries[j].term
 	})
 
 	var result []string
