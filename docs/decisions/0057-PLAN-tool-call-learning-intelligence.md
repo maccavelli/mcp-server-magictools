@@ -1,0 +1,627 @@
+---
+status: in-progress
+date: 2026-12-27
+associated-madr: "0057-MADR-tool-call-learning-intelligence.md"
+---
+
+# Implement tool-call learning intelligence for align_tools ("call memory")
+
+Associated MADR: [0057-MADR-tool-call-learning-intelligence.md](0057-MADR-tool-call-learning-intelligence.md)
+(`accepted` 2026-12-24, amended 2026-12-27 by the owner's rulings; 29 rows, D1 to D17 and D28 to D39: 27 decided with tests, D16 sequencing, D17 out of scope). Row IDs are that record's.
+Research: [0057-REPORT-tool-learning-optimization-and-hardening-research.md](../reports/0057-REPORT-tool-learning-optimization-and-hardening-research.md).
+
+Drafted on 2026-12-27 against `main` at `5fa32a3`, after
+[0056-MADR-remove-the-execute-pipeline-and-dag-orchestration.md](0056-MADR-remove-the-execute-pipeline-and-dag-orchestration.md)
+landed (its PLAN is `implemented`), as D16 requires. The owner's word on 2026-12-27, verbatim: "Draft the 0057 PLAN
+(Recommended)", described as "Write 0057's PLAN against the post-0056 tree; it comes to you for approval before any build."
+
+Nothing here runs until the owner approves this PLAN and says `proceed`, `execute the plan` or `do phase N`. Six
+questions (Q1 to Q6) came from this draft's re-ground and missing-case reading; the owner ruled all six on 2026-12-27
+(see "Owner rulings", below), and the MADR carries them as decided rows. This PLAN changes no decision of the MADR; where
+the tree or another record disagrees with a decided row, the disagreement is a question, not an edit.
+
+## Goal
+
+- `internal/learning` exists, imports only the five packages D1 allows, and is active only under D2's gate, `shadow` by
+  default (D2, D15).
+- Every dispatch outcome at `executeProxyPipeline` is stored under `learn:evt:` with no text, a full-width int8 vector
+  when the query-vector memo holds one, both rank fields, a TTL and a cap (D3, D4, D5, D8, D32, D33).
+- One query vector per align call: a memo filled by the search path's own embed, single-flighted, reused by PRF (in
+  vector space), retries, `user_prompt` and learning; learning never calls `Embed` (D5, D7, D30, D37).
+- In `on` mode one decayed, kernel-weighted Beta posterior per (query, tool) boosts the discovery order after the align
+  cache read and vetoes inline execution below a Wilson bound; learning never widens the gap (D9, D10, D28, D34, D35).
+- Learning cannot slow, break or silently regress dispatch: latency budget, panic recovery, deterministic replay, an
+  estimator, an automatic trip to `shadow` and an automatic recovery under D36(d)'s rule (D15, D33, D36).
+- Invalid learning settings fail safe to `off` or the default with a warning in `self_check` (D39); learning metrics sit
+  under a `learning` key of the telemetry snapshot (D12).
+- Align output is reproducible: `AnalyzeIntent` returns a total order and align sorts break ties by URN (D29).
+- `ClassifyError` checks typed errors first and matches whole words, for learning and `RecordToolError` (D38).
+- The counters, the `self_check` section and the docs say what learning does (D12, D15).
+
+## Scope
+
+In scope: `internal/learning` (new); the touch points in `internal/handler`, `internal/db`, `internal/vector`,
+`internal/intelligence`, `internal/telemetry`, `internal/config`, `internal/client` (snapshot) and
+`cmd/mcp-server-magictools` (wiring); the replay fixture; docs; a root `CHANGELOG.md`; this repository's plants files.
+
+Out of scope (D17, verbatim classes): argument prediction, per-host personalization, cross-install aggregation, any
+LLM judge or generation, native-tool learning (`sync_servers` et al.: `server == magictools` loopback dispatches record
+nothing), the deleted synergy machinery, a dashboard panel. Also out: new MCP tools (D12), an `update_config` key for
+learning (D15 makes the flip a config edit), the vector engine's own search (the report's graph-versus-scan finding is a
+follow-up, not a row), 0056's open follow-ups, and the go-mcp-lib runtime move (0053).
+
+## Grounding Reference
+
+### Re-ground at `5fa32a3` (Phase 0, done while drafting, 2026-12-27)
+
+Every cite the MADR makes, read at `5fa32a3` with `git show 5fa32a3:<path>` (never the shared working tree, where
+another agent is building 0046 CS3 in `fleet/`). The MADR's code facts were read at `79f01b8` and the report's at
+`289b3c1`; both are ancestors of `5fa32a3`.
+
+| # | MADR cite (row) | At `5fa32a3` | Status |
+| :--- | :--- | :--- | :--- |
+| 1 | `internal/handler/align_tools_*.go` (front matter) | `align_tools_fetch.go`, `align_tools_helpers.go`, `align_tools_resolve_helpers.go` | held |
+| 2 | `proxy_handlers.go` (front matter) | `AlignTools` `:103-185`, `CallProxy` `:225-273` | held |
+| 3 | `internal/db/search_fusion_helpers.go`, fusion and its embed site (front matter) | `runVectorSearchOverlay` `:18-34` | held |
+| 4 | `executeProxyPipeline`, two callers (front matter, D8) | `proxy_handlers.go:314`; callers `CallProxy` `:272` and `alignTryInlineExecution` `align_tools_helpers.go:72` | held |
+| 5 | Embedder interface, gemini/openai/voyage/ollama, `internal/vector/client.go` (front matter) | interface `:20`; `Embed` at `:85`, `:155`, `:208`, `:264` | held |
+| 6 | the vector engine's already-called search path (front matter) | `SearchWithScores` `store.go:814` → `searchScored` `:762` | held |
+| 7 | `TriggerMap`/`AnalyzeIntent`, `internal/db/badger.go:2615` (front matter) | `AnalyzeIntent` `:2410-2448`; the trigger map is `GetTriggers` `:2384` (no symbol `TriggerMap`) | moved |
+| 8 | commit `79f01b8` (front matter) | ancestor of `5fa32a3` | held |
+| 9 | commit `289b3c1` (D5, D7, research) | ancestor of `5fa32a3` | held |
+| 10 | `internal/{db,vector,telemetry,config,intelligence}` (D1) | all five exist | held |
+| 11 | `intelligence.vector_enabled` (D2) | `config.go:283` (`vector_enabled` under `intelligence:`) | held |
+| 12 | `intelligence.learning_mode` (D2) | absent | absent, new as expected |
+| 13 | Badger prefix `learn:evt:` (D3) | no `learn:` key anywhere | absent, new as expected; no collision |
+| 14 | `search_fusion_helpers.go:28` (D5) | `e.SearchWithScores(ctx, query, searchRecallK)` | held |
+| 15 | `store.go:678` at `289b3c1` (D5) | the search path's query embed is `store.go:773` in `searchScored` (task type `:770`); `:678` is the same call in `Search`, which only `query_compliance` and `analyze_system_logs` call (`diagnostic_handlers.go:82`, `:208`) | moved |
+| 16 | the embedder sentinel hash (D5) | `computeSentinelHash` `store.go:55-58`, `dimensionSentinel` `:46-53` | held |
+| 17 | `client.go:85`, `:155`, `:208` (D7) | `Embed` of Gemini, OpenAI, Voyage; network calls at `:116`, `:168`, `:217` | held |
+| 18 | `search_fusion_helpers.go:41`, `:48`, `SearchQueryTrace` (D7) | held; the query also reaches `SearchQueryTrace` at `align_cache.go:40`, `search_fusion_helpers.go:278`, `:366` (stored at `search_tools_fusion.go:33`) and the collision ring (`search_fusion_helpers.go:72-81`) | held (more writers than cited; D7's rule covers them, and `TestUserPromptNeverInTrace` reads every one) |
+| 19 | `executeProxyPipeline`'s paths: response-cache hit, lazy boot, token-budget breaker, downstream (D8) | `:351-363`, `:365-368`, `:396-398` (`proxyCheckTokenBudget`, `proxy_dispatch_helpers.go:106-118`), `:400`; also the post-boot revalidation rejection `:376-382` (0031 S4), which D8 does not name | held (the extra path is `SCHEMA_MISMATCH`, weight 0, by D8's own table) |
+| 20 | `intelligence.ClassifyError` (D8, D38) | `self_correct.go:132-146`, `ClassifyError(errStr string)`; its one production caller passes `err.Error()` | held; takes a string, so D38's typed-first check needs it to take an `error` (Phase 1) |
+| 21 | `ProxyReliability` (D8) | `search_fusion_helpers.go:345-347` | held |
+| 22 | fusion and PRF (D9) | `alignApplyPRFExpansion` `align_tools_resolve_helpers.go:97-144`, second `SearchTools` `:121` | held |
+| 23 | the align cache (D9, D30, D34) | key `alignBuildCacheKey` `:16-29` (raw `args.Query` at `:19`), read `:31-42`, store `:218-228`; LRU of 500 (`constants.go:68`, `handlers.go:65`) | held |
+| 24 | self-check output (D12) | `SelfCheck` `diagnostic_handlers.go:335-399` | held |
+| 25 | "one row in `get_metrics`" (D12) | magictools registers no `get_metrics` tool (`diagnostic_handlers.go:23-30`, `sync_handlers.go:162`, `inventory.go`), at `5fa32a3` or at `79f01b8`; the only `get_metrics` is recall's, which the snapshot calls (`internal/client/snapshot_helpers.go:54`) | **gone, changes D12; ruled 2026-12-27 (Q1): the snapshot `learning` key** |
+| 26 | "selfcheck golden updated" (D12's test) | no `self_check` golden exists; the field tests are `TestSelfCheckVectorTelemetryFields` (`diagnostic_handlers_test.go:58`) and `TestSelfCheckListsUnknownKeys` | gone; replaced by `TestSelfCheckLearningSection` in that style (the row's outcome is unchanged) |
+| 27 | `internal/telemetry` registration (D12) | the package exists; counters are atomic fields on registries (`search_metrics.go:24-64`) | held |
+| 28 | `alignIsMutativeTool` and its 16 verbs, `align_tools_helpers.go:89-103` (D28) | absent | gone, as D28's note of 2026-12-25 records (0056 D51) |
+| 29 | the ×0.75 relaxation `:44-47` (D28) | one gap at `align_tools_helpers.go:39-45` | gone, as recorded (0056 D51) |
+| 30 | `h.Config.ConfidenceGap`, else `config.Intelligence.ConfidenceGap`, default 0.4 (D28) | `align_tools_helpers.go:40-43`; `constants.go:24` | held |
+| 31 | `DynamicGapPassesSafe`, `search_metrics.go:61`, writer `:50-52` (D28) | absent | gone, as recorded (0056 D51) |
+| 32 | `verbDelete`, `verbUpdate`, `cache_helpers.go:21` (D28) | `constants.go:74-75`; used at `cache_helpers.go:21` | held |
+| 33 | the `scoreThreshold` test of the gate (D28) | `align_tools_helpers.go:47-51` (falls back to 0.5 when the setting is 0 or less) | held |
+| 34 | `TestInlineGapSameForEveryTool` (D28) | built by 0056 in `internal/handler/removal0056_test.go` | held |
+| 35 | `badger.go:2615` (D29) | `AnalyzeIntent` `:2410-2448`; it collects servers into a map (`:2416`) and returns its keys (`:2443-2447`) | moved |
+| 36 | `proxy_handlers.go:151`, element `[0]` (D29) | the call `:151`, `[0]` at `:153` | held |
+| 37 | `align_tools_resolve_helpers.go:246`, "kept by 0056 D38" (D29) | `alignSortByConfidence` `:233-240`, `sort.SliceStable` `:237`; 0056 D38's `TestAlignResultsSortedByConfidence` pins ties **in input order** | moved; conflicted with D29; ruled 2026-12-27 (Q2): D29 governs, URN order |
+| 38 | `proxy_pipeline_helpers.go:190`, `RecordToolError` (D38) | file renamed `proxy_dispatch_helpers.go` (0056 D19); call `:102` in `proxyRecordDispatchFailure` `:84-104`; `RecordToolError` `badger.go:1037-1039` | moved |
+| 39 | typed errors incl. MCP error codes (D38) | go-sdk v1.6.1 `jsonrpc.Error` (= `WireError`, field `Code`), `CodeInvalidParams` -32602 | held |
+| 40 | `_meta` on the request and the result (D6, D7) | go-sdk v1.6.1 `CallToolParamsRaw.Meta`, `CallToolResult.Meta` (`mcp/protocol.go:57`, `:74`); a result `Meta` is already set at `proxy_handlers.go:732` | held |
+| 41 | 0056 lands first (D16) | 0056 PLAN `implemented` (`94ec0e4`), MADR `accepted`; `5fa32a3` adds `internal/configtest` | held |
+| 42 | `internal/learning`, `replay_test.go`, `testdata/` (D1, D14) | absent | absent, new as expected |
+| 43 | the research report (Research) | `docs/reports/0057-REPORT-tool-learning-optimization-and-hardening-research.md` | held |
+
+Counts: 43 cites. 30 held (4's caller line moved from `:79` to `:72` inside a held symbol cite); 5 moved (7, 15, 35, 37,
+38); 3 gone as the MADR already records (28, 29, 31); 2 gone that the MADR does not record (25, which changes D12 and was
+Q1; 26, whose equivalent test is named); 3 absent and new as expected (12, 13, 42). One moved cite (37) conflicted with
+another record's decided test (Q2); the owner ruled both on 2026-12-27.
+
+### Facts this PLAN rests on (read at `5fa32a3`; not MADR cites)
+
+- The `intelligence:` block is restart-only: the watcher copies the top-level keys live and keeps `Intelligence` as
+  started, warning through `noteRestartRequired` (`internal/config/watcher.go:221-228`, `restart_notice.go:8`). The
+  learning keys live in that block, so a mode flip is a config edit plus a restart (D15 holds: no code change).
+- Every Badger write in `internal/db` goes through the store's write gate (`Store.write`, `badger.go:403-432`), which
+  refuses writes once `Close` begins. Learning's writes are `internal/db` methods through that gate.
+- Badger v4.9.1 (`go.mod:11`) exposes `Entry.ExpiresAt` (`structs.go:132` in the module): TTL can be set from the
+  injected clock, so D32's TTL test needs no wall-clock wait.
+- `golang.org/x/sync v0.25.0` is a direct requirement (`go.mod:29`); `singleflight` adds no module.
+- Sorts on the align path: `alignSortByConfidence` (`align_tools_resolve_helpers.go:233-240`), `sortResultsByConfidence`
+  (`proxy_handlers.go:30-34`, used by PRF at `align_tools_resolve_helpers.go:141`), `rerankFusionResults`' two insertion
+  sorts (`search_fusion_helpers.go:142-146`, `:166-170`), `sortRankedPairs` (`:234-245`), `rebuildRankedPairs`
+  (`search_gates.go:104-115`), `recordSearchCollisionGap` (`search_fusion_helpers.go:64-68`), the fallback's sort
+  (`fallback_helpers.go:77`) and `searchScored`'s (`store.go:805`). `collectFusedToolRecords` ranges over a map
+  (`search_fusion_helpers.go:99`), so equal scores reach the stable sorts in map order.
+- The `align_tools` input schema is `additionalProperties: false` (`internal/handler/inventory.go`, the `align_tools`
+  entry); `user_prompt` must be declared there.
+- `internal/configtest`'s `TestEveryReachingPackageIsolates` (`isolation_coverage_test.go:60`) fails any package whose
+  tests reach the real configuration without a `TestMain` through `configtest.Isolate` and `Finish`; `internal/learning`
+  imports `internal/config`, so it needs one (0056 PLAN deviation 16, passes 5 and 6).
+- `TestDispatchCallersAllowlist` and `TestExecuteProxyCallersAllowlist` (0056 D35) allow only `CallProxy` and
+  `alignTryInlineExecution` to reach dispatch; learning records inside `executeProxyPipeline` and never dispatches.
+- The repository has no root `CHANGELOG.md` (only `fleet/CHANGELOG.md`); the latest root tag is `v1.7.1`.
+- `make test` and `make race` run with `-tags magictoolstestseam` (`Makefile:63-69`).
+- No `get_metrics` tool exists in magictools (cite 25; ruled, Q1); the telemetry snapshot (`internal/client/snapshot_helpers.go:66`
+  onward) is the map 0046 CS4's inventory reads.
+
+## Owner rulings (2026-12-27)
+
+The six questions this draft raised were ruled by the owner on 2026-12-27. Each is now a decided row, or an amendment to
+one, in the MADR (see its "Owner rulings 2026-12-27" table); the labels are verbatim. None is open.
+
+| Q | Question (blocked phase) | Ruling | Row | PLAN effect |
+| :--- | :--- | :--- | :--- | :--- |
+| Q1 | Where D12's `get_metrics` row goes, cite 25 gone (6.6) | "Snapshot 'learning' key (Recommended)" (the owner first asked whether a tool could be hidden; MCP has no standard hidden-tool mechanism, so the snapshot was chosen) | D12 | every `learning_*` counter and gauge under a `learning` key of the telemetry snapshot; no new tool; step 6.6 and `TestSnapshotLearningKey` |
+| Q2 | D29's URN tie-break against 0056 D38's input-order test, cite 37 (1.3) | "D29 governs (Recommended)" | D29 | step 1.3 changes `TestAlignResultsSortedByConfidence` to URN order and adds a dated note to 0056's MADR (D38) and PLAN in the same commit; this PLAN edits no 0056 file now |
+| Q3 | What returns a tripped host to `on`, D15 against D36(d) (6.3, 6.4) | "Automatic recovery" (not the recommended option) | D15 (old text struck), D36, D12 | no marker key, no fingerprint: recovery by D36(d)'s rule, exactly as the MADR states it; steps 6.3 and 6.4 and seven tests |
+| Q4 | What a "source" is, D35 against D3 (4.1, 5.6) | "Add a hashed session-id field (Recommended)" | D3, D35 | `source` in schema v1: keyed HMAC-SHA256 of the session id, first 8 bytes, 16 hex characters; the install key at `learn:key:source`; steps 4.1, 4.4 and 5.6 |
+| Q5 | D31's `TestScoringLatencyAtCap` is wall-clock-decided (5.2) | "Work-bound test + benchmark (Recommended)" | D31 | a work-counting test hook and `BenchmarkScoringAtCap`; step 5.2 |
+| Q6 | Invalid learning settings, a missing case (2.2) | "Fail safe to off/default + warn (Recommended)" | D39 (new) | four fallback rules, one warning each, `config_warnings` in `self_check`; step 2.2 |
+
+## Prerequisites
+
+| ID | Prerequisite | Needed before | State at drafting |
+| :--- | :--- | :--- | :--- |
+| P1 | 0056 has landed (D16) | Phase 1 | met: `5fa32a3` |
+| P2 | This PLAN approved, and the owner says `proceed` or `do phase N` | Phase 1 | met 2026-12-27 for Phases 0 and 1 only: "approved for 0057 P0 and P1" (owner) |
+| P3 | Q1 to Q6 ruled, and the MADR amended by dated note where a ruling changes a row | each phase | met 2026-12-27 (the MADR's "Owner rulings 2026-12-27" table and the amended rows) |
+| P4 | Re-ground delta at the build's HEAD (step 0.2) shows no decided row contradicted | each phase | met for Phase 1 at `5fa32a3` (Phase 0, pass 3, 2026-12-27); repeated at each later phase |
+| P5 | Q2 ruled "D29 governs": 0056's MADR (D38) and PLAN annotated by a dated note in the same commit as the test change | step 1.3 | not yet (the step does it; 0056 is not edited before) |
+
+## State rows to tests
+
+One line per decided row. "Plant" is the deliberately broken input each test must be seen to fail on, run on a scratch
+copy (never the tree) through `go-shared/scripts/plant.py` and this repository's `scripts/plants/0057-pN.json`.
+
+| Row | Tests (red first) | Phase | Plants |
+| :--- | :--- | :--- | :--- |
+| D1 | `TestLearningImportsAllowlist`: module-internal imports of every non-test file of `internal/learning` are a subset of `internal/{db,vector,telemetry,config,intelligence}`, and it imports no third-party module | 2 | an import of `internal/handler` fails it; an import of `internal/intelligence` passes (two-sided) |
+| D2 | `TestLearningInactiveWithoutEmbedder`, `TestLearningOffHardStops` (2); `TestLearningShadowComputesButDoesNotApply` (5) | 2, 5 | the embedder check removed; `off` treated as `shadow`; shadow applying the boost |
+| D3 | `TestEventRoundTrip` (static half 4, rank half 5; includes `source`), `TestEventSchemaVersionRefused` (v≠1 dropped and counted), `TestNoTextFields`; Q4: `TestSourceIsKeyedHash`, `TestNoRawSessionIDStored`, `TestSourceAbsentForURNOnly`, `TestSourceKeyPersistsAcrossRestart`, `TestSourceKeyNotAnAggregate` (all 4) | 4, 5 | a rank field not marshaled; v2 accepted; a `query` field added to the record; Q4: unkeyed SHA-256; the raw session id stored; `source` on a `urn_only` event; the key regenerated at boot |
+| D4 | `TestRingCapPrunesOldest`; the model-change tests are D32's | 4 | the cap delete skipped |
+| D5 | `TestNoDuplicateEmbedWhenFusionEmbeds`, `TestMemoInvalidatedOnModelChange` (3); `TestLearningNeverCallsEmbed`, `TestEventRecordedWithoutVectorOnMemoMiss`, `TestEventsWithoutVectorCountedByReason` (4) | 3, 4 | a fallback `Embed` in learning; the sentinel left out of the memo key; the reason increment skipped |
+| D6 | `TestAttributionPrecedence`, `TestSessionFallbackExpiry` (injected clock), `TestTokenEchoRoundTrip` | 4 | session preferred over token; the TTL check removed; the token not emitted in `_meta` |
+| D7 | `TestUserPromptOverridesQuery`, `TestUserPromptNeverLogged`, `TestUserPromptOverCapTruncated`, `TestNoPromptMetaNoBehaviorChange`, `TestUserPromptNeverInTrace` | 3 | `_meta` winning over the argument; the prompt logged at debug; the 1,024-byte cap skipped; the prompt passed into `SearchTools` |
+| D8 | `TestOutcomeClassificationTable`, `TestCacheHitRecordsOkCached`, `TestBothPathsInstrumented`, `TestOutcomeLabelTable`, `TestCacheHitCountedOnce` (4); `TestClassifyTypedErrorsFirst` (1, with D38) | 1, 4 | `SERVER_UNAVAILABLE` at −1; the cache-hit dedupe removed; the inline path uninstrumented; the budget breaker labelled `TOOL_ERROR` |
+| D9 | `TestBoostMonotonicInSuccessRate`, `TestBoostCapped`, `TestShadowLeavesOrderUnchanged`, `TestBoostIgnoresLowSim`, `TestBoostPrefersRateOverVolume`, `TestGateAndBoostAgree`, `TestDecayHalvesWeightAt14Days`, `TestKernelZeroBelowThreshold` | 5 | the `n_eff` normalization removed; the 0.15 cap removed; the kernel threshold at 0.5; a 7-day half-life; shadow writing the order |
+| D10 | `TestInlineVetoBelowLB`, `TestLearningNeverCreatesInline`, `TestGateAndBoostAgree` (with D9), `TestLearningNeverLoosensGap`, `TestBoostNeverWidensInlineGap` (with D28) | 5 | the veto skipped; a bound ≥ 0.90 inlining a gap-refused call; the gate reading the boosted score |
+| D11 | `TestDropCounterIncrementsUnderFlood`, `TestDispatchNeverBlocks` | 4 | a blocking send; the drop increment skipped |
+| D12 | `TestMetricsRegistered` (grows in 4, 5, 6: every counter, gauge and label of D12, including `learning_vectors_retired_total`, `learning_auto_recoveries_total` and `learning_mode_effective`); `TestSelfCheckLearningSection` (6); Q1: `TestSnapshotLearningKey` (6); `TestEventsWithoutVectorCountedByReason` (4, D5); `TestVectorsRetiredCounterMoves` (4, D32) | 4, 5, 6 | a counter never registered; the section missing a counter; the increments skipped; Q1: a counter missing from the snapshot key |
+| D13 | `TestBootRehydratesFromEvents`, `TestNoAggregateKeysWritten` | 4 | rehydration skipping current-model vectors; an aggregate key written |
+| D14 | `TestReplayHarness` (≥ 200 triples; top-1 and inline precision ≥ the static baseline after replay; fixed seed, injected clock, fake embedder) (2, gated from 5); `TestReplayPRFNoAccuracyLoss` (3) | 2, 3, 5 | the outcomes not applied; PRF with the Rocchio weight zeroed must fail the comparison |
+| D15 | docs (7); rollback is one key (7); `TestSoakReportFromShadowEvents` (6, with D33); Q3: the recovery tests of D36 (6) | 6, 7 | the report reading `on`-mode events only |
+| D16 | none: sequencing, met (P1) | — | — |
+| D17 | none: out of scope, held by Scope above | — | — |
+| D28 | `TestInlineGapSameForEveryTool` (0056-built; stays green); `TestLearningNeverLoosensGap`, `TestBoostNeverWidensInlineGap` (5); 0056 step 2.6a's exit grep re-run (7) | 5, 7 | the ×0.60 relaxation restored; the gate reading the boosted score; the counter restored makes the grep print |
+| D29 | `TestAnalyzeIntentDeterministic` (three matching triggers, 100 calls, one answer; the plant run first to confirm 100 map-order calls disagree), `TestSortTieBreakByURN` (every sort of the facts list); Q2: `TestAlignResultsSortedByConfidence` (0056-built, tie leg changed to URN order) | 1 | map order returned; one sort's URN tie-break removed (one plant per sort, the final sort's included: input order returns and the tie leg fails) |
+| D30 | `TestSingleFlightEmbed`, `TestPRFVectorSpaceNoSecondEmbed`, `TestReplayPRFNoAccuracyLoss`, `TestRetryReusesVector`, `TestAlignCacheKeyNormalized` | 3 | the single-flight removed; the second embed restored; the Rocchio weight zeroed; the retry bypassing the memo; normalization off |
+| D31 | step 5.2's measurement and choice, recorded; `TestScoringLatencyAtCap` (Q5: a deterministic work bound by a dot-product counting hook, no clock); `BenchmarkScoringAtCap` (recorded, compared with the D36 budget by the gate step) | 5 | the scan reading every tool's rows fails the work bound; a recorded figure above the budget fails the gate step |
+| D32 | `TestEventKeyTimeOrdered`, `TestRetentionByTTL`, `TestOtherModelEventKeptAndCountedInStats` (rate 4, posterior 5, estimator 6), `TestFlusherStripsStaleVector`, `TestModelChangeNoDelete`, `TestVectorsRetiredCounterMoves`, `TestModelFlipBackDoesNotRestore`, `TestRingCapPrunesOldest` | 4, 5, 6 | the MADR's named plants: the scoring filter removed; the stats path filtering on `emb_model`; the flusher deleting instead of rewriting; `DropPrefix` restored; the increment skipped; a strip that keeps `emb`; the TTL omitted |
+| D33 | `TestEventCarriesBothRanks` (5); `TestEstimatorOnReplayFixture`, `TestSoakReportFromShadowEvents` (6) | 5, 6 | `learned_rank` left zero; ranks swapped flip the sign |
+| D34 | `TestAlignCacheHoldsStaticOnly`, `TestBoostAppliedAfterCacheRead`, `TestBoostNeverWidensInlineGap` | 5 | the boost written into the cache |
+| D35 | `TestURNOnlyNeverFeedsRouting`, `TestPerSourceCapBoundsContribution`, `TestQueryHashDedupe`; Q4: `TestPerSourceCapKeysOnSourceField`, `TestDedupeKeysOnSourceField` | 5 | URN-only events counted; the cap removed; the dedupe removed; the cap keyed on tool alone; the dedupe ignoring `source` |
+| D36 | `TestReplayDeterministic`, `TestNoWallClockInLearning` (2); `TestLearningPanicRecovered` (record and flusher legs 4; score, boost and gate legs 5); `TestLearningBudgetFailsOpen` (5); `TestAutoTripToShadow`, `TestAutoTripHysteresis` (6); Q3 (6): `TestTripStaysThroughCooldown`, `TestRecoversAfterCooldownAndConditions`, `TestRecoveryNeedsBothConditions`, `TestReTripOnRecurrence`, `TestRecoveryDoesNotReuseTrippingEvidence`, `TestTripNotPersistedAcrossRestart`, `TestConfiguredModeNeverRewritten` | 2, 4, 5, 6 | a `time.Now` in `internal/learning`; recovery removed per entry point; no budget; the estimator's sign flipped; hysteresis removed; Q3: the dwell check removed; recovery never fired; either condition alone recovering; the window not reset at recovery; the window starting at boot; a trip marker persisted; the configured mode rewritten |
+| D37 | `TestUserPromptEmbeddedOncePerAlignCall`, `TestUserPromptVectorFromMemo`, `TestUserPromptNeverInTrace` (3); `TestLearningNeverCallsEmbed` (4) | 3, 4 | a second embed of the prompt; the memo key holding the text |
+| D38 | `TestClassifyWordBoundary`, `TestClassifyTypedErrorsFirst`, `TestClassifyErrorTable`, `TestRecordToolErrorLabels` | 1 | the substring match restored; strings before types; one row's label changed |
+| D39 | Q6: `TestLearningInvalidSettingsFailSafe`, `TestInvalidLearningSettingsLoadsAndWarnsOnce`, `TestSelfCheckListsLearningConfigWarnings` | 2 (the first two), 6 (the third) | an unknown mode treated as `shadow`; a boost above the cap used as written; the load refused; the section omitting `config_warnings` |
+
+Each phase's exit includes `TestEveryReachingPackageIsolates`, `TestDispatchCallersAllowlist` and
+`TestExecuteProxyCallersAllowlist` green.
+
+## PLAN-stage decisions
+
+The MADR leaves these to the PLAN (D14, D29, D31, D32, D35, D36) or is silent on a detail the build needs. Each is
+recorded here; a value set on the fixture is entered by a dated amendment in the phase that sets it, before that
+phase's tests are final.
+
+1. **`AnalyzeIntent` order (D29).** Matched servers are sorted by the number of distinct trigger keywords matched,
+   descending, then by server name, ascending.
+2. **The query-vector memo (D5, D30, D37).** It lives in `internal/vector` beside the embed it wraps. Key: SHA-256 over
+   the sentinel hash, the task type and the normalized text, so the memo holds no text (D37: "not memoized as text").
+   Value: the `[]float32`. A bounded LRU of 512 entries, cleared when the sentinel changes. The embed input is the
+   normalized text, so a memo value is a function of its key. Concurrent misses on one key share one `Embed` through
+   `golang.org/x/sync/singleflight`. A last-outcome side table (same bound) records an embed error per key, so learning
+   can tell `embed_failed` from `memo_miss`; it never stops a retry from embedding.
+3. **Normalization (D30(d)).** Lower case, trim, collapse whitespace runs to one space, strip trailing `.?!,;:`. One
+   function keys the align cache and the memo.
+4. **Vector PRF (D30(b)).** `q' = unit(q + β · mean(v₁..v₃))` over the top three results' graph vectors (read as
+   `SearchByNode` reads them, `store.go:855`), searched through a new `SearchWithVector`; the lexical leg keeps its term
+   expansion. β is set on the fixture from {0.25, 0.5, 0.75}: the largest top-1 with no loss against embedded-string
+   expansion; if none qualifies, the phase stops.
+5. **Event layout (D31).** Provisionally the per-tool struct-of-arrays int8 matrix. Step 5.2 measures it at the cap on
+   the fixture with `BenchmarkScoringAtCap` (Q5; `TestScoringLatencyAtCap` is the work bound, not a timing); the D36 budget is the smallest of 5, 10 and 20 ms that is at least three times the measured p99 per
+   align call. If even 20 ms is not, the matrix is not adopted and the step stops for the owner (D31 keeps full-width
+   int8 and exact results whatever is picked).
+6. **Flusher batching (D11, D32).** A batch closes at 64 events or at a flush tick (an injected ticker; one second in
+   production). One Badger write batch, through the store's write gate, holds: the puts, each with `ExpiresAt` = event
+   time + retention on the injected clock; the cap deletes, oldest first from the in-memory time-ordered index, enough to
+   bring the count to the cap; and up to 32 strip rewrites of other-model events (same key, same `ExpiresAt`, `emb` and
+   `scale` removed). A write refused because the store is closing ends the flusher.
+7. **The token table (D6).** `learning_token` is 128 random bits from a reader the handler injects; the table uses D6's
+   session-map bounds (256 entries, 60 s on the injected clock). Inline execution inside an align call attributes to that
+   call's own token.
+8. **Kernel and boost (D9).** `K(c) = 0` for `c < 0.6`, else smoothstep of `(c − 0.6)/0.4`. The boost is
+   `min(learning_boost, 0.15) · min(1, n_eff/n0) · clamp((μ − μ0)/max(μ0, 1 − μ0), −1, 1)` with `μ = α/(α+β)` and
+   `μ0 = α0/(α0+β0)`. It is added to a ranking score used only for the discovery order (D34); the inline gate evaluates
+   the static order and static scores (D28).
+9. **The bound (D10).** Wilson lower bound at z = 1.96 on `p̂ = α/(α+β)`, `n = α+β`; veto when `n_eff ≥ 20` and the
+   bound is below 0.90.
+10. **Labels (D8).** The label table: `ok` +1; `TOOL_ERROR` −1; every other class 0 ("Only tool errors count"),
+    including `CONTEXT_OVERFLOW`, which D8's list does not name. The path decides the class before any string: lazy boot
+    `BOOT_FAILURE`, the token-budget breaker `BUDGET_BREAKER`, the post-boot revalidation rejection `SCHEMA_MISMATCH`;
+    otherwise `ClassifyError`. A cached hit is counted once per response-cache key within the cache's TTL.
+11. **Constants set on the fixture (D14, D30, D35, D36).** `α0 = β0` from {1, 2, 4} and `n0` from {5, 10, 20}: the
+    highest top-1 with inline precision at or above the static baseline, ties to the smaller `n0`, then the smaller
+    `α0`. The per-source cap from {2, 4, 8} effective weight per (query, tool, source): the largest that leaves the flood
+    fixture's top-1 equal to the no-flood top-1. Trip: `τ_trip` (ΔMRR) from {0.03, 0.05, 0.10}, `τ_recover = τ_trip/3`,
+    minimum events from {50, 100, 200}, dwell from {6 h, 24 h}: the smallest `τ_trip` and minimum that trip on the
+    regression fixture and on neither the improvement nor the no-change fixture across 20 seeded reshuffles; dwell
+    24 h unless the fixture flaps. Recovery uses D36(d)'s rule as the MADR states it (Q3): window from the last
+    transition (at boot, `now − dwell`), recovery when `now − T ≥ dwell` and, over events since `T`, at least the
+    minimum events and ΔMRR ≥ −`τ_recover`. The fixture check adds a recovery leg: the regression fixture trips, stays
+    tripped through the dwell, recovers when the improvement fixture's events follow, and trips again when the
+    regression recurs, across the same 20 seeded reshuffles with no flapping (more than one transition per dwell).
+12. **The estimator (D33(b)).** Over events with attribution `token` or `session`, label ≠ 0 and both ranks > 0:
+    `ΔMRR = mean(y · (1/learned_rank − 1/static_rank))` and `Δtop1 = mean(y · ([learned_rank = 1] − [static_rank = 1]))`,
+    with the count. On the fixture, where the truth is known, an estimate more than 0.02 from it is a bias finding: the
+    phase stops and the propensity-weighted variant goes to the owner.
+13. **The budget check (D36(a)).** Cooperative: the scorer reads the injected clock between tools; over budget it stops,
+    the static result stands and the counter moves.
+14. **The source key (D3, D35; Q4).** `internal/db/learning_store.go` reads or creates `learn:key:source` (32 bytes from
+    the injected random reader, no TTL) once at boot, through `Store.write`. `source = hex(HMAC-SHA256(key,
+    sessionID)[:8])`. The token table (decision 7) stores the session id of the align call beside the token (in memory,
+    inside the table's 256-entry and 60 s bounds), so an inline or echoed dispatch is attributed to that call's source.
+    Neither the key nor the raw id is logged, put in an event, a counter label or the snapshot. `internal/learning` takes
+    the reader as an interface, so the `math/rand` ban of `TestNoWallClockInLearning` still holds.
+15. **Invalid settings (D39; Q6).** One function in `internal/config` normalizes the four learning settings after
+    unmarshalling and returns the list of fallbacks (setting, value as written, value used); the config load logs one
+    warning per fallback and keeps the list for `self_check` (`config_warnings`).
+16. **CHANGELOG.** The fleet ruling of 2026-11-14 ("a new changelog starts at the latest tag") applies: Phase 7 creates
+    the root `CHANGELOG.md` at `v1.7.1` with an `Unreleased` section that lists 0056's removal (unreleased since
+    `v1.7.1`) and this record's changes.
+
+## Stop rule
+
+Quoted for every brief: "An unexpected state, a cite that no longer holds at the phase's re-ground delta, an unruled
+question the phase depends on, or the same step failing twice ends the phase: the agent records the state with its
+evidence and stops." A third build pass of one phase is a record failure, reported to the owner. No workaround: no
+loosened assertion, skipped test, discarded error or narrowed scope.
+
+## Phase 0: re-ground
+
+1. Done while drafting: the table under Grounding Reference (43 cites; Q1 and Q2 raised, both ruled 2026-12-27).
+2. At the start of each later phase: `git rev-parse --short HEAD`, then `git diff --stat 5fa32a3 HEAD` over the files
+   the Grounding Reference and the phase's Files name. Every cite in a changed file is read again and entered in the
+   execution record as held, moved or changed; a changed fact that contradicts a decided row stops the phase.
+
+Files: this PLAN's execution record only. Exit: the delta table is recorded and contradicts no decided row.
+
+## Phase 1: deterministic order and error classes (D29, D38; part of D8)
+
+Size: small to medium (about 8 production files, 6 new tests, one 0056 test changed per Q2, a dated note in 0056's records). No learning code.
+
+1. Red: `TestAnalyzeIntentDeterministic` and `TestSortTieBreakByURN` (`internal/db`, `internal/handler`,
+   `internal/vector`); run the map-order plant first and record that 100 calls disagree.
+2. `AnalyzeIntent` returns PLAN-stage decision 1's order (`internal/db/badger.go`).
+3. Every sort in the facts list breaks score ties by URN (`sortRankedPairs` and `rebuildRankedPairs` by URN key,
+   `searchScored` by node key). The final sort (`alignSortByConfidence`) breaks ties by URN too (Q2, "D29 governs"): in
+   the same commit, the tie leg of 0056's `TestAlignResultsSortedByConfidence` (`internal/handler/removal0056_test.go`)
+   changes to expect URN order (red first against the unchanged sort), its plant becomes "the URN tie-break removed",
+   and a dated note is added to 0056's MADR (D38) and PLAN saying the tie expectation moved to URN order by 0057 D29
+   (owner, 2026-12-27). This is the only edit to 0056's records, made at this step and not before.
+4. Red: `TestClassifyWordBoundary`, `TestClassifyTypedErrorsFirst`, `TestClassifyErrorTable`,
+   `TestRecordToolErrorLabels`. Then `ClassifyError(err error) string` (`internal/intelligence/self_correct.go`): typed
+   first (`context.DeadlineExceeded`, `io.EOF`, `syscall.ECONNREFUSED`, `*url.Error`, `*jsonrpc.Error` codes), then the
+   word-bounded match. `proxyRecordDispatchFailure` passes the error (`internal/handler/proxy_dispatch_helpers.go:102`);
+   the existing `TestClassifyError` table moves into `TestClassifyErrorTable`.
+5. List in the execution record every message class whose `RecordToolError` label changes (D38: "the PLAN lists the
+   changed labels"), with the before and after label, from the table's rows.
+
+Files: `internal/db/badger.go`, `internal/db/search_fusion_helpers.go`, `internal/db/search_gates.go`,
+`internal/db/fallback_helpers.go`, `internal/vector/store.go`, `internal/handler/proxy_handlers.go`,
+`internal/handler/align_tools_resolve_helpers.go`, `internal/handler/proxy_dispatch_helpers.go`,
+`internal/intelligence/self_correct.go`, their tests, `internal/handler/removal0056_test.go` (Q2), 0056's MADR and
+PLAN (a dated note, Q2), `scripts/plants/0057-p1.json`.
+
+Exit: no blocker; D29 and D38 rows tested; every plant caught; gates below green.
+
+## Phase 2: package, settings, gate and replay harness (D1, D2, D14, D36(c))
+
+Size: medium (about 10 files, 6 new tests plus D39's two).
+
+1. `internal/learning` with `doc.go`, a `Clock` and a `Ticker` interface (D36(c)), and `main_test.go` whose `TestMain`
+   runs `configtest.Isolate` and `Finish`. Red: `TestLearningImportsAllowlist`, `TestNoWallClockInLearning` (a source
+   scan of non-test files for `time.Now`, `time.Since`, `time.After`, `time.Tick`, `time.NewTimer`, `time.NewTicker`,
+   `math/rand` and `math/rand/v2`).
+2. Settings under `intelligence:`: `learning_mode` (`shadow` | `on` | `off`, default `shadow`), `learning_max_events`
+   (20,000), `learning_retention_days` (90), `learning_boost` (0.10, hard cap 0.15), through `config.go`, `patch.go`,
+   `patch_yaml.go` (byte-for-byte saves, 0058) and `restart_notice.go` (a learning difference warns "restart required").
+   Invalid values per D39 (Q6, decision 15): unknown mode to `off`; non-positive `learning_max_events` or
+   `learning_retention_days` to 20,000 and 90; `learning_boost` clamped to 0 to 0.15, a non-number to 0.10; one
+   warning each, and the fallback list kept for `self_check`. Red: `TestLearningInvalidSettingsFailSafe`,
+   `TestInvalidLearningSettingsLoadsAndWarnsOnce`.
+3. The gate (D2): active iff `vector_enabled`, an embedding provider and `learning_mode != off`. Red:
+   `TestLearningInactiveWithoutEmbedder`, `TestLearningOffHardStops`.
+4. The replay harness (D14): `internal/learning/replay_test.go`, `testdata/replay_v1.json` (at least 200 synthetic
+   query, tool and outcome triples over a synthetic tool corpus, plus the improvement, regression, no-change and flood
+   fixtures D33, D35 and D36 need), a fake embedder (deterministic vectors from a fixed seed), an injected clock. In this
+   phase it measures and records the static baseline (top-1, inline precision). Red: `TestReplayHarness` (static
+   baseline only, outcomes applied once Phase 5 lands), `TestReplayDeterministic` (two runs byte-identical).
+
+Files: `internal/learning/{doc.go,clock.go,gate.go,main_test.go,imports_test.go,wallclock_test.go,gate_test.go,replay_test.go}`,
+`internal/learning/testdata/`, `internal/config/{config.go,patch.go,patch_yaml.go,restart_notice.go}` and tests,
+`scripts/plants/0057-p2.json`.
+
+Exit: no blocker; D1, D2 (two tests), D14 (harness), D36(c), D39 (two tests) tested; plants caught (including `main_test.go` removed
+failing `TestEveryReachingPackageIsolates`).
+
+## Phase 3: one query vector per align call (D5 memo, D7, D30, D37)
+
+Size: medium to large (about 9 production files, 14 new tests). Behaviour change outside learning: vector PRF and the
+normalized align cache key apply whatever the learning mode.
+
+1. Red: `TestNoDuplicateEmbedWhenFusionEmbeds`, `TestMemoInvalidatedOnModelChange`, `TestSingleFlightEmbed`,
+   `TestRetryReusesVector`, `TestAlignCacheKeyNormalized` (counting fake embedder).
+2. The memo, single-flight and last-outcome table in `internal/vector` (PLAN-stage decisions 2 and 3); `searchScored`
+   embeds through it; `alignBuildCacheKey` uses the normalized query.
+3. Red: `TestPRFVectorSpaceNoSecondEmbed`, `TestReplayPRFNoAccuracyLoss`. Then `SearchWithVector` in `internal/vector`, a
+   vector-carrying search in `internal/db`, and `alignApplyPRFExpansion` on it (decision 4); β set on the fixture and
+   recorded.
+4. `user_prompt` (D7, D37): the argument (≤ 1,024 bytes, truncated at a rune boundary) and
+   `_meta["magictools/user_prompt"]`, argument first; declared in the `align_tools` schema (`inventory.go`); embedded once
+   per align call through the memo under its own key; never logged, never passed to `SearchTools`, never in a trace or
+   the collision ring. Red first: `TestUserPromptOverridesQuery`, `TestUserPromptNeverLogged` (a capturing `slog`
+   handler at TRACE), `TestUserPromptOverCapTruncated`, `TestNoPromptMetaNoBehaviorChange`, `TestUserPromptNeverInTrace`,
+   `TestUserPromptEmbeddedOncePerAlignCall`, `TestUserPromptVectorFromMemo` (also asserts no memo key or value holds the
+   text).
+
+Files: `internal/vector/{store.go,memo.go}` and tests, `internal/db/{search_tools_fusion.go,search_fusion_helpers.go}`
+and tests, `internal/handler/{proxy_handlers.go,align_tools_resolve_helpers.go,align_tools_helpers.go,inventory.go}` and
+tests, `internal/learning/replay_test.go`, `scripts/plants/0057-p3.json`.
+
+Exit: no blocker; D5 (memo half), D7, D30, D37 (three tests) tested; plants caught; the single-flight test passes
+`GOMAXPROCS=2 go test -race -count=50`.
+
+## Phase 4: event capture and storage (D3, D4, D5 rest, D6, D8, D11, D13, D32; D33 static half; D36(b) first legs)
+
+Size: large (about 12 production files, 33 tests). Q4 is ruled: the schema carries `source` from the first write.
+
+1. Schema v1 (D3, D33, Q4) in `internal/learning/event.go`: `{v, ts, tool_urn, server, outcome, error_class,
+   latency_ms, emb []int8, scale, emb_model, intent_source, attribution, cached, query_hash, static_rank, learned_rank,
+   source}` (`source` per Q4, decision 14; absent for `urn_only`); JSON, no text. Red: `TestEventRoundTrip`,
+   `TestEventSchemaVersionRefused`, `TestNoTextFields`, `TestSourceIsKeyedHash`, `TestNoRawSessionIDStored`,
+   `TestSourceAbsentForURNOnly`, `TestSourceKeyPersistsAcrossRestart`, `TestSourceKeyNotAnAggregate`.
+2. Storage through `internal/db/learning_store.go` (new): put, delete, strip-rewrite and prefix scan, every write through
+   `Store.write`; keys `learn:evt:<big-endian ts><seq>`; `ExpiresAt` from the injected clock. Learning holds the store
+   behind an interface so a spy can see every call. Red: `TestEventKeyTimeOrdered`, `TestRetentionByTTL` (the injected
+   clock years in the past: gone; years ahead: present; no wait), `TestRingCapPrunesOldest`,
+   `TestModelChangeNoDelete`, `TestFlusherStripsStaleVector`, `TestVectorsRetiredCounterMoves`,
+   `TestModelFlipBackDoesNotRestore`, `TestOtherModelEventKeptAndCountedInStats` (rate leg).
+3. The write path (D11): channel of 256, one flusher (decision 6), drop and count when full, recover and count panics
+   (D36(b), record and flusher). Red: `TestDropCounterIncrementsUnderFlood`, `TestDispatchNeverBlocks`,
+   `TestLearningPanicRecovered` (record and flusher legs).
+4. Capture (D5, D6, D8): one deferred recorder in `executeProxyPipeline` with named results classifies every return
+   (decision 10); `_meta["magictools/learning_token"]` on the align result and read from `call_proxy`'s `_meta`; the
+   session map; URN-only fallback; the vector from the memo or none, with D5's reason. Red:
+   `TestOutcomeClassificationTable`, `TestCacheHitRecordsOkCached`, `TestBothPathsInstrumented`, `TestOutcomeLabelTable`,
+   `TestCacheHitCountedOnce`, `TestAttributionPrecedence`, `TestSessionFallbackExpiry`, `TestTokenEchoRoundTrip`,
+   `TestLearningNeverCallsEmbed`, `TestEventRecordedWithoutVectorOnMemoMiss`, `TestEventsWithoutVectorCountedByReason`.
+5. Boot (D13): rehydrate from `learn:evt:` once the store and the vector engine are up, on the app's errgroup context;
+   per-tool rates from every event, vectors only for the current model. Red: `TestBootRehydratesFromEvents`,
+   `TestNoAggregateKeysWritten`.
+6. Counters introduced here, registered in `internal/telemetry/learning_metrics.go` (new): `learning_events_total{outcome,cached}`,
+   `learning_events_dropped_total`, `learning_events_stored`, `learning_oldest_event_age`,
+   `learning_events_without_vector_total{reason}`, `learning_vectors_retired_total`, `learning_panics_recovered_total`.
+   `TestMetricsRegistered` covers them.
+
+Files: `internal/learning/{event.go,store.go,recorder.go,flusher.go,attribution.go,labels.go,rehydrate.go}` and tests,
+`internal/db/learning_store.go` and test, `internal/handler/{proxy_handlers.go,align_tools_helpers.go,handlers.go}` and
+tests, `internal/telemetry/learning_metrics.go` and test, `cmd/mcp-server-magictools/main.go` (wiring),
+`scripts/plants/0057-p4.json`.
+
+Exit: no blocker; D3 (static half), D4, D5, D6, D8, D11, D13, D32 (except the posterior and estimator legs) tested;
+plants caught; every new goroutine or timer test (flusher, flood, never-blocks, panic legs, strip, cap) passes
+`GOMAXPROCS=2 go test -race -count=50`.
+
+## Phase 5: scoring, boost and veto (D9, D10, D28 learning half, D31, D33 learned rank, D34, D35, D36(a), D36(b) rest)
+
+Size: large (about 8 production files, 24 tests and one benchmark). Q4 and Q5 are ruled (steps 5.6 and 5.2).
+
+1. The posterior (D9) over the per-tool matrix (decision 5), kernel and decay on the injected clock (decision 8). Red:
+   `TestKernelZeroBelowThreshold`, `TestDecayHalvesWeightAt14Days`, `TestBoostMonotonicInSuccessRate`,
+   `TestBoostCapped`, `TestBoostIgnoresLowSim`, `TestBoostPrefersRateOverVolume`,
+   `TestOtherModelEventKeptAndCountedInStats` (posterior leg).
+2. D31's measurement: `BenchmarkScoringAtCap` at 20,000 events on the fixture, run on one host; figures, the layout
+   choice and the D36 budget (decision 5) entered in this PLAN by dated amendment. `TestScoringLatencyAtCap` is the
+   deterministic work bound (Q5): a test hook counts dot products and rows read, and one align call at the 20,000-event
+   cap reads exactly the candidate tools' rows and no other tool's; no clock is read. The benchmark is run once, on one
+   host named by role, and its figure is compared with the D36 budget by this step; both are recorded.
+3. The gate (D10, D28): the static order's top tool, vetoed when decision 9 says so; nothing else changes. Red:
+   `TestInlineVetoBelowLB`, `TestLearningNeverCreatesInline`, `TestGateAndBoostAgree`, `TestLearningNeverLoosensGap`,
+   `TestBoostNeverWidensInlineGap`.
+4. The boost after the align cache read (D34): cached entries stay static; the ranking score orders the discovery
+   response only. Red: `TestAlignCacheHoldsStaticOnly`, `TestBoostAppliedAfterCacheRead`,
+   `TestShadowLeavesOrderUnchanged`, `TestLearningShadowComputesButDoesNotApply`.
+5. Ranks (D33(a)): the align call stores the static and learned orders with its token; the event takes the dispatched
+   tool's ranks. Red: `TestEventCarriesBothRanks`, `TestEventRoundTrip` (rank leg).
+6. Eligibility (D35, Q4): URN-only events excluded; per-source cap and `query_hash` dedupe per (tool, source), where
+   source is the event's `source` field; exclusions counted. Red: `TestURNOnlyNeverFeedsRouting`,
+   `TestPerSourceCapBoundsContribution`, `TestQueryHashDedupe`, `TestPerSourceCapKeysOnSourceField`,
+   `TestDedupeKeysOnSourceField`.
+7. Rails (D36(a), (b)): the budget (decision 13); recovery around score, boost and gate read. Red:
+   `TestLearningBudgetFailsOpen` (a fake clock advancing per tool), `TestLearningPanicRecovered` (remaining legs).
+8. The constants of decision 11 (`α0`, `β0`, `n0`, the per-source cap) set on the fixture and recorded; `TestReplayHarness`
+   now applies outcomes and asserts top-1 and inline precision at or above the static baseline. The Confirmation's
+   five-point top-1 gain is measured and recorded; short of it, `learning_boost` stays 0.10 and the record says why.
+9. Counters: `learning_boosts_applied`, `learning_inline_vetoed`, `learning_budget_exceeded_total`,
+   `learning_events_excluded_total{reason}`; `TestMetricsRegistered` extended.
+
+Files: `internal/learning/{posterior.go,matrix.go,kernel.go,gate.go,boost.go,eligibility.go,budget.go}` and tests,
+`internal/learning/replay_test.go`, `internal/handler/{align_tools_fetch.go,align_tools_helpers.go,align_tools_resolve_helpers.go,proxy_handlers.go}`
+and tests, `internal/telemetry/learning_metrics.go`, `scripts/plants/0057-p5.json`.
+
+Exit: no blocker; D2 (third test), D9, D10, D28, D31, D33 (rank half), D34, D35, D36(a) and (b) tested; constants
+recorded; plants caught; the budget and panic tests pass `GOMAXPROCS=2 go test -race -count=50`.
+
+## Phase 6: estimator, trip and surfaces (D33(b), D36(d), D15 soak report, D12 surfaces)
+
+Size: medium (about 7 files, 15 tests). Q1 and Q3 are ruled (steps 6.6, 6.3, 6.4).
+
+1. The estimator (decision 12) over stored events and the fixture. Red: `TestEstimatorOnReplayFixture`,
+   `TestOtherModelEventKeptAndCountedInStats` (estimator leg).
+2. The soak report (D15): the estimate over shadow events, shown in `self_check`. Red: `TestSoakReportFromShadowEvents`.
+3. The trip (D36(d), rules 1 to 4) in the flusher on the injected clock; the configured mode is never rewritten; trip
+   state in memory only. Red: `TestAutoTripToShadow`, `TestTripNotPersistedAcrossRestart`,
+   `TestConfiguredModeNeverRewritten`.
+4. Hysteresis and automatic recovery (D15 as amended, Q3: no marker key, no config edit; D36(d) rules 5 to 7). Red:
+   `TestAutoTripHysteresis`, `TestTripStaysThroughCooldown`, `TestRecoversAfterCooldownAndConditions`,
+   `TestRecoveryNeedsBothConditions`, `TestReTripOnRecurrence`, `TestRecoveryDoesNotReuseTrippingEvidence`. The trip
+   constants of decision 11 (recovery leg included) set and recorded.
+5. Counters: `learning_auto_trips_total`, `learning_auto_recoveries_total`, gauge `learning_mode_effective`;
+   `TestMetricsRegistered` final.
+6. Surfaces (D12): the `learning` section of `self_check`, with D39's `config_warnings` (`TestSelfCheckLearningSection`,
+   after `TestSelfCheckVectorTelemetryFields`; `TestSelfCheckListsLearningConfigWarnings`), and the `learning` key of
+   the telemetry snapshot (Q1; `internal/client/snapshot_helpers.go`, beside `search` and `intent_routing`), red first:
+   `TestSnapshotLearningKey`. No tool is added.
+7. 0046 K11: if CS4 has landed, add each `learning_*` field to CS4's measurement inventory and run
+   `TestMagicToolsMeasurementInventory` green; if not, record that CS4 maps them when it lands.
+
+Files: `internal/learning/{estimator.go,trip.go}` and tests, `internal/handler/diagnostic_handlers.go` and test,
+`internal/client/snapshot_helpers.go` and test (Q1), `internal/telemetry/learning_metrics.go`, CS4's inventory
+files (step 6.7, if landed), `scripts/plants/0057-p6.json`.
+
+Exit: no blocker; D12, D15 (report and recovery), D33, D36(d), D39 (third test) tested; plants caught; the trip tests pass
+`GOMAXPROCS=2 go test -race -count=50`.
+
+## Phase 7: docs, CHANGELOG, confirmation and close-out
+
+Size: small (docs and records).
+
+1. Docs, in the same phase as the facts they describe (fleet ruling 2026-11-14): `docs/guides/configuration.md` (the four
+   settings, restart-only, D39's fallback rules), `docs/guides/mcp-tools.md` (`user_prompt`, the `_meta` token and its echo,
+   boost and veto, the deterministic order, the outcome labels), `docs/guides/dashboard-and-observability.md` (counters,
+   the `self_check` section, the snapshot `learning` key), `docs/guides/operations-and-security.md` (what the stored vectors reveal,
+   D3, and the keyed `source` digest and its key; the prompt's egress to the embedding provider, D7; the soak, opt-in and
+   automatic trip and recovery, D15; rollback), `docs/architecture.md`
+   (`internal/learning`). Any other user doc the change makes false is fixed by dated deviation.
+2. `CHANGELOG.md` (decision 14).
+3. Confirmation: `git grep` shows no path that persists query or prompt text (the `learn:` writers, the traces, `slog`
+   calls in `internal/learning` and the `user_prompt` path), output recorded; 0056 step 2.6a's grep prints nothing.
+4. The MADR's status becomes `implemented` in the closing commit; this PLAN's becomes `implemented` only when the
+   Completion Criteria hold; `docs/README.md` rows updated.
+
+Files: the docs above, `CHANGELOG.md`, this PLAN, the MADR, `docs/README.md`.
+
+Exit: `make check-records` and `make markdownlint` exit 0; every Completion Criterion holds.
+
+## Gates
+
+Per phase, on one host (owner rulings 2026-12-20, coordinator `fleet/rulings.md`, "Full host runs before pushes"):
+
+- Pre-add: `gofmt -l` on the changed files prints nothing; `make lint` (golangci-lint v2.15.0) exits 0; `make vet`.
+- The changed packages' tests with `-tags magictoolstestseam`, and `-race` on them; heavy runs through
+  `~/.agents/skills/available-dev-hosts/scripts/run-on-host --need any --no-wsl` (race: `--need linux --no-wsl --race`),
+  or `run-heavy` for a darwin-only step, one heavy run per host; the host's role (not its name) in the record.
+- Every new goroutine or timer test: `GOMAXPROCS=2 go test -race -count=50` before the phase commit. No wall-clock
+  deadline decides a test; a `go test -timeout` is a hang guard only.
+- New test packages that reach config: a `TestMain` through `configtest.Isolate` and `Finish`
+  (`TestEveryReachingPackageIsolates` green).
+- The phase's plants file through `go-shared/scripts/plant.py`, every plant `CAUGHT`, on one host as the coordinator's
+  plant-run rule then in force directs.
+- `make check-records`, `make markdownlint`.
+- Long output to a scratch file, exit status captured before any filter.
+
+Before a push (once, over everything outgoing): the three-host run (this macOS machine, the Linux machine, the native
+Windows laptop): `go test ./...`, `make race` on Linux, the repeat-race tests on Linux (a lower count only if the Linux
+host cannot finish 50 inside its cap), `go mod tidy` leaves `go.mod` and `go.sum` unchanged, the local smoke gate as
+`CLAUDE.md` then requires, and the disclosure guard. No built binary of this module runs outside the smoke gate.
+
+## Interactions
+
+- **0046 (CSSA).** CS3, in the tree now, writes `fleet/` and scripts only: no shared file. CS4 starts after 0053's S4
+  and shares `internal/telemetry/*`, `internal/handler/diagnostic_handlers.go`, `internal/handler/proxy_*.go` and
+  `internal/client/snapshot_helpers.go` with Phases 4 to 6. K11 (revisited 2026-12-26, "revisit K11 so 0057 doesn't wait
+  for CS4"): whichever lands later maps the `learning_*` fields into CS4's inventory (step 6.7 here, CS4's step 2
+  there). 0046's shared-file table does not name 0057; its next record pass should (the coordinator carries the note;
+  this PLAN edits no 0046 file).
+- **0053 (S4, the go-mcp-lib runtime move; `proposed`).** The MADR's earlier "no interaction" claim was wrong and is
+  corrected (owner, on 0053, 2026-12-27: "Later one rebases; fix the claim (Recommended)"). 0057 and S4 both edit
+  `internal/handler/proxy_handlers.go` and `internal/handler/align_tools_helpers.go` (Phases 1, 3, 4 and 5 here; S4
+  rewrites both). Whichever lands later rebases onto the other and re-runs its own tests; it does not merge by hand
+  around the other's phase. Phases 3 to 5 also add go-sdk uses in `internal/handler` (`req.Params.Meta`,
+  `CallToolResult.Meta`) and Phase 1 one in `internal/intelligence` (`jsonrpc.Error`): if S4 lands first, this build uses
+  go-mcp-lib's types; if this lands first, S4's S0 recount includes these sites. `internal/learning` imports no MCP SDK
+  (D1's test), so the port never reaches it. The coordinator carries the matching correction into 0053's records.
+- **0044 (HFSC).** The tier-2 returns of `executeProxyPipeline` are classified like any result (decision 10).
+- **0056.** Q2 ruled: Phase 1 step 1.3 changes `TestAlignResultsSortedByConfidence` and adds a dated note to 0056's MADR
+  (D38) and PLAN; D28's 0056-built test and exit grep stay green.
+- **0058.** The new settings go through the byte-for-byte save path.
+
+## Rollout
+
+Default `shadow`: events, ranks and the estimate accumulate; routing is unchanged. The owner reviews at least seven days
+of shadow telemetry and the soak report (D15, D33) per host, then sets `intelligence.learning_mode: on` and restarts
+(the block is restart-only). The automatic trip (D36(d)) returns a regressing host to `shadow`, and it returns to `on` by itself when D36(d)'s
+recovery rule holds (Q3, "Automatic recovery"); the owner reads `learning_mode_effective`, `learning_auto_trips_total` and
+`learning_auto_recoveries_total` (self_check and the snapshot `learning` key). Nothing is tagged
+by this PLAN; the push and any tag are the owner's.
+
+Commits: one per phase after its gates (the owner commits or grants it). Phase 1 and Phase 3 change behaviour outside
+learning (align order, error labels, vector PRF, the normalized cache key) and are reverted independently if needed.
+
+## Rollback
+
+- Operational: `intelligence.learning_mode: off` and a restart stops recording, scoring and the trip; stored events
+  expire by TTL within `learning_retention_days`.
+- Code: revert Phases 4 to 6 (`internal/learning`, the `_meta` emission and read, the wiring, the counters): the
+  dispatch path returns to 0056's behaviour (D15). `learn:evt:` keys left behind have no reader and expire by TTL.
+- Phase 3's or Phase 1's behaviour changes revert by their own commits; Phase 1's revert restores the substring
+  classifier and map order, and with Q2's ruling, 0056's tie expectation (its dated note stays, with a second note that
+  the revert restored input order).
+
+## Completion Criteria
+
+- Every decided row is tested as the map says, each test seen red first, every plant caught, per phase.
+- Q1 to Q6 ruled (2026-12-27) and their rows amended by dated note; the fixture constants, the layout and the budget recorded here.
+- `TestReplayHarness` green; the top-1 change against the static baseline recorded (five points or the reason).
+- The Confirmation greps recorded; docs and `CHANGELOG.md` true; `docs/README.md` rows updated.
+- The pre-push three-host run green before any push.
+- The MADR is `implemented`; this PLAN's status moves to `implemented` only when all of the above hold.
+
+## Execution record
+
+Passes are numbered as they run: `Phase <n>, pass <m> (<date>)`, each with the commands, exit codes and output that
+verify it, the plants' `CAUGHT` lines, and a dated deviation entry for every departure from this PLAN, recorded before
+the work continues.
+
+### Phase 0, pass 1 (2026-12-27): re-ground while drafting
+
+Read at `5fa32a3` with `git show`; the table under Grounding Reference is the output. 43 cites: 30 held, 5 moved,
+3 gone as the MADR records, 2 gone that it does not (25, 26), 3 absent and new as expected. Raised: Q1 (cite 25) and
+Q2 (cite 37); Q3 to Q6 come from reading the decided rows against each other and the tree. No MADR row edited.
+
+### Phase 0, pass 2 (2026-12-27): owner rulings recorded (records only)
+
+The owner ruled Q1 to Q6 (labels verbatim in "Owner rulings" above and in the MADR's table). The MADR was amended by dated
+note: D3 and D35 (`source`, Q4), D12 (snapshot `learning` key, `learning_auto_recoveries_total`, Q1 and Q3), D15 (old
+text struck, Q3), D29 (Q2), D31 (Q5), D36 (the recovery rule, Q3), D39 added (Q6), and the "no interaction" claim about
+0053 corrected. Q3 is the one ruling that is not the recommended option. This PLAN gained: the rulings section in place
+of the questions, rows and plants for every new test, PLAN-stage decisions 14 and 15, steps 1.3, 2.2, 4.1, 5.2, 5.6, 6.3
+to 6.6 and 7.1 amended, and the Interactions entry for 0053 corrected. No code, no 0056 file and no `docs/README.md`
+edit. This PLAN remains `proposed`, awaiting the owner's approval.
+
+### Phase 0, pass 3 (2026-12-27): approval recorded and re-ground delta
+
+Owner's word, verbatim, 2026-12-27: "approved for 0057 P0 and P1". It approves this PLAN and authorizes Phases 0 and 1
+only; Phases 2 to 7 need their own word. Status moves `proposed` to `in-progress`; P2 and P4 marked in Prerequisites.
+
+Delta (step 0.2), read from a scratch clone at `5fa32a3` (`git clone --no-local`), so the shared tree's uncommitted work
+is not read:
+
+- `git rev-parse --short HEAD` prints `5fa32a3`, the drafting commit; `git diff --stat 5fa32a3 HEAD` is empty by
+  construction. All 43 cites are unchanged from pass 1 (30 held, 5 moved, 3 gone as recorded, 2 gone unrecorded, 3 absent
+  and new). Spot re-read of the symbols Phases 1 to 3 edit: `AnalyzeIntent` `badger.go:2410`, `GetTriggers` `:2384`,
+  `executeProxyPipeline` `proxy_handlers.go:314` with callers `:272` and `align_tools_helpers.go:72`, `ClassifyError(errStr
+  string)` `self_correct.go:132`, `searchScored` `store.go:762`, `SearchWithScores` `:814`, `SearchWithScores` call
+  `search_fusion_helpers.go:28`, `vector_enabled` `config.go:283`; no `learn:` key and no `learning_mode` anywhere in
+  `internal/`. Two line shifts inside held symbols: `RecordToolError` starts at `badger.go:1039` (was `:1037-1039`),
+  `Store.write` at `:416` (was `:403-432`).
+- Dependency premises, read in the module source: go-sdk v1.6.1 `CallToolParamsRaw` embeds `Meta` (`mcp/protocol.go:54-57`,
+  so `req.Params.Meta`) and `CallToolResult` embeds `Meta` (`:71-74`); `jsonrpc.Error = jsonrpc2.WireError`
+  (`jsonrpc/jsonrpc.go:21`) with `CodeInvalidParams = -32602` (`:53`); `golang.org/x/sync v0.25.0` (`go.mod:29`) ships
+  `singleflight`; Badger v4.9.1 (`go.mod:11`) `Entry.ExpiresAt uint64` (`structs.go:132`).
+- Verdict: no decided row contradicted, no premise failed. Phase 1 may start. The MADR gained a dated citation note
+  (More Information); no row edited.
