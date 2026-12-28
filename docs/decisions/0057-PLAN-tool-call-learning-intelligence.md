@@ -770,3 +770,28 @@ that machine's queue was twelve deep. `go mod tidy`: `go.mod` and `go.sum` uncha
   `WSAECONNREFUSED`, a different errno. Such an error falls to the message match ("connection refused").
 - `telemetry.ErrorTaxonomy.Classify` (`internal/telemetry/error_taxonomy.go:87`), at the same call site, still uses
   substring matching.
+
+### Phase 1, pass 3 (2026-12-27)
+
+The pass 2 delta review found the word-boundary tests covered only a word character after a phrase, so removing just a
+pattern's leading `\b` passed on three of the four patterns. Owner's word, verbatim, 2026-12-27: "Pass 3: add leading
+cases (Recommended)".
+
+1. `TestClassifyWordBoundary` gains four rows with a word character only in front, each `TOOL_ERROR`: "call
+   set_timeout", "field_missing properties", "body_too large", "stream got_eof". Every existing row is kept.
+2. Four plants, each removing only one pattern's leading `\b`: "D38 timeout pattern leading word boundary removed",
+   "D38 schema ...", "D38 overflow ...", "D38 server ...". The first three are caught by `TestClassifyWordBoundary`
+   alone (`ClassifyError("call set_timeout") = TIMEOUT, want TOOL_ERROR`; `("field_missing properties") =
+   SCHEMA_MISMATCH`; `("body_too large") = CONTEXT_OVERFLOW`). The server pattern was already pinned in front by the
+   "thereof" rows, which sit in both `TestClassifyWordBoundary` and `TestClassifyErrorTable`: the first run reported
+   "a failure is not the row's" because that plant named only the first test. Its `test` now lists both, as the
+   "substring match restored" plant does; caught: `ClassifyError("could not parse the request or any part thereof") =
+   SERVER_UNAVAILABLE, want TOOL_ERROR`. The "stream got_eof" row is therefore a second pin on that pattern.
+3. Plants: `scripts/plants/0057-p1.json` holds 22; the full run was 21 of 22 (the server plant, above); that plant re-run
+   alone: "plants: 1 run, 1 caught, 0 not caught". The other 21 are `CAUGHT`.
+
+**Gates.** `gofmt -l internal/intelligence`: nothing. `make vet`: exit 0. `make lint` on this macOS machine for darwin,
+and with `CGO_ENABLED=0` for linux and for windows: exit 0 each, "0 issues." Tests with the seam tag over
+`internal/intelligence` (`run-on-host`, a Windows laptop): exit 0. `-race` over it (`run-on-host --race`, a Windows
+laptop): exit 0, no `DATA RACE`. `go mod tidy`: `go.mod` and `go.sum` unchanged. `make check-records`: exit 0.
+`make markdownlint`: exit 0, 0 issues. 0056 step 2.6a's grep: no match, exit 1. No goroutine or timer test was added.

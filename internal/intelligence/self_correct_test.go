@@ -176,6 +176,10 @@ func TestClassifyWordBoundary(t *testing.T) {
 		{"input does not match schema", "SCHEMA_MISMATCH"},
 		{"payload too large_error", "TOOL_ERROR"},
 		{"write: broken pipes", "TOOL_ERROR"},
+		{"call set_timeout", "TOOL_ERROR"},
+		{"field_missing properties", "TOOL_ERROR"},
+		{"body_too large", "TOOL_ERROR"},
+		{"stream got_eof", "TOOL_ERROR"},
 	} {
 		if got := ClassifyError(errors.New(tt.msg)); got != tt.want {
 			t.Errorf("ClassifyError(%q) = %s, want %s", tt.msg, got, tt.want)
