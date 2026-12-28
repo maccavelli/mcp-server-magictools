@@ -914,3 +914,49 @@ No decision changes; the MADR is not amended.
 **Not done here.** Outcomes are not applied in the replay (Phase 5); the scenario fixtures are built and checked for
 their static order and outcome pattern, and their estimator, cap and trip legs are Phases 5 and 6. Nothing calls
 `Evaluate` yet (wiring is Phase 4). Follow-ups, not rows: none.
+
+### Phase 2, pass 2 (2026-12-28)
+
+The code review of pass 1 found one Important issue (confidence 90): the D36(c) clock-and-random scan could be
+bypassed, against `doc.go`'s "No file reads the wall clock". A scratch copy of the checker returned "not refused" for
+`context.WithTimeout` and `context.WithDeadline` (each arms a real timer), `time.Sleep`, `hash/maphash.MakeSeed()` (a
+global random seed) and a `//go:linkname now time.now` directive; `time.Now` was refused.
+
+**Fix** (`internal/learning/wallclock_test.go` and the plants file only). The banned functions are now a table by import
+path: package `time` gains `Sleep`; package `context` bans `WithTimeout`, `WithDeadline`, `WithTimeoutCause` and
+`WithDeadlineCause`, through any name the file gives the package (an alias) and a dot import of it is refused, as for
+`time`. `hash/maphash` joins the banned imports. Any `//go:linkname` directive in a non-test file is refused (the scan
+now parses with `parser.ParseComments`; without it the directive is invisible). Red first: with nine new synthetic legs
+(each bypass, an aliased and a dot-imported `context`) and the old checker, `TestNoWallClockInLearning` failed those nine
+legs and passed the two new allowed legs (`context.WithCancel`; the word `//go:linkname` inside a string). Green after
+the fix.
+
+**Plants** (`scripts/plants/0057-p2.json`, go-shared `scripts/plant.py`, `run-on-host --host mac420-laptop`, native
+Windows): "plants: 36 run, 36 caught, 0 not caught". The 27 existing plants are unchanged and still caught. Nine new,
+each caught by `TestNoWallClockInLearning` with the row's tag: `Sleep`, `WithTimeout`, `WithDeadline` and the two
+`...Cause` constructors each left out of the table ("context.WithTimeout: refused = false ([]), want true" and the
+like); `hash/maphash` left out of the imports; the linkname check disabled; the scan parsing without comments (both
+"go:linkname: refused = false"); only package `time` recognized, not `context` ("aliased context import: refused =
+false"); and `context.WithTimeout` written into `clock.go` ("clock.go:8:12 uses context.WithTimeout, the wall clock or a
+real timer").
+
+**Gates.**
+
+- This macOS machine: `go test -count=1 ./internal/learning`: exit 0. `gofmt -l internal/learning`: nothing. `go vet
+  ./internal/learning`: exit 0. golangci-lint over `./internal/learning/...` with `CGO_ENABLED=0`: `GOOS=darwin` exit 0,
+  `GOOS=windows` exit 0, "0 issues."
+- Native Windows laptop (`run-on-host --host mac420-laptop --no-wsl --with-git`): the plants run above, exit 0; and
+  `go test -count=1 ./internal/learning ./internal/config`: exit 0, both `ok`.
+- No goroutine or timer test was added.
+- `make check-records` and `make markdownlint`: run after this entry was written, before the commit.
+
+**Follow-ups (not rows, not fixed; to be decided before the phase named).**
+
+1. **Retention days overflow `time.Duration` (decide before Phase 4).** `learningPositiveInt` (`internal/config/config.go`)
+   accepts `learning_retention_days` up to `math.MaxInt32`, but days times 24 hours overflows `time.Duration` (an int64
+   of nanoseconds) above about 106,751 days. D39 sets no upper bound, so the cap, or a refusal above one, is a decision
+   for the owner before Phase 4 turns days into a duration.
+2. **The replay harness copies the production inline gate's logic rather than calling it.** The two can drift; Phase 4
+   or 5, when the production gate exists, should have the harness call it.
+3. **Phase 4 must use the injected clock on every `db` write** (D36(c)): no write stamps `time.Now`, so the scan above
+   covers `internal/learning` and the `db` write path takes its time from the injected `Clock`.

@@ -264,6 +264,15 @@
       "packages": ["./internal/learning"],
       "test": "TestReplayDeterministic",
       "want": "two replays of the fixture differ"
-    }
+    },
+    {"name": "D36 time.Sleep left out of the banned functions", "row": "D36", "file": "internal/learning/wallclock_test.go", "old": "\"NewTicker\", \"Sleep\"},", "new": "\"NewTicker\"},", "packages": ["./internal/learning"], "test": "TestNoWallClockInLearning", "want": "time.Sleep: refused = false"},
+    {"name": "D36 context.WithTimeout left out of the banned functions", "row": "D36", "file": "internal/learning/wallclock_test.go", "old": "{\"WithTimeout\", \"WithDeadline\", ", "new": "{\"WithDeadline\", ", "packages": ["./internal/learning"], "test": "TestNoWallClockInLearning", "want": "context.WithTimeout: refused = false"},
+    {"name": "D36 context.WithDeadline left out of the banned functions", "row": "D36", "file": "internal/learning/wallclock_test.go", "old": "\"WithDeadline\", \"WithTimeoutCause\"", "new": "\"WithTimeoutCause\"", "packages": ["./internal/learning"], "test": "TestNoWallClockInLearning", "want": "context.WithDeadline: refused = false"},
+    {"name": "D36 the context Cause constructors left out of the banned functions", "row": "D36", "file": "internal/learning/wallclock_test.go", "old": "\"WithTimeoutCause\", \"WithDeadlineCause\"},", "new": "},", "packages": ["./internal/learning"], "test": "TestNoWallClockInLearning", "want": "context.WithTimeoutCause: refused = false"},
+    {"name": "D36 hash/maphash left out of the banned imports", "row": "D36", "file": "internal/learning/wallclock_test.go", "old": ", \"hash/maphash\"}", "new": "}", "packages": ["./internal/learning"], "test": "TestNoWallClockInLearning", "want": "hash/maphash: refused = false"},
+    {"name": "D36 the go:linkname check disabled", "row": "D36", "file": "internal/learning/wallclock_test.go", "old": "if strings.HasPrefix(c.Text, \"//go:linkname\") {", "new": "if false && strings.HasPrefix(c.Text, \"//go:linkname\") {", "packages": ["./internal/learning"], "test": "TestNoWallClockInLearning", "want": "go:linkname: refused = false"},
+    {"name": "D36 the scan parses without comments", "row": "D36", "file": "internal/learning/wallclock_test.go", "old": "files[name], parser.ParseComments)", "new": "files[name], 0)", "packages": ["./internal/learning"], "test": "TestNoWallClockInLearning", "want": "go:linkname: refused = false"},
+    {"name": "D36 only package time recognized, not context", "row": "D36", "file": "internal/learning/wallclock_test.go", "old": "if _, ok := bannedFuncs[path]; !ok {", "new": "if path != \"time\" {", "packages": ["./internal/learning"], "test": "TestNoWallClockInLearning", "want": "aliased context import: refused = false"},
+    {"name": "D36 context.WithTimeout in a non-test file", "row": "D36", "file": "internal/learning/clock.go", "old": "import \"time\"\n", "new": "import (\n\t\"context\"\n\t\"time\"\n)\n\nvar _, _ = context.WithTimeout(context.Background(), time.Second)\n", "packages": ["./internal/learning"], "test": "TestNoWallClockInLearning", "want": "uses context.WithTimeout"}
   ]
 }
