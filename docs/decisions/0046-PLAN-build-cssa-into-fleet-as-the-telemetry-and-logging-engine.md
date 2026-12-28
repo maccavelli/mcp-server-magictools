@@ -5827,3 +5827,22 @@ an extra): `12/12 plants caught`.
 **Not done.** 0047's PLAN test map rows LP2 and LP3 do not yet name `TestLogSessionRelayCancelKeepsSession` or the
 held-order leg (a record follow-up; this pass's brief named only this entry). The tag step: the owner's. The
 three-host and Linux race runs: the pre-push host run.
+
+### Phase CS3, pass 6 (2026-12-28)
+
+**Owner's word (2026-12-28, verbatim).** On the pre-push failure of `c16edd0`: "Classify + allowlist (Recommended)".
+
+**Finding.** The pre-push run on Linux and Windows failed `internal/testsafety` `TestModuleSafety/B_primitives_are_allowlisted`:
+rule B reported `.Kill` as not allowlisted at `fleet/cssa/cssatest/collector.go:208` and
+`fleet/cssa/cssatest/cssatest_test.go:389`, both added by CS3. Both are the fake collector's own `Kill` fault, which closes
+its sessions and signals no process.
+
+**Fix.** Both sites are classified as test-harness fault injection in 0010's dated note of 2026-12-28
+(`docs/decisions/0010-MADR-make-tests-unable-to-signal-real-processes.md`) and allowlisted in
+`internal/testsafety/allowlist.go` (site `fault-injection`, primitive `.Kill`, count 1 each); nothing else is loosened.
+
+**Why the gates missed it.** CS3's gate list ran package-level tests only (`./cssa/...`, `./orchestrator`) and so never ran
+the root module's `go test ./...`, where `internal/testsafety` scans `fleet/`. **CS3's gates now also include:** the root
+module's `go test ./...`; the fleet module's `go test ./...`; `make race` (both modules); and `make lint` with
+`GOOS=linux`, `GOOS=windows CGO_ENABLED=0` and `GOOS=darwin CGO_ENABLED=0`, as CI runs it (a darwin lint on a Linux host
+without `CGO_ENABLED=0` fails to type-check gopsutil's cgo files; that is the invocation, not the code).

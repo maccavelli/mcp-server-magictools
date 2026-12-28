@@ -6,6 +6,8 @@ import "slices"
 const (
 	siteProbe    = "probe"     // a read-only or signal-0 use on the caller's own process or children
 	siteOwnChild = "own-child" // signals a process the caller itself started
+
+	siteFaultInjection = "fault-injection" // a test harness's own fault method (cssatest's Kill); signals no process
 )
 
 // Use is one primitive and the number of times a file uses it.
@@ -105,4 +107,11 @@ var defaultAllowlist = slices.Concat(
 	// A test-only child running the go toolchain (the MADR's dated note of 2026-12-22; 0046 record pass 20).
 	group("fleet/cssa/boundary_test.go", siteOwnChild, "runs the go toolchain (go build, go run) as the test's own child to compile and run forger programs; never signals",
 		u(primTestExecNonLiteral, 1)),
+
+	// Test-harness fault injection in cssatest (the MADR's dated note of 2026-12-28; 0046 record CS3 pass 6): the fake
+	// collector's Kill closes its own sessions and signals no process.
+	group("fleet/cssa/cssatest/collector.go", siteFaultInjection, "the fake collector's close calls its own Kill fault, which closes its sessions; no process is signaled",
+		u(primKill, 1)),
+	group("fleet/cssa/cssatest/cssatest_test.go", siteFaultInjection, "a test injects the fake collector's Kill fault; no process is signaled",
+		u(primKill, 1)),
 )

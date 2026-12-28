@@ -326,6 +326,18 @@ Plants: the entry removed gives exactly one finding, at `fleet/cssa/boundary_tes
 `exec.Command` in that file exceeds the count; a `/proc/stat` read restored in a scratch `runtimemetrics` file gives a
 `procfs` finding.
 
+*Note, 2026-12-28 (0046-MADR-build-cssa-into-fleet-as-the-telemetry-and-logging-engine.md, CS3 pass 6; the owner's
+ruling of 2026-12-28, "Classify + allowlist (Recommended)").* CSSA's commit `c16edd0` (CS3) made rule B fail on two
+`.Kill` sites in `fleet/cssa/cssatest`, which the CS3 gates missed because they ran package-level only:
+
+* `fleet/cssa/cssatest/collector.go:208` (`.Kill`): the fake collector's `close` calls its own `Kill` method.
+* `fleet/cssa/cssatest/cssatest_test.go:389` (`.Kill`): a test injects that same `Kill` fault.
+
+Both are classified as test-harness fault injection (site `fault-injection`, primitive `.Kill`, count 1 each). The
+fake collector's `Kill` closes the collector's own sessions from its side; it is a method of a test type, and neither
+site signals, enumerates or reads any process. They are allowlisted as the two entries above and no wider: a second
+`.Kill` in either file exceeds the count. `TestModuleSafety` checks them.
+
 ## Decision Drivers
 
 * **No test may enumerate or signal a real process.** Enumerate means list the machine's pids or read another process's
