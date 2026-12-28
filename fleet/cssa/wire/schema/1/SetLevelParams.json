@@ -1,0 +1,35 @@
+{
+  "$id": "https://github.com/maccavelli/mcp-server-magictools/fleet/cssa/schema/1/SetLevelParams.json",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "additionalProperties": false,
+  "properties": {
+    "minSeverity": {
+      "maximum": 24,
+      "minimum": 1,
+      "type": "integer"
+    },
+    "reason": {
+      "maxLength": 256,
+      "minLength": 1,
+      "type": "string"
+    },
+    "restore": {
+      "type": "boolean"
+    },
+    "source": {
+      "maxLength": 128,
+      "type": "string"
+    },
+    "ttlSeconds": {
+      "maximum": 3600,
+      "minimum": 60,
+      "type": "integer"
+    }
+  },
+  "required": [
+    "source",
+    "reason"
+  ],
+  "title": "SetLevelParams",
+  "type": "object"
+}

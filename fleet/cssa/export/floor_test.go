@@ -16,8 +16,13 @@ import (
 // pressure floor, set through Stores during a DEBUG and INFO stream, drops
 // the DEBUG records in logs.Handler, before any seq, so the log lane's
 // appends are contiguous and carry no gap range.
+//
+// Since 0047's LV1 the engine's configured floor (InitialFloor) is the level
+// floor while a log session is configured, so the stream's DEBUG records need
+// a DEBUG configured floor; the handler's own Level no longer governs.
 func TestFloorRecordsNeedNoGap(t *testing.T) {
-	r := newRig(t, rigOptions{logs: true})
+	debug := slog.LevelDebug
+	r := newRig(t, rigOptions{logs: true, floor: &debug})
 	r.connected(wire.ProfileLogs, 0)
 	l := slog.New(logs.NewHandler(r.e, cssa.Scope{Name: "floor"}, logs.HandlerOptions{Level: slog.LevelDebug}))
 	floor := r.e.Stores(core.Mint()).Floor

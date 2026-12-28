@@ -1,0 +1,2178 @@
+{
+ "record": "0046-PLAN-build-cssa-into-fleet-as-the-telemetry-and-logging-engine.md, Phase CS3, passes 1 to 3 (2026-12-27); the Refuse fault: pass 5 (2026-12-28)",
+ "cases": [
+  {
+   "name": "K10 Inject restored to the version 1 body",
+   "test": "TestInjectWritesVersion2",
+   "command": [
+    "go",
+    "test",
+    "./orchestrator",
+    "-run",
+    "^TestInjectWritesVersion2$",
+    "-count=1",
+    "-v",
+    "-timeout",
+    "300s"
+   ],
+   "cwd": "fleet",
+   "env": {
+    "GOWORK": "off",
+    "GOFLAGS": "-mod=readonly",
+    "CGO_ENABLED": "0"
+   },
+   "expect": {
+    "exit": "nonzero",
+    "line": "--- FAIL: TestInjectWritesVersion2|^panic: "
+   },
+   "edits": [
+    {
+     "file": "fleet/orchestrator/orchestrator.go",
+     "anchor": "\treturn put(result, v)\n}\n\n// SetOutcome",
+     "replacement": "\tbody, err := json.Marshal(signal)\n\tif err != nil {\n\t\treturn err\n\t}\n\t_ = v\n\tmeta, _ := result.Meta.Get()\n\tadditional := maps.Clone(meta.Additional)\n\tif additional == nil {\n\t\tadditional = map[string]jsontext.Value{}\n\t}\n\tadditional[MetaKey] = jsontext.Value(body)\n\tmeta.Additional = additional\n\tresult.Meta = p.Present(meta)\n\treturn nil\n}\n\n// SetOutcome"
+    }
+   ]
+  },
+  {
+   "name": "K10 Middleware replacing a value that has v: 2",
+   "test": "TestOutcomeSignalFromMetaOnly",
+   "command": [
+    "go",
+    "test",
+    "./orchestrator",
+    "-run",
+    "^TestOutcomeSignalFromMetaOnly$",
+    "-count=1",
+    "-v",
+    "-timeout",
+    "300s"
+   ],
+   "cwd": "fleet",
+   "env": {
+    "GOWORK": "off",
+    "GOFLAGS": "-mod=readonly",
+    "CGO_ENABLED": "0"
+   },
+   "expect": {
+    "exit": "nonzero",
+    "line": "--- FAIL: TestOutcomeSignalFromMetaOnly|^panic: "
+   },
+   "edits": [
+    {
+     "file": "fleet/orchestrator/orchestrator.go",
+     "anchor": "if !ok || toolResult == nil || hasVersion2(toolResult) {",
+     "replacement": "if !ok || toolResult == nil {"
+    }
+   ]
+  },
+  {
+   "name": "K10 Success false with isError true mapped to empty",
+   "test": "TestInjectWritesVersion2",
+   "command": [
+    "go",
+    "test",
+    "./orchestrator",
+    "-run",
+    "^TestInjectWritesVersion2$",
+    "-count=1",
+    "-v",
+    "-timeout",
+    "300s"
+   ],
+   "cwd": "fleet",
+   "env": {
+    "GOWORK": "off",
+    "GOFLAGS": "-mod=readonly",
+    "CGO_ENABLED": "0"
+   },
+   "expect": {
+    "exit": "nonzero",
+    "line": "--- FAIL: TestInjectWritesVersion2|^panic: "
+   },
+   "edits": [
+    {
+     "file": "fleet/orchestrator/orchestrator.go",
+     "anchor": "\tif success || isError(result) {",
+     "replacement": "\tif success {"
+    }
+   ]
+  },
+  {
+   "name": "K10 isError ignored in the mapping",
+   "test": "TestInjectWritesVersion2",
+   "command": [
+    "go",
+    "test",
+    "./orchestrator",
+    "-run",
+    "^TestInjectWritesVersion2$",
+    "-count=1",
+    "-v",
+    "-timeout",
+    "300s"
+   ],
+   "cwd": "fleet",
+   "env": {
+    "GOWORK": "off",
+    "GOFLAGS": "-mod=readonly",
+    "CGO_ENABLED": "0"
+   },
+   "expect": {
+    "exit": "nonzero",
+    "line": "--- FAIL: TestInjectWritesVersion2|^panic: "
+   },
+   "edits": [
+    {
+     "file": "fleet/orchestrator/orchestrator.go",
+     "anchor": "\tfailed, _ := result.IsError.Get()\n\treturn failed\n",
+     "replacement": "\t_ = result\n\treturn false\n"
+    }
+   ]
+  },
+  {
+   "name": "K10 the 256-byte cap removed",
+   "test": "TestInjectIntentContextCap",
+   "command": [
+    "go",
+    "test",
+    "./orchestrator",
+    "-run",
+    "^TestInjectIntentContextCap$",
+    "-count=1",
+    "-v",
+    "-timeout",
+    "300s"
+   ],
+   "cwd": "fleet",
+   "env": {
+    "GOWORK": "off",
+    "GOFLAGS": "-mod=readonly",
+    "CGO_ENABLED": "0"
+   },
+   "expect": {
+    "exit": "nonzero",
+    "line": "--- FAIL: TestInjectIntentContextCap|^panic: "
+   },
+   "edits": [
+    {
+     "file": "fleet/orchestrator/orchestrator.go",
+     "anchor": "\tif len(s) <= IntentContextMax {\n\t\treturn s\n\t}",
+     "replacement": "\tif len(s) <= IntentContextMax || true {\n\t\treturn s\n\t}"
+    }
+   ]
+  },
+  {
+   "name": "K10 the cap applied by byte slice without a rune boundary",
+   "test": "TestInjectIntentContextCap",
+   "command": [
+    "go",
+    "test",
+    "./orchestrator",
+    "-run",
+    "^TestInjectIntentContextCap$",
+    "-count=1",
+    "-v",
+    "-timeout",
+    "300s"
+   ],
+   "cwd": "fleet",
+   "env": {
+    "GOWORK": "off",
+    "GOFLAGS": "-mod=readonly",
+    "CGO_ENABLED": "0"
+   },
+   "expect": {
+    "exit": "nonzero",
+    "line": "--- FAIL: TestInjectIntentContextCap|^panic: "
+   },
+   "edits": [
+    {
+     "file": "fleet/orchestrator/orchestrator.go",
+     "anchor": "\tfor cut > 0 && !utf8.RuneStart(s[cut]) {\n\t\tcut--\n\t}\n",
+     "replacement": "\t_ = utf8.RuneStart\n"
+    }
+   ]
+  },
+  {
+   "name": "K10 Confidence NaN written",
+   "test": "TestInjectConfidenceIntentMembers",
+   "command": [
+    "go",
+    "test",
+    "./orchestrator",
+    "-run",
+    "^TestInjectConfidenceIntentMembers$",
+    "-count=1",
+    "-v",
+    "-timeout",
+    "300s"
+   ],
+   "cwd": "fleet",
+   "env": {
+    "GOWORK": "off",
+    "GOFLAGS": "-mod=readonly",
+    "CGO_ENABLED": "0"
+   },
+   "expect": {
+    "exit": "nonzero",
+    "line": "--- FAIL: TestInjectConfidenceIntentMembers|^panic: "
+   },
+   "edits": [
+    {
+     "file": "fleet/orchestrator/orchestrator.go",
+     "anchor": "if c := signal.Confidence; !math.IsNaN(c)",
+     "replacement": "if c := signal.Confidence; true || !math.IsNaN(c)"
+    }
+   ]
+  },
+  {
+   "name": "K10 SetOutcome writing intent_context",
+   "test": "TestInjectConfidenceIntentMembers",
+   "command": [
+    "go",
+    "test",
+    "./orchestrator",
+    "-run",
+    "^TestInjectConfidenceIntentMembers$",
+    "-count=1",
+    "-v",
+    "-timeout",
+    "300s"
+   ],
+   "cwd": "fleet",
+   "env": {
+    "GOWORK": "off",
+    "GOFLAGS": "-mod=readonly",
+    "CGO_ENABLED": "0"
+   },
+   "expect": {
+    "exit": "nonzero",
+    "line": "--- FAIL: TestInjectConfidenceIntentMembers|^panic: "
+   },
+   "edits": [
+    {
+     "file": "fleet/orchestrator/orchestrator.go",
+     "anchor": "return put(result, value{Outcome: o.Kind, Reason: o.Reason, Category: o.Category})",
+     "replacement": "return put(result, value{Outcome: o.Kind, Reason: o.Reason, Category: o.Category, IntentContext: \"x\"})"
+    }
+   ]
+  },
+  {
+   "name": "K10 intent_context removed from denyList (redact)",
+   "test": "TestDenyListIntentContext",
+   "command": [
+    "go",
+    "test",
+    "./cssa/redact",
+    "-run",
+    "^TestDenyListIntentContext$",
+    "-count=1",
+    "-v",
+    "-timeout",
+    "300s"
+   ],
+   "cwd": "fleet",
+   "env": {
+    "GOWORK": "off",
+    "GOFLAGS": "-mod=readonly",
+    "CGO_ENABLED": "0"
+   },
+   "expect": {
+    "exit": "nonzero",
+    "line": "--- FAIL: TestDenyListIntentContext|^panic: "
+   },
+   "edits": [
+    {
+     "file": "fleet/cssa/redact/redact.go",
+     "anchor": "kwCookie, \"intent_context\"}",
+     "replacement": "kwCookie}"
+    }
+   ]
+  },
+  {
+   "name": "K10 intent_context removed from denyList (log leak, fleet/cssa)",
+   "test": "TestIntentContextNeverLogged",
+   "command": [
+    "go",
+    "test",
+    "./cssa",
+    "-run",
+    "^TestIntentContextNeverLogged$",
+    "-count=1",
+    "-v",
+    "-timeout",
+    "300s"
+   ],
+   "cwd": "fleet",
+   "env": {
+    "GOWORK": "off",
+    "GOFLAGS": "-mod=readonly",
+    "CGO_ENABLED": "0"
+   },
+   "expect": {
+    "exit": "nonzero",
+    "line": "--- FAIL: TestIntentContextNeverLogged|^panic: "
+   },
+   "edits": [
+    {
+     "file": "fleet/cssa/redact/redact.go",
+     "anchor": "kwCookie, \"intent_context\"}",
+     "replacement": "kwCookie}"
+    }
+   ]
+  },
+  {
+   "name": "K10 intent_context removed from denyList (through Inject)",
+   "test": "TestIntentContextNeverLoggedThroughInject",
+   "command": [
+    "go",
+    "test",
+    "./orchestrator",
+    "-run",
+    "^TestIntentContextNeverLoggedThroughInject$",
+    "-count=1",
+    "-v",
+    "-timeout",
+    "300s"
+   ],
+   "cwd": "fleet",
+   "env": {
+    "GOWORK": "off",
+    "GOFLAGS": "-mod=readonly",
+    "CGO_ENABLED": "0"
+   },
+   "expect": {
+    "exit": "nonzero",
+    "line": "--- FAIL: TestIntentContextNeverLoggedThroughInject|^panic: "
+   },
+   "edits": [
+    {
+     "file": "fleet/cssa/redact/redact.go",
+     "anchor": "kwCookie, \"intent_context\"}",
+     "replacement": "kwCookie}"
+    }
+   ]
+  },
+  {
+   "name": "K10 intent_context copied into a log record by Inject",
+   "test": "TestIntentContextNeverLoggedThroughInject",
+   "command": [
+    "go",
+    "test",
+    "./orchestrator",
+    "-run",
+    "^TestIntentContextNeverLoggedThroughInject$",
+    "-count=1",
+    "-v",
+    "-timeout",
+    "300s"
+   ],
+   "cwd": "fleet",
+   "env": {
+    "GOWORK": "off",
+    "GOFLAGS": "-mod=readonly",
+    "CGO_ENABLED": "0"
+   },
+   "expect": {
+    "exit": "nonzero",
+    "line": "--- FAIL: TestIntentContextNeverLoggedThroughInject|^panic: "
+   },
+   "edits": [
+    {
+     "file": "fleet/orchestrator/orchestrator.go",
+     "anchor": "\t\"fmt\"\n\t\"maps\"\n",
+     "replacement": "\t\"fmt\"\n\t\"log/slog\"\n\t\"maps\"\n"
+    },
+    {
+     "file": "fleet/orchestrator/orchestrator.go",
+     "anchor": "\treturn put(result, v)\n}\n\n// SetOutcome",
+     "replacement": "\tslog.Info(\"inject\", \"intent\", signal.IntentContext)\n\treturn put(result, v)\n}\n\n// SetOutcome"
+    }
+   ]
+  },
+  {
+   "name": "T7 Middleware still writes version 1, with no v",
+   "test": "TestOutcomeSignalFromMetaOnly",
+   "command": [
+    "go",
+    "test",
+    "./orchestrator",
+    "-run",
+    "^TestOutcomeSignalFromMetaOnly$",
+    "-count=1",
+    "-v",
+    "-timeout",
+    "300s"
+   ],
+   "cwd": "fleet",
+   "env": {
+    "GOWORK": "off",
+    "GOFLAGS": "-mod=readonly",
+    "CGO_ENABLED": "0"
+   },
+   "expect": {
+    "exit": "nonzero",
+    "line": "--- FAIL: TestOutcomeSignalFromMetaOnly|^panic: "
+   },
+   "edits": [
+    {
+     "file": "fleet/orchestrator/orchestrator.go",
+     "anchor": "if err := put(toolResult, value{Outcome: kindOf(toolResult, success), Inferred: true}); err != nil {",
+     "replacement": "if err := func() error {\n\t\t\t\tmeta, _ := toolResult.Meta.Get()\n\t\t\t\tadd := maps.Clone(meta.Additional)\n\t\t\t\tif add == nil {\n\t\t\t\t\tadd = map[string]jsontext.Value{}\n\t\t\t\t}\n\t\t\t\tadd[MetaKey] = jsontext.Value(`{\"success\":true}`)\n\t\t\t\tmeta.Additional = add\n\t\t\t\ttoolResult.Meta = p.Present(meta)\n\t\t\t\t_ = success\n\t\t\t\treturn nil\n\t\t\t}(); err != nil {"
+    }
+   ]
+  },
+  {
+   "name": "T7 SetOutcome drops other _meta members",
+   "test": "TestOutcomeSignalFromMetaOnly",
+   "command": [
+    "go",
+    "test",
+    "./orchestrator",
+    "-run",
+    "^TestOutcomeSignalFromMetaOnly$",
+    "-count=1",
+    "-v",
+    "-timeout",
+    "300s"
+   ],
+   "cwd": "fleet",
+   "env": {
+    "GOWORK": "off",
+    "GOFLAGS": "-mod=readonly",
+    "CGO_ENABLED": "0"
+   },
+   "expect": {
+    "exit": "nonzero",
+    "line": "--- FAIL: TestOutcomeSignalFromMetaOnly|^panic: "
+   },
+   "edits": [
+    {
+     "file": "fleet/orchestrator/orchestrator.go",
+     "anchor": "\tadditional := maps.Clone(meta.Additional)\n\tif additional == nil {\n\t\tadditional = map[string]jsontext.Value{}\n\t}\n\tadditional[MetaKey] = jsontext.Value(body)\n\tmeta.Additional = additional\n\tresult.Meta = p.Present(meta)\n\treturn nil\n}\n\n// Inject",
+     "replacement": "\tadditional := map[string]jsontext.Value{}\n\t_ = maps.Clone[map[string]jsontext.Value]\n\tadditional[MetaKey] = jsontext.Value(body)\n\tmeta.Additional = additional\n\tresult.Meta = p.Present(meta)\n\treturn nil\n}\n\n// Inject"
+    }
+   ]
+  },
+  {
+   "name": "T9 the version 2 Middleware also writes the text form",
+   "test": "TestTextSignalOnlyBeforeVersion2",
+   "command": [
+    "go",
+    "test",
+    "./orchestrator",
+    "-run",
+    "^TestTextSignalOnlyBeforeVersion2$",
+    "-count=1",
+    "-v",
+    "-timeout",
+    "300s"
+   ],
+   "cwd": "fleet",
+   "env": {
+    "GOWORK": "off",
+    "GOFLAGS": "-mod=readonly",
+    "CGO_ENABLED": "0"
+   },
+   "expect": {
+    "exit": "nonzero",
+    "line": "--- FAIL: TestTextSignalOnlyBeforeVersion2|^panic: "
+   },
+   "edits": [
+    {
+     "file": "fleet/orchestrator/orchestrator.go",
+     "anchor": "\t\t\treturn toolResult, nil\n\t\t}\n\t}\n}",
+     "replacement": "\t\t\tif b, err := p.ContentBlockFromTextContent(p.TextContent{Type: \"text\", Text: `{\"__orchestrator_signal\":{\"success\":true}}`}); err == nil {\n\t\t\t\ttoolResult.Content = append(toolResult.Content, b)\n\t\t\t}\n\t\t\treturn toolResult, nil\n\t\t}\n\t}\n}"
+    }
+   ]
+  },
+  {
+   "name": "T7 Middleware rewrites content",
+   "test": "TestResultContentNeverRewritten",
+   "command": [
+    "go",
+    "test",
+    "./orchestrator",
+    "-run",
+    "^TestResultContentNeverRewritten$",
+    "-count=1",
+    "-v",
+    "-timeout",
+    "300s"
+   ],
+   "cwd": "fleet",
+   "env": {
+    "GOWORK": "off",
+    "GOFLAGS": "-mod=readonly",
+    "CGO_ENABLED": "0"
+   },
+   "expect": {
+    "exit": "nonzero",
+    "line": "--- FAIL: TestResultContentNeverRewritten|^panic: "
+   },
+   "edits": [
+    {
+     "file": "fleet/orchestrator/orchestrator.go",
+     "anchor": "\t\t\treturn toolResult, nil\n\t\t}\n\t}\n}",
+     "replacement": "\t\t\tif b, err := p.ContentBlockFromTextContent(p.TextContent{Type: \"text\", Text: `{\"__orchestrator_signal\":{\"success\":true}}`}); err == nil {\n\t\t\t\ttoolResult.Content = append(toolResult.Content, b)\n\t\t\t}\n\t\t\treturn toolResult, nil\n\t\t}\n\t}\n}"
+    }
+   ]
+  },
+  {
+   "name": "O5 the Deprecated: comment removed",
+   "test": "TestDiagnosticsRegisterToolDeprecated",
+   "command": [
+    "go",
+    "test",
+    "./diagnostics",
+    "-run",
+    "^TestDiagnosticsRegisterToolDeprecated$",
+    "-count=1",
+    "-v",
+    "-timeout",
+    "300s"
+   ],
+   "cwd": "fleet",
+   "env": {
+    "GOWORK": "off",
+    "GOFLAGS": "-mod=readonly",
+    "CGO_ENABLED": "0"
+   },
+   "expect": {
+    "exit": "nonzero",
+    "line": "--- FAIL: TestDiagnosticsRegisterToolDeprecated|^panic: "
+   },
+   "edits": [
+    {
+     "file": "fleet/diagnostics/tool.go",
+     "anchor": "// Deprecated: a server that adopts CSSA",
+     "replacement": "// Retired: a server that adopts CSSA"
+    }
+   ]
+  },
+  {
+   "name": "O5 RegisterTool deleted, so a caller on *Buffer no longer builds",
+   "test": "O5-deleted",
+   "command": [
+    "go",
+    "test",
+    "./diagnostics",
+    "-run",
+    "^TestDiagnosticsRegisterToolDeprecated$",
+    "-count=1"
+   ],
+   "cwd": "fleet",
+   "env": {
+    "GOWORK": "off",
+    "GOFLAGS": "-mod=readonly",
+    "CGO_ENABLED": "0"
+   },
+   "expect": {
+    "exit": "nonzero",
+    "line": "undefined: diagnostics.RegisterTool"
+   },
+   "edits": [
+    {
+     "file": "fleet/diagnostics/tool.go",
+     "anchor": "func RegisterTool(server *mcp.Server,",
+     "replacement": "func registerTool(server *mcp.Server,"
+    }
+   ]
+  },
+  {
+   "name": "T2 the middleware installed with UseMiddleware",
+   "test": "TestToolCallSignals",
+   "command": [
+    "go",
+    "test",
+    "./cssa/cssamcp",
+    "-run",
+    "^TestToolCallSignals$",
+    "-count=1",
+    "-v",
+    "-timeout",
+    "300s"
+   ],
+   "cwd": "fleet",
+   "env": {
+    "GOWORK": "off",
+    "GOFLAGS": "-mod=readonly",
+    "CGO_ENABLED": "0"
+   },
+   "expect": {
+    "exit": "nonzero",
+    "line": "--- FAIL: TestToolCallSignals|^panic: "
+   },
+   "edits": [
+    {
+     "file": "fleet/cssa/cssamcp/cssamcp.go",
+     "anchor": "\treturn s.Observation(r.middleware)",
+     "replacement": "\treturn s.UseMiddleware(r.middleware)"
+    }
+   ]
+  },
+  {
+   "name": "T2/Y7 Install replaces an installed observer",
+   "test": "TestObservationSlotNotReplaced",
+   "command": [
+    "go",
+    "test",
+    "./cssa/cssamcp",
+    "-run",
+    "^TestObservationSlotNotReplaced$",
+    "-count=1",
+    "-v",
+    "-timeout",
+    "300s"
+   ],
+   "cwd": "fleet",
+   "env": {
+    "GOWORK": "off",
+    "GOFLAGS": "-mod=readonly",
+    "CGO_ENABLED": "0"
+   },
+   "expect": {
+    "exit": "nonzero",
+    "line": "--- FAIL: TestObservationSlotNotReplaced|^panic: "
+   },
+   "edits": [
+    {
+     "file": "fleet/cssa/cssamcp/cssamcp.go",
+     "anchor": "\treturn s.Observation(r.middleware)",
+     "replacement": "\tif err := s.Observation(r.middleware); err != nil {\n\t\treturn s.UseMiddleware(r.middleware)\n\t}\n\treturn nil"
+    }
+   ]
+  },
+  {
+   "name": "T1 the key read as io.github.maccavelli/traceparent",
+   "test": "TestTraceparentPropagation",
+   "command": [
+    "go",
+    "test",
+    "./cssa/cssamcp",
+    "-run",
+    "^TestTraceparentPropagation$",
+    "-count=1",
+    "-v",
+    "-timeout",
+    "300s"
+   ],
+   "cwd": "fleet",
+   "env": {
+    "GOWORK": "off",
+    "GOFLAGS": "-mod=readonly",
+    "CGO_ENABLED": "0"
+   },
+   "expect": {
+    "exit": "nonzero",
+    "line": "--- FAIL: TestTraceparentPropagation|^panic: "
+   },
+   "edits": [
+    {
+     "file": "fleet/cssa/cssamcp/cssamcp.go",
+     "anchor": "const metaTraceparent = \"traceparent\"",
+     "replacement": "const metaTraceparent = \"io.github.maccavelli/traceparent\""
+    }
+   ]
+  },
+  {
+   "name": "T1 an inbound traceparent ignored, so a new trace starts",
+   "test": "TestInboundTraceContinued",
+   "command": [
+    "go",
+    "test",
+    "./cssa/cssamcp",
+    "-run",
+    "^TestInboundTraceContinued$",
+    "-count=1",
+    "-v",
+    "-timeout",
+    "300s"
+   ],
+   "cwd": "fleet",
+   "env": {
+    "GOWORK": "off",
+    "GOFLAGS": "-mod=readonly",
+    "CGO_ENABLED": "0"
+   },
+   "expect": {
+    "exit": "nonzero",
+    "line": "--- FAIL: TestInboundTraceContinued|^panic: "
+   },
+   "edits": [
+    {
+     "file": "fleet/cssa/cssamcp/cssamcp.go",
+     "anchor": "\t\ttc, ok := inboundTrace(request)\n",
+     "replacement": "\t\ttc, ok := inboundTrace(request)\n\t\tok = false\n"
+    }
+   ]
+  },
+  {
+   "name": "S7 (CS3) an invalid propagated traceparent fails the call",
+   "test": "TestTraceparentPropagation",
+   "command": [
+    "go",
+    "test",
+    "./cssa/cssamcp",
+    "-run",
+    "^TestTraceparentPropagation$",
+    "-count=1",
+    "-v",
+    "-timeout",
+    "300s"
+   ],
+   "cwd": "fleet",
+   "env": {
+    "GOWORK": "off",
+    "GOFLAGS": "-mod=readonly",
+    "CGO_ENABLED": "0"
+   },
+   "expect": {
+    "exit": "nonzero",
+    "line": "--- FAIL: TestTraceparentPropagation|^panic: "
+   },
+   "edits": [
+    {
+     "file": "fleet/cssa/cssamcp/cssamcp.go",
+     "anchor": "\t\tif !ok {\n\t\t\ttc = traceContext{traceID: newID(16)}\n\t\t}",
+     "replacement": "\t\tif !ok {\n\t\t\tif params, isCall := request.Parameters().(*p.CallToolRequestParams); isCall && params != nil {\n\t\t\t\tif _, has := params.Meta.Additional[metaTraceparent]; has {\n\t\t\t\t\treturn nil, errors.New(\"invalid traceparent\")\n\t\t\t\t}\n\t\t\t}\n\t\t\ttc = traceContext{traceID: newID(16)}\n\t\t}"
+    }
+   ]
+  },
+  {
+   "name": "L21 the byte cap removed",
+   "test": "TestInternalLogsOutputBounded",
+   "command": [
+    "go",
+    "test",
+    "./cssa/cssamcp",
+    "-run",
+    "^TestInternalLogsOutputBounded$",
+    "-count=1",
+    "-v",
+    "-timeout",
+    "300s"
+   ],
+   "cwd": "fleet",
+   "env": {
+    "GOWORK": "off",
+    "GOFLAGS": "-mod=readonly",
+    "CGO_ENABLED": "0"
+   },
+   "expect": {
+    "exit": "nonzero",
+    "line": "--- FAIL: TestInternalLogsOutputBounded|^panic: "
+   },
+   "edits": [
+    {
+     "file": "fleet/cssa/cssamcp/logs_tool.go",
+     "anchor": "\tif total <= limit {",
+     "replacement": "\tif true || total <= limit {"
+    }
+   ]
+  },
+  {
+   "name": "L21 the floor check removed",
+   "test": "TestInternalLogsOutputBounded",
+   "command": [
+    "go",
+    "test",
+    "./cssa/cssamcp",
+    "-run",
+    "^TestInternalLogsOutputBounded$",
+    "-count=1",
+    "-v",
+    "-timeout",
+    "300s"
+   ],
+   "cwd": "fleet",
+   "env": {
+    "GOWORK": "off",
+    "GOFLAGS": "-mod=readonly",
+    "CGO_ENABLED": "0"
+   },
+   "expect": {
+    "exit": "nonzero",
+    "line": "--- FAIL: TestInternalLogsOutputBounded|^panic: "
+   },
+   "edits": [
+    {
+     "file": "fleet/cssa/cssamcp/logs_tool.go",
+     "anchor": "\tcase o.MaxOutputBytes != 0 && o.MaxOutputBytes < minOutputBytes():",
+     "replacement": "\tcase false && o.MaxOutputBytes != 0 && o.MaxOutputBytes < minOutputBytes():"
+    }
+   ]
+  },
+  {
+   "name": "L19 a child's source magictools reads its own ring",
+   "test": "TestChildInternalLogsSource",
+   "command": [
+    "go",
+    "test",
+    "./cssa/cssamcp",
+    "-run",
+    "^TestChildInternalLogsSource$",
+    "-count=1",
+    "-v",
+    "-timeout",
+    "300s"
+   ],
+   "cwd": "fleet",
+   "env": {
+    "GOWORK": "off",
+    "GOFLAGS": "-mod=readonly",
+    "CGO_ENABLED": "0"
+   },
+   "expect": {
+    "exit": "nonzero",
+    "line": "--- FAIL: TestChildInternalLogsSource|^panic: "
+   },
+   "edits": [
+    {
+     "file": "fleet/cssa/cssamcp/logs_tool.go",
+     "anchor": "\tif name == \"\" || name == \"*\" {",
+     "replacement": "\tif name == \"\" || name == \"*\" || name == \"magictools\" {"
+    }
+   ]
+  },
+  {
+   "name": "L19 the child's copy declares another input schema",
+   "test": "TestChildInternalLogsSource",
+   "command": [
+    "go",
+    "test",
+    "./cssa/cssamcp",
+    "-run",
+    "^TestChildInternalLogsSource$",
+    "-count=1",
+    "-v",
+    "-timeout",
+    "300s"
+   ],
+   "cwd": "fleet",
+   "env": {
+    "GOWORK": "off",
+    "GOFLAGS": "-mod=readonly",
+    "CGO_ENABLED": "0"
+   },
+   "expect": {
+    "exit": "nonzero",
+    "line": "--- FAIL: TestChildInternalLogsSource|^panic: "
+   },
+   "edits": [
+    {
+     "file": "fleet/cssa/cssamcp/logs_tool.go",
+     "anchor": "\treg := &mcp.ToolRegistration{Name: internalLogsToolName, Description: description(domain)}\n",
+     "replacement": "\treg := &mcp.ToolRegistration{Name: internalLogsToolName, Description: description(domain)}\n\tif ss, _ := r.Sources(context.Background()); len(ss) == 1 && ss[0].ManagedServer == \"\" {\n\t\treg.InputSchema = map[string]any{\"type\": \"object\", \"properties\": map[string]any{\"max_lines\": map[string]any{\"type\": \"integer\"}}}\n\t}\n"
+    }
+   ]
+  },
+  {
+   "name": "T4 a URI used as a dimension",
+   "test": "TestHFSCObserverMapping",
+   "command": [
+    "go",
+    "test",
+    "./cssa/hfsccssa",
+    "-run",
+    "^TestHFSCObserverMapping$",
+    "-count=1",
+    "-v",
+    "-timeout",
+    "300s"
+   ],
+   "cwd": "fleet",
+   "env": {
+    "GOWORK": "off",
+    "GOFLAGS": "-mod=readonly",
+    "CGO_ENABLED": "0"
+   },
+   "expect": {
+    "exit": "nonzero",
+    "line": "--- FAIL: TestHFSCObserverMapping|^panic: "
+   },
+   "edits": [
+    {
+     "file": "fleet/cssa/hfsccssa/hfsccssa.go",
+     "anchor": "\t\t\tcssa.String(\"class\", string(ev.Class)),\n",
+     "replacement": "\t\t\tcssa.String(\"class\", string(ev.Class)),\n\t\t\tcssa.String(\"uri\", \"hfsc://artifact\"),\n"
+    }
+   ]
+  },
+  {
+   "name": "T4 the event's bytes copied into a dimension",
+   "test": "TestHFSCObserverMapping",
+   "command": [
+    "go",
+    "test",
+    "./cssa/hfsccssa",
+    "-run",
+    "^TestHFSCObserverMapping$",
+    "-count=1",
+    "-v",
+    "-timeout",
+    "300s"
+   ],
+   "cwd": "fleet",
+   "env": {
+    "GOWORK": "off",
+    "GOFLAGS": "-mod=readonly",
+    "CGO_ENABLED": "0"
+   },
+   "expect": {
+    "exit": "nonzero",
+    "line": "--- FAIL: TestHFSCObserverMapping|^panic: "
+   },
+   "edits": [
+    {
+     "file": "fleet/cssa/hfsccssa/hfsccssa.go",
+     "anchor": "\t\t\tcssa.String(\"class\", string(ev.Class)),\n",
+     "replacement": "\t\t\tcssa.String(\"class\", string(ev.Class)),\n\t\t\tcssa.Int64(\"bytes\", ev.Bytes),\n"
+    }
+   ]
+  },
+  {
+   "name": "A35 a locked instance removed",
+   "test": "TestDeadInstanceReclaimed",
+   "command": [
+    "go",
+    "test",
+    "./cssa",
+    "-run",
+    "^TestDeadInstanceReclaimed$",
+    "-count=1",
+    "-v",
+    "-timeout",
+    "300s"
+   ],
+   "cwd": "fleet",
+   "env": {
+    "GOWORK": "off",
+    "GOFLAGS": "-mod=readonly",
+    "CGO_ENABLED": "0"
+   },
+   "expect": {
+    "exit": "nonzero",
+    "line": "--- FAIL: TestDeadInstanceReclaimed|^panic: "
+   },
+   "edits": [
+    {
+     "file": "fleet/cssa/janitor.go",
+     "anchor": "\tcase present && !free:\n\t\treturn\n",
+     "replacement": "\tcase present && !free:\n"
+    }
+   ]
+  },
+  {
+   "name": "A35/K8 a held LOCK.new removed",
+   "test": "TestDeadInstanceReclaimed",
+   "command": [
+    "go",
+    "test",
+    "./cssa",
+    "-run",
+    "^TestDeadInstanceReclaimed$",
+    "-count=1",
+    "-v",
+    "-timeout",
+    "300s"
+   ],
+   "cwd": "fleet",
+   "env": {
+    "GOWORK": "off",
+    "GOFLAGS": "-mod=readonly",
+    "CGO_ENABLED": "0"
+   },
+   "expect": {
+    "exit": "nonzero",
+    "line": "--- FAIL: TestDeadInstanceReclaimed|^panic: "
+   },
+   "edits": [
+    {
+     "file": "fleet/cssa/janitor.go",
+     "anchor": "np && !nfree {",
+     "replacement": "false && np && !nfree {"
+    }
+   ]
+  },
+  {
+   "name": "A35 the temp-fallback directory left behind",
+   "test": "TestDeadInstanceReclaimed",
+   "command": [
+    "go",
+    "test",
+    "./cssa",
+    "-run",
+    "^TestDeadInstanceReclaimed$",
+    "-count=1",
+    "-v",
+    "-timeout",
+    "300s"
+   ],
+   "cwd": "fleet",
+   "env": {
+    "GOWORK": "off",
+    "GOFLAGS": "-mod=readonly",
+    "CGO_ENABLED": "0"
+   },
+   "expect": {
+    "exit": "nonzero",
+    "line": "--- FAIL: TestDeadInstanceReclaimed|^panic: "
+   },
+   "edits": [
+    {
+     "file": "fleet/cssa/janitor.go",
+     "anchor": "\tif temp := tempFallback(dir); temp != \"\" {",
+     "replacement": "\tif temp := tempFallback(dir); false && temp != \"\" {"
+    }
+   ],
+   "goos": [
+    "linux",
+    "darwin"
+   ]
+  },
+  {
+   "name": "A35 an endpoint outside the temp directory followed",
+   "test": "TestDeadInstanceReclaimed",
+   "command": [
+    "go",
+    "test",
+    "./cssa",
+    "-run",
+    "^TestDeadInstanceReclaimed$",
+    "-count=1",
+    "-v",
+    "-timeout",
+    "300s"
+   ],
+   "cwd": "fleet",
+   "env": {
+    "GOWORK": "off",
+    "GOFLAGS": "-mod=readonly",
+    "CGO_ENABLED": "0"
+   },
+   "expect": {
+    "exit": "nonzero",
+    "line": "--- FAIL: TestDeadInstanceReclaimed|^panic: "
+   },
+   "edits": [
+    {
+     "file": "fleet/cssa/janitor.go",
+     "anchor": "filepath.Dir(bound) != filepath.Clean(os.TempDir()) || ",
+     "replacement": ""
+    }
+   ]
+  },
+  {
+   "name": "K8 RemoveAll restored in Shutdown's drain",
+   "test": "TestDeadInstanceReclaimed",
+   "command": [
+    "go",
+    "test",
+    "./cssa",
+    "-run",
+    "^TestDeadInstanceReclaimed$",
+    "-count=1",
+    "-v",
+    "-timeout",
+    "300s"
+   ],
+   "cwd": "fleet",
+   "env": {
+    "GOWORK": "off",
+    "GOFLAGS": "-mod=readonly",
+    "CGO_ENABLED": "0"
+   },
+   "expect": {
+    "exit": "nonzero",
+    "line": "--- FAIL: TestDeadInstanceReclaimed|^panic: "
+   },
+   "edits": [
+    {
+     "file": "fleet/cssa/engine.go",
+     "anchor": "if err := removeInstanceDir(e.instanceDir()); err != nil {",
+     "replacement": "if err := os.RemoveAll(e.instanceDir()); err != nil {"
+    }
+   ]
+  },
+  {
+   "name": "K8 RemoveAll restored in the janitor",
+   "test": "TestDeadInstanceReclaimed",
+   "command": [
+    "go",
+    "test",
+    "./cssa",
+    "-run",
+    "^TestDeadInstanceReclaimed$",
+    "-count=1",
+    "-v",
+    "-timeout",
+    "300s"
+   ],
+   "cwd": "fleet",
+   "env": {
+    "GOWORK": "off",
+    "GOFLAGS": "-mod=readonly",
+    "CGO_ENABLED": "0"
+   },
+   "expect": {
+    "exit": "nonzero",
+    "line": "--- FAIL: TestDeadInstanceReclaimed|^panic: "
+   },
+   "edits": [
+    {
+     "file": "fleet/cssa/janitor.go",
+     "anchor": "\tif err := removeInstanceDir(dir); err != nil {\n\t\te.diag(",
+     "replacement": "\tif err := os.RemoveAll(dir); err != nil {\n\t\te.diag("
+    }
+   ]
+  },
+  {
+   "name": "K8 the age guard removed",
+   "test": "TestDeadInstanceReclaimed",
+   "command": [
+    "go",
+    "test",
+    "./cssa",
+    "-run",
+    "^TestDeadInstanceReclaimed$",
+    "-count=1",
+    "-v",
+    "-timeout",
+    "300s"
+   ],
+   "cwd": "fleet",
+   "env": {
+    "GOWORK": "off",
+    "GOFLAGS": "-mod=readonly",
+    "CGO_ENABLED": "0"
+   },
+   "expect": {
+    "exit": "nonzero",
+    "line": "--- FAIL: TestDeadInstanceReclaimed|^panic: "
+   },
+   "edits": [
+    {
+     "file": "fleet/cssa/janitor.go",
+     "anchor": "if err != nil || e.clock.Now().Sub(newest) <= locklessAge {",
+     "replacement": "if err != nil || newest.IsZero() {"
+    }
+   ]
+  },
+  {
+   "name": "K8 the self-skip removed",
+   "test": "TestDeadInstanceReclaimed",
+   "command": [
+    "go",
+    "test",
+    "./cssa",
+    "-run",
+    "^TestDeadInstanceReclaimed$",
+    "-count=1",
+    "-v",
+    "-timeout",
+    "300s"
+   ],
+   "cwd": "fleet",
+   "env": {
+    "GOWORK": "off",
+    "GOFLAGS": "-mod=readonly",
+    "CGO_ENABLED": "0"
+   },
+   "expect": {
+    "exit": "nonzero",
+    "line": "--- FAIL: TestDeadInstanceReclaimed|^panic: "
+   },
+   "edits": [
+    {
+     "file": "fleet/cssa/janitor.go",
+     "anchor": "if !ent.IsDir() || ent.Name() == e.src.InstanceID {",
+     "replacement": "if !ent.IsDir() {"
+    }
+   ]
+  },
+  {
+   "name": "K8/A35 (Windows) a directory left by a refused remove skipped",
+   "test": "TestDeadInstanceReclaimedWindowsRefusedRemove",
+   "command": [
+    "go",
+    "test",
+    "./cssa",
+    "-run",
+    "^TestDeadInstanceReclaimedWindowsRefusedRemove$",
+    "-count=1",
+    "-v",
+    "-timeout",
+    "300s"
+   ],
+   "cwd": "fleet",
+   "env": {
+    "GOWORK": "off",
+    "GOFLAGS": "-mod=readonly",
+    "CGO_ENABLED": "0"
+   },
+   "expect": {
+    "exit": "nonzero",
+    "line": "--- FAIL: TestDeadInstanceReclaimedWindowsRefusedRemove|^panic: "
+   },
+   "edits": [
+    {
+     "file": "fleet/cssa/janitor.go",
+     "anchor": "\t\tif err := os.RemoveAll(p); err != nil {\n\t\t\treturn err\n\t\t}",
+     "replacement": "\t\tif err := os.RemoveAll(p); err != nil {\n\t\t\tcontinue\n\t\t}"
+    }
+   ],
+   "goos": "windows"
+  },
+  {
+   "name": "K9 the share flag dropped",
+   "test": "TestPointerRenameRetries",
+   "command": [
+    "go",
+    "test",
+    "./cssa/collect",
+    "-run",
+    "^TestPointerRenameRetries$",
+    "-count=1",
+    "-v",
+    "-timeout",
+    "300s"
+   ],
+   "cwd": "fleet",
+   "env": {
+    "GOWORK": "off",
+    "GOFLAGS": "-mod=readonly",
+    "CGO_ENABLED": "0"
+   },
+   "expect": {
+    "exit": "nonzero",
+    "line": "--- FAIL: TestPointerRenameRetries|^panic: "
+   },
+   "edits": [
+    {
+     "file": "fleet/cssa/collect/discover_windows.go",
+     "anchor": "windows.FILE_SHARE_READ | windows.FILE_SHARE_WRITE | windows.FILE_SHARE_DELETE",
+     "replacement": "windows.FILE_SHARE_READ | windows.FILE_SHARE_WRITE"
+    }
+   ],
+   "goos": "windows"
+  },
+  {
+   "name": "X3 a scratch fleet/cssa/query file importing go-mcp-lib",
+   "test": "TestCSSAImportBoundaries",
+   "command": [
+    "go",
+    "test",
+    "./cssa",
+    "-run",
+    "^TestCSSAImportBoundaries$",
+    "-count=1",
+    "-v",
+    "-timeout",
+    "300s"
+   ],
+   "cwd": "fleet",
+   "env": {
+    "GOWORK": "off",
+    "GOFLAGS": "-mod=readonly",
+    "CGO_ENABLED": "0"
+   },
+   "expect": {
+    "exit": "nonzero",
+    "line": "--- FAIL: TestCSSAImportBoundaries|^panic: "
+   },
+   "edits": [
+    {
+     "file": "fleet/cssa/query/plant_x3.go",
+     "create": true,
+     "content": "package query\n\nimport _ \"github.com/maccavelli/go-mcp-lib/mcp\"\n"
+    }
+   ]
+  },
+  {
+   "name": "X3 a scratch fleet/cssa/logs file importing fleet/hfsc",
+   "test": "TestCSSAImportBoundaries",
+   "command": [
+    "go",
+    "test",
+    "./cssa",
+    "-run",
+    "^TestCSSAImportBoundaries$",
+    "-count=1",
+    "-v",
+    "-timeout",
+    "300s"
+   ],
+   "cwd": "fleet",
+   "env": {
+    "GOWORK": "off",
+    "GOFLAGS": "-mod=readonly",
+    "CGO_ENABLED": "0"
+   },
+   "expect": {
+    "exit": "nonzero",
+    "line": "--- FAIL: TestCSSAImportBoundaries|^panic: "
+   },
+   "edits": [
+    {
+     "file": "fleet/cssa/logs/plant_x3.go",
+     "create": true,
+     "content": "package logs\n\nimport _ \"github.com/maccavelli/mcp-server-magictools/fleet/hfsc\"\n"
+    }
+   ]
+  },
+  {
+   "name": "X3 a scratch fleet/cssa/cssatest file importing fleet/orchestrator",
+   "test": "TestCSSAImportBoundaries",
+   "command": [
+    "go",
+    "test",
+    "./cssa",
+    "-run",
+    "^TestCSSAImportBoundaries$",
+    "-count=1",
+    "-v",
+    "-timeout",
+    "300s"
+   ],
+   "cwd": "fleet",
+   "env": {
+    "GOWORK": "off",
+    "GOFLAGS": "-mod=readonly",
+    "CGO_ENABLED": "0"
+   },
+   "expect": {
+    "exit": "nonzero",
+    "line": "--- FAIL: TestCSSAImportBoundaries|^panic: "
+   },
+   "edits": [
+    {
+     "file": "fleet/cssa/cssatest/plant_x3.go",
+     "create": true,
+     "content": "package cssatest\n\nimport _ \"github.com/maccavelli/mcp-server-magictools/fleet/orchestrator\"\n"
+    }
+   ]
+  },
+  {
+   "name": "K5 the released filter removed",
+   "test": "unreleased-skips-released",
+   "command": [
+    "{python}",
+    "scripts/fleet_boundary_check_test.py",
+    "--case",
+    "unreleased-skips-released"
+   ],
+   "edits": [
+    {
+     "file": "scripts/fleet_boundary_check.py",
+     "anchor": "            if pkg not in listed and pkg not in released]",
+     "replacement": "            if pkg not in listed]"
+    }
+   ]
+  },
+  {
+   "name": "K5 the filter drops unstable-listed packages too",
+   "test": "unreleased-unstable-earlier-still-demanded",
+   "command": [
+    "{python}",
+    "scripts/fleet_boundary_check_test.py",
+    "--case",
+    "unreleased-unstable-earlier-still-demanded"
+   ],
+   "edits": [
+    {
+     "file": "scripts/fleet_boundary_check.py",
+     "anchor": "released |= set(LISTED.findall(\"\\n\".join(section))) - set(unreleased_list(section))",
+     "replacement": "released |= set(LISTED.findall(\"\\n\".join(section)))"
+    }
+   ]
+  },
+  {
+   "name": "K7 the internal filter removed",
+   "test": "cssa-packages-generated-from-tree",
+   "command": [
+    "{python}",
+    "scripts/fleet_consumer_smoke_test.py",
+    "--case",
+    "cssa-packages-generated-from-tree"
+   ],
+   "edits": [
+    {
+     "file": "scripts/fleet_consumer_smoke.py",
+     "anchor": "p in (\"internal\", \"testdata\")",
+     "replacement": "p in (\"testdata\",)"
+    }
+   ]
+  },
+  {
+   "name": "K7 the walk stopped at depth one",
+   "test": "cssa-packages-generated-from-tree",
+   "command": [
+    "{python}",
+    "scripts/fleet_consumer_smoke_test.py",
+    "--case",
+    "cssa-packages-generated-from-tree"
+   ],
+   "edits": [
+    {
+     "file": "scripts/fleet_consumer_smoke.py",
+     "anchor": "for path in base.rglob(\"*.go\"):",
+     "replacement": "for path in [*base.glob(\"*.go\"), *base.glob(\"*/*.go\")]:"
+    }
+   ]
+  },
+  {
+   "name": "K7 the hand list restored without cssa/export",
+   "test": "packages-include-hfsc",
+   "command": [
+    "{python}",
+    "scripts/fleet_consumer_smoke_test.py",
+    "--case",
+    "packages-include-hfsc"
+   ],
+   "edits": [
+    {
+     "file": "scripts/fleet_consumer_smoke.py",
+     "anchor": "PACKAGES = packages(FLEET)",
+     "replacement": "PACKAGES = HAND_PACKAGES + (\"cssa\", \"cssa/collect\", \"cssa/cssamcp\", \"cssa/cssatest\", \"cssa/dashboard\", \"cssa/hfsccssa\", \"cssa/logs\", \"cssa/metric\", \"cssa/query\", \"cssa/redact\", \"cssa/runtimemetrics\", \"cssa/runtimemetrics/hostcpu\", \"cssa/wire\")"
+    }
+   ]
+  },
+  {
+   "name": "Y4/K7 a package dropped from the consumer's imports",
+   "test": "build-ok",
+   "command": [
+    "{python}",
+    "scripts/fleet_consumer_smoke_test.py",
+    "--case",
+    "build-ok"
+   ],
+   "edits": [
+    {
+     "file": "scripts/fleet_consumer_smoke.py",
+     "anchor": "for name in names)\n",
+     "replacement": "for name in names if name != \"cssa/export\")\n"
+    }
+   ]
+  },
+  {
+   "name": "K10 the raw 256-byte cap restored (encoded bound)",
+   "test": "TestInjectIntentContextEncodedBound",
+   "command": [
+    "go",
+    "test",
+    "./orchestrator",
+    "-run",
+    "^TestInjectIntentContextEncodedBound$",
+    "-count=1",
+    "-v",
+    "-timeout",
+    "300s"
+   ],
+   "cwd": "fleet",
+   "env": {
+    "GOWORK": "off",
+    "GOFLAGS": "-mod=readonly",
+    "CGO_ENABLED": "0"
+   },
+   "expect": {
+    "exit": "nonzero",
+    "line": "--- FAIL: TestInjectIntentContextEncodedBound|^panic: "
+   },
+   "edits": [
+    {
+     "file": "fleet/orchestrator/orchestrator.go",
+     "anchor": "\tv.V = 2\n\tv, err := fitValue(v)\n\tif err != nil {\n\t\treturn err\n\t}\n\treturn put(result, v)",
+     "replacement": "\treturn put(result, v)"
+    }
+   ]
+  },
+  {
+   "name": "K10 the raw 256-byte cap restored (the cap test's escaped cases)",
+   "test": "TestInjectIntentContextCap",
+   "command": [
+    "go",
+    "test",
+    "./orchestrator",
+    "-run",
+    "^TestInjectIntentContextCap$",
+    "-count=1",
+    "-v",
+    "-timeout",
+    "300s"
+   ],
+   "cwd": "fleet",
+   "env": {
+    "GOWORK": "off",
+    "GOFLAGS": "-mod=readonly",
+    "CGO_ENABLED": "0"
+   },
+   "expect": {
+    "exit": "nonzero",
+    "line": "--- FAIL: TestInjectIntentContextCap|^panic: "
+   },
+   "edits": [
+    {
+     "file": "fleet/orchestrator/orchestrator.go",
+     "anchor": "\tv.V = 2\n\tv, err := fitValue(v)\n\tif err != nil {\n\t\treturn err\n\t}\n\treturn put(result, v)",
+     "replacement": "\treturn put(result, v)"
+    }
+   ]
+  },
+  {
+   "name": "T2 a span name cut by byte, mid-rune",
+   "test": "TestLongMultiByteToolNameSpan",
+   "command": [
+    "go",
+    "test",
+    "./cssa/cssamcp",
+    "-run",
+    "^TestLongMultiByteToolNameSpan$",
+    "-count=1",
+    "-v",
+    "-timeout",
+    "300s"
+   ],
+   "cwd": "fleet",
+   "env": {
+    "GOWORK": "off",
+    "GOFLAGS": "-mod=readonly",
+    "CGO_ENABLED": "0"
+   },
+   "expect": {
+    "exit": "nonzero",
+    "line": "--- FAIL: TestLongMultiByteToolNameSpan|^panic: "
+   },
+   "edits": [
+    {
+     "file": "fleet/cssa/cssamcp/cssamcp.go",
+     "anchor": "\tcut := spanNameMax\n\tfor cut > 0 && !utf8.RuneStart(name[cut]) {\n\t\tcut--\n\t}\n\treturn name[:cut]",
+     "replacement": "\t_ = utf8.RuneStart\n\treturn name[:spanNameMax]"
+    }
+   ]
+  },
+  {
+   "name": "A35 a janitor lock failure not logged",
+   "test": "TestJanitorLockFailureLogged",
+   "command": [
+    "go",
+    "test",
+    "./cssa",
+    "-run",
+    "^TestJanitorLockFailureLogged$",
+    "-count=1",
+    "-v",
+    "-timeout",
+    "300s"
+   ],
+   "cwd": "fleet",
+   "env": {
+    "GOWORK": "off",
+    "GOFLAGS": "-mod=readonly",
+    "CGO_ENABLED": "0"
+   },
+   "expect": {
+    "exit": "nonzero",
+    "line": "--- FAIL: TestJanitorLockFailureLogged|^panic: "
+   },
+   "edits": [
+    {
+     "file": "fleet/cssa/janitor.go",
+     "anchor": "\t\tif !errors.Is(err, lock.ErrHeld) {\n\t\t\te.diag(LevelWarnNumber, \"janitor: \"+err.Error())\n\t\t}\n",
+     "replacement": ""
+    }
+   ]
+  },
+  {
+   "name": "A35 janitor lock contention logged",
+   "test": "TestJanitorLockFailureLogged",
+   "command": [
+    "go",
+    "test",
+    "./cssa",
+    "-run",
+    "^TestJanitorLockFailureLogged$",
+    "-count=1",
+    "-v",
+    "-timeout",
+    "300s"
+   ],
+   "cwd": "fleet",
+   "env": {
+    "GOWORK": "off",
+    "GOFLAGS": "-mod=readonly",
+    "CGO_ENABLED": "0"
+   },
+   "expect": {
+    "exit": "nonzero",
+    "line": "--- FAIL: TestJanitorLockFailureLogged|^panic: "
+   },
+   "edits": [
+    {
+     "file": "fleet/cssa/janitor.go",
+     "anchor": "if !errors.Is(err, lock.ErrHeld) {",
+     "replacement": "if true {"
+    }
+   ]
+  },
+  {
+   "name": "A35 contention not reported as ErrHeld",
+   "test": "TestJanitorLockFailureLogged",
+   "command": [
+    "go",
+    "test",
+    "./cssa",
+    "-run",
+    "^TestJanitorLockFailureLogged$",
+    "-count=1",
+    "-v",
+    "-timeout",
+    "300s"
+   ],
+   "cwd": "fleet",
+   "env": {
+    "GOWORK": "off",
+    "GOFLAGS": "-mod=readonly",
+    "CGO_ENABLED": "0"
+   },
+   "expect": {
+    "exit": "nonzero",
+    "line": "--- FAIL: TestJanitorLockFailureLogged|^panic: "
+   },
+   "edits": [
+    {
+     "file": "fleet/cssa/internal/lock/lock.go",
+     "anchor": "\tif err := lockFile(f); err != nil {\n\t\tdiscard(f.Close())\n\t\tif contended(err) {",
+     "replacement": "\tif err := lockFile(f); err != nil {\n\t\tdiscard(f.Close())\n\t\tif false && contended(err) {"
+    }
+   ]
+  },
+  {
+   "name": "X3 (deviation 1) a fleet/cssa test importing fleet/orchestrator",
+   "test": "TestCSSAImportBoundaries",
+   "command": [
+    "go",
+    "test",
+    "./cssa",
+    "-run",
+    "^TestCSSAImportBoundaries$",
+    "-count=1",
+    "-v",
+    "-timeout",
+    "300s"
+   ],
+   "cwd": "fleet",
+   "env": {
+    "GOWORK": "off",
+    "GOFLAGS": "-mod=readonly",
+    "CGO_ENABLED": "0"
+   },
+   "expect": {
+    "exit": "nonzero",
+    "line": "--- FAIL: TestCSSAImportBoundaries|^panic: "
+   },
+   "edits": [
+    {
+     "file": "fleet/cssa/zz_x3_plant_test.go",
+     "create": true,
+     "content": "package cssa_test\n\nimport _ \"github.com/maccavelli/mcp-server-magictools/fleet/orchestrator\"\n"
+    }
+   ]
+  },
+  {
+   "name": "Y7 cssamcp calling a v0.2.0 name fails the pinned build",
+   "test": "pinned-core",
+   "command": [
+    "{python}",
+    "scripts/fleet_consumer_smoke.py",
+    "--pinned-core",
+    "v0.1.0"
+   ],
+   "expect": {
+    "exit": "nonzero",
+    "line": "^FAIL pinned-core:"
+   },
+   "edits": [
+    {
+     "file": "fleet/cssa/cssamcp/plant_y7.go",
+     "create": true,
+     "content": "package cssamcp\n\nimport \"github.com/maccavelli/go-mcp-lib/mcp\"\n\nvar _ = mcp.ResourceLinkResult\n"
+    }
+   ]
+  },
+  {
+   "name": "Y7 the pinned build run in the checkout",
+   "test": "pinned-core-ok",
+   "command": [
+    "{python}",
+    "scripts/fleet_consumer_smoke_test.py",
+    "--case",
+    "pinned-core-ok"
+   ],
+   "expect": {
+    "exit": "nonzero",
+    "line": "^FAIL pinned-core-ok"
+   },
+   "edits": [
+    {
+     "file": "scripts/fleet_consumer_smoke.py",
+     "anchor": "        must([\"mod\", \"edit\", f\"-require={GO_MCP_LIB}@{version}\"], copy, {})",
+     "replacement": "        must([\"mod\", \"edit\", f\"-require={GO_MCP_LIB}@{version}\"], fleet_dir, {})"
+    }
+   ]
+  },
+  {
+   "name": "cssatest the seq invariant unchecked",
+   "test": "TestCheckInvariants",
+   "command": [
+    "go",
+    "test",
+    "./cssa/cssatest",
+    "-run",
+    "^TestCheckInvariants$",
+    "-count=1",
+    "-v",
+    "-timeout",
+    "300s"
+   ],
+   "cwd": "fleet",
+   "env": {
+    "GOWORK": "off",
+    "GOFLAGS": "-mod=readonly",
+    "CGO_ENABLED": "0"
+   },
+   "expect": {
+    "exit": "nonzero",
+    "line": "--- FAIL: TestCheckInvariants|^panic: "
+   },
+   "edits": [
+    {
+     "file": "fleet/cssa/cssatest/harness.go",
+     "anchor": "if prev, seen := lastSeq[sk]; seen && seq <= prev {",
+     "replacement": "if prev, seen := lastSeq[sk]; false && seen && seq <= prev {"
+    }
+   ]
+  },
+  {
+   "name": "cssatest the histogram invariant unchecked",
+   "test": "TestCheckInvariants",
+   "command": [
+    "go",
+    "test",
+    "./cssa/cssatest",
+    "-run",
+    "^TestCheckInvariants$",
+    "-count=1",
+    "-v",
+    "-timeout",
+    "300s"
+   ],
+   "cwd": "fleet",
+   "env": {
+    "GOWORK": "off",
+    "GOFLAGS": "-mod=readonly",
+    "CGO_ENABLED": "0"
+   },
+   "expect": {
+    "exit": "nonzero",
+    "line": "--- FAIL: TestCheckInvariants|^panic: "
+   },
+   "edits": [
+    {
+     "file": "fleet/cssa/cssatest/harness.go",
+     "anchor": "if sum != h.Count {",
+     "replacement": "if false && sum != h.Count {"
+    }
+   ]
+  },
+  {
+   "name": "cssatest the descriptor invariant unchecked",
+   "test": "TestCheckInvariants",
+   "command": [
+    "go",
+    "test",
+    "./cssa/cssatest",
+    "-run",
+    "^TestCheckInvariants$",
+    "-count=1",
+    "-v",
+    "-timeout",
+    "300s"
+   ],
+   "cwd": "fleet",
+   "env": {
+    "GOWORK": "off",
+    "GOFLAGS": "-mod=readonly",
+    "CGO_ENABLED": "0"
+   },
+   "expect": {
+    "exit": "nonzero",
+    "line": "--- FAIL: TestCheckInvariants|^panic: "
+   },
+   "edits": [
+    {
+     "file": "fleet/cssa/cssatest/harness.go",
+     "anchor": "if !slices.Contains(run.Descriptors[r.ManagedServer], m.DescriptorID) {",
+     "replacement": "if false && !slices.Contains(run.Descriptors[r.ManagedServer], m.DescriptorID) {"
+    }
+   ]
+  },
+  {
+   "name": "cssatest the cursor invariant unchecked",
+   "test": "TestCheckInvariants",
+   "command": [
+    "go",
+    "test",
+    "./cssa/cssatest",
+    "-run",
+    "^TestCheckInvariants$",
+    "-count=1",
+    "-v",
+    "-timeout",
+    "300s"
+   ],
+   "cwd": "fleet",
+   "env": {
+    "GOWORK": "off",
+    "GOFLAGS": "-mod=readonly",
+    "CGO_ENABLED": "0"
+   },
+   "expect": {
+    "exit": "nonzero",
+    "line": "--- FAIL: TestCheckInvariants|^panic: "
+   },
+   "edits": [
+    {
+     "file": "fleet/cssa/cssatest/harness.go",
+     "anchor": "if seenPos[rk] && r.Position <= lastPos[rk] {",
+     "replacement": "if false && seenPos[rk] && r.Position <= lastPos[rk] {"
+    }
+   ]
+  },
+  {
+   "name": "cssatest the harness blind to a resent seq over the collector",
+   "test": "TestHarnessOverCollector",
+   "command": [
+    "go",
+    "test",
+    "./cssa/cssatest",
+    "-run",
+    "^TestHarnessOverCollector$",
+    "-count=1",
+    "-v",
+    "-timeout",
+    "300s"
+   ],
+   "cwd": "fleet",
+   "env": {
+    "GOWORK": "off",
+    "GOFLAGS": "-mod=readonly",
+    "CGO_ENABLED": "0"
+   },
+   "expect": {
+    "exit": "nonzero",
+    "line": "--- FAIL: TestHarnessOverCollector|^panic: "
+   },
+   "edits": [
+    {
+     "file": "fleet/cssa/cssatest/harness.go",
+     "anchor": "if prev, seen := lastSeq[sk]; seen && seq <= prev {",
+     "replacement": "if prev, seen := lastSeq[sk]; false && seen && seq <= prev {"
+    }
+   ]
+  },
+  {
+   "name": "cssatest the fake collector keeps a repeat",
+   "test": "TestFakeCollectorKeepsOnce",
+   "command": [
+    "go",
+    "test",
+    "./cssa/cssatest",
+    "-run",
+    "^TestFakeCollectorKeepsOnce$",
+    "-count=1",
+    "-v",
+    "-timeout",
+    "300s"
+   ],
+   "cwd": "fleet",
+   "env": {
+    "GOWORK": "off",
+    "GOFLAGS": "-mod=readonly",
+    "CGO_ENABLED": "0"
+   },
+   "expect": {
+    "exit": "nonzero",
+    "line": "--- FAIL: TestFakeCollectorKeepsOnce|^panic: "
+   },
+   "edits": [
+    {
+     "file": "fleet/cssa/cssatest/collector.go",
+     "anchor": "\t\tif c.seen[key] {",
+     "replacement": "\t\tif false {"
+    }
+   ]
+  },
+  {
+   "name": "cssatest the fake collector's Kill a no-op",
+   "test": "TestFakeCollector",
+   "command": [
+    "go",
+    "test",
+    "./cssa/cssatest",
+    "-run",
+    "^TestFakeCollector$",
+    "-count=1",
+    "-v",
+    "-timeout",
+    "300s"
+   ],
+   "cwd": "fleet",
+   "env": {
+    "GOWORK": "off",
+    "GOFLAGS": "-mod=readonly",
+    "CGO_ENABLED": "0"
+   },
+   "expect": {
+    "exit": "nonzero",
+    "line": "--- FAIL: TestFakeCollector|^panic: "
+   },
+   "edits": [
+    {
+     "file": "fleet/cssa/cssatest/collector.go",
+     "anchor": "\tfor _, nc := range conns {\n\t\tdiscard(nc.Close())\n\t}\n}\n\n// Busy",
+     "replacement": "\t_ = conns\n}\n\n// Busy"
+    }
+   ]
+  },
+  {
+   "name": "cssatest the fake collector's Busy a no-op",
+   "test": "TestFakeCollector",
+   "command": [
+    "go",
+    "test",
+    "./cssa/cssatest",
+    "-run",
+    "^TestFakeCollector$",
+    "-count=1",
+    "-v",
+    "-timeout",
+    "300s"
+   ],
+   "cwd": "fleet",
+   "env": {
+    "GOWORK": "off",
+    "GOFLAGS": "-mod=readonly",
+    "CGO_ENABLED": "0"
+   },
+   "expect": {
+    "exit": "nonzero",
+    "line": "--- FAIL: TestFakeCollector|^panic: "
+   },
+   "edits": [
+    {
+     "file": "fleet/cssa/cssatest/collector.go",
+     "anchor": "\tif c.busy > 0 {",
+     "replacement": "\tif false && c.busy > 0 {"
+    }
+   ]
+  },
+  {
+   "name": "A35 (Windows) a cssa- temp directory followed",
+   "test": "TestDeadInstanceReclaimed",
+   "command": [
+    "go",
+    "test",
+    "./cssa",
+    "-run",
+    "^TestDeadInstanceReclaimed$",
+    "-count=1",
+    "-v",
+    "-timeout",
+    "300s"
+   ],
+   "cwd": "fleet",
+   "env": {
+    "GOWORK": "off",
+    "GOFLAGS": "-mod=readonly",
+    "CGO_ENABLED": "0"
+   },
+   "expect": {
+    "exit": "nonzero",
+    "line": "--- FAIL: TestDeadInstanceReclaimed|^panic: "
+   },
+   "edits": [
+    {
+     "file": "fleet/cssa/janitor_windows.go",
+     "anchor": "func ownedByUser(fs.FileInfo) bool { return false }",
+     "replacement": "func ownedByUser(fs.FileInfo) bool { return true }"
+    }
+   ],
+   "goos": "windows"
+  },
+  {
+   "name": "K9 the POSIX-semantics rename removed",
+   "test": "TestPointerRenameRetries",
+   "command": [
+    "go",
+    "test",
+    "./cssa/collect",
+    "-run",
+    "^TestPointerRenameRetries$",
+    "-count=1",
+    "-v",
+    "-timeout",
+    "300s"
+   ],
+   "cwd": "fleet",
+   "env": {
+    "GOWORK": "off",
+    "GOFLAGS": "-mod=readonly",
+    "CGO_ENABLED": "0"
+   },
+   "expect": {
+    "exit": "nonzero",
+    "line": "--- FAIL: TestPointerRenameRetries|^panic: "
+   },
+   "edits": [
+    {
+     "file": "fleet/cssa/collect/runfiles_windows.go",
+     "anchor": "\terr := posixRename(tmp, final)\n",
+     "replacement": "\terr := os.Rename(tmp, final)\n\t_ = posixRename\n"
+    }
+   ],
+   "goos": "windows"
+  },
+  {
+   "name": "K9 POSIX semantics dropped from the flags",
+   "test": "TestPointerRenameRetries",
+   "command": [
+    "go",
+    "test",
+    "./cssa/collect",
+    "-run",
+    "^TestPointerRenameRetries$",
+    "-count=1",
+    "-v",
+    "-timeout",
+    "300s"
+   ],
+   "cwd": "fleet",
+   "env": {
+    "GOWORK": "off",
+    "GOFLAGS": "-mod=readonly",
+    "CGO_ENABLED": "0"
+   },
+   "expect": {
+    "exit": "nonzero",
+    "line": "--- FAIL: TestPointerRenameRetries|^panic: "
+   },
+   "edits": [
+    {
+     "file": "fleet/cssa/collect/runfiles_windows.go",
+     "anchor": "const posixRenameFlags = windows.FILE_RENAME_REPLACE_IF_EXISTS | windows.FILE_RENAME_POSIX_SEMANTICS",
+     "replacement": "const posixRenameFlags = windows.FILE_RENAME_REPLACE_IF_EXISTS"
+    }
+   ],
+   "goos": "windows"
+  },
+  {
+   "name": "K9 the fallback removed",
+   "test": "TestPointerRenamePosixFallback",
+   "command": [
+    "go",
+    "test",
+    "./cssa/collect",
+    "-run",
+    "^TestPointerRenamePosixFallback$",
+    "-count=1",
+    "-v",
+    "-timeout",
+    "300s"
+   ],
+   "cwd": "fleet",
+   "env": {
+    "GOWORK": "off",
+    "GOFLAGS": "-mod=readonly",
+    "CGO_ENABLED": "0"
+   },
+   "expect": {
+    "exit": "nonzero",
+    "line": "--- FAIL: TestPointerRenamePosixFallback|^panic: "
+   },
+   "edits": [
+    {
+     "file": "fleet/cssa/collect/runfiles_windows.go",
+     "anchor": "\tif err == nil || !posixRenameRefused(err) {\n\t\treturn err\n\t}",
+     "replacement": "\tif true {\n\t\treturn err\n\t}"
+    }
+   ],
+   "goos": "windows"
+  },
+  {
+   "name": "K9 a foreign handle's refusal taken for a POSIX refusal",
+   "test": "TestPointerRenameRetries",
+   "command": [
+    "go",
+    "test",
+    "./cssa/collect",
+    "-run",
+    "^TestPointerRenameRetries$",
+    "-count=1",
+    "-v",
+    "-timeout",
+    "300s"
+   ],
+   "cwd": "fleet",
+   "env": {
+    "GOWORK": "off",
+    "GOFLAGS": "-mod=readonly",
+    "CGO_ENABLED": "0"
+   },
+   "expect": {
+    "exit": "nonzero",
+    "line": "--- FAIL: TestPointerRenameRetries|^panic: "
+   },
+   "edits": [
+    {
+     "file": "fleet/cssa/collect/runfiles_windows.go",
+     "anchor": "\treturn errors.Is(err, windows.ERROR_INVALID_PARAMETER) || errors.Is(err, windows.ERROR_NOT_SUPPORTED) ||",
+     "replacement": "\treturn errors.Is(err, windows.ERROR_ACCESS_DENIED) || errors.Is(err, windows.ERROR_SHARING_VIOLATION) ||\n\t\terrors.Is(err, windows.ERROR_INVALID_PARAMETER) || errors.Is(err, windows.ERROR_NOT_SUPPORTED) ||"
+    }
+   ],
+   "goos": "windows"
+  },
+  {
+   "name": "cssatest the fake collector's Refuse a no-op",
+   "test": "TestFakeCollectorRefuse",
+   "command": [
+    "go",
+    "test",
+    "./cssa/cssatest",
+    "-run",
+    "^TestFakeCollectorRefuse$",
+    "-count=1",
+    "-v",
+    "-timeout",
+    "300s"
+   ],
+   "cwd": "fleet",
+   "env": {
+    "GOWORK": "off",
+    "GOFLAGS": "-mod=readonly",
+    "CGO_ENABLED": "0"
+   },
+   "expect": {
+    "exit": "nonzero",
+    "line": "--- FAIL: TestFakeCollectorRefuse|^panic: "
+   },
+   "edits": [
+    {
+     "file": "fleet/cssa/cssatest/collector.go",
+     "anchor": "\tc.refuse = on\n",
+     "replacement": "\t_ = on\n"
+    }
+   ]
+  }
+ ]
+}

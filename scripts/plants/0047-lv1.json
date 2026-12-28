@@ -1,0 +1,1532 @@
+{
+ "record": "0047-PLAN-control-fleet-log-levels-from-the-dashboard-and-the-agent.md, Phase LV1, pass 1 (2026-12-27, inside 0046's CS3 pass 2); U50 and the pointer form: Phase LV1, pass 3 (2026-12-27, inside 0046's CS3 pass 4); LP2's cancelled-caller leg and LP3's held order: 0046's CS3 pass 5 (2026-12-28)",
+ "cases": [
+  {
+   "name": "LV1 red: no cssa.logs.setLevel handling (pass 1's readLoop)",
+   "test": "TestProducerSetLevel",
+   "command": [
+    "go",
+    "test",
+    "./cssa/export",
+    "-run",
+    "^TestProducerSetLevel$",
+    "-count=1",
+    "-v",
+    "-timeout",
+    "300s"
+   ],
+   "cwd": "fleet",
+   "env": {
+    "GOWORK": "off",
+    "GOFLAGS": "-mod=readonly",
+    "CGO_ENABLED": "0"
+   },
+   "expect": {
+    "exit": "nonzero",
+    "line": "--- FAIL: TestProducerSetLevel|^panic: "
+   },
+   "edits": [
+    {
+     "file": "fleet/cssa/export/lane.go",
+     "anchor": "\tif !l.logs || lv == nil || method != wire.MethodLogsSetLevel {",
+     "replacement": "\tif true {"
+    }
+   ]
+  },
+  {
+   "name": "V13 {restore: true, minSeverity} accepted",
+   "test": "TestProducerSetLevel",
+   "command": [
+    "go",
+    "test",
+    "./cssa/export",
+    "-run",
+    "^TestProducerSetLevel$",
+    "-count=1",
+    "-v",
+    "-timeout",
+    "300s"
+   ],
+   "cwd": "fleet",
+   "env": {
+    "GOWORK": "off",
+    "GOFLAGS": "-mod=readonly",
+    "CGO_ENABLED": "0"
+   },
+   "expect": {
+    "exit": "nonzero",
+    "line": "--- FAIL: TestProducerSetLevel|^panic: "
+   },
+   "edits": [
+    {
+     "file": "fleet/cssa/export/level.go",
+     "anchor": "\t\tif !*p.Restore || p.MinSeverity != nil || p.TTLSeconds != nil {",
+     "replacement": "\t\tif !*p.Restore || p.TTLSeconds != nil {"
+    }
+   ]
+  },
+  {
+   "name": "V13 ttlSeconds 30 accepted",
+   "test": "TestProducerSetLevel",
+   "command": [
+    "go",
+    "test",
+    "./cssa/export",
+    "-run",
+    "^TestProducerSetLevel$",
+    "-count=1",
+    "-v",
+    "-timeout",
+    "300s"
+   ],
+   "cwd": "fleet",
+   "env": {
+    "GOWORK": "off",
+    "GOFLAGS": "-mod=readonly",
+    "CGO_ENABLED": "0"
+   },
+   "expect": {
+    "exit": "nonzero",
+    "line": "--- FAIL: TestProducerSetLevel|^panic: "
+   },
+   "edits": [
+    {
+     "file": "fleet/cssa/export/level.go",
+     "anchor": "\tminTTL      = 60",
+     "replacement": "\tminTTL      = 30"
+    }
+   ]
+  },
+  {
+   "name": "V13 {minSeverity} alone cancels the dial in force",
+   "test": "TestProducerSetLevel",
+   "command": [
+    "go",
+    "test",
+    "./cssa/export",
+    "-run",
+    "^TestProducerSetLevel$",
+    "-count=1",
+    "-v",
+    "-timeout",
+    "300s"
+   ],
+   "cwd": "fleet",
+   "env": {
+    "GOWORK": "off",
+    "GOFLAGS": "-mod=readonly",
+    "CGO_ENABLED": "0"
+   },
+   "expect": {
+    "exit": "nonzero",
+    "line": "--- FAIL: TestProducerSetLevel|^panic: "
+   },
+   "edits": [
+    {
+     "file": "fleet/cssa/export/level.go",
+     "anchor": "\t\tlv.configured = *p.MinSeverity\n",
+     "replacement": "\t\tlv.configured = *p.MinSeverity\n\t\tlv.endDialLocked()\n"
+    }
+   ]
+  },
+  {
+   "name": "V13 the reply omits configuredSeverity",
+   "test": "TestProducerSetLevel",
+   "command": [
+    "go",
+    "test",
+    "./cssa/export",
+    "-run",
+    "^TestProducerSetLevel$",
+    "-count=1",
+    "-v",
+    "-timeout",
+    "300s"
+   ],
+   "cwd": "fleet",
+   "env": {
+    "GOWORK": "off",
+    "GOFLAGS": "-mod=readonly",
+    "CGO_ENABLED": "0"
+   },
+   "expect": {
+    "exit": "nonzero",
+    "line": "--- FAIL: TestProducerSetLevel|^panic: "
+   },
+   "edits": [
+    {
+     "file": "fleet/cssa/export/level.go",
+     "anchor": "AdmissionFloor: max(df, lv.floor.Pressure()), ConfiguredSeverity: lv.configured}",
+     "replacement": "AdmissionFloor: max(df, lv.floor.Pressure())}"
+    }
+   ]
+  },
+  {
+   "name": "V13/U28 minSeverity 25 accepted",
+   "test": "TestProducerSetLevel",
+   "command": [
+    "go",
+    "test",
+    "./cssa/export",
+    "-run",
+    "^TestProducerSetLevel$",
+    "-count=1",
+    "-v",
+    "-timeout",
+    "300s"
+   ],
+   "cwd": "fleet",
+   "env": {
+    "GOWORK": "off",
+    "GOFLAGS": "-mod=readonly",
+    "CGO_ENABLED": "0"
+   },
+   "expect": {
+    "exit": "nonzero",
+    "line": "--- FAIL: TestProducerSetLevel|^panic: "
+   },
+   "edits": [
+    {
+     "file": "fleet/cssa/export/level.go",
+     "anchor": "\tmaxSeverity = 24",
+     "replacement": "\tmaxSeverity = 25"
+    }
+   ]
+  },
+  {
+   "name": "V14 the TTL measured on the wall clock",
+   "test": "TestDialLifecycle",
+   "command": [
+    "go",
+    "test",
+    "./cssa/export",
+    "-run",
+    "^TestDialLifecycle$",
+    "-count=1",
+    "-v",
+    "-timeout",
+    "300s"
+   ],
+   "cwd": "fleet",
+   "env": {
+    "GOWORK": "off",
+    "GOFLAGS": "-mod=readonly",
+    "CGO_ENABLED": "0"
+   },
+   "expect": {
+    "exit": "nonzero",
+    "line": "--- FAIL: TestDialLifecycle|^panic: "
+   },
+   "edits": [
+    {
+     "file": "fleet/cssa/export/level.go",
+     "anchor": "\tdial       int // the dial's severity, 0 for none\n",
+     "replacement": "\tdial       int // the dial's severity, 0 for none\n\tuntil      time.Time\n"
+    },
+    {
+     "file": "fleet/cssa/export/level.go",
+     "anchor": "\t\tlv.armLocked(time.Duration(*p.TTLSeconds) * time.Second)",
+     "replacement": "\t\tlv.until = lv.clock.Now().Add(time.Duration(*p.TTLSeconds) * time.Second)\n\t\tlv.armLocked(time.Duration(*p.TTLSeconds) * time.Second)"
+    },
+    {
+     "file": "fleet/cssa/export/level.go",
+     "anchor": "\tif lv.dial > 0 && lv.dial < lv.configured {",
+     "replacement": "\tif lv.dial > 0 && lv.dial < lv.configured && lv.clock.Now().Before(lv.until) {"
+    }
+   ]
+  },
+  {
+   "name": "V14 the revert run only on a collector message",
+   "test": "TestDialLifecycle",
+   "command": [
+    "go",
+    "test",
+    "./cssa/export",
+    "-run",
+    "^TestDialLifecycle$",
+    "-count=1",
+    "-v",
+    "-timeout",
+    "300s"
+   ],
+   "cwd": "fleet",
+   "env": {
+    "GOWORK": "off",
+    "GOFLAGS": "-mod=readonly",
+    "CGO_ENABLED": "0"
+   },
+   "expect": {
+    "exit": "nonzero",
+    "line": "--- FAIL: TestDialLifecycle|^panic: "
+   },
+   "edits": [
+    {
+     "file": "fleet/cssa/export/level.go",
+     "anchor": "\t\tlv.dial = 0\n\t\tlv.publishLocked()\n\t\tdone := lv.expired",
+     "replacement": "\t\tdone := lv.expired"
+    }
+   ]
+  },
+  {
+   "name": "V15 the producer resets to its configured floor on reconnect",
+   "test": "TestDialLifecycle",
+   "command": [
+    "go",
+    "test",
+    "./cssa/export",
+    "-run",
+    "^TestDialLifecycle$",
+    "-count=1",
+    "-v",
+    "-timeout",
+    "300s"
+   ],
+   "cwd": "fleet",
+   "env": {
+    "GOWORK": "off",
+    "GOFLAGS": "-mod=readonly",
+    "CGO_ENABLED": "0"
+   },
+   "expect": {
+    "exit": "nonzero",
+    "line": "--- FAIL: TestDialLifecycle|^panic: "
+   },
+   "edits": [
+    {
+     "file": "fleet/cssa/export/lane.go",
+     "anchor": "\tx.traceEvent(l.profile, \"connected\", now)\n",
+     "replacement": "\tif l.logs && x.levels != nil {\n\t\tx.levels.mu.Lock()\n\t\tx.levels.endDialLocked()\n\t\tx.levels.publishLocked()\n\t\tx.levels.mu.Unlock()\n\t}\n\tx.traceEvent(l.profile, \"connected\", now)\n"
+    }
+   ]
+  },
+  {
+   "name": "V19 a dial that switches redaction off at DEBUG",
+   "test": "TestDialNeverChangesRedaction",
+   "command": [
+    "go",
+    "test",
+    "./cssa/export",
+    "-run",
+    "^TestDialNeverChangesRedaction$",
+    "-count=1",
+    "-v",
+    "-timeout",
+    "300s"
+   ],
+   "cwd": "fleet",
+   "env": {
+    "GOWORK": "off",
+    "GOFLAGS": "-mod=readonly",
+    "CGO_ENABLED": "0"
+   },
+   "expect": {
+    "exit": "nonzero",
+    "line": "--- FAIL: TestDialNeverChangesRedaction|^panic: "
+   },
+   "edits": [
+    {
+     "file": "fleet/cssa/engine.go",
+     "anchor": "\tif err := redactRecord(&r, dims, e.pol, &fc); err != nil {",
+     "replacement": "\tif e.floor.Level() == LevelDebugNumber {\n\t} else if err := redactRecord(&r, dims, e.pol, &fc); err != nil {"
+    }
+   ]
+  },
+  {
+   "name": "V33 the dial floor wins under pressure (handler)",
+   "test": "TestPressureOutranksDial",
+   "command": [
+    "go",
+    "test",
+    "./cssa/export",
+    "-run",
+    "^TestPressureOutranksDial$",
+    "-count=1",
+    "-v",
+    "-timeout",
+    "300s"
+   ],
+   "cwd": "fleet",
+   "env": {
+    "GOWORK": "off",
+    "GOFLAGS": "-mod=readonly",
+    "CGO_ENABLED": "0"
+   },
+   "expect": {
+    "exit": "nonzero",
+    "line": "--- FAIL: TestPressureOutranksDial|^panic: "
+   },
+   "edits": [
+    {
+     "file": "fleet/cssa/logs/logs.go",
+     "anchor": "\t\treturn severity(level) >= lv && !h.floored(level)",
+     "replacement": "\t\treturn severity(level) >= lv"
+    }
+   ]
+  },
+  {
+   "name": "V33 the reply's admissionFloor the dial floor",
+   "test": "TestPressureOutranksDial",
+   "command": [
+    "go",
+    "test",
+    "./cssa/export",
+    "-run",
+    "^TestPressureOutranksDial$",
+    "-count=1",
+    "-v",
+    "-timeout",
+    "300s"
+   ],
+   "cwd": "fleet",
+   "env": {
+    "GOWORK": "off",
+    "GOFLAGS": "-mod=readonly",
+    "CGO_ENABLED": "0"
+   },
+   "expect": {
+    "exit": "nonzero",
+    "line": "--- FAIL: TestPressureOutranksDial|^panic: "
+   },
+   "edits": [
+    {
+     "file": "fleet/cssa/export/level.go",
+     "anchor": "AdmissionFloor: max(df, lv.floor.Pressure())",
+     "replacement": "AdmissionFloor: df"
+    }
+   ]
+  },
+  {
+   "name": "V33 recovery leaves the pressure floor in place",
+   "test": "TestPressureOutranksDial",
+   "command": [
+    "go",
+    "test",
+    "./cssa/export",
+    "-run",
+    "^TestPressureOutranksDial$",
+    "-count=1",
+    "-v",
+    "-timeout",
+    "300s"
+   ],
+   "cwd": "fleet",
+   "env": {
+    "GOWORK": "off",
+    "GOFLAGS": "-mod=readonly",
+    "CGO_ENABLED": "0"
+   },
+   "expect": {
+    "exit": "nonzero",
+    "line": "--- FAIL: TestPressureOutranksDial|^panic: "
+   },
+   "edits": [
+    {
+     "file": "fleet/cssa/internal/core/core.go",
+     "anchor": "func (f *AdmissionFloor) SetPressure(severity int) { f.pressure.Store(int64(severity)) }",
+     "replacement": "func (f *AdmissionFloor) SetPressure(severity int) {\n\tif severity > 0 {\n\t\tf.pressure.Store(int64(severity))\n\t}\n}"
+    }
+   ]
+  },
+  {
+   "name": "P2 the dial floor wins under pressure",
+   "test": "TestPressureComposesWithDial",
+   "command": [
+    "go",
+    "test",
+    "./cssa/export",
+    "-run",
+    "^TestPressureComposesWithDial$",
+    "-count=1",
+    "-v",
+    "-timeout",
+    "300s"
+   ],
+   "cwd": "fleet",
+   "env": {
+    "GOWORK": "off",
+    "GOFLAGS": "-mod=readonly",
+    "CGO_ENABLED": "0"
+   },
+   "expect": {
+    "exit": "nonzero",
+    "line": "--- FAIL: TestPressureComposesWithDial|^panic: "
+   },
+   "edits": [
+    {
+     "file": "fleet/cssa/logs/logs.go",
+     "anchor": "\t\treturn severity(level) >= lv && !h.floored(level)",
+     "replacement": "\t\treturn severity(level) >= lv"
+    }
+   ]
+  },
+  {
+   "name": "P2 a dial that ended during the pressure restored at recovery",
+   "test": "TestPressureComposesWithDial",
+   "command": [
+    "go",
+    "test",
+    "./cssa/export",
+    "-run",
+    "^TestPressureComposesWithDial$",
+    "-count=1",
+    "-v",
+    "-timeout",
+    "300s"
+   ],
+   "cwd": "fleet",
+   "env": {
+    "GOWORK": "off",
+    "GOFLAGS": "-mod=readonly",
+    "CGO_ENABLED": "0"
+   },
+   "expect": {
+    "exit": "nonzero",
+    "line": "--- FAIL: TestPressureComposesWithDial|^panic: "
+   },
+   "edits": [
+    {
+     "file": "fleet/cssa/export/level.go",
+     "anchor": "\t\tlv.stop, lv.timer = nil, nil\n\t\tlv.dial = 0\n\t\tlv.publishLocked()\n\t\tdone := lv.expired",
+     "replacement": "\t\tlv.stop, lv.timer = nil, nil\n\t\tif lv.floor.Pressure() == 0 {\n\t\t\tlv.dial = 0\n\t\t}\n\t\tlv.publishLocked()\n\t\tdone := lv.expired"
+    }
+   ]
+  },
+  {
+   "name": "P2 cssa.policy.changed's admissionFloor not the floor in force",
+   "test": "TestPressureComposesWithDial",
+   "command": [
+    "go",
+    "test",
+    "./cssa/export",
+    "-run",
+    "^TestPressureComposesWithDial$",
+    "-count=1",
+    "-v",
+    "-timeout",
+    "300s"
+   ],
+   "cwd": "fleet",
+   "env": {
+    "GOWORK": "off",
+    "GOFLAGS": "-mod=readonly",
+    "CGO_ENABLED": "0"
+   },
+   "expect": {
+    "exit": "nonzero",
+    "line": "--- FAIL: TestPressureComposesWithDial|^panic: "
+   },
+   "edits": [
+    {
+     "file": "fleet/cssa/export/lane.go",
+     "anchor": "\tif x.levels != nil {\n\t\tfloor = levelName(x.levels.inForce())\n\t}\n",
+     "replacement": ""
+    }
+   ]
+  },
+  {
+   "name": "Y3 an A.2 member renamed",
+   "test": "TestSchemasMatchAppendixA",
+   "command": [
+    "go",
+    "test",
+    "./cssa/wire",
+    "-run",
+    "^TestSchemasMatchAppendixA$",
+    "-count=1",
+    "-v",
+    "-timeout",
+    "300s"
+   ],
+   "cwd": "fleet",
+   "env": {
+    "GOWORK": "off",
+    "GOFLAGS": "-mod=readonly",
+    "CGO_ENABLED": "0"
+   },
+   "expect": {
+    "exit": "nonzero",
+    "line": "--- FAIL: TestSchemasMatchAppendixA|^panic: "
+   },
+   "edits": [
+    {
+     "file": "fleet/cssa/wire/dto.go",
+     "anchor": "`json:\"configuredSeverity\" cssa:\"min=1;max=24\"`",
+     "replacement": "`json:\"configuredLevel\" cssa:\"min=1;max=24\"`"
+    }
+   ]
+  },
+  {
+   "name": "V52 toSeverity made optional in variant refused",
+   "test": "TestControlAuditSchemaVectors",
+   "command": [
+    "go",
+    "test",
+    "./cssa/wire",
+    "-run",
+    "^TestControlAuditSchemaVectors$",
+    "-count=1",
+    "-v",
+    "-timeout",
+    "300s"
+   ],
+   "cwd": "fleet",
+   "env": {
+    "GOWORK": "off",
+    "GOFLAGS": "-mod=readonly",
+    "CGO_ENABLED": "0"
+   },
+   "expect": {
+    "exit": "nonzero",
+    "line": "--- FAIL: TestControlAuditSchemaVectors|^panic: "
+   },
+   "edits": [
+    {
+     "file": "fleet/cssa/wire/schema/1/events/cssa.control.audit.json",
+     "anchor": "\"title\": \"refused\",\n          \"required\": [\n            \"outcome\",\n            \"fromSeverity\",\n            \"configuredSeverity\",\n            \"refusedCode\"\n          ],\n          \"properties\": {\n            \"cause\": {\n              \"enum\": [\n                \"dial\",\n                \"restore\"\n              ]\n            },\n            \"outcome\": {\n              \"const\": \"refused\"\n            },\n            \"targetState\": false,\n            \"surface\": true,\n            \"replyKind\": false,\n            \"fromSeverity\": true,\n            \"toSeverity\": false,",
+     "replacement": "\"title\": \"refused\",\n          \"required\": [\n            \"outcome\",\n            \"fromSeverity\",\n            \"configuredSeverity\",\n            \"refusedCode\"\n          ],\n          \"properties\": {\n            \"cause\": {\n              \"enum\": [\n                \"dial\",\n                \"restore\"\n              ]\n            },\n            \"outcome\": {\n              \"const\": \"refused\"\n            },\n            \"targetState\": false,\n            \"surface\": true,\n            \"replyKind\": false,\n            \"fromSeverity\": true,\n            \"toSeverity\": true,"
+    }
+   ]
+  },
+  {
+   "name": "V52 targetState dropped from variant deferred's required",
+   "test": "TestControlAuditSchemaVectors",
+   "command": [
+    "go",
+    "test",
+    "./cssa/wire",
+    "-run",
+    "^TestControlAuditSchemaVectors$",
+    "-count=1",
+    "-v",
+    "-timeout",
+    "300s"
+   ],
+   "cwd": "fleet",
+   "env": {
+    "GOWORK": "off",
+    "GOFLAGS": "-mod=readonly",
+    "CGO_ENABLED": "0"
+   },
+   "expect": {
+    "exit": "nonzero",
+    "line": "--- FAIL: TestControlAuditSchemaVectors|^panic: "
+   },
+   "edits": [
+    {
+     "file": "fleet/cssa/wire/schema/1/events/cssa.control.audit.json",
+     "anchor": "\"title\": \"deferred\",\n          \"required\": [\n            \"outcome\",\n            \"targetState\",\n",
+     "replacement": "\"title\": \"deferred\",\n          \"required\": [\n            \"outcome\",\n"
+    }
+   ]
+  },
+  {
+   "name": "V52/U22 the auditId pattern unanchored",
+   "test": "TestControlAuditSchemaVectors",
+   "command": [
+    "go",
+    "test",
+    "./cssa/wire",
+    "-run",
+    "^TestControlAuditSchemaVectors$",
+    "-count=1",
+    "-v",
+    "-timeout",
+    "300s"
+   ],
+   "cwd": "fleet",
+   "env": {
+    "GOWORK": "off",
+    "GOFLAGS": "-mod=readonly",
+    "CGO_ENABLED": "0"
+   },
+   "expect": {
+    "exit": "nonzero",
+    "line": "--- FAIL: TestControlAuditSchemaVectors|^panic: "
+   },
+   "edits": [
+    {
+     "file": "fleet/cssa/wire/schema/1/events/cssa.control.audit.json",
+     "anchor": "\"auditId\": {\n      \"type\": \"string\",\n      \"maxLength\": 32,\n      \"pattern\": \"^[0-9a-f]{32}$\"",
+     "replacement": "\"auditId\": {\n      \"type\": \"string\",\n      \"maxLength\": 32,\n      \"pattern\": \"[0-9a-f]{32}\""
+    }
+   ]
+  },
+  {
+   "name": "V63 refusedCode dropped from producer-refused-malformed's required",
+   "test": "TestControlAuditSchemaVectors",
+   "command": [
+    "go",
+    "test",
+    "./cssa/wire",
+    "-run",
+    "^TestControlAuditSchemaVectors$",
+    "-count=1",
+    "-v",
+    "-timeout",
+    "300s"
+   ],
+   "cwd": "fleet",
+   "env": {
+    "GOWORK": "off",
+    "GOFLAGS": "-mod=readonly",
+    "CGO_ENABLED": "0"
+   },
+   "expect": {
+    "exit": "nonzero",
+    "line": "--- FAIL: TestControlAuditSchemaVectors|^panic: "
+   },
+   "edits": [
+    {
+     "file": "fleet/cssa/wire/schema/1/events/cssa.control.audit.json",
+     "anchor": "\"title\": \"producer-refused-malformed\",\n          \"required\": [\n            \"replyKind\",\n            \"refusedCode\",\n",
+     "replacement": "\"title\": \"producer-refused-malformed\",\n          \"required\": [\n            \"replyKind\",\n"
+    }
+   ]
+  },
+  {
+   "name": "V65 a fourth replyKind value admitted",
+   "test": "TestControlAuditSchemaVectors",
+   "command": [
+    "go",
+    "test",
+    "./cssa/wire",
+    "-run",
+    "^TestControlAuditSchemaVectors$",
+    "-count=1",
+    "-v",
+    "-timeout",
+    "300s"
+   ],
+   "cwd": "fleet",
+   "env": {
+    "GOWORK": "off",
+    "GOFLAGS": "-mod=readonly",
+    "CGO_ENABLED": "0"
+   },
+   "expect": {
+    "exit": "nonzero",
+    "line": "--- FAIL: TestControlAuditSchemaVectors|^panic: "
+   },
+   "edits": [
+    {
+     "file": "fleet/cssa/wire/schema/1/events/cssa.control.audit.json",
+     "anchor": "        \"floors\",\n        \"error\",\n        \"malformed\"\n      ]",
+     "replacement": "        \"floors\",\n        \"error\",\n        \"malformed\",\n        \"garbled\"\n      ]"
+    },
+    {
+     "file": "fleet/cssa/wire/schema/1/events/cssa.control.audit.json",
+     "anchor": "\"title\": \"producer-refused-malformed\",\n          \"required\": [\n            \"replyKind\",\n            \"refusedCode\",\n            \"priorAuditId\"\n          ],\n          \"properties\": {\n            \"cause\": {\n              \"const\": \"producer_refused\"\n            },\n            \"outcome\": false,\n            \"targetState\": false,\n            \"surface\": {\n              \"enum\": [\n                \"dashboard\",\n                \"tool\"\n              ]\n            },\n            \"replyKind\": {\n              \"const\": \"malformed\"",
+     "replacement": "\"title\": \"producer-refused-malformed\",\n          \"required\": [\n            \"replyKind\",\n            \"refusedCode\",\n            \"priorAuditId\"\n          ],\n          \"properties\": {\n            \"cause\": {\n              \"const\": \"producer_refused\"\n            },\n            \"outcome\": false,\n            \"targetState\": false,\n            \"surface\": {\n              \"enum\": [\n                \"dashboard\",\n                \"tool\"\n              ]\n            },\n            \"replyKind\": {\n              \"enum\": [\"malformed\", \"garbled\"]"
+    }
+   ]
+  },
+  {
+   "name": "V47 shutdown missing from A.4's cause enum",
+   "test": "TestControlAuditSchemaVectors",
+   "command": [
+    "go",
+    "test",
+    "./cssa/wire",
+    "-run",
+    "^TestControlAuditSchemaVectors$",
+    "-count=1",
+    "-v",
+    "-timeout",
+    "300s"
+   ],
+   "cwd": "fleet",
+   "env": {
+    "GOWORK": "off",
+    "GOFLAGS": "-mod=readonly",
+    "CGO_ENABLED": "0"
+   },
+   "expect": {
+    "exit": "nonzero",
+    "line": "--- FAIL: TestControlAuditSchemaVectors|^panic: "
+   },
+   "edits": [
+    {
+     "file": "fleet/cssa/wire/schema/1/events/cssa.control.audit.json",
+     "anchor": "        \"expired\",\n        \"shutdown\",\n        \"relay_failed\",",
+     "replacement": "        \"expired\",\n        \"relay_failed\","
+    }
+   ]
+  },
+  {
+   "name": "SL3 the root admits undeclared members",
+   "test": "TestControlAuditSchemaVectors",
+   "command": [
+    "go",
+    "test",
+    "./cssa/wire",
+    "-run",
+    "^TestControlAuditSchemaVectors$",
+    "-count=1",
+    "-v",
+    "-timeout",
+    "300s"
+   ],
+   "cwd": "fleet",
+   "env": {
+    "GOWORK": "off",
+    "GOFLAGS": "-mod=readonly",
+    "CGO_ENABLED": "0"
+   },
+   "expect": {
+    "exit": "nonzero",
+    "line": "--- FAIL: TestControlAuditSchemaVectors|^panic: "
+   },
+   "edits": [
+    {
+     "file": "fleet/cssa/wire/schema/1/events/cssa.control.audit.json",
+     "anchor": "  \"type\": \"object\",\n  \"additionalProperties\": false,",
+     "replacement": "  \"type\": \"object\",\n  \"additionalProperties\": true,"
+    }
+   ]
+  },
+  {
+   "name": "LP1 the function's error returned as a success",
+   "test": "TestControlSetLevelDispatch",
+   "command": [
+    "go",
+    "test",
+    "./cssa/collect",
+    "-run",
+    "^TestControlSetLevelDispatch$",
+    "-count=1",
+    "-v",
+    "-timeout",
+    "300s"
+   ],
+   "cwd": "fleet",
+   "env": {
+    "GOWORK": "off",
+    "GOFLAGS": "-mod=readonly",
+    "CGO_ENABLED": "0"
+   },
+   "expect": {
+    "exit": "nonzero",
+    "line": "--- FAIL: TestControlSetLevelDispatch|^panic: "
+   },
+   "edits": [
+    {
+     "file": "fleet/cssa/collect/level.go",
+     "anchor": "\tif err != nil {\n\t\treturn cn.reply(req.id, nil, controlError(err))\n\t}",
+     "replacement": "\tif err != nil {\n\t\treturn cn.reply(req.id, wire.SetLevelResult{}, nil)\n\t}"
+    }
+   ]
+  },
+  {
+   "name": "LP1 the role check removed",
+   "test": "TestControlSetLevelDispatch",
+   "command": [
+    "go",
+    "test",
+    "./cssa/collect",
+    "-run",
+    "^TestControlSetLevelDispatch$",
+    "-count=1",
+    "-v",
+    "-timeout",
+    "300s"
+   ],
+   "cwd": "fleet",
+   "env": {
+    "GOWORK": "off",
+    "GOFLAGS": "-mod=readonly",
+    "CGO_ENABLED": "0"
+   },
+   "expect": {
+    "exit": "nonzero",
+    "line": "--- FAIL: TestControlSetLevelDispatch|^panic: "
+   },
+   "edits": [
+    {
+     "file": "fleet/cssa/collect/methods.go",
+     "anchor": "\tcase !allowed(s, req.method):",
+     "replacement": "\tcase !allowed(s, req.method) && req.method != wire.MethodControlSetLevel:"
+    }
+   ]
+  },
+  {
+   "name": "LP1/U21 the no-function call answered method-not-found",
+   "test": "TestControlSetLevelDispatch",
+   "command": [
+    "go",
+    "test",
+    "./cssa/collect",
+    "-run",
+    "^TestControlSetLevelDispatch$",
+    "-count=1",
+    "-v",
+    "-timeout",
+    "300s"
+   ],
+   "cwd": "fleet",
+   "env": {
+    "GOWORK": "off",
+    "GOFLAGS": "-mod=readonly",
+    "CGO_ENABLED": "0"
+   },
+   "expect": {
+    "exit": "nonzero",
+    "line": "--- FAIL: TestControlSetLevelDispatch|^panic: "
+   },
+   "edits": [
+    {
+     "file": "fleet/cssa/collect/level.go",
+     "anchor": "\tif f == nil {\n\t\treturn cn.reply(req.id, nil, cssaError(cssa.CodeUnavailable, \"\"))\n\t}",
+     "replacement": "\tif f == nil {\n\t\treturn cn.reply(req.id, nil, &rpcError{Code: codeMethodNotFound, Message: \"method not found\"})\n\t}"
+    }
+   ]
+  },
+  {
+   "name": "LP2 the session left open at expiry",
+   "test": "TestLogSessionRelayDeadline",
+   "command": [
+    "go",
+    "test",
+    "./cssa/collect",
+    "-run",
+    "^TestLogSessionRelayDeadline$",
+    "-count=1",
+    "-v",
+    "-timeout",
+    "300s"
+   ],
+   "cwd": "fleet",
+   "env": {
+    "GOWORK": "off",
+    "GOFLAGS": "-mod=readonly",
+    "CGO_ENABLED": "0"
+   },
+   "expect": {
+    "exit": "nonzero",
+    "line": "--- FAIL: TestLogSessionRelayDeadline|^panic: "
+   },
+   "edits": [
+    {
+     "file": "fleet/cssa/collect/level.go",
+     "anchor": "\t\tr.drop(id)\n\t\tcn.close(reasonRelay)\n\t\treturn LogsReply{}, ErrRelayFailed\n",
+     "replacement": "\t\tr.drop(id)\n\t\treturn LogsReply{}, ErrRelayFailed\n"
+    }
+   ]
+  },
+  {
+   "name": "LP2 the deadline read as 50 s",
+   "test": "TestLogSessionRelayDeadline",
+   "command": [
+    "go",
+    "test",
+    "./cssa/collect",
+    "-run",
+    "^TestLogSessionRelayDeadline$",
+    "-count=1",
+    "-v",
+    "-timeout",
+    "300s"
+   ],
+   "cwd": "fleet",
+   "env": {
+    "GOWORK": "off",
+    "GOFLAGS": "-mod=readonly",
+    "CGO_ENABLED": "0"
+   },
+   "expect": {
+    "exit": "nonzero",
+    "line": "--- FAIL: TestLogSessionRelayDeadline|^panic: "
+   },
+   "edits": [
+    {
+     "file": "fleet/cssa/collect/level.go",
+     "anchor": "const relayDeadline = 5 * time.Second",
+     "replacement": "const relayDeadline = 50 * time.Second"
+    }
+   ]
+  },
+  {
+   "name": "LP2/V60 error dropped when result is present",
+   "test": "TestLogSessionRelayDeadline",
+   "command": [
+    "go",
+    "test",
+    "./cssa/collect",
+    "-run",
+    "^TestLogSessionRelayDeadline$",
+    "-count=1",
+    "-v",
+    "-timeout",
+    "300s"
+   ],
+   "cwd": "fleet",
+   "env": {
+    "GOWORK": "off",
+    "GOFLAGS": "-mod=readonly",
+    "CGO_ENABLED": "0"
+   },
+   "expect": {
+    "exit": "nonzero",
+    "line": "--- FAIL: TestLogSessionRelayDeadline|^panic: "
+   },
+   "edits": [
+    {
+     "file": "fleet/cssa/collect/level.go",
+     "anchor": "\treturn id, rep, version == jsonrpcVersion && hasID\n}",
+     "replacement": "\tif rep.Result != nil {\n\t\trep.Error = nil\n\t}\n\treturn id, rep, version == jsonrpcVersion && hasID\n}"
+    }
+   ]
+  },
+  {
+   "name": "LP3 the hook run after the first request",
+   "test": "TestLogSessionOpenHookRunsFirst",
+   "command": [
+    "go",
+    "test",
+    "./cssa/collect",
+    "-run",
+    "^TestLogSessionOpenHookRunsFirst$",
+    "-count=1",
+    "-v",
+    "-timeout",
+    "300s"
+   ],
+   "cwd": "fleet",
+   "env": {
+    "GOWORK": "off",
+    "GOFLAGS": "-mod=readonly",
+    "CGO_ENABLED": "0"
+   },
+   "expect": {
+    "exit": "nonzero",
+    "line": "--- FAIL: TestLogSessionOpenHookRunsFirst|^panic: "
+   },
+   "edits": [
+    {
+     "file": "fleet/cssa/collect/conn.go",
+     "anchor": "\tq := cn.startOpenHook()\n",
+     "replacement": "\tvar q *hookQueue\n\tstarted := false\n"
+    },
+    {
+     "file": "fleet/cssa/collect/conn.go",
+     "anchor": "\t\tif q != nil && q.hold(body) {\n\t\t\tcontinue\n\t\t}\n\t\tif !cn.handle(body) {\n\t\t\treturn\n\t\t}",
+     "replacement": "\t\tif q != nil && q.hold(body) {\n\t\t\tcontinue\n\t\t}\n\t\tif !cn.handle(body) {\n\t\t\treturn\n\t\t}\n\t\tif !started {\n\t\t\tstarted = true\n\t\t\tq = cn.startOpenHook()\n\t\t}"
+    }
+   ]
+  },
+  {
+   "name": "LP3 the session closed on the hook's error",
+   "test": "TestLogSessionOpenHookRunsFirst",
+   "command": [
+    "go",
+    "test",
+    "./cssa/collect",
+    "-run",
+    "^TestLogSessionOpenHookRunsFirst$",
+    "-count=1",
+    "-v",
+    "-timeout",
+    "300s"
+   ],
+   "cwd": "fleet",
+   "env": {
+    "GOWORK": "off",
+    "GOFLAGS": "-mod=readonly",
+    "CGO_ENABLED": "0"
+   },
+   "expect": {
+    "exit": "nonzero",
+    "line": "--- FAIL: TestLogSessionOpenHookRunsFirst|^panic: "
+   },
+   "edits": [
+    {
+     "file": "fleet/cssa/collect/level.go",
+     "anchor": "\t\tif err := h(ls); err != nil {\n",
+     "replacement": "\t\tif err := h(ls); err != nil {\n\t\t\tcn.close(reasonMalformed)\n"
+    }
+   ]
+  },
+  {
+   "name": "LP4 the last-instance bit dropped when the instance ends",
+   "test": "TestCutoverState",
+   "command": [
+    "go",
+    "test",
+    "./cssa/collect",
+    "-run",
+    "^TestCutoverState$",
+    "-count=1",
+    "-v",
+    "-timeout",
+    "300s"
+   ],
+   "cwd": "fleet",
+   "env": {
+    "GOWORK": "off",
+    "GOFLAGS": "-mod=readonly",
+    "CGO_ENABLED": "0"
+   },
+   "expect": {
+    "exit": "nonzero",
+    "line": "--- FAIL: TestCutoverState|^panic: "
+   },
+   "edits": [
+    {
+     "file": "fleet/cssa/collect/credentials.go",
+     "anchor": "\t\tst.current = false // row LP4: the instance ended; last is kept",
+     "replacement": "\t\tst.current, st.last = false, false"
+    }
+   ]
+  },
+  {
+   "name": "LP4 the current state reported from the last instance's bit",
+   "test": "TestCutoverState",
+   "command": [
+    "go",
+    "test",
+    "./cssa/collect",
+    "-run",
+    "^TestCutoverState$",
+    "-count=1",
+    "-v",
+    "-timeout",
+    "300s"
+   ],
+   "cwd": "fleet",
+   "env": {
+    "GOWORK": "off",
+    "GOFLAGS": "-mod=readonly",
+    "CGO_ENABLED": "0"
+   },
+   "expect": {
+    "exit": "nonzero",
+    "line": "--- FAIL: TestCutoverState|^panic: "
+   },
+   "edits": [
+    {
+     "file": "fleet/cssa/collect/level.go",
+     "anchor": "\treturn st.current, st.last\n}",
+     "replacement": "\treturn st.last, st.last\n}"
+    }
+   ]
+  },
+  {
+   "name": "LP5 the client accepting a log-role credential",
+   "test": "TestControlClientSetLevel",
+   "command": [
+    "go",
+    "test",
+    "./cssa/collect",
+    "-run",
+    "^TestControlClientSetLevel$",
+    "-count=1",
+    "-v",
+    "-timeout",
+    "300s"
+   ],
+   "cwd": "fleet",
+   "env": {
+    "GOWORK": "off",
+    "GOFLAGS": "-mod=readonly",
+    "CGO_ENABLED": "0"
+   },
+   "expect": {
+    "exit": "nonzero",
+    "line": "--- FAIL: TestControlClientSetLevel|^panic: "
+   },
+   "edits": [
+    {
+     "file": "fleet/cssa/collect/control.go",
+     "anchor": "\t\tExt: wire.HelloExt{SchemaHash: hash}}",
+     "replacement": "\t\tExt: wire.HelloExt{SchemaHash: hash, InstanceID: \"a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1\", Interval: 10}}"
+    },
+    {
+     "file": "fleet/cssa/collect/control.go",
+     "anchor": "\t\t\"credentialId\": cred.ID, \"clientNonce\": hello.ClientNonce, \"schemaHash\": hash}",
+     "replacement": "\t\t\"credentialId\": cred.ID, \"clientNonce\": hello.ClientNonce, \"schemaHash\": hash,\n\t\t\"instanceId\": \"a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1\", \"expectedIntervalSeconds\": 10}"
+    }
+   ]
+  },
+  {
+   "name": "U50 a constructor emitting a wrong variant",
+   "test": "TestAuditConstructors",
+   "command": [
+    "go",
+    "test",
+    "./cssa/wire",
+    "-run",
+    "^TestAuditConstructors$",
+    "-count=1",
+    "-v",
+    "-timeout",
+    "300s"
+   ],
+   "cwd": "fleet",
+   "env": {
+    "GOWORK": "off",
+    "GOFLAGS": "-mod=readonly",
+    "CGO_ENABLED": "0"
+   },
+   "expect": {
+    "exit": "nonzero",
+    "line": "--- FAIL: TestAuditConstructors|^panic: "
+   },
+   "edits": [
+    {
+     "file": "fleet/cssa/wire/audit_constructors.go",
+     "anchor": "return ControlAudit{AuditID: auditID, Cause: \"dial\", Outcome: new(\"rejected\"), Surface: \"tool\"",
+     "replacement": "return ControlAudit{AuditID: auditID, Cause: \"restore\", Outcome: new(\"rejected\"), Surface: \"tool\""
+    }
+   ]
+  },
+  {
+   "name": "U50 a constructor dropping an optional member",
+   "test": "TestAuditConstructors",
+   "command": [
+    "go",
+    "test",
+    "./cssa/wire",
+    "-run",
+    "^TestAuditConstructors$",
+    "-count=1",
+    "-v",
+    "-timeout",
+    "300s"
+   ],
+   "cwd": "fleet",
+   "env": {
+    "GOWORK": "off",
+    "GOFLAGS": "-mod=readonly",
+    "CGO_ENABLED": "0"
+   },
+   "expect": {
+    "exit": "nonzero",
+    "line": "--- FAIL: TestAuditConstructors|^panic: "
+   },
+   "edits": [
+    {
+     "file": "fleet/cssa/wire/audit_constructors.go",
+     "anchor": "Tool: new(tool), Target: target, PriorAuditID: new(priorAuditID), Reason: reason, Truncated: truncated}",
+     "replacement": "Tool: new(tool), Target: target, PriorAuditID: new(priorAuditID), Truncated: truncated}"
+    }
+   ]
+  },
+  {
+   "name": "U50 an optional member set when not given",
+   "test": "TestAuditConstructors",
+   "command": [
+    "go",
+    "test",
+    "./cssa/wire",
+    "-run",
+    "^TestAuditConstructors$",
+    "-count=1",
+    "-v",
+    "-timeout",
+    "300s"
+   ],
+   "cwd": "fleet",
+   "env": {
+    "GOWORK": "off",
+    "GOFLAGS": "-mod=readonly",
+    "CGO_ENABLED": "0"
+   },
+   "expect": {
+    "exit": "nonzero",
+    "line": "--- FAIL: TestAuditConstructors|^panic: "
+   },
+   "edits": [
+    {
+     "file": "fleet/cssa/wire/audit_constructors.go",
+     "anchor": "ConfiguredSeverity: new(configuredSeverity), Reason: new(reason), SessionID: new(sessionID), PeerPID: peerPID}\n}\n\n// NewAuditAppliedToolDialInForce",
+     "replacement": "ConfiguredSeverity: new(configuredSeverity), Reason: new(reason), SessionID: new(sessionID), PeerPID: new(uint32(4242))}\n}\n\n// NewAuditAppliedToolDialInForce"
+    }
+   ]
+  },
+  {
+   "name": "U50 a live combination left without a constructor",
+   "test": "TestAuditConstructors",
+   "command": [
+    "go",
+    "test",
+    "./cssa/wire",
+    "-run",
+    "^TestAuditConstructors$",
+    "-count=1",
+    "-v",
+    "-timeout",
+    "300s"
+   ],
+   "cwd": "fleet",
+   "env": {
+    "GOWORK": "off",
+    "GOFLAGS": "-mod=readonly",
+    "CGO_ENABLED": "0"
+   },
+   "expect": {
+    "exit": "nonzero",
+    "line": "--- FAIL: TestAuditConstructors|^panic: "
+   },
+   "edits": [
+    {
+     "file": "fleet/cssa/wire/audit_constructors_table_test.go",
+     "anchor": "\t{combo: \"applied+config+no-terms\", tags: map[string]string{}, build: func(opt bool) ControlAudit {\n\t\treturn NewAuditAppliedConfigNoTerms(sampleAuditID, \"sample target\", 9, 5, 9)\n\t}},\n",
+     "replacement": ""
+    }
+   ]
+  },
+  {
+   "name": "U50 the generated constructors edited by hand",
+   "test": "TestAuditConstructorsGenerated",
+   "command": [
+    "go",
+    "test",
+    "./cssa/wire",
+    "-run",
+    "^TestAuditConstructorsGenerated$",
+    "-count=1",
+    "-v",
+    "-timeout",
+    "300s"
+   ],
+   "cwd": "fleet",
+   "env": {
+    "GOWORK": "off",
+    "GOFLAGS": "-mod=readonly",
+    "CGO_ENABLED": "0"
+   },
+   "expect": {
+    "exit": "nonzero",
+    "line": "--- FAIL: TestAuditConstructorsGenerated|^panic: "
+   },
+   "edits": [
+    {
+     "file": "fleet/cssa/wire/audit_constructors.go",
+     "anchor": "return ControlAudit{AuditID: auditID, Cause: \"dial\", Outcome: new(\"rejected\"), Surface: \"tool\"",
+     "replacement": "return ControlAudit{AuditID: auditID, Cause: \"restore\", Outcome: new(\"rejected\"), Surface: \"tool\""
+    }
+   ]
+  },
+  {
+   "name": "U50/S8 an absent optional member encoded as 0 (TTLSeconds a plain int, omitempty)",
+   "test": "TestControlAuditOptionalMembers",
+   "command": [
+    "go",
+    "test",
+    "./cssa/wire",
+    "-run",
+    "^TestControlAuditOptionalMembers$",
+    "-count=1",
+    "-v",
+    "-timeout",
+    "300s"
+   ],
+   "cwd": "fleet",
+   "env": {
+    "GOWORK": "off",
+    "GOFLAGS": "-mod=readonly",
+    "CGO_ENABLED": "0"
+   },
+   "expect": {
+    "exit": "nonzero",
+    "line": "--- FAIL: TestControlAuditOptionalMembers|^panic: "
+   },
+   "edits": [
+    {
+     "file": "fleet/cssa/wire/payload.go",
+     "anchor": "TTLSeconds         *int     `json:\"ttlSeconds,omitzero\"`",
+     "replacement": "TTLSeconds         int      `json:\"ttlSeconds,omitempty\"`"
+    },
+    {
+     "file": "fleet/cssa/wire/audit_constructors.go",
+     "anchor": "\treturn ControlAudit{AuditID: auditID, Cause: \"dial\", Outcome: new(\"applied\"), Surface: \"dashboard\", Target: target, RequestedSeverity: new(requestedSeverity), FromSeverity: new(fromSeverity), ToSeverity: new(toSeverity), ConfiguredSeverity: new(configuredSeverity), TTLSeconds: new(ttlSeconds), Reason: new(reason), SessionID: new(sessionID), PeerPID: peerPID}",
+     "replacement": "\treturn ControlAudit{AuditID: auditID, Cause: \"dial\", Outcome: new(\"applied\"), Surface: \"dashboard\", Target: target, RequestedSeverity: new(requestedSeverity), FromSeverity: new(fromSeverity), ToSeverity: new(toSeverity), ConfiguredSeverity: new(configuredSeverity), TTLSeconds: ttlSeconds, Reason: new(reason), SessionID: new(sessionID), PeerPID: peerPID}"
+    },
+    {
+     "file": "fleet/cssa/wire/audit_constructors.go",
+     "anchor": "\treturn ControlAudit{AuditID: auditID, Cause: \"dial\", Outcome: new(\"applied\"), Surface: \"tool\", Tool: new(tool), Target: target, RequestedSeverity: new(requestedSeverity), FromSeverity: new(fromSeverity), ToSeverity: new(toSeverity), ConfiguredSeverity: new(configuredSeverity), TTLSeconds: new(ttlSeconds), Reason: reason}",
+     "replacement": "\treturn ControlAudit{AuditID: auditID, Cause: \"dial\", Outcome: new(\"applied\"), Surface: \"tool\", Tool: new(tool), Target: target, RequestedSeverity: new(requestedSeverity), FromSeverity: new(fromSeverity), ToSeverity: new(toSeverity), ConfiguredSeverity: new(configuredSeverity), TTLSeconds: ttlSeconds, Reason: reason}"
+    },
+    {
+     "file": "fleet/cssa/wire/audit_constructors.go",
+     "anchor": "\treturn ControlAudit{AuditID: auditID, Cause: \"dial\", Outcome: new(\"deferred\"), Surface: \"tool\", Tool: new(tool), Target: target, TargetState: new(targetState), RequestedSeverity: new(requestedSeverity), ConfiguredSeverity: new(configuredSeverity), TTLSeconds: new(ttlSeconds), Reason: reason}",
+     "replacement": "\treturn ControlAudit{AuditID: auditID, Cause: \"dial\", Outcome: new(\"deferred\"), Surface: \"tool\", Tool: new(tool), Target: target, TargetState: new(targetState), RequestedSeverity: new(requestedSeverity), ConfiguredSeverity: new(configuredSeverity), TTLSeconds: ttlSeconds, Reason: reason}"
+    }
+   ]
+  },
+  {
+   "name": "U50/S8 an absent optional member encoded as 0, through the constructors",
+   "test": "TestAuditConstructors",
+   "command": [
+    "go",
+    "test",
+    "./cssa/wire",
+    "-run",
+    "^TestAuditConstructors$",
+    "-count=1",
+    "-v",
+    "-timeout",
+    "300s"
+   ],
+   "cwd": "fleet",
+   "env": {
+    "GOWORK": "off",
+    "GOFLAGS": "-mod=readonly",
+    "CGO_ENABLED": "0"
+   },
+   "expect": {
+    "exit": "nonzero",
+    "line": "--- FAIL: TestAuditConstructors|^panic: "
+   },
+   "edits": [
+    {
+     "file": "fleet/cssa/wire/payload.go",
+     "anchor": "TTLSeconds         *int     `json:\"ttlSeconds,omitzero\"`",
+     "replacement": "TTLSeconds         int      `json:\"ttlSeconds,omitempty\"`"
+    },
+    {
+     "file": "fleet/cssa/wire/audit_constructors.go",
+     "anchor": "\treturn ControlAudit{AuditID: auditID, Cause: \"dial\", Outcome: new(\"applied\"), Surface: \"dashboard\", Target: target, RequestedSeverity: new(requestedSeverity), FromSeverity: new(fromSeverity), ToSeverity: new(toSeverity), ConfiguredSeverity: new(configuredSeverity), TTLSeconds: new(ttlSeconds), Reason: new(reason), SessionID: new(sessionID), PeerPID: peerPID}",
+     "replacement": "\treturn ControlAudit{AuditID: auditID, Cause: \"dial\", Outcome: new(\"applied\"), Surface: \"dashboard\", Target: target, RequestedSeverity: new(requestedSeverity), FromSeverity: new(fromSeverity), ToSeverity: new(toSeverity), ConfiguredSeverity: new(configuredSeverity), TTLSeconds: ttlSeconds, Reason: new(reason), SessionID: new(sessionID), PeerPID: peerPID}"
+    },
+    {
+     "file": "fleet/cssa/wire/audit_constructors.go",
+     "anchor": "\treturn ControlAudit{AuditID: auditID, Cause: \"dial\", Outcome: new(\"applied\"), Surface: \"tool\", Tool: new(tool), Target: target, RequestedSeverity: new(requestedSeverity), FromSeverity: new(fromSeverity), ToSeverity: new(toSeverity), ConfiguredSeverity: new(configuredSeverity), TTLSeconds: new(ttlSeconds), Reason: reason}",
+     "replacement": "\treturn ControlAudit{AuditID: auditID, Cause: \"dial\", Outcome: new(\"applied\"), Surface: \"tool\", Tool: new(tool), Target: target, RequestedSeverity: new(requestedSeverity), FromSeverity: new(fromSeverity), ToSeverity: new(toSeverity), ConfiguredSeverity: new(configuredSeverity), TTLSeconds: ttlSeconds, Reason: reason}"
+    },
+    {
+     "file": "fleet/cssa/wire/audit_constructors.go",
+     "anchor": "\treturn ControlAudit{AuditID: auditID, Cause: \"dial\", Outcome: new(\"deferred\"), Surface: \"tool\", Tool: new(tool), Target: target, TargetState: new(targetState), RequestedSeverity: new(requestedSeverity), ConfiguredSeverity: new(configuredSeverity), TTLSeconds: new(ttlSeconds), Reason: reason}",
+     "replacement": "\treturn ControlAudit{AuditID: auditID, Cause: \"dial\", Outcome: new(\"deferred\"), Surface: \"tool\", Tool: new(tool), Target: target, TargetState: new(targetState), RequestedSeverity: new(requestedSeverity), ConfiguredSeverity: new(configuredSeverity), TTLSeconds: ttlSeconds, Reason: reason}"
+    }
+   ]
+  },
+  {
+   "name": "U50/S8 an optional pointer member tagged omitempty in place of omitzero",
+   "test": "TestControlAuditOptionalMembers",
+   "command": [
+    "go",
+    "test",
+    "./cssa/wire",
+    "-run",
+    "^TestControlAuditOptionalMembers$",
+    "-count=1",
+    "-v",
+    "-timeout",
+    "300s"
+   ],
+   "cwd": "fleet",
+   "env": {
+    "GOWORK": "off",
+    "GOFLAGS": "-mod=readonly",
+    "CGO_ENABLED": "0"
+   },
+   "expect": {
+    "exit": "nonzero",
+    "line": "--- FAIL: TestControlAuditOptionalMembers|^panic: "
+   },
+   "edits": [
+    {
+     "file": "fleet/cssa/wire/payload.go",
+     "anchor": "`json:\"refusedCode,omitzero\"`",
+     "replacement": "`json:\"refusedCode,omitempty\"`"
+    }
+   ]
+  },
+  {
+   "name": "LP2/V60 the relay removed when the caller's ctx ends (the early delete)",
+   "test": "TestLogSessionRelayCancelKeepsSession",
+   "command": [
+    "go",
+    "test",
+    "./cssa/collect",
+    "-run",
+    "^TestLogSessionRelayCancelKeepsSession$",
+    "-count=1",
+    "-v",
+    "-timeout",
+    "300s"
+   ],
+   "cwd": "fleet",
+   "env": {
+    "GOWORK": "off",
+    "GOFLAGS": "-mod=readonly",
+    "CGO_ENABLED": "0"
+   },
+   "expect": {
+    "exit": "nonzero",
+    "line": "--- FAIL: TestLogSessionRelayCancelKeepsSession|^panic: "
+   },
+   "edits": [
+    {
+     "file": "fleet/cssa/collect/level.go",
+     "anchor": "\t\tcn.keepRelay(id, ch, t)\n",
+     "replacement": "\t\tt.Stop()\n\t\tr.drop(id)\n"
+    }
+   ]
+  },
+  {
+   "name": "LP2/V60 the kept relay's deadline leaving the session open",
+   "test": "TestLogSessionRelayCancelKeepsSession",
+   "command": [
+    "go",
+    "test",
+    "./cssa/collect",
+    "-run",
+    "^TestLogSessionRelayCancelKeepsSession$",
+    "-count=1",
+    "-v",
+    "-timeout",
+    "300s"
+   ],
+   "cwd": "fleet",
+   "env": {
+    "GOWORK": "off",
+    "GOFLAGS": "-mod=readonly",
+    "CGO_ENABLED": "0"
+   },
+   "expect": {
+    "exit": "nonzero",
+    "line": "--- FAIL: TestLogSessionRelayCancelKeepsSession|^panic: "
+   },
+   "edits": [
+    {
+     "file": "fleet/cssa/collect/level.go",
+     "anchor": "\t\t\tcn.relays.drop(id)\n\t\t\tcn.close(reasonRelay)\n",
+     "replacement": "\t\t\tcn.relays.drop(id)\n"
+    }
+   ]
+  },
+  {
+   "name": "LP3 held requests served last in, first out",
+   "test": "TestLogSessionOpenHookRunsFirst",
+   "command": [
+    "go",
+    "test",
+    "./cssa/collect",
+    "-run",
+    "^TestLogSessionOpenHookRunsFirst$",
+    "-count=1",
+    "-v",
+    "-timeout",
+    "300s"
+   ],
+   "cwd": "fleet",
+   "env": {
+    "GOWORK": "off",
+    "GOFLAGS": "-mod=readonly",
+    "CGO_ENABLED": "0"
+   },
+   "expect": {
+    "exit": "nonzero",
+    "line": "--- FAIL: TestLogSessionOpenHookRunsFirst|^panic: "
+   },
+   "edits": [
+    {
+     "file": "fleet/cssa/collect/level.go",
+     "anchor": "\tbody := q.held[0]\n\tq.held = q.held[1:]\n",
+     "replacement": "\tbody := q.held[len(q.held)-1]\n\tq.held = q.held[:len(q.held)-1]\n"
+    }
+   ]
+  }
+ ]
+}

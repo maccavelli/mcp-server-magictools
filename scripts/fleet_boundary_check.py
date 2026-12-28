@@ -27,7 +27,8 @@ github.com/maccavelli/mcp-server-magictools/fleet lives in fleet/ with its own g
                             hfsc is fleet/hfsc, cssa is fleet/cssa). It reads the tagged commit with git, never the
                             working tree: the entry from the tag's fleet/CHANGELOG.md, the packages from the tag's
                             tree (0044-MADR record pass 28); a tag that does not resolve is a FAIL naming it. A
-                            missing or unknown option is a FAIL naming it.
+                            missing or unknown option is a FAIL naming it. A package an earlier fleet/v* entry
+                            released (named outside its unstable, unreleased list) is not demanded (0046-MADR K5).
                             A run that names no case and gives neither option prints `skip changelog-unreleased`
                             for it: the tag step runs it with both options.
 
@@ -470,6 +471,23 @@ def unreleased_list(section: list[str]) -> list[str]:
     return listed
 
 
+ENTRY_HEADING = re.compile(r"^##\s+(v\d+\.\d+\.\d+)\b")
+
+
+def released_before(text: str, version: str) -> set[str]:
+    """0046-MADR row K5: every fleet/ name an entry below version's heading (an earlier fleet/v* entry) names outside
+    its "unstable, unreleased" list, that is, every package an earlier tag released."""
+
+    headings = [m.group(1) for line in text.splitlines() if (m := ENTRY_HEADING.match(line))]
+    if version not in headings:
+        return set()
+    released: set[str] = set()
+    for earlier in headings[headings.index(version) + 1:]:
+        section = changelog_section(text, earlier) or []
+        released |= set(LISTED.findall("\n".join(section))) - set(unreleased_list(section))
+    return released
+
+
 def check_changelog_unreleased(root: Path, version: str | None, engine: str | None) -> list[str]:
     if engine is None:
         return ["--engine is required (one of " + ", ".join(sorted(ENGINES)) + ")"]
@@ -491,6 +509,8 @@ def check_changelog_unreleased(root: Path, version: str | None, engine: str | No
     if section is None:
         return [f"fleet/CHANGELOG.md has no heading for {version}"]
     listed = set(unreleased_list(section))
+    # K5: a package an earlier tag released is not demanded; one an earlier entry listed only as unstable is.
+    released = released_before(text, match.group(1))
     present: list[str] = []
     for other, directory in sorted(ENGINES.items()):
         if other != engine:
@@ -498,7 +518,8 @@ def check_changelog_unreleased(root: Path, version: str | None, engine: str | No
             if why:
                 return [why]
             present.extend(packages)
-    return [f"the {version} entry does not list {pkg} as {UNRELEASED_PHRASE}" for pkg in present if pkg not in listed]
+    return [f"the {version} entry does not list {pkg} as {UNRELEASED_PHRASE}" for pkg in present
+            if pkg not in listed and pkg not in released]
 
 
 def go_lines(text: str) -> list[str]:

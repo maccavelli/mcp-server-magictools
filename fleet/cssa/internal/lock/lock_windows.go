@@ -3,6 +3,7 @@
 package lock
 
 import (
+	"errors"
 	"os"
 	"sync"
 	"syscall"
@@ -40,6 +41,17 @@ func lockFile(f *os.File) error {
 		return err
 	}
 	return nil
+}
+
+// Windows error numbers of another party's hold.
+const (
+	errorSharingViolation = syscall.Errno(32) // ERROR_SHARING_VIOLATION, at open
+	errorLockViolation    = syscall.Errno(33) // ERROR_LOCK_VIOLATION, LockFileEx failing immediately
+)
+
+// contended reports whether err is another party's hold.
+func contended(err error) bool {
+	return errors.Is(err, errorLockViolation) || errors.Is(err, errorSharingViolation)
 }
 
 func unlockFile(f *os.File) error {

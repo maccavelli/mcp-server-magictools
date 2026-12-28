@@ -1,6 +1,6 @@
 ---
 status: in-progress
-date: 2026-12-22
+date: 2026-12-27
 associated-madr: "0047-MADR-control-fleet-log-levels-from-the-dashboard-and-the-agent.md"
 ---
 
@@ -91,7 +91,8 @@ five (0046 row S23). The status stays `proposed`. Replaced text is struck throug
   record pass 7, are annotated (the root's members, the variants).
 - The record pass's scratch tools generated each of V63's three options' documents: 3,816 vectors for (a) and (b) and
   3,810 for (c), 54 live combinations each, 0 FAIL; evidence for the record, not a target for
-  `TestControlAuditSchemaVectors`.
+  `TestControlAuditSchemaVectors`. *(Record pass 12, 2026-12-27, MADR row U50: the committed document has 41 live
+  combinations; 54 is not reproducible and does not describe it.)*
 
 **Amendment, 2026-12-19 (record pass 9).** Follows the MADR's record pass 9: the owner's ruling on V63, "3010 unavailable (Recommended)" (MADR
 row U49): a malformed producer reply gives `refusedCode` 3010 in the event, the caller's error 3010 and a `levelChanges`
@@ -226,8 +227,8 @@ Facts this PLAN rests on, read at `96fd6ba`:
 | :--- | :--- | :--- | :--- |
 | LR1 | This PLAN approved, and the owner says `proceed` or `do phase LV0` | LV0 | ~~not yet~~ **met 2026-12-22** (owner selected "0047 LV0" to start now; see the execution record) |
 | LR2 | 0046's PLAN accepted, and its CS0 run with LV0 | LV0 | PLAN accepted 2026-12-15; ~~CS0 not yet run~~ **met**: CS0 pass 1 ran 2026-12-20 (0046's PLAN, "Phase CS0, pass 1"; the cell was stale at drafting, noted 2026-12-22) |
-| LR3 | 0046's CS1 and CS2 landed (`fleet/cssa/wire`, the log exporter, `collect`), and CS3 started after CS2 and 0044's P1 (0046 PR5, PR6) | LV1 | not yet. *Blocked, ruled 2026-12-22:* LV1 waits until 0046's CS2 lands and CS3 starts |
-| LR4 | The collector-side plumbing landed in LV1, inside CS3, before CSSA's tag (ruled 2026-12-16, "In LV1, inside CS3 (Recommended)"; see [LR4, ruled](#lr4-ruled-the-collector-side-plumbing)) | LV2 (landed); LV1's plumbing step builds it | ruled 2026-12-16; not yet built |
+| LR3 | 0046's CS1 and CS2 landed (`fleet/cssa/wire`, the log exporter, `collect`), and CS3 started after CS2 and 0044's P1 (0046 PR5, PR6) | LV1 | not yet. *Blocked, ruled 2026-12-22:* LV1 waits until 0046's CS2 lands and CS3 starts. **Met 2026-12-27:** CS2 committed through `95b94ad`, CS3 pass 1 built (0046's PLAN) |
+| LR4 | The collector-side plumbing landed in LV1, inside CS3, before CSSA's tag (ruled 2026-12-16, "In LV1, inside CS3 (Recommended)"; see [LR4, ruled](#lr4-ruled-the-collector-side-plumbing)) | LV2 (landed); LV1's plumbing step builds it | ruled 2026-12-16; ~~not yet built~~ *2026-12-27:* built in LV1 pass 1, uncommitted |
 | LR5 | The S4 change landed (0046 PR9: the runtime move, the root `require` and `replace => ./fleet`, 0044's P6, the go-sdk log handler's deletion), then 0046's CS4 | LV2 | not yet written |
 | LR6 | 0046's CS5 step 2 done on CS5's tree: the primary-only collector, the fleet log file and its sink (0046 L14), the spawn environment with `MCP_CSSA_LOG_LEVEL` (0046 L15) | LV2 | not yet |
 | LR7 | 0049's build landed, for Windows primary-bind tests (K3) | LV2's and LV3's Windows primary-bind runs; until then they skip, naming 0049 | 0049 PLAN `in-progress` |
@@ -647,6 +648,7 @@ V53 and V54 are out of scope and unmapped; the open rows V43, V48, V51 and V52 a
 | U41 | LV1 (*record pass 6*) | via V52 and 0046's S13 and S23 | V52's |
 | U44 | LV1 (*record pass 6*) | via V52 and 0046's Q31 (X3's `TestCSSAImportBoundaries`) | V52's and X3's |
 | U46 | LV1 (*record pass 6*); verified by 0046-PLAN-build-cssa-into-fleet-as-the-telemetry-and-logging-engine.md (CS1, row S24) | via 0046's S24: `TestCatalogSchemasAdditiveSinceLastTag` | S24's |
+| U50 | LV1 (*record pass 12, 2026-12-27*) | `TestAuditConstructorsGenerated` and `TestAuditConstructors` (`fleet/cssa/wire`), as the MADR's row says; *record pass 13:* `TestControlAuditOptionalMembers` (0046 S8's amendment) | a constructor emitting a wrong variant; a constructor dropping an optional member; an optional member set when not given; a live combination left without a constructor; *record pass 13:* the generated file edited by hand; an absent optional member encoded as 0 (two tests); an optional pointer member tagged `omitempty` |
 | U17 | LV2 | via V41: `TestSecondaryInstanceLocalDial` | V41's |
 | U19 | LV2 | via V32: its relay-at-open cases | V32's new plants |
 | U20 | LV2 (LP3 in LV1) | via V30 and LP3 | V30's new plants and LP3's |
@@ -784,9 +786,15 @@ Steps:
    the root's eighteen members *(record pass 8: nineteen since record pass 7 added `replyKind`; the count was not
    updated then)*, the three facets and their 23 variants *(record pass 8: 27, effect 15, actor 8 and terms 4; record
    pass 7's 25 was not written here)*, exactly as the tables give them, and no
-   `expiresAt`. Its Go payload type in `fleet/cssa/wire` has one field per member, optional members as pointers with
-   `omitzero`, and one constructor per live variant combination, so a call site cannot build a shape the tables do not
-   admit. `TestControlAuditSchemaVectors` is written red first: the document through `ParseSchema`, the generated
+   `expiresAt`. Its Go payload type in `fleet/cssa/wire` has one field per member, ~~optional members as pointers with
+   `omitzero`,~~ and one constructor per live variant combination, so a call site cannot build a shape the tables do not
+   admit. *(Record pass 12, 2026-12-27, MADR row U50, owner ruling "Write both now": the type is 0046 CS1's
+   `ControlAudit`, its fields unchanged, and the pointer form is not built; the constructors, 41, one per live
+   combination of the committed document, are generated from it by a standard-library generator in a test file, with
+   `TestAuditConstructorsGenerated` and `TestAuditConstructors`.)* *(Record pass 13, 2026-12-27, U50's amendment,
+   owner ruling "Pointer members + omitzero": the struck pointer form is built after all, on CS1's `ControlAudit`: its
+   optional members pointers tagged `omitzero`, `truncated` a slice tagged `omitzero`; 0046's
+   `TestControlAuditOptionalMembers` pins it.)* `TestControlAuditSchemaVectors` is written red first: the document through `ParseSchema`, the generated
    vectors through the validator CS1 built on jsonschema-go (0046 S23's vector generator applied to A.4), the Python
    read of the MADR's tables, and the payload type's members against the document. Each of V52's plants is run in a
    scratch copy. A dialect or validator change LV1 would need stops the phase (0046's CS1 owns them).
@@ -1245,3 +1253,194 @@ floor (`InitialFloor`), the dial, `cssa.logs.setLevel` and `TestPressureComposes
 
 **Changed in this PLAN.** LV1 step 1 (where the floor is; the exporter's package), step 4 (what LV1 writes into the
 floor) and Files, each with a dated note. LV1's rows, map and exit are unchanged. No phase starts on this entry.
+
+*Owner ruling, 2026-12-27, verbatim: "Approve 0047 LV1; CS3 pass 2 builds the rest (Recommended)". That is the `do
+phase LV1` LV1 waits for; it runs inside 0046's CS3 pass 2. LV2 and LV3 do not start on it.*
+
+### Phase LV1, pass 1 (2026-12-27)
+
+**Verdict: built; not exited.** Every LV1 row is tested red, then green, with its plants caught; the exit waits for
+the code review, the pre-push host runs, a ruling on deviation 1, and 0046's CS3 tag step (Y3's tag evidence). Nothing
+staged or committed. Run inside 0046's CS3 pass 2 (its PLAN carries the shared gates and evidence path).
+
+**Step 1, re-ground at CS3's tree (`5fa32a3` with CS3 pass 1).** `fleet/cssa/wire`: the method names at
+`dto.go:40-41`; no A.1 or A.2 DTO yet; the A.4 document `schema/1/events/cssa.control.audit.json` (15 + 8 + 4
+variants, `shutdown` in `cause`, the 32-hex `pattern`s), its payload type `ControlAudit` (`payload.go:61`) and A.4's
+read in `scripts/check_catalog_schemas.py` were already built by 0046's CS1, so step 3's document needed no write; S8's
+generator is `generator_test.go` (the `documents` table) and its transcription `appendix_test.go`. The exporter is
+`fleet/cssa/export` (record pass 11): a collector request on the log session closed it (`conn.go`'s `readLoop`). The
+floor is `core.AdmissionFloor` (pressure only, `core.go:160-172`), read by `logs.Handler.admits` (`logs.go:80`);
+`InitialFloor` read, not applied (0046 P10). `collect`: `cssa.control.setLevel` answered 3010 (`methods.go:123-125`);
+no relay request, open hook, cut-over state or control client; 0046's per-source status (`status.go`) has no
+per-instance session state, so LP4 adds it. No parameter was missing; nothing outside the files below was needed but
+the four noted under Deviations.
+
+**Rows built, red first.**
+
+| Row | Test | Where |
+| :--- | :--- | :--- |
+| Y3 (DTOs), V47's enum | `TestSchemasMatchAppendixA` over `SetLevelParams`, `SetLevelResult`, `LogsSetLevelParams`, `LogsSetLevelResult` (generated, committed, hashed) | `fleet/cssa/wire` |
+| V13, U28 (LV1 case) | `TestProducerSetLevel` | `fleet/cssa/export` |
+| V14, V15 (producer halves) | `TestDialLifecycle`: a wall-clock step of 2 h and of -3 h leaves the 60 s TTL running; expiry with the collector gone; the dial and its TTL kept across a log-session reconnect | `fleet/cssa/export` |
+| V19 (producer half) | `TestDialNeverChangesRedaction` | `fleet/cssa/export` |
+| V33, U13 (producer half) | `TestPressureOutranksDial` | `fleet/cssa/export` |
+| 0046 P2 (dial cases) | `TestPressureComposesWithDial`: the log lane's high water with a DEBUG dial and a WARN configured floor, cssa.policy.changed and the reply reporting the floor in force; recovery after the dial ended (`warn`) and with it in force (`debug`) | `fleet/cssa/export` |
+| V52, V63 and V65 (vector cells), SL3 (vector case), U41, U44, U22 | `TestControlAuditSchemaVectors`: `ParseSchema`; 45 valid instances and 1,045 plants through jsonschema-go, each failure a FAIL line; every one of the 27 variants live; named cases (a 31-hex and an upper-case `auditId`, `protocolVersion` undeclared, a malformed reply with and without `refusedCode` 3010 and with 3001, a malformed reply carrying a floor or lacking `priorAuditId`, `replyKind` `garbled`, `deferred` without `targetState`, a refusal carrying `toSeverity`, `shutdown` with and without `ttlSeconds`, `config` on `dashboard`); the payload type's members against the document; `scripts/check_catalog_schemas.py` exit 0 | `fleet/cssa/wire` |
+| LP1, U21 | `TestControlSetLevelDispatch` | `fleet/cssa/collect` |
+| LP2, V60 (LP2's raw reply) | `TestLogSessionRelayDeadline`: the 5 s timer armed before the request is written; a reply at 4 s returned; `result` and `error` both returned; no reply at 4.999 s, then at 5 s `ErrRelayFailed` and the session closed once | `fleet/cssa/collect` |
+| LP3, U20 | `TestLogSessionOpenHookRunsFirst` | `fleet/cssa/collect` |
+| LP4, U37 | `TestCutoverState` | `fleet/cssa/collect` |
+| LP5 | `TestControlClientSetLevel` (and a reader session's call refused 3009) | `fleet/cssa/collect` |
+| U46 | 0046's S24 test, built as `TestCatalogSchemasAdditive` (the map's `TestCatalogSchemasAdditiveSinceLastTag`), unchanged, green | `fleet/cssa/internal/schema` |
+
+**Red.** `TestSchemasMatchAppendixA` before the documents were generated: "no committed document" for the four DTOs
+and "the bundle holds 27 documents, want 31". The producer tests against pass 1's reader (the plant "LV1 red: no
+cssa.logs.setLevel handling"): "--- FAIL: TestProducerSetLevel". Each other row's plant is its red (below).
+
+**Built.**
+
+* `fleet/cssa/wire/dto.go`: A.1's and A.2's four DTOs; four generated documents and the new schema hash.
+* `fleet/cssa/internal/core/core.go`: `AdmissionFloor` gains the level floor (`SetLevel`, `Level`).
+* `fleet/cssa/logs/logs.go`: the level floor is the engine's while it is set, the handler's own `Level` otherwise.
+* `fleet/cssa/export/level.go` (new): the configured floor from `InitialFloor`, applied at `export.New`; the dial,
+  its TTL a timer on the engine's clock from receipt that reverts with no message; the three forms of A.2 and 3005 with
+  the floor kept for any other; replies with the three floors. `conn.go`: `respond`, and requests handed to the lane;
+  `lane.go`: `onRequest`, and cssa.policy.changed's `admissionFloor` the floor in force; `export.go`: the levels,
+  closed at the drain.
+* `fleet/cssa/collect/level.go` (new): `SetControlFunc`, `ControlRequest`, `ControlFunc`, `ControlError`;
+  `LogSession`, `LogSession.SetLevel`, `LogsReply`, `ErrRelayFailed`; `SetLogSessionOpenHook`, `LogSessionHook`;
+  `Collector.LogSession`; `Cutover`. `control.go` (new): `DialControl`, `ControlClient.SetLevel`, `Close`,
+  `ErrControlRefused`. `methods.go`, `conn.go`, `collect.go`, `credentials.go`: the dispatch, the response routing and
+  the open hook's queue, the plumbing's state, the cut-over bits at mint, admission and revoke.
+
+**Plants.** `scripts/plants/0047-lv1.json`, 35 cases, first gate run: `35/35 plants caught`. Second run: in 0046's
+PLAN, "Phase CS3, pass 2", Gates.
+
+**Deviations.**
+
+1. *A.4's payload constructors (step 3, record pass 6).* Step 3 asks for A.4's Go payload type with optional members
+   as pointers with `omitzero` and one constructor per live variant combination. CS1 built `ControlAudit` with
+   `omitempty` members, a severity of 0 absent, and no constructors; S8's document-members case holds it to the
+   document, and `Emit` refuses any shape the variants do not admit. This pass built neither the pointer form nor the
+   constructors. For the owner, recommended first: (a) build the constructors in LV2, where the emitter that calls
+   them is written (record pass 6's LV2 note already says "one constructor per A.4 variant"), keeping CS1's type (cost:
+   a one-line amendment of step 3); (b) build them now, 45 constructors over CS1's type (cost: a large API surface
+   before any caller); (c) convert `ControlAudit` to pointers and build them now (cost: a change to CS1's committed
+   type and its test).
+2. *Files.* Beyond LV1's list, this pass changed `fleet/cssa/export/floor_test.go` and `helpers_test.go` (the rig's
+   configured floor, a write lock and a response channel on the fake collector), and `fleet/cssa/collect`'s
+   `collect.go`, `conn.go`, `credentials.go` and `methods.go`, which `fleet/cssa/collect/**` covers.
+3. *TestFloorRecordsNeedNoGap (0046 CS2).* Its rig sets the configured floor to DEBUG instead of the handler's level,
+   since LV1 applies `InitialFloor`; no assertion changed.
+
+**Not done.** Y3's tag evidence (`consumer-tagged` at CSSA's tag, S8 and V13 green there): at 0046's CS3 tag step.
+The repeat-race run on the Linux machine: in the pre-push host run.
+
+### Deviation 2 (2026-12-27): LV1 pass 1's deviation 1 ruled, MADR record pass 12
+
+The owner ruled on pass 1's deviation 1, verbatim, "Write both now": option (b), A.4's constructors built now over 0046
+CS1's `ControlAudit`, one per live variant combination, generated where the repository has a generator pattern. The
+MADR's record pass 12 adds row U50 (the ruling, and the count settled at 41 with evidence); step 3's pointer form is
+struck and annotated; the map gains U50. Files added to LV1's scope, all under `fleet/cssa/wire/**`:
+`audit_gen_test.go` (the generator and `TestAuditConstructorsGenerated`), `audit_constructors.go` (generated),
+`audit_constructors_table_test.go` (generated) and `audit_constructors_test.go` (`TestAuditConstructors`); U50's plants
+join `scripts/plants/0047-lv1.json` when U50 lands (pass 2 below stopped first).
+
+### Phase LV1, pass 2 (2026-12-27): row U50, the constructors
+
+**Verdict: stopped by the stop rule (an unexpected state); nothing of U50 is in the tree.** Run inside 0046's CS3 pass
+3 (its PLAN carries the shared gates). U50 was built, tested and planted on a scratch copy and is parked, with its
+evidence, outside the tree (`<scratch>/cssa-cs3/p3/ruling5-parked/`); the owner's ruling below decides whether it
+lands as built.
+
+**The count (MADR U50).** `schema.Vectors` over the committed document builds 41 minimal valid instances (`…/valid`),
+one per live combination; an independent Python read of the document (480 triples, every tag value, presence and
+range per member; `<scratch>/cssa-cs3/p3/audit_combos.py`) finds the same 41, and the pairwise-only count is 41 too;
+`TestControlAuditSchemaVectors`' 45 counts the 41 and 4 `tag-outside` vectors that land in a sibling `rejected`
+combination; record pass 8's 54 is not reproducible (its tools and drafts were not kept) and no count of the
+committed document gives it (per `cause` value 43, per full tag assignment 79).
+
+**Built (parked).** A standard-library generator in `audit_gen_test.go`, on the pattern of
+`fleet/hfsc/httpsrc/special_gen_test.go`: it reads the committed A.4 document, takes the live combinations from
+`schema.Vectors`, and writes `audit_constructors.go`, 41 constructors (`NewAudit<Effect><Actor><Terms>`, a tag pinned
+to one value set by the constructor, every other admitted member a parameter in `ControlAudit`'s field order, a
+forbidden member never a parameter), and `audit_constructors_table_test.go`, 79 calls (one per value of each tag
+parameter). Regenerate: `go test ./cssa/wire -run '^TestAuditConstructorsGenerated$' -count=1 -args -update-audit`.
+`TestAuditConstructors` checks every call with optional members set and zero against jsonschema-go and an independent
+per-variant check, removal (no member set beyond the required) and addition (no admitted member without a parameter),
+the constructors' combinations against the live ones, and every valid vector (45) against a constructor.
+
+**The stop.** On the tree, `TestAuditConstructors` printed 158 FAIL lines, both forms of all 79 calls, each "refused:
+schema: payload invalid: member … outside its bounds" for `peerPid`, `refusedCode` or a severity at 0. Cause:
+encoding/json/v2, the fleet's codec (0023), omits a member tagged `omitempty` only when its JSON value is empty (`null`,
+`""`, `[]`, `{}`), never an integer 0, so CS1's `ControlAudit` (`fleet/cssa/wire/payload.go:61-81`) writes every unset
+integer member (`requestedSeverity`, `fromSeverity`, `toSeverity`, `configuredSeverity`, `ttlSeconds`, `refusedCode`,
+`peerPid`) as 0, which A.4's minimums refuse. Its comment "a severity of 0 is absent", and pass 1's deviation 1 ("a
+severity of 0 absent"), hold only under encoding/json v1. Pre-existing since CS1; no code marshals `ControlAudit` yet
+(LV2's emitter would be first). Changing CS1's type is what the ruling kept out, so the pass stopped. Seen on a
+scratch copy with the seven integer tags changed to `omitzero` (fields and types unchanged): `TestAuditConstructors`,
+`TestAuditConstructorsGenerated`, `TestControlAuditSchemaVectors` and `TestSchemasMatchAppendixA` pass ("41
+constructors, 79 calls, 41 live combinations, 45 valid vectors"), and U50's five plants are caught there, 5/5: a
+constructor emitting a wrong variant; a constructor dropping an optional member; an optional member set when not
+given; a live combination left without a constructor; the generated file edited by hand
+(`TestAuditConstructorsGenerated`).
+
+**For the owner, recommended first.** (a) Change `ControlAudit`'s seven integer tags from `omitempty` to `omitzero`,
+fields and types unchanged, and land U50 as parked (cost: a tag change to CS1's committed type, a dated note on U50;
+S8's member check is unaffected; seen green on the scratch copy). (b) Convert `ControlAudit`'s optional members to
+pointers with `omitzero` (deviation 1's option (c)) and regenerate (cost: CS1's type and its test change, every
+constructor takes pointers). (c) Hold U50 and record the codec defect as a follow-up for LV2 (cost: CSSA's tag
+publishes a payload type that cannot carry a valid event under the fleet's codec). Doing nothing is (c).
+
+**Not done.** U50's files in the tree and its plants in `scripts/plants/0047-lv1.json` (both wait for the ruling).
+LV1's own 35 plants and tests ran in 0046's CS3 pass 3 gates.
+
+### Deviation 3 (2026-12-27): LV1 pass 2's stop ruled, MADR record pass 13
+
+The owner ruled on pass 2's stop, verbatim, "Pointer members + omitzero" (option (b)), and authorized the pass,
+"CS3 pass 4 (Recommended)". The MADR's record pass 13 amends U50 (the pointer form; "its fields unchanged" struck) and
+0046's row S8 carries the type rule. Step 3's struck pointer form is annotated as built. Files added to LV1's scope:
+`fleet/cssa/wire/payload.go` (CS1's `ControlAudit`, under 0046's S8 amendment; no caller outside `fleet/cssa/wire`'s
+tests, and LV2's emitter is not yet written). Pass 3 below is LV1's third build pass, authorized by that word.
+
+### Phase LV1, pass 3 (2026-12-27): row U50 and `ControlAudit`'s pointer form
+
+**Verdict: built and green; U50 tested, its plants and the pointer form's caught on this macOS machine and natively on
+the Windows laptop.** Run inside 0046's CS3 pass 4 (its PLAN carries the shared gates). Nothing staged or committed.
+
+**Built.**
+
+* `fleet/cssa/wire/payload.go`: `ControlAudit`'s fifteen optional members are pointers tagged `omitzero`
+  (`*string`, `*int`, `*uint32`), `Truncated` a `[]string` tagged `omitzero`; the four required members unchanged; the
+  comment "a severity of 0 is absent" replaced.
+* `audit_gen_test.go` (the parked generator, adapted): a member's pointer is read from `ControlAudit`; a parameter the
+  combination requires is a value and the constructor sets `new(param)` (a pinned tag `new("…")`); an optional one is
+  the member's pointer, nil absent; the table passes `optionalPtr[T](opt, v)`. Regenerated `audit_constructors.go`
+  (41 constructors) and `audit_constructors_table_test.go` (79 calls) with `-update-audit`.
+* `audit_constructors_test.go`: `optionalPtr`; "zero" read as "nil"; `TestAuditConstructors`' per-call checks moved
+  into `auditChecker`'s methods (golangci-lint's gocognit, 67 over 50; no assertion changed); 0046 S8's
+  `TestControlAuditOptionalMembers` added.
+* `scripts/plants/0047-lv1.json`: U50's five plants (anchors moved to the pointer form: the dropped optional member
+  is now `reason`, a pointer; the member set when not given is `peerPid`) and three pointer-form plants; 43 cases.
+
+**Tests.** `TestAuditConstructors`: "41 constructors, 79 calls, 41 live combinations, 45 valid vectors"
+(`schema.Vectors` over the committed document); `TestAuditConstructorsGenerated`, `TestControlAuditOptionalMembers`
+("4 required members, 15 optional members"), `TestControlAuditSchemaVectors` ("45 valid instances, 1045 plants") and
+`TestSchemasMatchAppendixA` (its document-members case over the pointer types; the hash unchanged) pass, under `-race`
+too; natively on the Windows laptop, `go test -count=1 -v ./cssa/wire` exit 0.
+
+**Plants.** `8/8 plants caught` on this macOS machine (scratch copies) and on the Windows laptop. The pointer plant
+`ttlSeconds` a plain `int` tagged `omitempty` (CS1's defect for one member) failed as: "FAIL ttlSeconds (TTLSeconds):
+optional in the document, yet a int, whose zero value is encoded"; "FAIL an event with only its required members set
+encodes [auditId cause surface target ttlSeconds], want [auditId cause surface target]"; and in
+`TestAuditConstructors`, 144 lines such as "FAIL case 1 applied+dashboard-request+no-terms map[] optional=false:
+refused: schema: payload invalid: member "ttlSeconds": outside its bounds (…"ttlSeconds":0…)". The full file in the
+CS3 pass 4 gate: `43/43 plants caught`.
+
+**Not planted.** `TestControlAuditOptionalMembers`' required-member-is-plain check and its zero-pointer-encoded
+check: no plant compiles (a pointer `Target` breaks every constructor; no tag makes a set pointer at 0 absent under
+encoding/json/v2).
+
+**Not done.** The repeat-race run on the Linux machine: in the pre-push host run (no goroutine or timer test was
+added). `fleet/CHANGELOG.md`'s `fleet/cssa/wire` bullet does not yet name the constructors or the pointer form (a
+follow-up for CS3's tag step).

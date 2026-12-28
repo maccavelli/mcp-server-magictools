@@ -64,6 +64,9 @@ type conn struct {
 	lastFrame atomic.Int64
 	// subs is a reader session's subscriptions (rows P5, P7).
 	subs subs
+	// relays are a producer log session's cssa.logs.setLevel requests in
+	// flight (0047 row LP2).
+	relays relays
 }
 
 func (cn *conn) markReady() { cn.readyOnce.Do(func() { close(cn.ready) }) }
@@ -215,6 +218,11 @@ func (cn *conn) serve() {
 	if err := cn.nc.SetReadDeadline(time.Time{}); err != nil {
 		return
 	}
+	// 0047 row LP3: on a producer's log session the host's open hook runs
+	// first. Until it returns, responses (which the hook may wait for) are
+	// routed as they arrive and requests are held, in order, for the hook's
+	// queue, which serves them once the hook has returned.
+	q := cn.startOpenHook()
 	for {
 		body, err := readFrame(cn.codec, cn.nc)
 		if err != nil {
@@ -223,6 +231,15 @@ func (cn *conn) serve() {
 		}
 		cn.lastFrame.Store(cn.c.now().UnixNano())
 		cn.c.tap.frame("in", cn.sess.id, body)
+		if isResponse, open := cn.response(body); isResponse {
+			if !open {
+				return
+			}
+			continue
+		}
+		if q != nil && q.hold(body) {
+			continue
+		}
 		if !cn.handle(body) {
 			return
 		}
@@ -386,7 +403,7 @@ func parseRequest(body []byte) (request, error) {
 			return request{}, errMalformed
 		}
 		switch name {
-		case "jsonrpc":
+		case memberJSONRPC:
 			if jsonv2.Unmarshal(val, &version) != nil {
 				return request{}, errMalformed
 			}

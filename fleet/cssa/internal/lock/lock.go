@@ -132,4 +132,62 @@ func Dead(dir string) bool {
 	return true
 }
 
+// Probe reports whether dir/name exists as a regular file and, if it does,
+// whether it is free: it can be locked now (rows A35, K8). A file the probe
+// cannot open or lock is not free. The probe never waits, never removes
+// anything, and releases its own lock before it returns.
+func Probe(dir, name string) (present, free bool) {
+	fi, err := os.Lstat(filepath.Join(dir, name))
+	if errors.Is(err, fs.ErrNotExist) {
+		return false, false
+	}
+	if err != nil || !fi.Mode().IsRegular() {
+		return true, false
+	}
+	r, err := os.OpenRoot(dir)
+	if err != nil {
+		return true, false
+	}
+	defer func() { discard(r.Close()) }()
+	f, err := r.OpenFile(name, os.O_RDWR, 0)
+	if errors.Is(err, fs.ErrNotExist) {
+		return false, false
+	}
+	if err != nil {
+		return true, false
+	}
+	defer func() { discard(f.Close()) }()
+	if lockFile(f) != nil {
+		return true, false
+	}
+	discard(unlockFile(f))
+	return true, true
+}
+
+// ErrHeld is TakeFile's error when another party holds the lock: contention,
+// not a failure (CS3 pass 2; the janitor logs any other error).
+var ErrHeld = errors.New("held by another party")
+
+// TakeFile opens or creates path (0600) and locks it without waiting: the
+// janitor's lock (row A35). A lock another party holds is an error that
+// wraps ErrHeld; any other error, such as an open the file system refuses, does
+// not.
+func TakeFile(path string) (*Held, error) {
+	f, err := os.OpenFile(path, os.O_RDWR|os.O_CREATE, 0o600) //nolint:gosec // G304: the engine's own janitor.lock under its root
+	if err != nil {
+		if contended(err) {
+			return nil, fmt.Errorf("cssa: janitor lock: %w: %w", ErrHeld, err)
+		}
+		return nil, fmt.Errorf("cssa: janitor lock: %w", err)
+	}
+	if err := lockFile(f); err != nil {
+		discard(f.Close())
+		if contended(err) {
+			return nil, fmt.Errorf("cssa: janitor lock: %w: %w", ErrHeld, err)
+		}
+		return nil, fmt.Errorf("cssa: janitor lock: %w", err)
+	}
+	return &Held{f: f, path: path}, nil
+}
+
 func discard(error) {}

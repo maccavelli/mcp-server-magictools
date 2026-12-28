@@ -12,6 +12,7 @@ import (
 	"sync"
 	"time"
 
+	"github.com/maccavelli/mcp-server-magictools/fleet/cssa"
 	"github.com/maccavelli/mcp-server-magictools/fleet/cssa/wire"
 	"github.com/maccavelli/mcp-server-magictools/fleet/internal/frame"
 	"github.com/maccavelli/mcp-server-magictools/fleet/internal/handshake"
@@ -23,6 +24,9 @@ const (
 	preAuthFrame = 4 << 10
 	cssaFrame    = 256 << 10
 )
+
+// jsonrpcVersion is JSON-RPC 2.0's version member.
+const jsonrpcVersion = "2.0"
 
 // handshakeDeadline bounds one dial and handshake, as A.6's 10 s handshake
 // timer bounds it at the collector.
@@ -121,7 +125,7 @@ func (c *conn) send(method string, params any, onReply func(reply)) error {
 		c.waiters[id] = onReply
 	}
 	c.mu.Unlock()
-	body, err := jsonv2.Marshal(request{JSONRPC: "2.0", ID: id, Method: method, Params: params})
+	body, err := jsonv2.Marshal(request{JSONRPC: jsonrpcVersion, ID: id, Method: method, Params: params})
 	if err == nil {
 		err = c.write(body)
 	}
@@ -158,9 +162,36 @@ func (c *conn) close() {
 	}
 }
 
-// readLoop delivers responses to their waiters and notifications to onNote,
-// until the connection ends; then onLost runs once.
-func (c *conn) readLoop(onNote func(method string, params jsontext.Value), onLost func()) {
+// respond writes one response to the collector's request id: result, or an
+// A.5 error with code (0047 LV1: cssa.logs.setLevel's reply).
+func (c *conn) respond(id jsontext.Value, result any, code int) error {
+	out := struct {
+		JSONRPC string         `json:"jsonrpc"`
+		ID      jsontext.Value `json:"id"`
+		Result  any            `json:"result,omitzero"`
+		Error   *rpcError      `json:"error,omitzero"`
+	}{JSONRPC: jsonrpcVersion, ID: id}
+	if code != 0 {
+		data, err := jsonv2.Marshal(wire.ErrorData{Reason: wire.CodeName(cssa.Code(code))})
+		if err != nil {
+			return err
+		}
+		out.Error = &rpcError{Code: code, Message: wire.CodeName(cssa.Code(code)), Data: data}
+	} else {
+		out.Result = result
+	}
+	body, err := jsonv2.Marshal(out)
+	if err != nil {
+		return err
+	}
+	return c.write(body)
+}
+
+// readLoop delivers responses to their waiters, notifications to onNote and
+// the collector's requests to onRequest (0047 LV1: cssa.logs.setLevel), until
+// the connection ends; then onLost runs once. onRequest returns false to close
+// the connection.
+func (c *conn) readLoop(onNote func(method string, params jsontext.Value), onRequest func(id jsontext.Value, method string, params jsontext.Value) bool, onLost func()) {
 	defer close(c.done)
 	defer onLost()
 	defer c.close()
@@ -182,9 +213,12 @@ func (c *conn) readLoop(onNote func(method string, params jsontext.Value), onLos
 			continue
 		}
 		if m.Method != "" {
-			// A collector request (cssa.logs.setLevel) is 0047's, built in CS3;
-			// until then it is answered by nothing and the session closes.
-			return
+			// A collector request: 0047's cssa.logs.setLevel on the log
+			// session; any other closes the session.
+			if !onRequest(m.ID, m.Method, m.Params) {
+				return
+			}
+			continue
 		}
 		var id string
 		if jsonv2.Unmarshal(m.ID, &id) != nil {
@@ -217,7 +251,7 @@ type helloSpec struct {
 
 // roundTrip sends one pre-auth request and reads its reply.
 func roundTrip(nc net.Conn, codec *frame.Codec, id, method string, params any, out any) error {
-	body, err := jsonv2.Marshal(request{JSONRPC: "2.0", ID: id, Method: method, Params: params})
+	body, err := jsonv2.Marshal(request{JSONRPC: jsonrpcVersion, ID: id, Method: method, Params: params})
 	if err != nil {
 		return err
 	}

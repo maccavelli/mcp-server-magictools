@@ -1,0 +1,22 @@
+{
+  "$id": "https://github.com/maccavelli/mcp-server-magictools/fleet/cssa/schema/1/LogsSetLevelParams.json",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "additionalProperties": false,
+  "properties": {
+    "minSeverity": {
+      "maximum": 24,
+      "minimum": 1,
+      "type": "integer"
+    },
+    "restore": {
+      "type": "boolean"
+    },
+    "ttlSeconds": {
+      "maximum": 3600,
+      "minimum": 60,
+      "type": "integer"
+    }
+  },
+  "title": "LogsSetLevelParams",
+  "type": "object"
+}

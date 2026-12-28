@@ -3,6 +3,7 @@
 package lock
 
 import (
+	"errors"
 	"os"
 	"syscall"
 )
@@ -13,3 +14,9 @@ import (
 func lockFile(f *os.File) error { return syscall.Flock(int(f.Fd()), syscall.LOCK_EX|syscall.LOCK_NB) } //nolint:gosec // G115: a file descriptor fits an int
 
 func unlockFile(f *os.File) error { return syscall.Flock(int(f.Fd()), syscall.LOCK_UN) } //nolint:gosec // G115: a file descriptor fits an int
+
+// contended reports whether err is another party's hold: flock's
+// EWOULDBLOCK (EAGAIN on Linux, the same value).
+func contended(err error) bool {
+	return errors.Is(err, syscall.EWOULDBLOCK) || errors.Is(err, syscall.EAGAIN)
+}

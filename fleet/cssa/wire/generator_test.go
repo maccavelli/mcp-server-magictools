@@ -121,6 +121,11 @@ var documents = map[string]reflect.Type{
 	"Record":            reflect.TypeFor[cssa.Record](),
 	"StoredRecord":      reflect.TypeFor[StoredRecord](),
 	"ErrorData":         reflect.TypeFor[ErrorData](),
+	// 0047 Appendix A.1 and A.2 (LV1, inside 0046's CS3).
+	"SetLevelParams":     reflect.TypeFor[SetLevelParams](),
+	"SetLevelResult":     reflect.TypeFor[SetLevelResult](),
+	"LogsSetLevelParams": reflect.TypeFor[LogsSetLevelParams](),
+	"LogsSetLevelResult": reflect.TypeFor[LogsSetLevelResult](),
 }
 
 // refs are the types other documents name by $ref instead of inlining.

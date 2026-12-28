@@ -326,6 +326,51 @@ type LogEntry struct {
 	DroppedAttributes int             `json:"droppedAttributes,omitempty" cssa:"min=1"`
 }
 
+// SetLevelParams is 0047 Appendix A.1's cssa.control.setLevel request, from a
+// control session to the collector. Exactly one form: MinSeverity with
+// TTLSeconds (a dial), or Restore true (a restore); any other combination,
+// an empty Reason, a MinSeverity outside 1-24 or a TTLSeconds that is not a
+// JSON integer in 60-3600 is 3005. The collector assigns the surface; the
+// request carries none.
+type SetLevelParams struct {
+	Source      string `json:"source" cssa:"maxLength=128"`
+	Reason      string `json:"reason" cssa:"minLength=1;maxLength=256"`
+	MinSeverity *int   `json:"minSeverity,omitzero" cssa:"min=1;max=24"`
+	TTLSeconds  *int   `json:"ttlSeconds,omitzero" cssa:"min=60;max=3600"`
+	Restore     *bool  `json:"restore,omitzero"`
+}
+
+// SetLevelResult is 0047 A.1's reply: the audit's id, the dial floor, the
+// floor in force under the pressure policy (0047 U13) and, after a dial, the
+// collector's estimate of its end, for display only.
+type SetLevelResult struct {
+	AuditID        string    `json:"auditId" cssa:"pattern=hex32"`
+	MinSeverity    int       `json:"minSeverity" cssa:"min=1;max=24"`
+	AdmissionFloor int       `json:"admissionFloor" cssa:"min=1;max=24"`
+	ExpiresAt      time.Time `json:"expiresAt,omitzero"`
+}
+
+// LogsSetLevelParams is 0047 Appendix A.2's cssa.logs.setLevel request, from
+// the collector to a producer, on its log session only. Exactly one form:
+// MinSeverity with TTLSeconds (a dial), MinSeverity alone (a new configured
+// floor), or Restore true (the end of any dial in force). Any other
+// combination, or a value outside its bound, is 3005 and the floor is kept.
+type LogsSetLevelParams struct {
+	MinSeverity *int  `json:"minSeverity,omitzero" cssa:"min=1;max=24"`
+	TTLSeconds  *int  `json:"ttlSeconds,omitzero" cssa:"min=60;max=3600"`
+	Restore     *bool `json:"restore,omitzero"`
+}
+
+// LogsSetLevelResult is 0047 A.2's reply: the dial floor (the louder of the
+// dial in force and the configured floor), the floor in force (the quieter of
+// the dial floor and the pressure floor) and the configured floor, each a
+// severity number.
+type LogsSetLevelResult struct {
+	MinSeverity        int `json:"minSeverity" cssa:"min=1;max=24"`
+	AdmissionFloor     int `json:"admissionFloor" cssa:"min=1;max=24"`
+	ConfiguredSeverity int `json:"configuredSeverity" cssa:"min=1;max=24"`
+}
+
 // ErrorData is a JSON-RPC error's data (A.5). It never carries a record
 // body, a credential or raw input.
 type ErrorData struct {

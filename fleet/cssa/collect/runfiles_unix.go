@@ -37,6 +37,10 @@ func ensureRunDir(dir string) error {
 // over its file.
 func retryableRename(error) bool { return false }
 
+// replaceFile renames tmp over final: rename(2) already has the semantics the
+// Windows twin asks for, so it never falls back.
+func replaceFile(tmp, final string, _ func()) error { return os.Rename(tmp, final) }
+
 // createPrivate creates path with O_CREAT|O_EXCL at 0600 and writes data:
 // an existing file fails closed, and the mode is never changed after the
 // write (row A20). created, a test seam, sees the file just opened.

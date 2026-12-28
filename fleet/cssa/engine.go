@@ -130,6 +130,11 @@ type Engine struct {
 	lockOnce  sync.Once
 	lockReady chan struct{}
 	lockErr   error
+	// janitorRuns counts the janitor's passes, once per Run that took its
+	// LOCK (rows A35, K8), and janitorDone, a test seam set before Run, is
+	// called when a pass ends (janitor_export_test.go).
+	janitorRuns atomic.Int64
+	janitorDone func()
 
 	// ingresses are the open and kept sources, by managed server (rows S31,
 	// D26), and gwBudget the gateway's window total; both under e.mu.
@@ -293,6 +298,9 @@ func (e *Engine) Run(ctx context.Context) error {
 		e.emergency("instance directory: " + err.Error())
 	case lerr != nil:
 		e.emergency(lerr.Error())
+	default:
+		// The janitor runs once, with the engine's own LOCK held (row K8).
+		e.janitor()
 	}
 	select {
 	case <-ctx.Done():
@@ -406,7 +414,8 @@ func (e *Engine) drain(ctx context.Context, fl []flusher) error {
 	if err := h.Release(); err != nil {
 		e.emergency("instance LOCK: " + err.Error())
 	}
-	if err := os.RemoveAll(e.instanceDir()); err != nil {
+	// LOCK last (row K8): a removal cut short leaves LOCK for the janitor.
+	if err := removeInstanceDir(e.instanceDir()); err != nil {
 		e.emergency("instance directory: " + err.Error())
 	}
 	return errors.Join(errs...)

@@ -138,6 +138,9 @@ func (c *Collector) MintProducer(s ProducerSpec) (Minted, error) {
 	}
 	c.creds[id] = &credential{id: id, secret: secret, role: wire.RoleProducer, managed: s.Managed,
 		childGen: s.ChildGeneration, pid: s.PID, logsAllowed: true, sessions: map[*session]struct{}{}}
+	// 0047 row LP4: a new instance has opened no session; the last bit stays.
+	st := c.cutoverLocked(s.Managed)
+	st.newest, st.current = id, false
 	return Minted{ID: id, env: id + "." + secret}, nil
 }
 
@@ -159,6 +162,9 @@ func (c *Collector) Revoke(ctx context.Context, id string) error {
 	var closing []*conn
 	for s := range cr.sessions {
 		closing = append(closing, s.conn)
+	}
+	if st := c.cutover[cr.managed]; cr.role == wire.RoleProducer && st != nil && st.newest == cr.id {
+		st.current = false // row LP4: the instance ended; last is kept
 	}
 	var in *cssa.Ingress
 	if cr.role == wire.RoleProducer && !c.producerLeftLocked(cr.managed) {
@@ -253,6 +259,12 @@ func (c *Collector) authorize(cn *conn, ac handshake.AuthContext) (handshake.Adm
 			delete(cr.sessions, superseded)
 		}
 		cr.admissions = append(cr.admissions, now)
+		// 0047 row LP4: the instance opened a CSSA session.
+		st := c.cutoverLocked(cr.managed)
+		if st.newest == cr.id {
+			st.current = true
+		}
+		st.last = true
 	case wire.RoleReader:
 		if len(cr.sessions) >= readerSessions {
 			c.mu.Unlock()

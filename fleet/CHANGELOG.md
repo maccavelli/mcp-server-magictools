@@ -22,6 +22,54 @@ minor version may break its API. Each tag `fleet/vX.Y.Z` has an entry here.
   content, and a `Derive` from a view whose source is revoked while it runs is `ErrUnavailable`; with no readable
   candidate the result is `ErrUnavailable`, as before.
 
+`fleet/cssa`: adds CSSA, the fleet's telemetry and logging engine
+(0046-MADR-build-cssa-into-fleet-as-the-telemetry-and-logging-engine.md), with the fleet side of log-level control
+(0047-MADR-control-fleet-log-levels-from-the-dashboard-and-the-agent.md), as fourteen public packages:
+
+- `fleet/cssa`: the engine: records, the catalog, rings, windows, state, sinks, redaction at `Emit`, the janitor.
+- `fleet/cssa/wire`: the `cssa/1` wire DTOs, their JSON Schemas and schema hash, and the fleet catalog documents,
+  `cssa.control.audit` (0047 A.4) among them, with 0047's `SetLevelParams`, `SetLevelResult`, `LogsSetLevelParams`
+  and `LogsSetLevelResult` (A.1, A.2). `ControlAudit`, the `cssa.control.audit` payload, changes from the value form
+  present, unreleased, at `fleet/v0.3.0`: each optional member is now a pointer tagged `omitzero` (a slice for
+  `truncated`), absent when nil and encoded at its value, 0 and `""` included, when set (0046 row S8). Build one
+  through its `NewAudit` constructor, one of 41, one per live variant combination of A.4 (0047 row U50).
+- `fleet/cssa/logs`: the `slog.Handler`; its level floor is the engine's configured floor or dial while a log session
+  is configured, under the pressure floor.
+- `fleet/cssa/redact`: the redaction policy and deny list.
+- `fleet/cssa/metric`: instruments and the meter.
+- `fleet/cssa/query`: the read API.
+- `fleet/cssa/dashboard`: manifests and their rendering.
+- `fleet/cssa/runtimemetrics`: Go runtime metrics.
+- `fleet/cssa/runtimemetrics/hostcpu`: opt-in host CPU and memory.
+- `fleet/cssa/export`: the producer's exporter; on its log session it answers `cssa.logs.setLevel` (a dial with its
+  TTL on the engine's monotonic clock, a new configured floor, or a restore) and applies
+  `LogExportOptions.InitialFloor` as the configured floor.
+- `fleet/cssa/collect`: the gateway's collector, with 0047's public plumbing: `SetControlFunc` (the
+  `cssa.control.setLevel` dispatch to a host function, 3010 with none), `LogSession` and `LogSession.SetLevel` (the
+  per-session `cssa.logs.setLevel` request with its 5 s deadline, the reply as received), `SetLogSessionOpenHook`
+  (the hook at log-session open, before any other request), `Cutover` (each managed server's current and last
+  instance state) and `DialControl` with `ControlClient.SetLevel` (the control-session client).
+- `fleet/cssa/cssamcp`: the go-mcp-lib adapter: the observation middleware, inbound trace context, and
+  `RegisterInternalLogsTool`.
+- `fleet/cssa/hfsccssa`: HFSC's observer onto `artifact.transfer.*`.
+- `fleet/cssa/cssatest`: the test kit: the fake clock, a fake collector, fault peers, and the record and replay
+  harness of Confirmation's invariants.
+
+The restricted catalog dialect carries `pattern` (0046 row S13).
+
+Behaviour change in `fleet/orchestrator`, for any reader of version 1 of the signal: `Inject` now writes the version 2
+value of Appendix A.10 (`{v: 2, outcome, inferred: true}`), with `success` mapped to an outcome (`isError` governing)
+and no longer carried; `confidence` and `intent_context` stay as optional members, `intent_context` cut on a UTF-8
+rune boundary to at most 256 bytes and further until the whole encoded value is at most 1,024 bytes, and never
+logged (0046 row K10). `Middleware` writes `{v: 2, outcome, inferred: true}` only when the handler set no version 2
+value; `SetOutcome` declares an outcome.
+
+Deprecated: `fleet/diagnostics.RegisterTool`; use `cssamcp.RegisterInternalLogsTool`. It still works.
+
+New direct requirements: none (`github.com/google/jsonschema-go` became direct at `fleet/v0.3.0`).
+
+The packages of HFSC present at CSSA's tag were all released at `fleet/v0.3.0`.
+
 ## v0.3.0
 
 Adds HFSC, the fleet's large-content engine

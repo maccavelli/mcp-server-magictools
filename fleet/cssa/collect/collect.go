@@ -119,9 +119,12 @@ type Collector struct {
 
 	// onPointer runs as current.json's temporary file is opened (row A22);
 	// onRenameRetry after each rename over it that a reader's open handle
-	// refused, before the next attempt (Windows).
-	onPointer     func(path string)
-	onRenameRetry func()
+	// refused, before the next attempt (Windows); onRenameFallback each time
+	// the OS or file system refused the POSIX-semantics rename and the plain
+	// rename was tried instead (Windows, row K9).
+	onPointer        func(path string)
+	onRenameRetry    func()
+	onRenameFallback func()
 
 	mu         sync.Mutex
 	started    bool
@@ -157,6 +160,13 @@ type Collector struct {
 	// ringTotal is a test seam: the gateway's total, 0 for GatewayRingTotal
 	// (rows D13, D27, D29).
 	ringTotal int
+
+	// 0047's plumbing (rows LP1 to LP4), guarded by mu: the host's
+	// cssa.control.setLevel function, its log-session open hook, and each
+	// managed server's cut-over state.
+	control  ControlFunc
+	openHook LogSessionHook
+	cutover  map[string]*cutoverState
 }
 
 // New returns a collector for e. It starts nothing. A nil engine is an error.
@@ -179,7 +189,7 @@ func New(e *cssa.Engine, o Options) (*Collector, error) {
 	c := &Collector{e: e, st: st, clock: clock, opts: o, log: log, protocol: wire.CSSAProtocol,
 		creds: map[string]*credential{}, ingresses: map[string]*cssa.Ingress{}, conns: map[*conn]struct{}{},
 		sources: map[string]*cssa.Ingress{}, states: map[string]*sourceState{}, streams: map[streamKey]*stream{},
-		gaps: map[gapKey]*gapLog{}}
+		gaps: map[gapKey]*gapLog{}, cutover: map[string]*cutoverState{}}
 	c.tap = newTap(log, c.secrets)
 	return c, nil
 }

@@ -69,15 +69,21 @@ func NewLogger(e *cssa.Engine, scope cssa.Scope, opts HandlerOptions) *slog.Logg
 }
 
 // Enabled reports whether level is at or above the floor in force: the
-// quieter of the handler's level floor (HandlerOptions.Level, INFO by
-// default) and the engine's pressure floor (rows P9, P10).
+// quieter of the level floor and the engine's pressure floor (rows P9, P10).
+// The level floor is the engine's (0047's dial floor: the configured floor
+// from LogExportOptions.InitialFloor, or a dial louder than it) while the
+// engine has a log session, and the handler's own (HandlerOptions.Level, INFO
+// by default) otherwise.
 func (h *Handler) Enabled(_ context.Context, level slog.Level) bool {
 	return h.admits(level)
 }
 
 // admits is the check Enabled and Handle both make (row P9): level at or above
-// the handler's level floor and not below the engine's pressure floor.
+// the level floor and not below the engine's pressure floor.
 func (h *Handler) admits(level slog.Level) bool {
+	if lv := h.floor.Level(); lv > 0 {
+		return severity(level) >= lv && !h.floored(level)
+	}
 	floor := slog.LevelInfo
 	if h.level != nil {
 		floor = h.level.Level()

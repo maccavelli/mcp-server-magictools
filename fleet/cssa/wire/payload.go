@@ -57,27 +57,31 @@ type SourceLifecycle struct {
 }
 
 // ControlAudit is 0047's cssa.control.audit event. Its document's facets
-// decide which optional members an event carries; a severity of 0 is absent.
+// decide which optional members an event carries. An optional member is a
+// pointer (Truncated a slice) with omitzero: nil is absent and never encoded,
+// and a set pointer is encoded at its value, 0 and "" included, for the
+// document to judge. Build one through its NewAudit constructor
+// (audit_constructors.go), one per live variant combination.
 type ControlAudit struct {
 	AuditID            string   `json:"auditId"`
 	Cause              string   `json:"cause"`
-	Outcome            string   `json:"outcome,omitempty"`
+	Outcome            *string  `json:"outcome,omitzero"`
 	Surface            string   `json:"surface"`
-	Tool               string   `json:"tool,omitempty"`
+	Tool               *string  `json:"tool,omitzero"`
 	Target             string   `json:"target"`
-	TargetState        string   `json:"targetState,omitempty"`
-	ReplyKind          string   `json:"replyKind,omitempty"`
-	RequestedSeverity  int      `json:"requestedSeverity,omitempty"`
-	FromSeverity       int      `json:"fromSeverity,omitempty"`
-	ToSeverity         int      `json:"toSeverity,omitempty"`
-	ConfiguredSeverity int      `json:"configuredSeverity,omitempty"`
-	TTLSeconds         int      `json:"ttlSeconds,omitempty"`
-	RefusedCode        int      `json:"refusedCode,omitempty"`
-	PriorAuditID       string   `json:"priorAuditId,omitempty"`
-	Reason             string   `json:"reason,omitempty"`
-	SessionID          string   `json:"sessionId,omitempty"`
-	PeerPID            uint32   `json:"peerPid,omitempty"`
-	Truncated          []string `json:"truncated,omitempty"`
+	TargetState        *string  `json:"targetState,omitzero"`
+	ReplyKind          *string  `json:"replyKind,omitzero"`
+	RequestedSeverity  *int     `json:"requestedSeverity,omitzero"`
+	FromSeverity       *int     `json:"fromSeverity,omitzero"`
+	ToSeverity         *int     `json:"toSeverity,omitzero"`
+	ConfiguredSeverity *int     `json:"configuredSeverity,omitzero"`
+	TTLSeconds         *int     `json:"ttlSeconds,omitzero"`
+	RefusedCode        *int     `json:"refusedCode,omitzero"`
+	PriorAuditID       *string  `json:"priorAuditId,omitzero"`
+	Reason             *string  `json:"reason,omitzero"`
+	SessionID          *string  `json:"sessionId,omitzero"`
+	PeerPID            *uint32  `json:"peerPid,omitzero"`
+	Truncated          []string `json:"truncated,omitzero"`
 }
 
 // SessionSuperseded is the cssa.session.superseded event.

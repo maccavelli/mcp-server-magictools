@@ -49,9 +49,10 @@ const (
 	highWater    = queueRecords * 3 / 4 // 3,072: high water at or above
 	recoverBelow = queueRecords / 2     // 2,048: recovered below
 	maxCadence   = 30 * time.Second
-	// policyFloor is cssa.policy.changed's admissionFloor until 0047's LV1:
-	// no engine-wide level floor exists before it, and a handler's default
-	// level is INFO (row P11, record pass 26).
+	// policyFloor is cssa.policy.changed's admissionFloor on an exporter with
+	// no log session: no engine-wide level floor exists then, and a handler's
+	// default level is INFO (row P11, record pass 26). With a log session it
+	// is the floor in force (0047 LV1).
 	policyFloor = "info"
 )
 
@@ -219,12 +220,17 @@ func (l *lane) logPolicy(now time.Time) {
 
 // emitPolicy emits one cssa.policy.changed through Engine.Emit with scope
 // name cssa (rows P11, P13): exportIntervalSeconds is the default lane's
-// cadence at the change, from either lane; admissionFloor is info until LV1.
+// cadence at the change, from either lane; admissionFloor is the floor in
+// force (0047 LV1), or info with no log session.
 // The lane's lock is not held: the event is enqueued on the default lane. A
 // refusal (an engine shutting down) is reported as a diagnostic.
 func (l *lane) emitPolicy(trigger string, shedding bool, now time.Time) {
 	x := l.x
-	p := wire.PolicyChanged{Trigger: trigger, AdmissionFloor: policyFloor,
+	floor := policyFloor
+	if x.levels != nil {
+		floor = levelName(x.levels.inForce())
+	}
+	p := wire.PolicyChanged{Trigger: trigger, AdmissionFloor: floor,
 		ExportIntervalSeconds: int(x.def.every() / time.Second), Shedding: shedding}
 	b, err := jsonMarshal(p)
 	if err == nil {
@@ -603,7 +609,11 @@ func (l *lane) connect(now time.Time) {
 	defer cancel()
 	c, ar, err := x.open(ctx, l.profile)
 	if err == nil {
-		go c.readLoop(func(method string, params jsontext.Value) { l.onNote(c, method, params) }, func() { l.onLost(c) })
+		go c.readLoop(func(method string, params jsontext.Value) { l.onNote(c, method, params) },
+			func(id jsontext.Value, method string, params jsontext.Value) bool {
+				return l.onRequest(c, id, method, params)
+			},
+			func() { l.onLost(c) })
 		l.mu.Lock()
 		halted := l.halted
 		if !halted {
@@ -750,6 +760,32 @@ func (l *lane) onNote(c *conn, method string, params jsontext.Value) {
 		l.growBackoffLocked(now)
 	}
 	l.mu.Unlock()
+}
+
+// onRequest answers the collector's request on the log session: 0047's
+// cssa.logs.setLevel, with A.2's result or 3005 when the params are not one
+// of its forms (row V13). Any other request, or one on the default session,
+// closes the session. The level is applied here, in arrival order; the reply
+// is written on its own goroutine, so the reader goes on reading while it
+// waits: a collector writing a batch's reply at the same moment would
+// otherwise wait for this reader while this reader waits for it (seen over
+// net.Pipe under -race in CS3 pass 2). A failed write closes the session.
+func (l *lane) onRequest(c *conn, id jsontext.Value, method string, params jsontext.Value) bool {
+	lv := l.x.levels
+	if !l.logs || lv == nil || method != wire.MethodLogsSetLevel {
+		return false
+	}
+	res, err := lv.apply(params)
+	code := 0
+	if err != nil {
+		code = int(cssa.CodeInvalidRecord)
+	}
+	go func() {
+		if c.respond(id, res, code) != nil {
+			c.close()
+		}
+	}()
+	return true
 }
 
 // onReply settles one batch: a result acknowledges it, rejected records

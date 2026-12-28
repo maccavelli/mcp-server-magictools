@@ -25,20 +25,45 @@ from pathlib import Path
 
 SCRIPTS = Path(__file__).resolve().parent
 SMOKE = SCRIPTS / "fleet_consumer_smoke.py"
+REAL_FLEET = SCRIPTS.parent / "fleet"
 FLEET_MODULE = "github.com/maccavelli/mcp-server-magictools/fleet"
-PACKAGES = ("diagnostics", "orchestrator", "stdio", "hfsc", "hfsc/wire", "hfsc/broker", "hfsc/remote", "hfsc/media",
-            "hfsc/httpsrc", "hfsc/hfscmcp", "hfsc/hfsctest")
+HAND = ("diagnostics", "orchestrator", "stdio", "hfsc", "hfsc/wire", "hfsc/broker", "hfsc/remote", "hfsc/media",
+        "hfsc/httpsrc", "hfsc/hfscmcp", "hfsc/hfsctest")
 # 0044-MADR row F4: the eight public HFSC packages the consumer smoke imports.
 HFSC_PACKAGES = ("hfsc", "hfsc/wire", "hfsc/broker", "hfsc/remote", "hfsc/media", "hfsc/httpsrc", "hfsc/hfscmcp",
                  "hfsc/hfsctest")
+# 0046-MADR row K7: CSSA's public packages at its tag, CS3's three included (14).
+CSSA_AT_TAG = ("cssa", "cssa/collect", "cssa/cssamcp", "cssa/cssatest", "cssa/dashboard", "cssa/export",
+               "cssa/hfsccssa", "cssa/logs", "cssa/metric", "cssa/query", "cssa/redact", "cssa/runtimemetrics",
+               "cssa/runtimemetrics/hostcpu", "cssa/wire")
+
+
+def independent_cssa(fleet: Path) -> list[str]:
+    """K7's rule computed apart from the script, with os.walk: the directories under fleet/cssa holding a non-test .go
+    file, no path element internal or testdata, none starting with "." or "_"."""
+
+    found = set()
+    for dirpath, dirnames, filenames in os.walk(fleet / "cssa"):
+        rel = Path(dirpath).relative_to(fleet)
+        if any(p in ("internal", "testdata") or p.startswith((".", "_")) for p in rel.parts):
+            dirnames[:] = []
+            continue
+        if any(f.endswith(".go") and not f.endswith("_test.go") for f in filenames):
+            found.add(rel.as_posix())
+    return sorted(found)
+
+
+# The packages the consumer imports: the hand list, then CSSA's read from the real tree.
+PACKAGES = HAND + tuple(independent_cssa(REAL_FLEET))
 
 # The stub answers `go list -m`, `-retracted -json`, `@latest`, get, build, vet and `list -deps` from a scenario.
 STUB = """#!{python}
-import json, sys
+import json, os, sys
 state_path = {state!r}
 with open(state_path) as handle:
     state = json.load(handle)
 state["calls"].append(sys.argv[1:])
+state.setdefault("cwds", []).append(os.getcwd())
 args = sys.argv[1:]
 def save():
     with open(state_path, "w") as handle:
@@ -62,6 +87,10 @@ if args[:3] == ["list", "-m", "-json"]:
     answer(json.dumps({{"Path": state["module"], "Version": latest}}))
 if args[:2] == ["list", "-deps"]:
     answer("\\n".join(state["module"] + "/" + p for p in state["packages"]) + "\\n")
+if args[:2] == ["mod", "edit"]:
+    answer()
+if args[0] == "build" and state.get("build_error"):
+    answer(code=1, err=state["build_error"] + "\\n")
 if args[0] in ("get", "build", "vet"):
     answer()
 answer(code=3, err="stub: unexpected " + " ".join(args) + "\\n")
@@ -216,9 +245,127 @@ def hfsc_packages(_work: Path) -> str | None:
     return None if tuple(smoke.PACKAGES) == PACKAGES else f"PACKAGES is {smoke.PACKAGES}, want {PACKAGES}"
 
 
+def test_cssa_packages_generated_from_tree(_work: Path) -> str | None:
+    """K7: on the real tree the list holds cssa/export and cssa/runtimemetrics/hostcpu, equals K7's rule computed
+    apart, and is the 14 packages of CSSA's tag; the hand list is the moved three and HFSC's eight."""
+
+    smoke = load_smoke()
+    got = smoke.tree_packages(REAL_FLEET, "cssa")
+    for name in ("cssa/export", "cssa/runtimemetrics/hostcpu"):
+        if name not in got:
+            return f"the list lacks {name}: {got}"
+    if got != independent_cssa(REAL_FLEET):
+        return f"the list {got} differs from K7's rule {independent_cssa(REAL_FLEET)}"
+    if tuple(got) != CSSA_AT_TAG:
+        return f"the list is {got} ({len(got)}), want the 14 of CSSA's tag {list(CSSA_AT_TAG)}"
+    if tuple(smoke.HAND_PACKAGES) != HAND:
+        return f"the hand list is {smoke.HAND_PACKAGES}, want {HAND}"
+    done = run_smoke(["--list-packages", "--engine", "cssa"])
+    if done.returncode != 0 or done.stdout.split() != got:
+        return f"--list-packages printed {done.stdout.split()} (exit {done.returncode}), want {got}"
+    return None
+
+
+def test_tree_packages_scratch(work: Path) -> str | None:
+    """K7 on a scratch tree: an added package appears in the list, in packages() and in the consumer's imports;
+    internal/, testdata/, a test-only directory, and "_" and "." directories do not."""
+
+    smoke = load_smoke()
+    fleet = work / "fleet"
+    write(fleet, "cssa/cssa.go", "package cssa\n")
+    write(fleet, "cssa/added/deeper/deeper.go", "package deeper\n")
+    write(fleet, "cssa/internal/core/core.go", "package core\n")
+    write(fleet, "cssa/wire/testdata/x/x.go", "package x\n")
+    write(fleet, "cssa/onlytests/a_test.go", "package onlytests\n")
+    write(fleet, "cssa/_hidden/h.go", "package hidden\n")
+    write(fleet, "cssa/.dot/d.go", "package dot\n")
+    got = smoke.tree_packages(fleet, "cssa")
+    if got != ["cssa", "cssa/added/deeper"]:
+        return f"the scratch list is {got}, want ['cssa', 'cssa/added/deeper']"
+    names = smoke.packages(fleet)
+    if "cssa/added/deeper" not in names or "cssa/internal/core" in names:
+        return f"packages() is {names}"
+    if f'_ "{FLEET_MODULE}/cssa/added/deeper"' not in smoke.main_go(names):
+        return "the consumer does not import the added package"
+    return None
+
+
+def test_changelog_names_every_public_cssa_package(work: Path) -> str | None:
+    """K7, Y6's read: the tag's entry must name every listed package; an entry omitting one fails, naming it."""
+
+    smoke = load_smoke()
+    names = ["cssa", "cssa/export", "cssa/wire"]
+    full = "# Changelog\n\n## v0.5.0\n\n" + "".join(f"- `fleet/{n}`: x.\n" for n in names) + "\n## v0.4.0\n\n- `fleet/cssa/wire`\n"
+    if smoke.changelog_missing_packages(full, "fleet/v0.5.0", names):
+        return "a full entry was refused"
+    short = full.replace("- `fleet/cssa/export`: x.\n", "", 1)
+    if smoke.changelog_missing_packages(short, "fleet/v0.5.0", names) != ["cssa/export"]:
+        return f"an entry omitting cssa/export: {smoke.changelog_missing_packages(short, 'fleet/v0.5.0', names)}"
+    if smoke.changelog_missing_packages(full, "fleet/v0.9.9", names) != names:
+        return "a tag with no entry passed"
+    fleet = work / "fleet"
+    for n in names:
+        write(fleet, f"{n}/{n.rsplit('/', 1)[-1]}.go", "package x\n")
+    write(fleet, "CHANGELOG.md", short)
+    done = run_smoke(["--fleet-dir", str(fleet), "--changelog-packages", "fleet/v0.5.0"])
+    if done.returncode != 1 or "cssa/export" not in done.stdout:
+        return f"the CLI read over a short entry: exit {done.returncode}: {done.stdout.strip()!r}"
+    write(fleet, "CHANGELOG.md", full)
+    done = run_smoke(["--fleet-dir", str(fleet), "--changelog-packages", "fleet/v0.5.0"])
+    return None if done.returncode == 0 and done.stdout.strip() == "ok changelog-packages" else (
+        f"the CLI read over a full entry: exit {done.returncode}: {done.stdout.strip()!r}")
+
+
+GO_MCP_LIB = "github.com/maccavelli/go-mcp-lib"
+
+
+def pinned_case(scenario: dict[str, object], version: str, expect: str | None) -> Test:
+    """Row Y7's pinned-core case against the stub go: the require edit and the build run in a copy of the fleet
+    module, never in it; expect None for `ok pinned-core`, else a FAIL substring."""
+
+    def run(work: Path) -> str | None:
+        fleet = stand_in(work, ("cssa/cssamcp",))
+        before = (fleet / "go.mod").read_text(encoding="utf-8")
+        go, state_path = stub(work, **({"module": GO_MCP_LIB, "listed": "v0.1.0"} | scenario))
+        done = run_smoke(["--fleet-dir", str(fleet), "--pinned-core", version], {"GO_BIN": str(go)})
+        out = done.stdout.strip()
+        state = json.loads(state_path.read_text(encoding="utf-8"))
+        if (fleet / "go.mod").read_text(encoding="utf-8") != before:
+            return "the checkout's go.mod was written"
+        if any(Path(cwd).resolve() == fleet.resolve() for cwd in state.get("cwds", [])):
+            return "a go command ran in the checkout, not in a copy"
+        if expect is None:
+            want = [["mod", "edit", f"-require={GO_MCP_LIB}@{version}"], ["list", "-m", GO_MCP_LIB], ["build", "./cssa/cssamcp"]]
+            if done.returncode != 0 or out != "ok pinned-core" or state["calls"] != want:
+                return f"exit {done.returncode}: {out!r}, calls {state['calls']}"
+            return None
+        if done.returncode != 1 or not out.startswith("FAIL pinned-core:") or expect not in out:
+            return f"exit {done.returncode}, want 1 and FAIL pinned-core with {expect!r}: {out!r}"
+        return None
+
+    return run
+
+
+def pinned_refused_before_go(work: Path) -> str | None:
+    """A --pinned-core value that is not vX.Y.Z is refused before any go command."""
+
+    fleet = stand_in(work, ("cssa/cssamcp",))
+    go, state_path = stub(work)
+    done = run_smoke(["--fleet-dir", str(fleet), "--pinned-core", "0.1.0"], {"GO_BIN": str(go)})
+    if done.returncode != 1 or "refused before go runs" not in done.stdout or calls(state_path):
+        return f"exit {done.returncode}: {done.stdout.strip()!r}, calls {calls(state_path)}"
+    return None
+
+
 TESTS: dict[str, Test] = {
+    "pinned-core-ok": pinned_case({}, "v0.1.0", None),
+    "pinned-core-other-selected": pinned_case({"listed": "v0.2.0"}, "v0.1.0", f"{GO_MCP_LIB} v0.2.0"),
+    "pinned-core-build-fails": pinned_case({"build_error": "undefined: mcp.ResourceLinkResult"}, "v0.1.0",
+                                           "ResourceLinkResult"),
+    "pinned-core-refused-before-go": pinned_refused_before_go,
     "build-ok": build_case(PACKAGES, True),
-    "build-package-missing": build_case(PACKAGES[:-1], False, PACKAGES[-1]),
+    # A hand-listed package absent from the module fails the build (a tree-read package absent is not listed).
+    "build-package-missing": build_case(tuple(p for p in PACKAGES if p != "hfsc/hfsctest"), False, "hfsc/hfsctest"),
     "build-broken-replace": build_case(PACKAGES, False, "holds no go.mod", broken=True),
     "tag-mapping": mapping,
     "refuse-bare-version": refused_before_go("v0.2.0"),
@@ -234,6 +381,9 @@ TESTS: dict[str, Test] = {
     "tagged-package-missing": tagged_in_process({"packages": list(PACKAGES[:-1])}, PACKAGES[-1], []),
     "wait-is-300": default_wait,
     "packages-include-hfsc": hfsc_packages,
+    "cssa-packages-generated-from-tree": test_cssa_packages_generated_from_tree,
+    "tree-packages-scratch": test_tree_packages_scratch,
+    "changelog-names-every-public-cssa-package": test_changelog_names_every_public_cssa_package,
 }
 
 
@@ -241,7 +391,7 @@ def run_test(name: str) -> bool:
     with tempfile.TemporaryDirectory(prefix="fleet-consumer-test-") as scratch:
         try:
             why = TESTS[name](Path(scratch))
-        except (OSError, RuntimeError, subprocess.SubprocessError, json.JSONDecodeError) as exc:
+        except (OSError, RuntimeError, AttributeError, subprocess.SubprocessError, json.JSONDecodeError) as exc:
             why = f"cannot run: {exc}"
     print(f"ok {name}" if why is None else f"FAIL {name}: {why}")
     return why is None

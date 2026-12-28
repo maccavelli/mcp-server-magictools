@@ -212,6 +212,18 @@ type session struct {
 	codec   *frame.Codec
 	authed  bool
 	reqs    []req
+	// wmu serialises frame writes: the collector's replies and a test's own
+	// requests to the producer (0047 LV1).
+	wmu sync.Mutex
+	// killed is set by kill, under the collector's lock.
+	killed bool
+}
+
+// write sends one frame under the session's write lock.
+func (s *session) write(body []byte) error {
+	s.wmu.Lock()
+	defer s.wmu.Unlock()
+	return s.codec.Write(s.nc, body)
 }
 
 // collector is a fake CSSA collector on fleet/internal/handshake with CSSA's
@@ -243,6 +255,9 @@ type collector struct {
 	// helloResult, when set, replaces the selection the collector answers
 	// with (row A14's client case), keyed by the right key.
 	helloProfiles []string
+	// responses receives each response frame a producer sends to a test's
+	// own request (0047 LV1: cssa.logs.setLevel).
+	responses chan []byte
 }
 
 func testKey(seed byte) []byte {
@@ -263,7 +278,8 @@ func defaultLimits() wire.Limits {
 func newCollector(t *testing.T, key []byte) *collector {
 	c := &collector{t: t, credID: testCredID, key: key, gen: strings.Repeat("ab", 16), ch: make(chan struct{}),
 		limits: map[string]wire.Limits{wire.ProfileDefault: defaultLimits(), wire.ProfileLogs: defaultLimits()},
-		hold:   map[string]bool{}, holdCat: map[string]bool{}, reject: map[uint64]bool{}, busyOnce: map[string]bool{}}
+		hold:   map[string]bool{}, holdCat: map[string]bool{}, reject: map[uint64]bool{}, busyOnce: map[string]bool{},
+		responses: make(chan []byte, 64)}
 	p, err := wire.CSSAProtocol()
 	if err != nil {
 		t.Fatal(err)
@@ -420,6 +436,11 @@ func (c *collector) handle(s *session, body []byte) {
 	if jsonv2.Unmarshal(body, &env) != nil {
 		return
 	}
+	if env.Method == "" && len(env.ID) > 0 {
+		// The producer's response to a test's request (0047 LV1).
+		c.responses <- append([]byte(nil), body...)
+		return
+	}
 	var id string
 	_ = jsonv2.Unmarshal(env.ID, &id)
 	c.mu.Lock()
@@ -473,7 +494,7 @@ func (c *collector) handle(s *session, body []byte) {
 		return
 	}
 	c.mu.Unlock()
-	_ = s.codec.Write(s.nc, out)
+	_ = s.write(out)
 }
 
 // setHold holds, or stops holding, the replies of a profile's requests.
@@ -513,7 +534,7 @@ func (c *collector) release(profile string, n int) {
 	c.held = keep
 	c.mu.Unlock()
 	for _, h := range out {
-		_ = h.s.codec.Write(h.s.nc, h.reply)
+		_ = h.s.write(h.reply)
 	}
 }
 
@@ -524,6 +545,7 @@ func (c *collector) kill(profile string) {
 	for _, s := range c.sessions {
 		if s.profile == profile && s.nc != nil {
 			ss = append(ss, s)
+			s.killed = true
 		}
 	}
 	var keep []held
@@ -668,6 +690,9 @@ type rigOptions struct {
 	interval time.Duration
 	limits   map[string]wire.Limits
 	noStart  bool
+	// floor, when set, is the log session's InitialFloor (0047 LV1: the
+	// configured floor); INFO otherwise.
+	floor *slog.Level
 }
 
 func credential(t *testing.T, key []byte) cssa.Credential {
@@ -700,6 +725,9 @@ func newRig(t *testing.T, o rigOptions) *rig {
 	opts := &cssa.ExporterOptions{Endpoint: "test-endpoint", Credential: credential(t, key), ExpectedInterval: o.interval}
 	if o.logs {
 		opts.Logs = &cssa.LogExportOptions{InitialFloor: slog.LevelInfo}
+		if o.floor != nil {
+			opts.Logs.InitialFloor = *o.floor
+		}
 	}
 	x, err := build(e, opts)
 	if err != nil {

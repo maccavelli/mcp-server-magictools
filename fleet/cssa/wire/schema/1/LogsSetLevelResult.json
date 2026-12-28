@@ -1,0 +1,29 @@
+{
+  "$id": "https://github.com/maccavelli/mcp-server-magictools/fleet/cssa/schema/1/LogsSetLevelResult.json",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "additionalProperties": false,
+  "properties": {
+    "admissionFloor": {
+      "maximum": 24,
+      "minimum": 1,
+      "type": "integer"
+    },
+    "configuredSeverity": {
+      "maximum": 24,
+      "minimum": 1,
+      "type": "integer"
+    },
+    "minSeverity": {
+      "maximum": 24,
+      "minimum": 1,
+      "type": "integer"
+    }
+  },
+  "required": [
+    "minSeverity",
+    "admissionFloor",
+    "configuredSeverity"
+  ],
+  "title": "LogsSetLevelResult",
+  "type": "object"
+}

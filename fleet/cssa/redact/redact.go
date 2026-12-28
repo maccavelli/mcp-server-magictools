@@ -29,9 +29,11 @@ type Policy struct {
 
 // denyList is the default-deny attribute list (section 5): paths, tokens,
 // secrets, passwords, queries, request and response bodies, prompts and
-// cookies. A key matches on its last dot-separated segment, compared
-// case-insensitively, when it equals an entry or ends with "_" and the entry.
-var denyList = [...]string{"path", kwToken, kwSecret, "password", "query", "body", "prompt", kwCookie}
+// cookies, and the version 2 tool-outcome signal's intent_context, which is
+// never logged (0046-MADR row K10). A key matches on its last dot-separated
+// segment, compared case-insensitively, when it equals an entry or ends with
+// "_" and the entry.
+var denyList = [...]string{"path", kwToken, kwSecret, "password", "query", "body", "prompt", kwCookie, "intent_context"}
 
 // Default returns the fleet default policy.
 func Default() *Policy {

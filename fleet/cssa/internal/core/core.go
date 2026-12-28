@@ -157,12 +157,22 @@ type Stores struct {
 	LockErr   func() error
 }
 
-// AdmissionFloor is an engine's pressure floor (0046 rows P9 and P10, record
-// pass 25): a severity number below which logs.Handler admits no record, or
-// 0 for none. The exporter (fleet/cssa/export) is its only writer; every
-// logs.Handler of the engine reads it on each call. The floor in force is the
-// quieter of a handler's level floor and this one. Safe for concurrent use.
-type AdmissionFloor struct{ pressure atomic.Int64 }
+// AdmissionFloor is an engine's admission state (0046 rows P9 and P10, record
+// pass 25; 0047 LV1): the pressure floor, a severity number below which
+// logs.Handler admits no record, or 0 for none; and the level floor, the dial
+// floor of 0047 (the louder of a dial in force and the configured floor), or 0
+// while the engine has no log session. The exporter (fleet/cssa/export) is
+// their only writer; every logs.Handler of the engine reads them on each call.
+// The floor in force is the quieter of the level floor (the handler's own
+// level when none is set) and the pressure floor. Safe for concurrent use.
+type AdmissionFloor struct{ pressure, level atomic.Int64 }
+
+// SetLevel sets the level floor to severity, a severity number (0047 LV1);
+// 0 clears it, so each handler's own level applies again.
+func (f *AdmissionFloor) SetLevel(severity int) { f.level.Store(int64(severity)) }
+
+// Level is the level floor's severity number, or 0 when none is set.
+func (f *AdmissionFloor) Level() int { return int(f.level.Load()) }
 
 // SetPressure sets the pressure floor to severity, a severity number (row
 // L11); 0 clears it.

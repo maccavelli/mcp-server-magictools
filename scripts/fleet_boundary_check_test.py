@@ -367,6 +367,36 @@ def unreleased_default_skips(work: Path) -> str | None:
 
 TAG = ["--version", "fleet/v0.3.0"]
 
+
+def earlier_entry(root: Path, body: str) -> None:
+    """The fleet/v0.2.0 entry, below the tag's, gains body (0046-MADR row K5)."""
+
+    text = (root / "fleet/CHANGELOG.md").read_text(encoding="utf-8")
+    write(root, "fleet/CHANGELOG.md", text.replace("## v0.2.0\n", "## v0.2.0\n\n" + body + "\n", 1))
+
+
+RELEASED_HFSC = "Adds HFSC:\n\n- `fleet/hfsc`: the engine.\n- `fleet/hfsc/wire`: its wire.\n"
+UNSTABLE_HFSC = "The other engine's packages are unstable, unreleased:\n\n- `fleet/hfsc`\n- `fleet/hfsc/wire`\n"
+
+
+def test_changelog_unreleased_skips_released() -> dict[str, Test]:
+    """0046-MADR row K5: changelog-unreleased demands only the other engine's packages no earlier fleet/v* entry
+    released. An earlier entry that released fleet/hfsc lets the tag's entry list none; one that listed it only as
+    unstable, unreleased keeps it demanded; with no earlier mention every present package is demanded (K2)."""
+
+    return {
+        "unreleased-skips-released": unreleased(
+            [*TAG, "--engine", "cssa"],
+            lambda r: (hfsc_present(r), earlier_entry(r, RELEASED_HFSC), with_entry(r, [])), True),
+        "unreleased-unstable-earlier-still-demanded": unreleased(
+            [*TAG, "--engine", "cssa"],
+            lambda r: (hfsc_present(r), earlier_entry(r, UNSTABLE_HFSC), with_entry(r, [])),
+            False, "fleet/hfsc/wire"),
+        "unreleased-no-earlier-demands-all": unreleased(
+            [*TAG, "--engine", "cssa"], lambda r: (hfsc_present(r), with_entry(r, [])), False, "fleet/hfsc/wire"),
+    }
+
+
 TESTS: dict[str, Test] = {
     "good-tree": good,
     "unreleased-hfsc-omits-cssa": unreleased(
@@ -398,6 +428,7 @@ TESTS: dict[str, Test] = {
     "unreleased-tag-absent": unreleased(
         [*TAG, "--engine", "hfsc"], lambda r: (cssa_present(r), with_entry(r, CSSA_ALL)), False,
         "the tag fleet/v0.3.0 does not resolve", tag=False),
+    **test_changelog_unreleased_skips_released(),
     "module-path-old": wants_fail("module-path", lambda r: edit(r, "fleet/go.mod", FLEET_MODULE, OLD_PATH),
                                   OLD_PATH),
     "module-path-missing": wants_fail("module-path", lambda r: (r / "fleet/go.mod").unlink(), "fleet/go.mod is absent"),

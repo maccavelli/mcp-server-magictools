@@ -84,6 +84,12 @@ const schemaTypeKey = "type"
 // The input schema is an open object with the optional members session_id
 // and max_lines, as today. The result is text only: no structuredContent and
 // no output schema.
+//
+// Deprecated: a server that adopts CSSA registers get_internal_logs with
+// cssamcp.RegisterInternalLogsTool (package
+// github.com/maccavelli/mcp-server-magictools/fleet/cssa/cssamcp), which reads
+// the engine's rings. RegisterTool keeps working on its *Buffer until the last
+// sub-server has adopted CSSA, when it is deleted (0046-MADR rows O5, Y10).
 func RegisterTool(server *mcp.Server, buffer *Buffer, domain string, options *ToolOptions) error {
 	if server == nil || buffer == nil {
 		return errors.New("diagnostics: server and buffer are required")

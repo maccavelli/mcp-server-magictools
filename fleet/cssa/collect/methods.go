@@ -120,9 +120,9 @@ func (cn *conn) handle(body []byte) bool {
 	case wire.MethodSnapshotGet:
 		return cn.snapshotGet(req)
 	}
-	// cssa.control.setLevel: 0047's dial function is LV1's (CS3), and a
-	// collect whose host supplied none answers 3010 (A.5).
-	return cn.reply(req.id, nil, cssaError(cssa.CodeUnavailable, ""))
+	// cssa.control.setLevel: the host's function, or 3010 with none (0047
+	// rows LP1, U21).
+	return cn.controlSetLevel(req)
 }
 
 // notification handles a client notification (row W2; A.9 step 6): only

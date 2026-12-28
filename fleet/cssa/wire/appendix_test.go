@@ -363,4 +363,33 @@ var appendixA = map[string][]appendixRow{
 		{"retryAfterMs", O, "integer;min=0"},
 		{"retryable", O, boolean},
 	},
+	// 0047 Appendix A.1, cssa.control.setLevel (LV1). The "exactly one form"
+	// rule is the producer's and the dial function's, not a keyword here.
+	"SetLevelParams": {
+		{"source", R, "string;maxLength=128"},
+		{"reason", R, "string;maxLength=256;minLength=1"},
+		{"minSeverity", O, severityRange},
+		{"ttlSeconds", O, "integer;max=3600;min=60"},
+		{"restore", O, boolean},
+	},
+	"SetLevelResult": {
+		{"auditId", R, hex32},
+		{"minSeverity", R, severityRange},
+		{"admissionFloor", R, severityRange},
+		{"expiresAt", O, ts},
+	},
+	// 0047 Appendix A.2, cssa.logs.setLevel (LV1).
+	"LogsSetLevelParams": {
+		{"minSeverity", O, severityRange},
+		{"ttlSeconds", O, "integer;max=3600;min=60"},
+		{"restore", O, boolean},
+	},
+	"LogsSetLevelResult": {
+		{"minSeverity", R, severityRange},
+		{"admissionFloor", R, severityRange},
+		{"configuredSeverity", R, severityRange},
+	},
 }
+
+// severityRange is section 3's severity number, 1 to 24.
+const severityRange = "integer;max=24;min=1"

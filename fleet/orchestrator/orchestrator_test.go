@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json/jsontext"
 	json "encoding/json/v2"
+	"errors"
 	"strings"
 	"testing"
 	"time"
@@ -26,21 +27,18 @@ func textResult(t *testing.T, texts ...string) *p.CallToolResult {
 	return result
 }
 
-func signalOf(t *testing.T, result *p.CallToolResult) (orchestrator.Signal, bool) {
+// signalOf decodes the result's signal as A.10's version 2 value (row K10:
+// Inject and Middleware write version 2 only).
+func signalOf(t *testing.T, result *p.CallToolResult) (v2Value, bool) {
 	t.Helper()
-	meta, ok := result.Meta.Get()
-	if !ok {
-		return orchestrator.Signal{}, false
+	v, err := decodeV2(result)
+	if errors.Is(err, errNoSignal) {
+		return v2Value{}, false
 	}
-	raw, ok := meta.Additional[orchestrator.MetaKey]
-	if !ok {
-		return orchestrator.Signal{}, false
+	if err != nil {
+		t.Fatalf("FAIL signal is not a version 2 value: %s: %v", rawSignal(t, result), err)
 	}
-	var signal orchestrator.Signal
-	if err := json.Unmarshal(raw, &signal); err != nil {
-		t.Fatalf("FAIL signal is not a Signal object: %s: %v", raw, err)
-	}
-	return signal, true
+	return v, true
 }
 
 func contentTexts(t *testing.T, result *p.CallToolResult) []string {
@@ -79,8 +77,8 @@ func TestFleetOrchestratorSignalMeta(t *testing.T) {
 		t.Errorf("FAIL meta key: %s", orchestrator.MetaKey)
 	}
 	got, ok := signalOf(t, result)
-	if !ok || got != signal {
-		t.Errorf("FAIL signal in _meta: %+v present=%v, want %+v", got, ok, signal)
+	if !ok || got.Outcome != "ok" || got.Category != "search" || got.IntentContext != "search" || got.Confidence == nil || *got.Confidence != 1 {
+		t.Errorf("FAIL signal in _meta: %+v present=%v, want the version 2 form of %+v", got, ok, signal)
 	}
 	texts := contentTexts(t, result)
 	if len(texts) != 1 || texts[0] != "found 3 results" {
@@ -95,8 +93,13 @@ func TestFleetOrchestratorSignalMeta(t *testing.T) {
 	}
 	raw, _ := result.Meta.Get()
 	var fields map[string]jsontext.Value
-	if err := json.Unmarshal(raw.Additional[orchestrator.MetaKey], &fields); err != nil || len(fields) != 4 {
+	// Version 2 members: v, outcome, category, inferred, confidence and
+	// intent_context (row K10); version 1's success is not carried.
+	if err := json.Unmarshal(raw.Additional[orchestrator.MetaKey], &fields); err != nil || len(fields) != 6 {
 		t.Errorf("FAIL signal wire members %v: %v", fields, err)
+	}
+	if _, ok := fields["success"]; ok {
+		t.Errorf("FAIL version 1's success carried: %v", fields)
 	}
 }
 
@@ -113,7 +116,7 @@ func TestInjectPreservesMeta(t *testing.T) {
 	if string(meta.Additional["example.com/other"]) != `{"a":1}` {
 		t.Errorf("FAIL other _meta key lost: %v", meta.Additional)
 	}
-	if got, _ := signalOf(t, result); got.Category != "second" || !got.Success {
+	if got, _ := signalOf(t, result); got.Category != "second" || got.Outcome != "ok" {
 		t.Errorf("FAIL signal not replaced: %+v", got)
 	}
 	if _, err := json.Marshal(result); err != nil {
@@ -208,7 +211,7 @@ func TestMiddlewareSignalsToolCalls(t *testing.T) {
 		t.Fatal(err)
 	}
 	signal, ok := signalOf(t, result)
-	if !ok || signal != (orchestrator.Signal{Success: true, Confidence: 1, IntentContext: "search", Category: "search"}) {
+	if !ok || signal != (v2Value{V: 2, Outcome: "ok", Inferred: true}) {
 		t.Errorf("FAIL live signal %+v present=%v", signal, ok)
 	}
 	if texts := contentTexts(t, result); len(texts) != 1 || texts[0] != "hit for go" {
@@ -218,7 +221,7 @@ func TestMiddlewareSignalsToolCalls(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if signal, _ := signalOf(t, result); signal.Success || signal.Confidence != 0.5 {
+	if signal, _ := signalOf(t, result); signal.Outcome != "empty" || !signal.Inferred {
 		t.Errorf("FAIL failure not classified: %+v", signal)
 	}
 	tools, err := session.ListTools(ctx)

@@ -63,10 +63,14 @@ func (c *Collector) writePointer() error {
 	return nil
 }
 
-// Rename retries: a dashboard reading current.json on Windows holds it open
-// without FILE_SHARE_DELETE, which refuses the rename over it for as long as
+// Rename retries: a reader outside the fleet that holds current.json open on
+// Windows without FILE_SHARE_DELETE refuses the rename over it for as long as
 // the read lasts (a sharing violation or access denied, as HFSC's
-// retryableRemove treats them, fleet/hfsc/sys_windows.go).
+// retryableRemove treats them, fleet/hfsc/sys_windows.go). Discover, the
+// fleet's reader, opens it with FILE_SHARE_DELETE, and on Windows the rename
+// has POSIX semantics, so a Discover read never refuses it (row K9); the
+// bound, about 0.5 s, stays for the others and for the plain rename a file
+// system without POSIX semantics falls back to.
 const (
 	renameAttempts = 20
 	renamePause    = 25 * time.Millisecond
@@ -77,7 +81,7 @@ const (
 func (c *Collector) renamePointer(tmp, final string) error {
 	var err error
 	for range renameAttempts {
-		if err = os.Rename(tmp, final); err == nil || !retryableRename(err) {
+		if err = replaceFile(tmp, final, c.onRenameFallback); err == nil || !retryableRename(err) {
 			return err
 		}
 		if c.onRenameRetry != nil {
@@ -101,7 +105,9 @@ func Discover(ctx context.Context, root string) (Pointer, error) {
 
 // discoverWith is Discover with its dial, a test seam.
 func discoverWith(ctx context.Context, root string, dial func(context.Context, string) (net.Conn, error)) (Pointer, error) {
-	b, err := os.ReadFile(filepath.Join(root, pointerName)) //nolint:gosec // G304: the user's own CSSA root
+	// On Windows the read shares delete access, so it never refuses the
+	// collector's rename over the pointer (row K9).
+	b, err := readPointerFile(filepath.Join(root, pointerName))
 	if err != nil {
 		return Pointer{}, fmt.Errorf("%w: %w", ErrUnavailable, err)
 	}

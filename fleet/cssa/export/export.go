@@ -51,6 +51,10 @@ type Exporter struct {
 	// pressure is the engine's admission floor, which the log lane raises at
 	// high water and clears at recovery (rows P9, P11); its only writer.
 	pressure *core.AdmissionFloor
+	// levels is 0047's level dial on the producer: the configured floor and
+	// the dial, written into the same admission floor; nil with no log
+	// session (row P10).
+	levels *levels
 
 	diagMu sync.Mutex
 	diag   func(severity int, msg string)
@@ -148,6 +152,7 @@ func build(e *cssa.Engine, o *cssa.ExporterOptions) (*Exporter, error) {
 	x.def = newLane(x, wire.ProfileDefault)
 	if o.Logs != nil {
 		x.logs = newLane(x, wire.ProfileLogs)
+		x.levels = newLevels(clock, st.Floor, o.Logs.InitialFloor)
 	}
 	return x, nil
 }
@@ -255,6 +260,9 @@ func (x *Exporter) Drain(ctx context.Context) error {
 		}
 	}
 	x.setState(cssa.UpstreamUnavailable)
+	if x.levels != nil {
+		x.levels.close() // a dial's TTL goroutine ends with the exporter
+	}
 	return errors.Join(errs...)
 }
 
