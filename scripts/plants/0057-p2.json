@@ -1,0 +1,269 @@
+{
+  "plants": [
+    {
+      "name": "D1 an import of internal/handler",
+      "row": "D1",
+      "file": "internal/learning/gate.go",
+      "old": "import (\n\t\"github.com/maccavelli/mcp-server-magictools/internal/config\"\n",
+      "new": "import (\n\t_ \"github.com/maccavelli/mcp-server-magictools/internal/handler\"\n\t\"github.com/maccavelli/mcp-server-magictools/internal/config\"\n",
+      "packages": ["./internal/learning"],
+      "test": "TestLearningImportsAllowlist"
+    },
+    {
+      "name": "D1 an import of a third-party module",
+      "row": "D1",
+      "file": "internal/learning/gate.go",
+      "old": "import (\n\t\"github.com/maccavelli/mcp-server-magictools/internal/config\"\n",
+      "new": "import (\n\t_ \"github.com/spf13/viper\"\n\t\"github.com/maccavelli/mcp-server-magictools/internal/config\"\n",
+      "packages": ["./internal/learning"],
+      "test": "TestLearningImportsAllowlist"
+    },
+    {
+      "name": "D1 the allowlist without internal/intelligence",
+      "row": "D1",
+      "file": "internal/learning/imports_test.go",
+      "old": "\t\"internal/intelligence\",\n}",
+      "new": "}",
+      "packages": ["./internal/learning"],
+      "test": "TestLearningImportsAllowlist",
+      "want": "internal/intelligence: refused = true"
+    },
+    {
+      "name": "D36 time.Now in a non-test file",
+      "row": "D36",
+      "file": "internal/learning/clock.go",
+      "old": "import \"time\"\n",
+      "new": "import \"time\"\n\nvar _ = time.Now\n",
+      "packages": ["./internal/learning"],
+      "test": "TestNoWallClockInLearning",
+      "want": "uses time.Now"
+    },
+    {
+      "name": "D36 the wall clock through an aliased time import",
+      "row": "D36",
+      "edits": [
+        {
+          "file": "internal/learning/gate.go",
+          "old": "import (\n\t\"github.com/maccavelli/mcp-server-magictools/internal/config\"\n",
+          "new": "import (\n\twall \"time\"\n\n\t\"github.com/maccavelli/mcp-server-magictools/internal/config\"\n"
+        },
+        {
+          "file": "internal/learning/gate.go",
+          "old": "// Why learning is inactive; the empty reason means active.\n",
+          "new": "var _ = wall.Since\n\n// Why learning is inactive; the empty reason means active.\n"
+        }
+      ],
+      "packages": ["./internal/learning"],
+      "test": "TestNoWallClockInLearning",
+      "want": "uses time.Since"
+    },
+    {
+      "name": "D36 math/rand/v2 imported",
+      "row": "D36",
+      "file": "internal/learning/gate.go",
+      "old": "import (\n\t\"github.com/maccavelli/mcp-server-magictools/internal/config\"\n",
+      "new": "import (\n\t_ \"math/rand/v2\"\n\n\t\"github.com/maccavelli/mcp-server-magictools/internal/config\"\n",
+      "packages": ["./internal/learning"],
+      "test": "TestNoWallClockInLearning",
+      "want": "imports math/rand/v2"
+    },
+    {
+      "name": "D2 the embedder check removed",
+      "row": "D2",
+      "file": "internal/learning/gate.go",
+      "old": "\tcase embedder == nil:\n\t\treturn Decision{Mode: mode, Reason: ReasonNoEmbedder}\n",
+      "new": "",
+      "packages": ["./internal/learning"],
+      "test": "TestLearningInactiveWithoutEmbedder"
+    },
+    {
+      "name": "D2 the vector_enabled check removed",
+      "row": "D2",
+      "file": "internal/learning/gate.go",
+      "old": "\tcase !cfg.GetVectorEnabled():\n\t\treturn Decision{Mode: mode, Reason: ReasonVectorDisabled}\n",
+      "new": "",
+      "packages": ["./internal/learning"],
+      "test": "TestLearningInactiveWithoutEmbedder"
+    },
+    {
+      "name": "D2 off treated as shadow",
+      "row": "D2",
+      "file": "internal/learning/gate.go",
+      "old": "\tcase mode != config.LearningModeShadow && mode != config.LearningModeOn:\n",
+      "new": "\tcase mode != config.LearningModeShadow && mode != config.LearningModeOn && mode != config.LearningModeOff:\n",
+      "packages": ["./internal/learning"],
+      "test": "TestLearningOffHardStops"
+    },
+    {
+      "name": "D39 an unknown mode treated as shadow",
+      "row": "D39",
+      "file": "internal/config/config.go",
+      "old": "\t\t\ts.Mode = LearningModeOff\n\t\t\tnote(LearningKeyMode, raw, LearningModeOff)\n",
+      "new": "\t\t\ts.Mode = LearningModeShadow\n\t\t\tnote(LearningKeyMode, raw, LearningModeShadow)\n",
+      "packages": ["./internal/config"],
+      "test": ["TestLearningInvalidSettingsFailSafe", "TestInvalidLearningSettingsLoadsAndWarnsOnce"]
+    },
+    {
+      "name": "D39 a boost above the cap used as written",
+      "row": "D39",
+      "file": "internal/config/config.go",
+      "old": "\t\tcase f > LearningBoostCap:\n\t\t\ts.Boost = LearningBoostCap\n\t\t\tnote(LearningKeyBoost, raw, formatLearningFloat(s.Boost))\n",
+      "new": "",
+      "packages": ["./internal/config"],
+      "test": ["TestLearningInvalidSettingsFailSafe", "TestInvalidLearningSettingsLoadsAndWarnsOnce"]
+    },
+    {
+      "name": "D39 the load refused",
+      "row": "D39",
+      "file": "internal/config/config.go",
+      "old": "\twarnLearningFallbacks(cfg.Learning.Fallbacks)\n",
+      "new": "\twarnLearningFallbacks(cfg.Learning.Fallbacks)\n\tif len(cfg.Learning.Fallbacks) > 0 {\n\t\treturn nil, fmt.Errorf(\"invalid learning settings\")\n\t}\n",
+      "packages": ["./internal/config"],
+      "test": "TestInvalidLearningSettingsLoadsAndWarnsOnce",
+      "want": "refused a configuration with invalid learning values"
+    },
+    {
+      "name": "D39 the warning repeated on every load",
+      "row": "D39",
+      "file": "internal/config/config.go",
+      "old": "\t\tif _, seen := learningWarned[fb]; seen {\n\t\t\tcontinue\n\t\t}\n",
+      "new": "",
+      "packages": ["./internal/config"],
+      "test": "TestInvalidLearningSettingsLoadsAndWarnsOnce",
+      "want": "warnings over two loads, want 4"
+    },
+    {
+      "name": "D39 a non-positive count kept",
+      "row": "D39",
+      "file": "internal/config/config.go",
+      "old": " || f <= 0 || f > math.MaxInt32 {",
+      "new": " || f > math.MaxInt32 {",
+      "packages": ["./internal/config"],
+      "test": ["TestLearningInvalidSettingsFailSafe", "TestInvalidLearningSettingsLoadsAndWarnsOnce"]
+    },
+    {
+      "name": "D39 a NaN boost passed through",
+      "row": "D39",
+      "file": "internal/config/config.go",
+      "old": "\tif !ok || math.IsNaN(f) {\n",
+      "new": "\tif !ok {\n",
+      "packages": ["./internal/config"],
+      "test": "TestLearningInvalidSettingsFailSafe",
+      "want": "boost NaN takes the default"
+    },
+    {
+      "name": "D39 the learning keys reported as unknown",
+      "row": "D39",
+      "file": "internal/config/config.go",
+      "old": "\tunused = withoutLearningKeys(unused)\n",
+      "new": "",
+      "packages": ["./internal/config"],
+      "test": "TestInvalidLearningSettingsLoadsAndWarnsOnce",
+      "want": "reported as unknown"
+    },
+    {
+      "name": "D15 a learning change does not warn restart required",
+      "row": "D15",
+      "file": "internal/config/watcher.go",
+      "old": "\tnoteLearningRestartRequired(runningLearning, desiredLearning)\n",
+      "new": "\t_ = desiredLearning\n\tnoteLearningRestartRequired(runningLearning, runningLearning)\n",
+      "packages": ["./internal/config"],
+      "test": "TestLearningChangeWarnsRestartRequired",
+      "want": "a learning change did not warn"
+    },
+    {
+      "name": "D15 the watcher applies learning settings live",
+      "row": "D15",
+      "file": "internal/config/watcher.go",
+      "old": "\tdesiredLearning := cfg.Learning\n",
+      "new": "\tdesiredLearning := cfg.Learning\n\tw.liveConfig.Learning = cfg.Learning\n",
+      "packages": ["./internal/config"],
+      "test": "TestLearningChangeWarnsRestartRequired",
+      "want": "running learning settings followed the file"
+    },
+    {
+      "name": "D39 the learning_mode patch op dropped",
+      "row": "D39",
+      "file": "internal/config/patch_yaml.go",
+      "old": "\taddOp(&p, i, LearningKeyMode, l.Mode)\n",
+      "new": "",
+      "packages": ["./internal/config"],
+      "test": "TestLearningPatchSplicesByteForByte"
+    },
+    {
+      "name": "D39 IsEmpty ignores the learning patch",
+      "row": "D39",
+      "file": "internal/config/patch.go",
+      "old": "\t\tisRuntimeEmpty(cp.Runtime) &&\n\t\tisLearningEmpty(cp.Learning)\n",
+      "new": "\t\tisRuntimeEmpty(cp.Runtime)\n",
+      "packages": ["./internal/config"],
+      "test": "TestLearningPatchSplicesByteForByte"
+    },
+    {
+      "name": "D1 internal/learning without its TestMain",
+      "row": "D1",
+      "file": "internal/learning/main_test.go",
+      "old": "func TestMain(m *testing.M) {",
+      "new": "func testMainRemoved(m *testing.M) {",
+      "packages": ["./internal/configtest"],
+      "test": "TestEveryReachingPackageIsolates",
+      "want": "internal/learning"
+    },
+    {
+      "name": "D14 the loader keeps 150 triples",
+      "row": "D14",
+      "file": "internal/learning/replay_test.go",
+      "old": "\treturn &fx\n",
+      "new": "\tfx.Triples = fx.Triples[:150]\n\treturn &fx\n",
+      "packages": ["./internal/learning"],
+      "test": "TestReplayHarness",
+      "want": "150 main triples, want at least 200"
+    },
+    {
+      "name": "D14 the baseline counts every triple as ok",
+      "row": "D14",
+      "file": "internal/learning/replay_test.go",
+      "old": "\tif ok {\n\t\tb.OKTriples++",
+      "new": "\tif true {\n\t\tb.OKTriples++",
+      "packages": ["./internal/learning"],
+      "test": ["TestReplayHarness", "TestReplayFixtureIsGenerated"]
+    },
+    {
+      "name": "D14 a main triple edited by hand",
+      "row": "D14",
+      "file": "internal/learning/testdata/replay_v1.json",
+      "old": "{\"query\":\"please read the file contents for me\",\"tool\":\"files:read_file\",\"outcome\":\"ok\"}",
+      "new": "{\"query\":\"please read the file contents for me\",\"tool\":\"files:read_file\",\"outcome\":\"TOOL_ERROR\"}",
+      "packages": ["./internal/learning"],
+      "test": ["TestReplayHarness", "TestReplayFixtureIsGenerated"]
+    },
+    {
+      "name": "D14 the improvement scenario's static top succeeds once",
+      "row": "D14",
+      "file": "internal/learning/testdata/replay_v1.json",
+      "old": "{\"query\":\"create a file on disk with text\",\"tool\":\"files:move_file\",\"outcome\":\"TOOL_ERROR\",\"source\":\"s01\"}",
+      "new": "{\"query\":\"create a file on disk with text\",\"tool\":\"files:move_file\",\"outcome\":\"ok\",\"source\":\"s01\"}",
+      "packages": ["./internal/learning"],
+      "test": ["TestReplayHarness", "TestReplayFixtureIsGenerated"]
+    },
+    {
+      "name": "D14 the flood scenario's alternative shared with another scenario",
+      "row": "D14",
+      "file": "internal/learning/testdata/replay_v1.json",
+      "old": "      \"alternative\": \"search:symbol_lookup\",\n",
+      "new": "      \"alternative\": \"files:write_file\",\n",
+      "packages": ["./internal/learning"],
+      "test": ["TestReplayHarness", "TestReplayFixtureIsGenerated"]
+    },
+    {
+      "name": "D36 the replay stamps steps with the wall clock",
+      "row": "D36",
+      "file": "internal/learning/replay_test.go",
+      "old": "At: clk.Now().UTC().Format(time.RFC3339Nano)",
+      "new": "At: time.Now().UTC().Format(time.RFC3339Nano)",
+      "packages": ["./internal/learning"],
+      "test": "TestReplayDeterministic",
+      "want": "two replays of the fixture differ"
+    }
+  ]
+}

@@ -92,6 +92,15 @@ type RuntimeConfigPatch struct {
 	LRULimit           Field[int]
 }
 
+// LearningPatch defines owned patch fields for the tool-call learning settings under configuration.intelligence
+// (0057 D2, D39). The values are written as given; the load normalizes them.
+type LearningPatch struct {
+	Mode          Field[string]
+	MaxEvents     Field[int]
+	RetentionDays Field[int]
+	Boost         Field[float64]
+}
+
 // ConfigurationPatch aggregates all section-specific patches.
 type ConfigurationPatch struct {
 	Fast      FastTierPatch
@@ -99,6 +108,7 @@ type ConfigurationPatch struct {
 	Embedding EmbeddingPatch
 	Backplane BackplanePatch
 	Runtime   RuntimeConfigPatch
+	Learning  LearningPatch
 }
 
 // IsEmpty returns true if all fields in all patches are PatchUnchanged.
@@ -107,7 +117,15 @@ func (cp ConfigurationPatch) IsEmpty() bool {
 		isThinkingEmpty(cp.Thinking) &&
 		isEmbeddingEmpty(cp.Embedding) &&
 		isBackplaneEmpty(cp.Backplane) &&
-		isRuntimeEmpty(cp.Runtime)
+		isRuntimeEmpty(cp.Runtime) &&
+		isLearningEmpty(cp.Learning)
+}
+
+func isLearningEmpty(p LearningPatch) bool {
+	return p.Mode.State == PatchUnchanged &&
+		p.MaxEvents.State == PatchUnchanged &&
+		p.RetentionDays.State == PatchUnchanged &&
+		p.Boost.State == PatchUnchanged
 }
 
 func isFastEmpty(p FastTierPatch) bool {

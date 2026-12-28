@@ -36,6 +36,31 @@ func noteRestartRequired(running, desired IntelligenceEngine) {
 	}
 }
 
+// noteLearningRestartRequired logs when a reloaded file asks for learning settings the running process will not
+// apply (0057 D15: the learning keys are restart-only). The caller keeps the booted LearningSettings.
+func noteLearningRestartRequired(running, desired LearningSettings) {
+	if learningDiffers(running, desired) {
+		slog.Warn("learning configuration differs from the running process; restart required",
+			"component", "config",
+			"running_mode", running.Mode,
+			"desired_mode", desired.Mode,
+			"running_max_events", running.MaxEvents,
+			"desired_max_events", desired.MaxEvents,
+			"running_retention_days", running.RetentionDays,
+			"desired_retention_days", desired.RetentionDays,
+			"running_boost", running.Boost,
+			"desired_boost", desired.Boost)
+	}
+}
+
+// learningDiffers compares the normalized values; the fallback list is not a setting.
+func learningDiffers(a, b LearningSettings) bool {
+	return a.Mode != b.Mode ||
+		a.MaxEvents != b.MaxEvents ||
+		a.RetentionDays != b.RetentionDays ||
+		a.Boost != b.Boost
+}
+
 func generativeDiffers(a, b IntelligenceEngine) bool {
 	return a.Provider != b.Provider ||
 		a.Model != b.Model ||

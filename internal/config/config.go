@@ -7,8 +7,10 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
+	"math"
 	"os"
 	"path/filepath"
+	"reflect"
 	"strconv"
 	"strings"
 	"sync"
@@ -402,7 +404,78 @@ type Config struct {
 	AlignMaxResults       int                 // Max align_tools results (default: 5)
 	Intelligence          IntelligenceEngine  // Native HTTP configuration for the Hydrator daemon
 	ToolOverrides         ToolOverridesConfig // Overrides loaded from tool_overrides.yaml
-	v                     *viper.Viper
+	// Learning holds the tool-call learning settings read from configuration.intelligence (0057 D2, D39). Like the
+	// rest of that block it is restart-only: the watcher never copies it (restart_notice.go warns instead).
+	Learning LearningSettings
+	v        *viper.Viper
+}
+
+// Tool-call learning settings (0057-MADR-tool-call-learning-intelligence.md D2, D9, D39). They are keys of
+// configuration.intelligence, read by LoadFromViper and normalized by normalizeLearningSettings.
+const (
+	LearningModeShadow = "shadow"
+	LearningModeOn     = "on"
+	LearningModeOff    = "off"
+
+	DefaultLearningMode          = LearningModeShadow
+	DefaultLearningMaxEvents     = 20000
+	DefaultLearningRetentionDays = 90
+	DefaultLearningBoost         = 0.10
+	// LearningBoostCap is D9's hard cap on learning_boost.
+	LearningBoostCap = 0.15
+)
+
+// The configuration.intelligence keys of the learning settings.
+const (
+	LearningKeyMode          = "learning_mode"
+	LearningKeyMaxEvents     = "learning_max_events"
+	LearningKeyRetentionDays = "learning_retention_days"
+	LearningKeyBoost         = "learning_boost"
+)
+
+// LearningSettings is the normalized form of the four learning keys: every field holds a value the learning engine
+// may use as is.
+type LearningSettings struct {
+	Mode          string  // shadow, on or off
+	MaxEvents     int     // ring cap, > 0
+	RetentionDays int     // event TTL in days, > 0
+	Boost         float64 // 0 to LearningBoostCap
+	// Fallbacks lists each setting whose written value was invalid and the value used instead (D39), in key order,
+	// for self_check's config_warnings. A valid configuration has none.
+	Fallbacks []LearningFallback
+}
+
+// LearningFallback is one invalid learning setting: the key, the value as written, and the value used.
+type LearningFallback struct {
+	Setting string `json:"setting"`
+	Written string `json:"written"`
+	Used    string `json:"used"`
+}
+
+// DefaultLearningSettings is what an absent learning configuration loads as.
+func DefaultLearningSettings() LearningSettings {
+	return LearningSettings{
+		Mode:          DefaultLearningMode,
+		MaxEvents:     DefaultLearningMaxEvents,
+		RetentionDays: DefaultLearningRetentionDays,
+		Boost:         DefaultLearningBoost,
+	}
+}
+
+// GetLearningSettings returns a copy of the learning settings the process started with.
+func (c *Config) GetLearningSettings() LearningSettings {
+	c.mu.RLock()
+	defer c.mu.RUnlock()
+	out := c.Learning
+	out.Fallbacks = append([]LearningFallback(nil), c.Learning.Fallbacks...)
+	return out
+}
+
+// GetVectorEnabled reports intelligence.vector_enabled under the lock UpdateConfigValue writes it with.
+func (c *Config) GetVectorEnabled() bool {
+	c.mu.RLock()
+	defer c.mu.RUnlock()
+	return c.Intelligence.VectorEnabled
 }
 
 // GetManagedServers returns a copy of the managed servers slice thread-safely
@@ -1037,6 +1110,7 @@ func LoadFromViper(v *viper.Viper) (*Config, error) {
 	if err != nil {
 		return nil, fmt.Errorf("failed to unmarshal config: %w", err)
 	}
+	unused = withoutLearningKeys(unused)
 	ide.Configuration.MaxResponseTokens = tokenSetting
 
 	// Dynamic Discovery: Look for actual IDE mcp_config.json for configuration block only.
@@ -1130,7 +1204,9 @@ func LoadFromViper(v *viper.Viper) (*Config, error) {
 		NativeBoost:           ide.Configuration.NativeBoost,
 		ConfidenceGap:         ide.Configuration.ConfidenceGap,
 		Intelligence:          ide.Configuration.Intelligence,
+		Learning:              loadLearningSettings(v),
 	}
+	warnLearningFallbacks(cfg.Learning.Fallbacks)
 
 	// 🛡️ SYNCHRONOUS OVERRIDES LOAD: Load overrides immediately on boot to prevent
 	// the initial sync_manager cycle from hashing the original downstream descriptions,
@@ -1248,6 +1324,164 @@ func LoadFromViper(v *viper.Viper) (*Config, error) {
 
 	publishUnknownKeys(v.ConfigFileUsed(), unused, overlayUnknown)
 	return cfg, nil
+}
+
+// learningKeyPrefix is the viper path of the block the learning keys live in.
+const learningKeyPrefix = "configuration.intelligence."
+
+// loadLearningSettings reads the four learning keys from v as written and normalizes them (D39).
+func loadLearningSettings(v *viper.Viper) LearningSettings {
+	return normalizeLearningSettings(func(key string) (any, bool) {
+		full := learningKeyPrefix + key
+		if !v.IsSet(full) {
+			return nil, false
+		}
+		raw := v.Get(full)
+		return raw, raw != nil
+	})
+}
+
+// normalizeLearningSettings applies D39 to the raw learning values. get returns a key's value as decoded and whether
+// it is present; an absent or null key takes its default with no fallback. An invalid value never refuses the
+// configuration: an unknown learning_mode is off; a learning_max_events or learning_retention_days that is not a
+// whole number above 0 takes its default; a learning_boost below 0 is 0, above LearningBoostCap is LearningBoostCap,
+// and one that is not a number takes its default. Each replacement is listed in Fallbacks.
+func normalizeLearningSettings(get func(key string) (any, bool)) LearningSettings {
+	s := DefaultLearningSettings()
+	note := func(key string, raw any, used string) {
+		s.Fallbacks = append(s.Fallbacks, LearningFallback{Setting: key, Written: fmt.Sprint(raw), Used: used})
+	}
+	if raw, ok := get(LearningKeyMode); ok && raw != nil {
+		if mode, valid := learningModeValue(raw); valid {
+			s.Mode = mode
+		} else {
+			s.Mode = LearningModeOff
+			note(LearningKeyMode, raw, LearningModeOff)
+		}
+	}
+	if raw, ok := get(LearningKeyMaxEvents); ok && raw != nil {
+		if n, valid := learningPositiveInt(raw); valid {
+			s.MaxEvents = n
+		} else {
+			note(LearningKeyMaxEvents, raw, strconv.Itoa(s.MaxEvents))
+		}
+	}
+	if raw, ok := get(LearningKeyRetentionDays); ok && raw != nil {
+		if n, valid := learningPositiveInt(raw); valid {
+			s.RetentionDays = n
+		} else {
+			note(LearningKeyRetentionDays, raw, strconv.Itoa(s.RetentionDays))
+		}
+	}
+	if raw, ok := get(LearningKeyBoost); ok && raw != nil {
+		f, valid := learningNumber(raw)
+		switch {
+		case !valid:
+			note(LearningKeyBoost, raw, formatLearningFloat(s.Boost))
+		case f < 0:
+			s.Boost = 0
+			note(LearningKeyBoost, raw, formatLearningFloat(s.Boost))
+		case f > LearningBoostCap:
+			s.Boost = LearningBoostCap
+			note(LearningKeyBoost, raw, formatLearningFloat(s.Boost))
+		default:
+			s.Boost = f
+		}
+	}
+	return s
+}
+
+// learningModeValue folds case and surrounding space and accepts shadow, on and off.
+func learningModeValue(raw any) (string, bool) {
+	text, ok := raw.(string)
+	if !ok {
+		return "", false
+	}
+	switch mode := strings.ToLower(strings.TrimSpace(text)); mode {
+	case LearningModeShadow, LearningModeOn, LearningModeOff:
+		return mode, true
+	}
+	return "", false
+}
+
+// learningPositiveInt accepts a whole number above 0: an integer, a float with no fraction (JSON decodes numbers
+// as float64), or a string holding one (environment variables are strings).
+func learningPositiveInt(raw any) (int, bool) {
+	f, ok := learningScalar(raw)
+	if !ok || math.IsNaN(f) || math.IsInf(f, 0) || f != math.Trunc(f) || f <= 0 || f > math.MaxInt32 {
+		return 0, false
+	}
+	return int(f), true
+}
+
+// learningNumber accepts any number except NaN, or a string holding one; infinities are numbers (they clamp).
+func learningNumber(raw any) (float64, bool) {
+	f, ok := learningScalar(raw)
+	if !ok || math.IsNaN(f) {
+		return 0, false
+	}
+	return f, true
+}
+
+// learningScalar reads raw as a number: a value of an integer or float kind, or a string that parses as one.
+func learningScalar(raw any) (float64, bool) {
+	rv := reflect.ValueOf(raw)
+	switch rv.Kind() {
+	case reflect.Int, reflect.Int8, reflect.Int16, reflect.Int32, reflect.Int64:
+		return float64(rv.Int()), true
+	case reflect.Uint, reflect.Uint8, reflect.Uint16, reflect.Uint32, reflect.Uint64:
+		return float64(rv.Uint()), true
+	case reflect.Float32, reflect.Float64:
+		return rv.Float(), true
+	case reflect.String:
+		f, err := strconv.ParseFloat(strings.TrimSpace(rv.String()), 64)
+		return f, err == nil
+	default:
+		return 0, false
+	}
+}
+
+func formatLearningFloat(f float64) string {
+	return strconv.FormatFloat(f, 'g', -1, 64)
+}
+
+// learningWarned holds the fallbacks already logged by this process, so a reload of an unchanged file does not
+// warn again: the settings are restart-only, and D39's warning appears once per start.
+var (
+	learningWarnedMu sync.Mutex
+	learningWarned   = map[LearningFallback]struct{}{}
+)
+
+// warnLearningFallbacks logs one warning per fallback not yet logged by this process.
+func warnLearningFallbacks(fallbacks []LearningFallback) {
+	learningWarnedMu.Lock()
+	defer learningWarnedMu.Unlock()
+	for _, fb := range fallbacks {
+		if _, seen := learningWarned[fb]; seen {
+			continue
+		}
+		learningWarned[fb] = struct{}{}
+		slog.Warn("config: invalid learning setting; using a safe value",
+			"component", "config", "setting", fb.Setting, "written", fb.Written, "used", fb.Used)
+	}
+}
+
+// withoutLearningKeys drops the learning keys from the decoder's unused keys: LoadFromViper reads them itself,
+// as written, so an invalid value can fall back instead of failing the decode (D39).
+func withoutLearningKeys(unused []string) []string {
+	learning := map[string]bool{
+		learningKeyPrefix + LearningKeyMode:          true,
+		learningKeyPrefix + LearningKeyMaxEvents:     true,
+		learningKeyPrefix + LearningKeyRetentionDays: true,
+		learningKeyPrefix + LearningKeyBoost:         true,
+	}
+	out := unused[:0:0]
+	for _, key := range unused {
+		if !learning[key] {
+			out = append(out, key)
+		}
+	}
+	return out
 }
 
 // registerMaxRPMDefault makes an absent configuration.intelligence.max_rpm

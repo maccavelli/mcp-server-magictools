@@ -1,6 +1,6 @@
 ---
 status: in-progress
-date: 2026-12-27
+date: 2026-12-28
 associated-madr: "0057-MADR-tool-call-learning-intelligence.md"
 ---
 
@@ -156,7 +156,7 @@ one, in the MADR (see its "Owner rulings 2026-12-27" table); the labels are verb
 | ID | Prerequisite | Needed before | State at drafting |
 | :--- | :--- | :--- | :--- |
 | P1 | 0056 has landed (D16) | Phase 1 | met: `5fa32a3` |
-| P2 | This PLAN approved, and the owner says `proceed` or `do phase N` | Phase 1 | met 2026-12-27 for Phases 0 and 1 only: "approved for 0057 P0 and P1" (owner) |
+| P2 | This PLAN approved, and the owner says `proceed` or `do phase N` | Phase 1 | met 2026-12-27 for Phases 0 and 1 only: "approved for 0057 P0 and P1" (owner); Phase 2 met 2026-12-28: "Start Phase 2 (Recommended)" (owner) |
 | P3 | Q1 to Q6 ruled, and the MADR amended by dated note where a ruling changes a row | each phase | met 2026-12-27 (the MADR's "Owner rulings 2026-12-27" table and the amended rows) |
 | P4 | Re-ground delta at the build's HEAD (step 0.2) shows no decided row contradicted | each phase | met for Phase 1 at `5fa32a3` (Phase 0, pass 3, 2026-12-27); repeated at each later phase |
 | P5 | Q2 ruled "D29 governs": 0056's MADR (D38) and PLAN annotated by a dated note in the same commit as the test change | step 1.3 | ~~not yet (the step does it; 0056 is not edited before)~~ met 2026-12-27 by Phase 1, pass 1 (the notes ride in the phase commit) |
@@ -272,6 +272,17 @@ phase's tests are final.
 16. **CHANGELOG.** The fleet ruling of 2026-11-14 ("a new changelog starts at the latest tag") applies: Phase 7 creates
     the root `CHANGELOG.md` at `v1.7.1` with an `Unreleased` section that lists 0056's removal (unreleased since
     `v1.7.1`) and this record's changes.
+17. **The replay harness (D14; dated amendment, Phase 2, 2026-12-28).** The fixture is written by a generator in
+    `internal/learning/replay_test.go` (seed 57, 64 dimensions, 21 tools on six servers, 63 phrasings, four rounds:
+    252 main triples) and checked in as `testdata/replay_v1.json`; `TestReplayFixtureIsGenerated` keeps the two
+    byte-equal. The fake embedder is the normalized sum of one SplitMix64 unit vector per token; the harness's static
+    order is cosine against each tool's description, ties by URN (D29). Its static gate mirrors
+    `alignTryInlineExecution` (lead greater than the gap, top score at or above the threshold) with the production
+    threshold 0.3 and a gap of **0.2**, not the production 0.4: cosine sits on another scale than fusion confidence,
+    and at 0.4 only 2 of 252 triples inline (2/2 correct), which leaves inline precision nothing to measure; at 0.2,
+    50 inline. Top-1 accuracy is hits over the `ok` triples; inline precision is inlines that picked the dispatched
+    tool with an `ok` outcome over all inlines. Each scenario uses query variants whose static top three are stable,
+    sources `sNN` (one per session), and tools no other scenario uses, so scenarios replay independently.
 
 ## Stop rule
 
@@ -795,3 +806,111 @@ and with `CGO_ENABLED=0` for linux and for windows: exit 0 each, "0 issues." Tes
 `internal/intelligence` (`run-on-host`, a Windows laptop): exit 0. `-race` over it (`run-on-host --race`, a Windows
 laptop): exit 0, no `DATA RACE`. `go mod tidy`: `go.mod` and `go.sum` unchanged. `make check-records`: exit 0.
 `make markdownlint`: exit 0, 0 issues. 0056 step 2.6a's grep: no match, exit 1. No goroutine or timer test was added.
+
+### Phase 2, pass 1 (2026-12-28)
+
+Owner's word, verbatim, 2026-12-28: "Start Phase 2 (Recommended)" (P2 updated). Built in a scratch clone
+(`git clone --no-local`) on branch `m0057-p2` from `e8fe1e1`, so the shared tree's uncommitted work is not read or
+written. Gates ran on this macOS machine through `run-heavy` (the coordinator assigned the other hosts to other streams).
+
+**Re-ground delta (step 0.2).** `git diff --stat 40d6311 HEAD` (Phase 1's last commit to `e8fe1e1`) lists `docs/`,
+`fleet/`, `scripts/` and `internal/testsafety/allowlist.go` (0046 CS3 and 0047 LV1): no file under `internal/config`,
+`internal/configtest`, `internal/vector` or `internal/learning`, and no `go.mod` change. Dependency premises read in the
+module source: `go-viper/mapstructure/v2` v2.4.0 `decodeStructFromMap` leaves a map key that matches no field in
+`Metadata.Unused` (so the learning keys, read by `LoadFromViper` itself, are dropped from the unknown-key list there);
+`configtest.Isolate` and `Guard.Finish` as `configtest.go:98` and `:193`; `TestEveryReachingPackageIsolates` finds a
+package through its imports of `internal/config`. Viper reads YAML's bare `on` as the string `"on"` (seen in the
+`valid` leg of `TestInvalidLearningSettingsLoadsAndWarnsOnce`). No decided row contradicted.
+
+**Step 2.1.** `internal/learning`: `doc.go` (the two source rules), `clock.go` (`Clock` with `Now`; `Ticker` with `C`
+and `Stop`), `main_test.go` (`TestMain` through `configtest.Isolate` and `Finish`). Red first, against stub checkers that
+reported nothing: `TestLearningImportsAllowlist` failed its six refused synthetic legs (`internal/handler`, aliased,
+`internal/configtest`, the module root, `github.com/spf13/viper`, `golang.org/x/sync/singleflight`);
+`TestNoWallClockInLearning` failed its fourteen refused legs. Both checkers parse with `go/parser`: D1 compares every
+non-test file's imports with the five allowed packages and refuses any non-standard-library module; D36(c) refuses
+`time.Now`, `Since`, `Until`, `After`, `AfterFunc`, `Tick`, `NewTimer` and `NewTicker` through any name the file gives
+package `time` (a dot import of `time` is refused), and the imports `math/rand`, `math/rand/v2` and `crypto/rand`.
+`time.Until`, `time.AfterFunc` and `crypto/rand` are three more than step 2.1 lists; D36(c)'s "no wall clock or global
+random source" covers them, and decision 14 already injects the random reader. Green, and each test also passes its
+allowed synthetic legs (`internal/intelligence` and the other four, the standard library; `time.Duration`, `time.Unix`,
+the `time.Ticker` type, an injected clock's `Now`, a comment or string naming `time.Now`).
+
+**Step 2.2.** The four settings under `configuration.intelligence` (`internal/config/config.go`): `Config.Learning`
+(`LearningSettings`: mode, max events, retention days, boost, and `Fallbacks`), read by `LoadFromViper` with `v.Get`
+as written and normalized by `normalizeLearningSettings` (decision 15), so a value of the wrong type never fails the
+decode; the four keys are dropped from the unknown-key list. D39 as built: an absent or null key takes its default
+silently; `learning_mode` is matched after folding case and trimming space, anything else (a non-string included) is
+`off`; `learning_max_events` and `learning_retention_days` accept a whole number above 0 (an integer, a float with no
+fraction as JSON decodes numbers, or a string holding one as environment variables are strings), else the default;
+`learning_boost` accepts any number or numeric string, below 0 is 0, above 0.15 (and `+Inf`) is 0.15, `NaN` or a
+non-number is 0.10. Each fallback is logged once per process ("config: invalid learning setting; using a safe value",
+with setting, written and used) and kept in `Fallbacks` for Phase 6's `config_warnings`. Getters
+`GetLearningSettings` and `GetVectorEnabled` read under the config lock (`update_config` writes `vector_enabled`
+there). `patch.go` gains `LearningPatch` (and `IsEmpty` covers it) and `patch_yaml.go` its four key operations, so the
+keys go through 0058's byte-for-byte save; no `update_config` key is added (Scope). `restart_notice.go` gains
+`noteLearningRestartRequired`. Red first, against a stub that returned the defaults, a no-op warner, an unfiltered
+unknown-key list, no patch operations and a `learningDiffers` that returned false: `TestLearningInvalidSettingsFailSafe`
+failed 27 of its 30 rows (the three that expect the defaults passed); `TestInvalidLearningSettingsLoadsAndWarnsOnce` failed (settings not normalized, 0 warnings,
+all four keys reported as unknown in both the invalid and the valid leg); `TestLearningChangeWarnsRestartRequired` and
+`TestLearningPatchSplicesByteForByte` failed on their assertions. The last two pin the restart notice (D15) and the save
+path, which step 2.2 names but no row test covers. All green.
+
+**Step 2.3.** `Evaluate(cfg, embedder)` (`internal/learning/gate.go`) returns `Decision{Active, Mode, Reason}`: `off`
+first, and any mode other than `shadow` or `on` (the empty mode of a hand-built configuration included) is `off` with
+reason `mode_off`; then `vector_disabled`; then `no_embedder` (the embedder the process built, `nil` when none). Red
+first against a stub that always returned active: `TestLearningInactiveWithoutEmbedder` failed its five inactive rows,
+`TestLearningOffHardStops` all six (four hand-built, two loaded from a `config.yaml` whose mode is `off` or an unknown
+word). Green.
+
+**Step 2.4.** The replay harness as PLAN-stage decision 17 (added by this pass) describes. Red first: with no fixture,
+`TestReplayHarness`, `TestReplayDeterministic` and `TestReplayFixtureIsGenerated` failed reading it. The first generated
+fixture, at the production gap 0.4, failed `TestReplayHarness`'s headroom check ("inline 2/2 leaves the veto nothing to
+show"); the fixture gap became 0.2 (decision 17). A first fixture also let three scenarios share `files:move_file`; the
+generator now gives each scenario its own tools and `TestReplayHarness` checks it. Green. **Static baseline** (252 main
+triples): top-1 **141/231 (61.0%)**, inline precision **47/50 (94.0%)**, recorded in the fixture's `baseline` and
+compared by `TestReplayHarness`. Scenarios: improvement 80 triples (`files:move_file` always `TOOL_ERROR`,
+`files:write_file` always `ok`, the intended tool at static rank 2); regression 120 (`files:read_file` against
+`web:fetch_page`, phase 1 teaches the alternative, phase 2 reverses, phase 2 on other sources); no_change 80
+(`git:git_log` and `git:git_commit`, one `TOOL_ERROR` in five each); flood 160 (40 honest triples on ten sources for
+`search:grep_code`, 120 from source `flood` claiming `search:symbol_lookup`, static rank 3). `TestReplayDeterministic`
+replays all 692 triples twice and compares the records byte for byte.
+
+**Plants** (`scripts/plants/0057-p2.json`, go-shared `scripts/plant.py` at `6597b8c`, through `run-heavy` on this macOS
+machine): "plants: 27 run, 27 caught, 0 not caught", first run. Among them: the MADR's named plants (D1 an import of
+`internal/handler`, caught "gate.go imports .../internal/handler: not one of ..."; D39 an unknown mode treated as
+`shadow`; D39 a boost above the cap used as written; D39 the load refused, "load 1 refused a configuration with invalid
+learning values"; D2 the embedder check removed; D2 `off` treated as `shadow`), the exit's `main_test.go` removed
+(caught by `TestEveryReachingPackageIsolates`, which names `internal/learning`), `time.Now` in `clock.go`, `time.Since`
+through an aliased import, `math/rand/v2`, the allowlist without `internal/intelligence` (the positive leg: "refused =
+true, want false"), the warning repeated per load ("8 ... warnings over two loads, want 4"), the learning keys reported
+as unknown, the watcher applying learning live, the restart notice silenced, the patch operation dropped, the loader
+keeping 150 triples ("150 main triples, want at least 200"), a fixture triple edited by hand, and the replay stamped
+with the wall clock ("two replays of the fixture differ ... first difference at byte 45"). For the two fixture plants
+whose first reported line is the baseline log, the kept clones were re-run: "scenario improvement: triple 0:
+files:move_file gave ok, want TOOL_ERROR" and "scenarios improvement and flood share the tool files:write_file".
+
+**Gates** (this macOS machine).
+
+- `gofmt -l internal/config internal/learning`: nothing. `go vet ./...`: exit 0. golangci-lint v2.15.0 with
+  `.golangci.yml` over the root module: `GOOS=darwin CGO_ENABLED=0` exit 0; `GOOS=windows CGO_ENABLED=0` exit 0;
+  `GOOS=linux` with cgo on exit 1 on one `typecheck` issue in `internal/serviceidentity` (`gopsutil` → `net`, "cgo
+  preprocessing failed": the host matter Phase 1 recorded, in a file this pass does not touch); `GOOS=linux
+  CGO_ENABLED=0` exit 0.
+- `run-heavy -- go test -tags magictoolstestseam -count=1 ./...` (the root module): exit 0, 25 packages `ok`, among them
+  `internal/learning`, `internal/config`, `internal/configtest` (`TestEveryReachingPackageIsolates`) and
+  `internal/testsafety`.
+- `run-heavy -- go test -race -tags magictoolstestseam -count=1 ./internal/config ./internal/learning
+  ./internal/configtest`: exit 0, three `ok`, no `DATA RACE`.
+- New goroutine or timer tests: none (no test starts a goroutine or arms a timer), so no `-race -count=50` run.
+- `go mod tidy`: `go.mod` and `go.sum` unchanged. 0056 step 2.6a's grep: no match, exit 1. `make check-records`: exit 0.
+  `make markdownlint`: exit 0. Both run after this entry was written, before the commit.
+
+**Deviation (2026-12-28): `internal/config/watcher.go` added to Phase 2's files.** Step 2.2 asks that "a learning
+difference warns 'restart required'" through `restart_notice.go`, but the notice only fires when the watcher calls it:
+`handleChange` now reads the running and desired learning settings under the lock it already holds and calls
+`noteLearningRestartRequired` (four lines). The watcher still never copies `Learning`, so the settings stay restart-only.
+No decision changes; the MADR is not amended.
+
+**Not done here.** Outcomes are not applied in the replay (Phase 5); the scenario fixtures are built and checked for
+their static order and outcome pattern, and their estimator, cap and trip legs are Phases 5 and 6. Nothing calls
+`Evaluate` yet (wiring is Phase 4). Follow-ups, not rows: none.

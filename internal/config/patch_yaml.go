@@ -88,6 +88,13 @@ func planPatch(patch ConfigurationPatch) patchPlan {
 	addOp(&p, i, "sub_server_token_thresh", b.SubServerTokenMax)
 	addOp(&p, i, "orphan_stream_ttl_minutes", b.OrphanStreamTTL)
 
+	// Tool-call learning (0057 D2, D39)
+	l := patch.Learning
+	addOp(&p, i, LearningKeyMode, l.Mode)
+	addOp(&p, i, LearningKeyMaxEvents, l.MaxEvents)
+	addOp(&p, i, LearningKeyRetentionDays, l.RetentionDays)
+	addOp(&p, i, LearningKeyBoost, l.Boost)
+
 	return p
 }
 

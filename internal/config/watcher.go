@@ -224,9 +224,13 @@ func (w *Watcher) handleChange() {
 	// running service follow a file it cannot apply (L18-L20).
 	runningIntel := w.liveConfig.Intelligence
 	desiredIntel := cfg.Intelligence
+	// The learning settings are restart-only too (0057 D15); they are never copied.
+	runningLearning := w.liveConfig.Learning
+	desiredLearning := cfg.Learning
 	w.liveConfig.mu.Unlock()
 
 	noteRestartRequired(runningIntel, desiredIntel)
+	noteLearningRestartRequired(runningLearning, desiredLearning)
 
 	if cfg.StrictGates && cfg.DisableSearchFallback && cfg.ScoreThreshold >= 0.5 {
 		slog.Warn("search config may block natural-language align_tools queries",
