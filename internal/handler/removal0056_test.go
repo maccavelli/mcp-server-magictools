@@ -539,9 +539,10 @@ func TestTokenBudgetBreakerTrips(t *testing.T) {
 
 // TestAlignResultsSortedByConfidence pins 0056 D38: with the anchor penalty
 // gone, the merged align_tools list (cache or search order, a retry's result,
-// an appended internal match) still comes out in descending confidence, ties
-// in input order, so inline execution reads the best match first; with no
-// query the list is left as it is.
+// an appended internal match) still comes out in descending confidence, so
+// inline execution reads the best match first; with no query the list is left
+// as it is. Ties sort by URN: 0057 D29 (owner ruling Q2, "D29 governs",
+// 2026-12-27) moved the tie expectation from input order to URN order.
 func TestAlignResultsSortedByConfidence(t *testing.T) {
 	merged := func() []*db.ToolRecord {
 		return []*db.ToolRecord{
@@ -573,21 +574,28 @@ func TestAlignResultsSortedByConfidence(t *testing.T) {
 		t.Errorf("with no query the order changed: %v", urns(unsorted))
 	}
 
-	// Ties keep input order on a list longer than 12: at 12 or fewer items Go's
-	// sort.Slice runs an insertion sort, which is stable by accident, so only a
-	// longer list tells SliceStable from Slice (Phase 3 pass 2, 2026-12-26).
+	// Ties sort by URN on a list longer than 12 (0057 D29): at 12 or fewer items
+	// Go's sort.Slice runs an insertion sort, which is stable by accident, so a
+	// longer list is used (0056 Phase 3 pass 2, 2026-12-26). The URNs are a
+	// shuffle of the positions, so input order is not URN order and a sort that
+	// keeps input order on ties fails this leg.
 	scores := []float64{0.55, 0.70, 0.40, 0.70, 0.90, 0.55, 0.70, 0.40, 0.55, 0.90,
 		0.70, 0.40, 0.55, 0.70, 0.90, 0.40, 0.55, 0.70, 0.40, 0.55}
+	perm := []int{13, 2, 17, 8, 0, 19, 5, 11, 3, 15, 9, 1, 18, 6, 14, 10, 4, 16, 7, 12}
 	long := make([]*db.ToolRecord, len(scores))
+	scoreOf := make(map[string]float64, len(scores))
 	for i, sc := range scores {
-		long[i] = &db.ToolRecord{URN: fmt.Sprintf("tie:%02d", i), ConfidenceScore: sc}
+		u := fmt.Sprintf("tie:%02d", perm[i])
+		long[i] = &db.ToolRecord{URN: u, ConfidenceScore: sc}
+		scoreOf[u] = sc
 	}
-	// The oracle needs no sort: each score, highest first, then its records in input order.
+	// The oracle needs no sort: each score, highest first, then its URNs in
+	// ascending order (tie:00 to tie:19 are zero-padded).
 	var wantLong []string
 	for _, sc := range []float64{0.90, 0.70, 0.55, 0.40} {
-		for _, r := range long {
-			if r.ConfidenceScore == sc {
-				wantLong = append(wantLong, r.URN)
+		for n := range len(scores) {
+			if u := fmt.Sprintf("tie:%02d", n); scoreOf[u] == sc {
+				wantLong = append(wantLong, u)
 			}
 		}
 	}

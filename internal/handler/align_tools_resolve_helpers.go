@@ -228,13 +228,14 @@ func (h *OrchestratorHandler) alignCacheDiscoveryResults(cacheKey string, args *
 }
 
 // alignSortByConfidence orders the merged results (cache or search order, a
-// retry's results, appended internal matches) by descending confidence, ties in
-// input order, so inline execution reads the best match first (0056 D38).
+// retry's results, appended internal matches) by descending confidence, so
+// inline execution reads the best match first (0056 D38); ties sort by URN
+// (0057 D29, owner ruling Q2 "D29 governs", 2026-12-27; formerly input order).
 func alignSortByConfidence(query string, results []*db.ToolRecord) {
 	if query == "" || len(results) <= 1 {
 		return
 	}
 	sort.SliceStable(results, func(i, j int) bool {
-		return results[i].ConfidenceScore > results[j].ConfidenceScore
+		return confidenceThenURN(results[i], results[j])
 	})
 }

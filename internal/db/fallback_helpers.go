@@ -74,7 +74,7 @@ func scanFallbackToolsInTxn(txn *badger.Txn, intelMap map[string]*ToolIntelligen
 
 func sortToolRecordsByConfidence(results []*ToolRecord) {
 	for i := 1; i < len(results); i++ {
-		for j := i; j > 0 && results[j].ConfidenceScore > results[j-1].ConfidenceScore; j-- {
+		for j := i; j > 0 && rankedBefore(results[j].ConfidenceScore, results[j].URN, results[j-1].ConfidenceScore, results[j-1].URN); j-- {
 			results[j], results[j-1] = results[j-1], results[j]
 		}
 	}

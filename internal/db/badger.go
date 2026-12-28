@@ -12,6 +12,7 @@ import (
 	"path/filepath"
 	"regexp"
 	"runtime"
+	"sort"
 	"strings"
 	"sync"
 	"sync/atomic"
@@ -2406,14 +2407,16 @@ func (s *Store) GetTriggers() (map[string]string, error) {
 // intentRegexCache caches compiled trigger regexps to avoid O(N) compilations per search.
 var intentRegexCache sync.Map // map[string]*regexp.Regexp
 
-// AnalyzeIntent performs a fast regex-based scan of a message against the trigger map.
+// AnalyzeIntent performs a fast regex-based scan of a message against the trigger map. It returns the matched
+// servers in a total order (0057 D29): the number of distinct trigger keywords matched, descending, then the
+// server name, ascending, so the same message always injects the same server.
 func (s *Store) AnalyzeIntent(ctx context.Context, msg string) []string {
 	triggers, err := s.GetTriggers()
 	if err != nil || len(triggers) == 0 {
 		return nil
 	}
 
-	matches := make(map[string]struct{})
+	matches := make(map[string]int) // server -> distinct keywords matched
 	msgLower := strings.ToLower(msg)
 
 	for kw, server := range triggers {
@@ -2428,7 +2431,7 @@ func (s *Store) AnalyzeIntent(ctx context.Context, msg string) []string {
 			if compErr != nil {
 				// Fallback to simple contains
 				if strings.Contains(msgLower, strings.ToLower(kw)) {
-					matches[server] = struct{}{}
+					matches[server]++
 				}
 				continue
 			}
@@ -2436,7 +2439,7 @@ func (s *Store) AnalyzeIntent(ctx context.Context, msg string) []string {
 			re = compiled
 		}
 		if re.MatchString(msgLower) {
-			matches[server] = struct{}{}
+			matches[server]++
 		}
 	}
 
@@ -2444,6 +2447,12 @@ func (s *Store) AnalyzeIntent(ctx context.Context, msg string) []string {
 	for k := range matches {
 		result = append(result, k)
 	}
+	sort.Slice(result, func(i, j int) bool {
+		if matches[result[i]] != matches[result[j]] {
+			return matches[result[i]] > matches[result[j]]
+		}
+		return result[i] < result[j]
+	})
 	return result
 }
 

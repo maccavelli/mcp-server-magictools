@@ -1,0 +1,158 @@
+{
+  "plants": [
+    {
+      "name": "D29 AnalyzeIntent returns map order",
+      "row": "D29",
+      "file": "internal/db/badger.go",
+      "old": "\tsort.Slice(result, func(i, j int) bool {\n\t\tif matches[result[i]] != matches[result[j]] {\n\t\t\treturn matches[result[i]] > matches[result[j]]\n\t\t}\n\t\treturn result[i] < result[j]\n\t})\n\treturn result\n",
+      "new": "\t_ = sort.Slice\n\treturn result\n",
+      "packages": ["./internal/db"],
+      "test": "TestAnalyzeIntentDeterministic"
+    },
+    {
+      "name": "D29 sortRankedPairs URN tie-break removed",
+      "row": "D29",
+      "file": "internal/db/search_fusion_helpers.go",
+      "old": "\t\tfor j := i; j > 0 && rankedBefore(pairs[j].score, pairs[j].urn, pairs[j-1].score, pairs[j-1].urn); j-- {",
+      "new": "\t\tfor j := i; j > 0 && pairs[j].score > pairs[j-1].score; j-- {",
+      "packages": ["./internal/db"],
+      "test": "TestSortTieBreakByURN"
+    },
+    {
+      "name": "D29 rebuildRankedPairs URN tie-break removed",
+      "row": "D29",
+      "file": "internal/db/search_gates.go",
+      "old": "\t\tfor j := i; j > 0 && rankedBefore(pairs[j].score, pairs[j].urn, pairs[j-1].score, pairs[j-1].urn); j-- {",
+      "new": "\t\tfor j := i; j > 0 && pairs[j].score > pairs[j-1].score; j-- {",
+      "packages": ["./internal/db"],
+      "test": "TestSortTieBreakByURN"
+    },
+    {
+      "name": "D29 recordSearchCollisionGap URN tie-break removed",
+      "row": "D29",
+      "file": "internal/db/search_fusion_helpers.go",
+      "old": "rankedBefore(uniqueHits[j].Score, uniqueHits[j].ID, uniqueHits[j-1].Score, uniqueHits[j-1].ID)",
+      "new": "uniqueHits[j].Score > uniqueHits[j-1].Score",
+      "packages": ["./internal/db"],
+      "test": "TestSortTieBreakByURN"
+    },
+    {
+      "name": "D29 rerankFusionResults no-usage sort URN tie-break removed",
+      "row": "D29",
+      "file": "internal/db/search_fusion_helpers.go",
+      "old": "rankedBefore(results[j].ConfidenceScore, results[j].URN, results[j-1].ConfidenceScore, results[j-1].URN)",
+      "new": "results[j].ConfidenceScore > results[j-1].ConfidenceScore",
+      "packages": ["./internal/db"],
+      "test": "TestSortTieBreakByURN"
+    },
+    {
+      "name": "D29 rerankFusionResults usage sort URN tie-break removed",
+      "row": "D29",
+      "file": "internal/db/search_fusion_helpers.go",
+      "old": "rankedBefore(scoredResults[j].score, scoredResults[j].record.URN, scoredResults[j-1].score, scoredResults[j-1].record.URN)",
+      "new": "scoredResults[j].score > scoredResults[j-1].score",
+      "packages": ["./internal/db"],
+      "test": "TestSortTieBreakByURN"
+    },
+    {
+      "name": "D29 fallback sort URN tie-break removed",
+      "row": "D29",
+      "file": "internal/db/fallback_helpers.go",
+      "old": "rankedBefore(results[j].ConfidenceScore, results[j].URN, results[j-1].ConfidenceScore, results[j-1].URN)",
+      "new": "results[j].ConfidenceScore > results[j-1].ConfidenceScore",
+      "packages": ["./internal/db"],
+      "test": "TestSortTieBreakByURN"
+    },
+    {
+      "name": "D29 searchScored key tie-break removed",
+      "row": "D29",
+      "file": "internal/vector/store.go",
+      "old": "\t\treturn results[i].Key < results[j].Key\n",
+      "new": "\t\treturn false\n",
+      "packages": ["./internal/vector"],
+      "test": "TestSortTieBreakByURN"
+    },
+    {
+      "name": "D29 PRF merge sort URN tie-break removed",
+      "row": "D29",
+      "file": "internal/handler/proxy_handlers.go",
+      "old": "\t\treturn confidenceThenURN(results[i], results[j])\n",
+      "new": "\t\treturn results[i].ConfidenceScore > results[j].ConfidenceScore\n",
+      "packages": ["./internal/handler"],
+      "test": "TestSortTieBreakByURN"
+    },
+    {
+      "name": "D29 Q2 final confidence sort URN tie-break removed",
+      "row": "D29",
+      "file": "internal/handler/align_tools_resolve_helpers.go",
+      "old": "\t\treturn confidenceThenURN(results[i], results[j])\n",
+      "new": "\t\treturn results[i].ConfidenceScore > results[j].ConfidenceScore\n",
+      "packages": ["./internal/handler"],
+      "test": ["TestSortTieBreakByURN", "TestAlignResultsSortedByConfidence"]
+    },
+    {
+      "name": "D38 substring match restored",
+      "row": "D38",
+      "edits": [
+        {
+          "file": "internal/intelligence/self_correct.go",
+          "old": "`\\b(?:deadline exceeded|timeout)\\b`",
+          "new": "`(?:deadline exceeded|timeout)`"
+        },
+        {
+          "file": "internal/intelligence/self_correct.go",
+          "old": "`\\b(?:does not match schema|missing properties)\\b`",
+          "new": "`(?:does not match schema|missing properties)`"
+        },
+        {
+          "file": "internal/intelligence/self_correct.go",
+          "old": "`\\b(?:too large|exceeds limit)\\b`",
+          "new": "`(?:too large|exceeds limit)`"
+        },
+        {
+          "file": "internal/intelligence/self_correct.go",
+          "old": "`\\b(?:connection refused|eof|broken pipe|epipe)\\b`",
+          "new": "`(?:connection refused|eof|broken pipe|epipe)`"
+        }
+      ],
+      "packages": ["./internal/intelligence"],
+      "test": ["TestClassifyWordBoundary", "TestClassifyErrorTable"]
+    },
+    {
+      "name": "D38 D8 strings read before types",
+      "row": "D38",
+      "file": "internal/intelligence/self_correct.go",
+      "old": "\tif class, ok := classifyTypedError(err); ok {\n\t\treturn class\n\t}\n\treturn classifyErrorMessage(err.Error())\n",
+      "new": "\tif class := classifyErrorMessage(err.Error()); class != errClassToolError {\n\t\treturn class\n\t}\n\tif class, ok := classifyTypedError(err); ok {\n\t\treturn class\n\t}\n\treturn errClassToolError\n",
+      "packages": ["./internal/intelligence"],
+      "test": "TestClassifyTypedErrorsFirst"
+    },
+    {
+      "name": "D38 one row's label changed (table)",
+      "row": "D38",
+      "file": "internal/intelligence/self_correct.go",
+      "old": "errClassContextOverflow = \"CONTEXT_OVERFLOW\"",
+      "new": "errClassContextOverflow = \"OVERFLOW\"",
+      "packages": ["./internal/intelligence"],
+      "test": "TestClassifyErrorTable"
+    },
+    {
+      "name": "D38 one row's label changed (RecordToolError)",
+      "row": "D38",
+      "file": "internal/intelligence/self_correct.go",
+      "old": "errClassContextOverflow = \"CONTEXT_OVERFLOW\"",
+      "new": "errClassContextOverflow = \"OVERFLOW\"",
+      "packages": ["./internal/handler"],
+      "test": "TestRecordToolErrorLabels"
+    },
+    {
+      "name": "D38 RecordToolError classifies the message, not the error",
+      "row": "D38",
+      "file": "internal/handler/proxy_dispatch_helpers.go",
+      "old": "h.Store.RecordToolError(urn, intelligence.ClassifyError(err))",
+      "new": "h.Store.RecordToolError(urn, intelligence.ClassifyError(fmt.Errorf(\"%s\", err.Error())))",
+      "packages": ["./internal/handler"],
+      "test": "TestRecordToolErrorLabels"
+    }
+  ]
+}

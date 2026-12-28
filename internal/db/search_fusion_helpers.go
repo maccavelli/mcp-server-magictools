@@ -57,12 +57,21 @@ func (s *Store) handleFusionNoHits(query, category, serverConstraint string, dom
 	return fallback, true, err
 }
 
+// rankedBefore is the align sort order (0057 D29): the higher score first, and equal scores by URN, ascending, so
+// equal scores come out the same whatever order a map handed them over in.
+func rankedBefore(scoreA float64, urnA string, scoreB float64, urnB string) bool {
+	if scoreA != scoreB {
+		return scoreA > scoreB
+	}
+	return urnA < urnB
+}
+
 func recordSearchCollisionGap(query string, uniqueHits []fusionLocalHit) {
 	if len(uniqueHits) < 2 {
 		return
 	}
 	for i := 1; i < len(uniqueHits); i++ {
-		for j := i; j > 0 && uniqueHits[j].Score > uniqueHits[j-1].Score; j-- {
+		for j := i; j > 0 && rankedBefore(uniqueHits[j].Score, uniqueHits[j].ID, uniqueHits[j-1].Score, uniqueHits[j-1].ID); j-- {
 			uniqueHits[j], uniqueHits[j-1] = uniqueHits[j-1], uniqueHits[j]
 		}
 	}
@@ -140,7 +149,7 @@ func rerankFusionResults(results []*ToolRecord, query, serverConstraint string) 
 	}
 	if maxUsage == 0 {
 		for i := 1; i < len(results); i++ {
-			for j := i; j > 0 && results[j].ConfidenceScore > results[j-1].ConfidenceScore; j-- {
+			for j := i; j > 0 && rankedBefore(results[j].ConfidenceScore, results[j].URN, results[j-1].ConfidenceScore, results[j-1].URN); j-- {
 				results[j], results[j-1] = results[j-1], results[j]
 			}
 		}
@@ -164,7 +173,7 @@ func rerankFusionResults(results []*ToolRecord, query, serverConstraint string) 
 		scoredResults[i] = scored{record: r, score: blended}
 	}
 	for i := 1; i < len(scoredResults); i++ {
-		for j := i; j > 0 && scoredResults[j].score > scoredResults[j-1].score; j-- {
+		for j := i; j > 0 && rankedBefore(scoredResults[j].score, scoredResults[j].record.URN, scoredResults[j-1].score, scoredResults[j-1].record.URN); j-- {
 			scoredResults[j], scoredResults[j-1] = scoredResults[j-1], scoredResults[j]
 		}
 	}
@@ -237,7 +246,7 @@ func sortRankedPairs(scores map[string]float64) []rankedScorePair {
 		pairs = append(pairs, rankedScorePair{urn: urn, score: score})
 	}
 	for i := 1; i < len(pairs); i++ {
-		for j := i; j > 0 && pairs[j].score > pairs[j-1].score; j-- {
+		for j := i; j > 0 && rankedBefore(pairs[j].score, pairs[j].urn, pairs[j-1].score, pairs[j-1].urn); j-- {
 			pairs[j], pairs[j-1] = pairs[j-1], pairs[j]
 		}
 	}

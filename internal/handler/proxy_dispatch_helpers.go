@@ -97,10 +97,16 @@ func (h *OrchestratorHandler) proxyRecordDispatchFailure(
 	h.Telemetry.RecordFault(server)
 	slog.Error("tool complete", "component", "backplane", "server", server, "tool", name, keyURN, urn,
 		"latency_ms", toolLatency, keyStatus, "error", keyError, err, "corr_id", corrID)
-	submitBackground(func() {
+	submitBackground(h.dispatchFailurePersist(urn, toolLatency, err))
+}
+
+// dispatchFailurePersist is the background task proxyRecordDispatchFailure submits: the call count, and the
+// error class from the error itself, typed errors first, then the word-bounded message match (0057 D38).
+func (h *OrchestratorHandler) dispatchFailurePersist(urn string, toolLatency int64, err error) func() {
+	return func() {
 		h.Store.IncrementToolCalls(urn, toolLatency)
-		h.Store.RecordToolError(urn, intelligence.ClassifyError(err.Error()))
-	})
+		h.Store.RecordToolError(urn, intelligence.ClassifyError(err))
+	}
 }
 
 func (h *OrchestratorHandler) proxyCheckTokenBudget() *mcp.CallToolResult {

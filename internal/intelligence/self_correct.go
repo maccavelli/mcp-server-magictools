@@ -1,10 +1,18 @@
 package intelligence
 
 import (
+	"context"
+	"errors"
+	"io"
+	"net/url"
+	"regexp"
 	"sort"
 	"strings"
+	"syscall"
 
 	"github.com/maccavelli/mcp-server-magictools/internal/db"
+
+	"github.com/modelcontextprotocol/go-sdk/jsonrpc"
 )
 
 // This file holds the query self-correction helpers align_tools uses:
@@ -128,19 +136,67 @@ func tokenize(text string) []string {
 	return words
 }
 
-// ClassifyError categorizes an error string into a structured error class.
-func ClassifyError(errStr string) string {
-	lower := strings.ToLower(errStr)
-	switch {
-	case strings.Contains(lower, "deadline exceeded") || strings.Contains(lower, "timeout"):
-		return "TIMEOUT"
-	case strings.Contains(lower, "does not match schema") || strings.Contains(lower, "missing properties"):
-		return "SCHEMA_MISMATCH"
-	case strings.Contains(lower, "too large") || strings.Contains(lower, "exceeds limit"):
-		return "CONTEXT_OVERFLOW"
-	case strings.Contains(lower, "connection refused") || strings.Contains(lower, "eof") || strings.Contains(lower, "broken pipe") || strings.Contains(lower, "epipe"):
-		return errClassServerUnavailable
-	default:
-		return "TOOL_ERROR"
+// Error classes ClassifyError returns.
+const (
+	errClassTimeout         = "TIMEOUT"
+	errClassSchemaMismatch  = "SCHEMA_MISMATCH"
+	errClassContextOverflow = "CONTEXT_OVERFLOW"
+	errClassToolError       = "TOOL_ERROR"
+)
+
+// errorClassPatterns is the message match, in order, each phrase a whole word or run of whole words (0057 D38):
+// "thereof" is not EOF, and a tool name that contains "timeout" is not a timeout.
+var errorClassPatterns = []struct {
+	class string
+	re    *regexp.Regexp
+}{
+	{errClassTimeout, regexp.MustCompile(`\b(?:deadline exceeded|timeout)\b`)},
+	{errClassSchemaMismatch, regexp.MustCompile(`\b(?:does not match schema|missing properties)\b`)},
+	{errClassContextOverflow, regexp.MustCompile(`\b(?:too large|exceeds limit)\b`)},
+	{errClassServerUnavailable, regexp.MustCompile(`\b(?:connection refused|eof|broken pipe|epipe)\b`)},
+}
+
+// ClassifyError categorizes an error into a structured error class (0057 D38, D8): typed errors first, then a
+// word-bounded match on the message; a nil error has no class. One function serves learning and RecordToolError.
+func ClassifyError(err error) string {
+	if err == nil {
+		return ""
 	}
+	if class, ok := classifyTypedError(err); ok {
+		return class
+	}
+	return classifyErrorMessage(err.Error())
+}
+
+// classifyTypedError classes an error by its type or its wrapped sentinels, before any text is read.
+func classifyTypedError(err error) (string, bool) {
+	switch {
+	case errors.Is(err, context.DeadlineExceeded):
+		return errClassTimeout, true
+	case errors.Is(err, io.EOF), errors.Is(err, syscall.ECONNREFUSED):
+		return errClassServerUnavailable, true
+	}
+	var rpcErr *jsonrpc.Error
+	if errors.As(err, &rpcErr) && rpcErr.Code == jsonrpc.CodeInvalidParams {
+		return errClassSchemaMismatch, true
+	}
+	var urlErr *url.Error
+	if errors.As(err, &urlErr) {
+		if urlErr.Timeout() {
+			return errClassTimeout, true
+		}
+		return errClassServerUnavailable, true
+	}
+	return "", false
+}
+
+// classifyErrorMessage is the word-bounded message match; a message that names no class is a tool error.
+func classifyErrorMessage(msg string) string {
+	lower := strings.ToLower(msg)
+	for _, p := range errorClassPatterns {
+		if p.re.MatchString(lower) {
+			return p.class
+		}
+	}
+	return errClassToolError
 }

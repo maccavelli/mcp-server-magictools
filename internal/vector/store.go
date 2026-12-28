@@ -801,8 +801,14 @@ func (e *Engine) searchScored(ctx context.Context, intent string, k int) ([]Scor
 		cosineScore := 1.0 - float64(hnsw.CosineDistance(targetVec, n.Value))
 		results = append(results, ScoredResult{Key: n.Key, Score: cosineScore})
 	}
-	// IDX-2: sort by actual cosine before truncating (graph order is heap order).
-	sort.Slice(results, func(i, j int) bool { return results[i].Score > results[j].Score })
+	// IDX-2: sort by actual cosine before truncating (graph order is heap order); equal scores by node key, so
+	// the order and the truncation do not depend on the graph's order (0057 D29).
+	sort.Slice(results, func(i, j int) bool {
+		if results[i].Score != results[j].Score {
+			return results[i].Score > results[j].Score
+		}
+		return results[i].Key < results[j].Key
+	})
 	if len(results) > k {
 		results = results[:k]
 	}

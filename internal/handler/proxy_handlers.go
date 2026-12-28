@@ -27,10 +27,19 @@ func isSearchNoMatchErr(err error) bool {
 	return errors.Is(err, db.ErrGatedNoMatch)
 }
 
+// sortResultsByConfidence orders PRF's merged results by descending confidence, ties by URN (0057 D29).
 func sortResultsByConfidence(results []*db.ToolRecord) {
 	sort.Slice(results, func(i, j int) bool {
-		return results[i].ConfidenceScore > results[j].ConfidenceScore
+		return confidenceThenURN(results[i], results[j])
 	})
+}
+
+// confidenceThenURN is the align order (0057 D29): the higher confidence first, equal confidence by URN, ascending.
+func confidenceThenURN(a, b *db.ToolRecord) bool {
+	if a.ConfidenceScore != b.ConfidenceScore {
+		return a.ConfidenceScore > b.ConfidenceScore
+	}
+	return a.URN < b.URN
 }
 
 func noLocalToolMatchPayload(query string) string {

@@ -107,7 +107,7 @@ func rebuildRankedPairs(scores map[string]float64) []rankedScorePair {
 		pairs = append(pairs, rankedScorePair{urn: urn, score: score})
 	}
 	for i := 1; i < len(pairs); i++ {
-		for j := i; j > 0 && pairs[j].score > pairs[j-1].score; j-- {
+		for j := i; j > 0 && rankedBefore(pairs[j].score, pairs[j].urn, pairs[j-1].score, pairs[j-1].urn); j-- {
 			pairs[j], pairs[j-1] = pairs[j-1], pairs[j]
 		}
 	}

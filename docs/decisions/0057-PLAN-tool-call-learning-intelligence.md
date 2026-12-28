@@ -159,7 +159,7 @@ one, in the MADR (see its "Owner rulings 2026-12-27" table); the labels are verb
 | P2 | This PLAN approved, and the owner says `proceed` or `do phase N` | Phase 1 | met 2026-12-27 for Phases 0 and 1 only: "approved for 0057 P0 and P1" (owner) |
 | P3 | Q1 to Q6 ruled, and the MADR amended by dated note where a ruling changes a row | each phase | met 2026-12-27 (the MADR's "Owner rulings 2026-12-27" table and the amended rows) |
 | P4 | Re-ground delta at the build's HEAD (step 0.2) shows no decided row contradicted | each phase | met for Phase 1 at `5fa32a3` (Phase 0, pass 3, 2026-12-27); repeated at each later phase |
-| P5 | Q2 ruled "D29 governs": 0056's MADR (D38) and PLAN annotated by a dated note in the same commit as the test change | step 1.3 | not yet (the step does it; 0056 is not edited before) |
+| P5 | Q2 ruled "D29 governs": 0056's MADR (D38) and PLAN annotated by a dated note in the same commit as the test change | step 1.3 | ~~not yet (the step does it; 0056 is not edited before)~~ met 2026-12-27 by Phase 1, pass 1 (the notes ride in the phase commit) |
 
 ## State rows to tests
 
@@ -625,3 +625,96 @@ is not read:
   `singleflight`; Badger v4.9.1 (`go.mod:11`) `Entry.ExpiresAt uint64` (`structs.go:132`).
 - Verdict: no decided row contradicted, no premise failed. Phase 1 may start. The MADR gained a dated citation note
   (More Information); no row edited.
+
+### Phase 1, pass 1 (2026-12-27)
+
+Owner's word, verbatim, 2026-12-27: "approved for 0057 P0 and P1". Built in a scratch clone (`git clone --no-local`) on
+branch `m0057-p1` from `a70cfe1` (Phase 0), so the shared tree's uncommitted work is not read or written.
+
+**Re-ground delta (step 0.2).** `git diff --stat 5fa32a3 HEAD` at `a70cfe1` lists `docs/README.md` and this record's two
+files only: no source file named by the Grounding Reference or by Phase 1's Files changed, so every cite stands as Phase
+0, pass 3 recorded it. No decided row contradicted.
+
+**Step 1.1 (red first).** `TestAnalyzeIntentDeterministic` (`internal/db/order0057_test.go`; triggers `deploy` and
+`ship` on one server, `build` and `release` on two others, one unrelated) run against the unchanged map-order code: "100
+calls gave 6 different answers", the six permutations of the three servers. That run is the map-order plant run first, as
+the row asks. `TestSortTieBreakByURN` in each of the three packages (20 records, four tied scores, a fixed-seed shuffle
+that the fixture checks leaves a tie group out of URN order; each oracle built without a sort) failed on every sort of
+the facts list: `internal/db` subtests `sortRankedPairs`, `rebuildRankedPairs`, `recordSearchCollisionGap`,
+`rerankFusionResults without usage`, `rerankFusionResults with usage`, `sortToolRecordsByConfidence` (the fallback's sort);
+`internal/vector` (`searchScored` through `SearchWithScores`, 20 nodes in four groups of identical vectors, k = 20);
+`internal/handler` subtests `sortResultsByConfidence` (PRF's merge) and `alignSortByConfidence` (the final sort).
+
+**Step 1.2.** `AnalyzeIntent` (`internal/db/badger.go`) counts the distinct trigger keywords matched per server and
+returns the servers by that count, descending, then by name, ascending (PLAN-stage decision 1). Green.
+
+**Step 1.3.** One comparison, score descending then URN ascending: `rankedBefore` in `internal/db/search_fusion_helpers.go`
+for the five insertion sorts (`sortRankedPairs`, `rebuildRankedPairs`, `recordSearchCollisionGap`, both of
+`rerankFusionResults`'), and `sortToolRecordsByConfidence`; `confidenceThenURN` in `internal/handler/proxy_handlers.go`
+for `sortResultsByConfidence` and `alignSortByConfidence` (still `sort.SliceStable`); `searchScored` breaks equal cosine by
+node key (`internal/vector/store.go`). Q2: the 20-record leg of `TestAlignResultsSortedByConfidence`
+(`internal/handler/removal0056_test.go`) now carries URNs shuffled against input order (a fixed permutation) and expects
+confidence descending, ties by URN; red first against the unchanged `sort.SliceStable`: "tie order on 20 records =
+[tie:00 tie:15 tie:14 ...], want [tie:00 tie:14 tie:15 ...]"; the five-record leg, whose one tie is already in URN order,
+passes before and after. Dated notes added to 0056's MADR (D38 row) and PLAN (step 3.3) in this commit, the only edit to
+0056's records. All green.
+
+**Step 1.4.** `ClassifyError(err error) string` (`internal/intelligence/self_correct.go`): `nil` has no class (`""`); typed
+first: `errors.Is` `context.DeadlineExceeded` → `TIMEOUT`; `io.EOF` or `syscall.ECONNREFUSED` → `SERVER_UNAVAILABLE`;
+`*jsonrpc.Error` with code `CodeInvalidParams` (-32602) → `SCHEMA_MISMATCH`; `*url.Error` → `TIMEOUT` when it reports
+`Timeout()`, else `SERVER_UNAVAILABLE`; then the old phrase list, each phrase whole-word (`\b...\b`) on the lower-cased
+message, in the old order, else `TOOL_ERROR`. Other JSON-RPC codes fall through to the message match (the PLAN names
+"`*jsonrpc.Error` codes" and re-grounded only -32602, cite 39; mapping more codes is a follow-up, not a row). The signature
+change went in first with the old body, so the four tests failed on assertions, not on compile: `TestClassifyWordBoundary`
+5 rows ("thereof", "geoffrey", `set_timeout_policy`, `timeoutMs`, `timeouts_total`), `TestClassifyTypedErrorsFirst` all 6
+rows, `TestClassifyErrorTable` 7 rows then a nil-error panic, `TestRecordToolErrorLabels` 7 rows. `proxyRecordDispatchFailure`
+(`internal/handler/proxy_dispatch_helpers.go`) submits `dispatchFailurePersist`, which passes the error itself;
+`TestRecordToolErrorLabels` runs that task on a real store, flushes, and reads each row's `LastErrorClass` back. The old
+`TestClassifyError` table is the first five rows of `TestClassifyErrorTable`. All green.
+
+**Step 1.5: `RecordToolError` labels that change** (from the table rows; the "before" is the red run's output):
+
+| Message or error | Before | After |
+| :--- | :--- | :--- |
+| a word containing `eof` ("... part thereof", "... geoffrey") | `SERVER_UNAVAILABLE` | `TOOL_ERROR` |
+| a name containing `timeout` (`set_timeout_policy`, `timeoutMs`, `timeouts_total`) | `TIMEOUT` | `TOOL_ERROR` |
+| `*url.Error` naming no class phrase ("Post ...: dial failed") | `TOOL_ERROR` | `SERVER_UNAVAILABLE` |
+| `*url.Error` whose cause reports a timeout | `TOOL_ERROR` | `TIMEOUT` |
+| `*jsonrpc.Error` -32602 ("invalid params") | `TOOL_ERROR` | `SCHEMA_MISMATCH` |
+| a typed error whose message names another class (the six `TestClassifyTypedErrorsFirst` rows) | the message's class | the type's class |
+
+Unchanged: the whole-word phrases (`context deadline exceeded`, `i/o timeout`, `unexpected EOF`, `broken pipe`, `epipe`,
+`connection refused`, `missing properties`, `does not match schema`, `too large`, `exceeds limit`), wrapped
+`context.DeadlineExceeded`, `io.EOF`, wrapped `syscall.ECONNREFUSED`, other JSON-RPC codes, unclassified messages.
+
+**Plants** (`scripts/plants/0057-p1.json`, go-shared `scripts/plant.py` at `6597b8c`, shipped as an extra; through
+`run-on-host --need any --no-wsl`, on the native Windows laptop): 15 plants, one per sort (eight sorts), the map order, and
+D38's: substring match restored, strings read before types, one row's label changed (table, and `RecordToolError`), and
+`RecordToolError` fed the message instead of the error. First run "plants: 15 run, 14 caught, 1 not caught": the map-order
+plant deleted `AnalyzeIntent`'s only use of `sort`, so `internal/db` "failed outside any test" (an unused import). The plant
+(not the code or the test) was corrected to keep the import used (`_ = sort.Slice`), mutation unchanged, and re-run alone:
+"CAUGHT D29 AnalyzeIntent returns map order [D29]: ... 100 calls gave 6 different answers", "plants: 1 run, 1 caught".
+Every other line `CAUGHT`, for example "D29 Q2 final confidence sort URN tie-break removed" (input order returned, the tie
+leg fails) and "D38 RecordToolError classifies the message, not the error: row 18 (... dial failed): RecordToolError label
+= "TOOL_ERROR", want "SERVER_UNAVAILABLE"".
+
+**Gates.**
+
+- `gofmt -l` on the four changed packages: nothing, exit 0. `make vet`: exit 0. `make lint` (golangci-lint v2.15.0) on this
+  macOS machine for darwin, and with `CGO_ENABLED=0 GOOS=linux` and `CGO_ENABLED=0 GOOS=windows`: exit 0 each, "0 issues."
+  for the root module and `fleet/` (cgo on makes the linux typecheck fail importing `net` through gopsutil, a host matter,
+  not this change).
+- Changed packages' tests: `run-on-host --need any --no-wsl -- go test -tags magictoolstestseam -count=1 ./internal/db
+  ./internal/vector ./internal/intelligence ./internal/handler ./internal/configtest`, on the native Windows laptop: exit 0,
+  five packages `ok` (`TestEveryReachingPackageIsolates`, `TestDispatchCallersAllowlist`, `TestExecuteProxyCallersAllowlist`
+  and D28's `TestInlineGapSameForEveryTool` among them).
+- `-race`: `run-on-host --need linux --no-wsl --race -- go test -race -tags magictoolstestseam -count=1` over the same five
+  packages, on the Linux machine: exit 0, five packages `ok`, no `DATA RACE`.
+- New goroutine or timer tests: none (the new tests start no goroutine and arm no timer), so no `-race -count=50` run.
+- D28: `TestInlineGapSameForEveryTool` green (above); 0056 step 2.6a's grep prints nothing (exit 1, no match).
+- `go mod tidy`: `go.mod` and `go.sum` unchanged. `make check-records`: exit 0. `make markdownlint`: exit 0, "0 issues in
+  0 files" over 148 files. Both re-run after this entry was written, before the commit.
+
+**Not done here.** Phase 2 onward needs the owner's word. Follow-ups, not rows: `ExtractPRFTerms` ranks terms with an
+unstable `sort.Slice` by frequency alone (`self_correct.go`), outside D29's facts list, so equal-frequency PRF terms can
+still vary; JSON-RPC codes other than -32602 are classed by message.
