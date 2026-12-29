@@ -423,6 +423,9 @@ const (
 	DefaultLearningBoost         = 0.10
 	// LearningBoostCap is D9's hard cap on learning_boost.
 	LearningBoostCap = 0.15
+	// LearningRetentionDaysCap is the largest valid learning_retention_days (D39, amended 2026-12-29): above it
+	// the value is invalid. It also keeps days times 24 hours far inside time.Duration.
+	LearningRetentionDaysCap = 3650
 )
 
 // The configuration.intelligence keys of the learning settings.
@@ -1344,7 +1347,7 @@ func loadLearningSettings(v *viper.Viper) LearningSettings {
 // normalizeLearningSettings applies D39 to the raw learning values. get returns a key's value as decoded and whether
 // it is present; an absent or null key takes its default with no fallback. An invalid value never refuses the
 // configuration: an unknown learning_mode is off; a learning_max_events or learning_retention_days that is not a
-// whole number above 0 takes its default; a learning_boost below 0 is 0, above LearningBoostCap is LearningBoostCap,
+// whole number above 0, or a learning_retention_days above LearningRetentionDaysCap, takes its default; a learning_boost below 0 is 0, above LearningBoostCap is LearningBoostCap,
 // and one that is not a number takes its default. Each replacement is listed in Fallbacks.
 func normalizeLearningSettings(get func(key string) (any, bool)) LearningSettings {
 	s := DefaultLearningSettings()
@@ -1367,7 +1370,7 @@ func normalizeLearningSettings(get func(key string) (any, bool)) LearningSetting
 		}
 	}
 	if raw, ok := get(LearningKeyRetentionDays); ok && raw != nil {
-		if n, valid := learningPositiveInt(raw); valid {
+		if n, valid := learningPositiveInt(raw); valid && n <= LearningRetentionDaysCap {
 			s.RetentionDays = n
 		} else {
 			note(LearningKeyRetentionDays, raw, strconv.Itoa(s.RetentionDays))

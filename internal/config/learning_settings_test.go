@@ -12,6 +12,7 @@ import (
 	"reflect"
 	"strings"
 	"testing"
+	"time"
 )
 
 // learningGetter serves raw values from m the way loadLearningSettings serves viper's.
@@ -92,6 +93,14 @@ func TestLearningInvalidSettingsFailSafe(t *testing.T) {
 			s.Fallbacks = []LearningFallback{fallback(r, "never", "90")}
 		})},
 		{"retention valid", map[string]any{r: 7}, withLearning(func(s *LearningSettings) { s.RetentionDays = 7 })},
+		{"retention at the cap", map[string]any{r: 3650}, withLearning(func(s *LearningSettings) { s.RetentionDays = 3650 })},
+		{"retention one above the cap takes the default", map[string]any{r: 3651}, withLearning(func(s *LearningSettings) {
+			s.Fallbacks = []LearningFallback{fallback(r, "3651", "90")}
+		})},
+		{"retention MaxInt32 takes the default", map[string]any{r: math.MaxInt32}, withLearning(func(s *LearningSettings) {
+			s.Fallbacks = []LearningFallback{fallback(r, "2147483647", "90")}
+		})},
+		{"max events above the retention cap accepted", map[string]any{e: 3651}, withLearning(func(s *LearningSettings) { s.MaxEvents = 3651 })},
 		{"boost negative is 0", map[string]any{b: -0.2}, withLearning(func(s *LearningSettings) {
 			s.Boost = 0
 			s.Fallbacks = []LearningFallback{fallback(b, "-0.2", "0")}
@@ -133,6 +142,10 @@ func TestLearningInvalidSettingsFailSafe(t *testing.T) {
 		got := normalizeLearningSettings(learningGetter(tc.raw))
 		if !reflect.DeepEqual(got, tc.want) {
 			t.Errorf("FAIL %s: normalizeLearningSettings = %+v, want %+v", tc.name, got, tc.want)
+		}
+		// Whatever was written, the retention turns into a positive duration of at most the cap (no overflow).
+		if d := time.Duration(got.RetentionDays) * 24 * time.Hour; d <= 0 || d > 3650*24*time.Hour {
+			t.Errorf("FAIL %s: retention of %d days is the duration %v, want above 0 and at most 3650 days", tc.name, got.RetentionDays, d)
 		}
 	}
 }
@@ -211,6 +224,23 @@ func TestInvalidLearningSettingsLoadsAndWarnsOnce(t *testing.T) {
 			}
 		}
 		assertNoLearningUnknownKeys(t, text)
+	})
+	t.Run("retention above the cap", func(t *testing.T) {
+		resetLearningWarned(t)
+		path := writeLearningConfig(t, t.TempDir(), "    learning_retention_days: 3651\n")
+		logs := captureSlog(t)
+		for i := range 2 {
+			cfg, err := Load(path)
+			if err != nil {
+				t.Fatalf("FAIL load %d refused a configuration with a retention above the cap: %v", i+1, err)
+			}
+			if got := cfg.GetLearningSettings().RetentionDays; got != 90 {
+				t.Errorf("FAIL load %d: retention days = %d, want the default 90", i+1, got)
+			}
+		}
+		if n := strings.Count(logs.String(), learningWarningText); n != 1 {
+			t.Errorf("FAIL %d %q warnings over two loads, want 1:\n%s", n, learningWarningText, logs.String())
+		}
 	})
 	t.Run("valid", func(t *testing.T) {
 		resetLearningWarned(t)

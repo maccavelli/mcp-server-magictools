@@ -1,0 +1,24 @@
+{
+  "plants": [
+    {
+      "name": "D39 no upper bound on the retention days",
+      "row": "D39",
+      "file": "internal/config/config.go",
+      "old": "valid && n <= LearningRetentionDaysCap {",
+      "new": "valid {",
+      "packages": ["./internal/config"],
+      "test": ["TestLearningInvalidSettingsFailSafe", "TestInvalidLearningSettingsLoadsAndWarnsOnce"],
+      "want": "retention one above the cap takes the default"
+    },
+    {
+      "name": "D39 the retention cap itself refused",
+      "row": "D39",
+      "file": "internal/config/config.go",
+      "old": "valid && n <= LearningRetentionDaysCap {",
+      "new": "valid && n < LearningRetentionDaysCap {",
+      "packages": ["./internal/config"],
+      "test": "TestLearningInvalidSettingsFailSafe",
+      "want": "retention at the cap"
+    }
+  ]
+}

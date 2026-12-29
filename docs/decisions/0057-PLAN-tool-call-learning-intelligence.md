@@ -1,6 +1,6 @@
 ---
 status: in-progress
-date: 2026-12-28
+date: 2026-12-29
 associated-madr: "0057-MADR-tool-call-learning-intelligence.md"
 ---
 
@@ -268,7 +268,7 @@ phase's tests are final.
     the reader as an interface, so the `math/rand` ban of `TestNoWallClockInLearning` still holds.
 15. **Invalid settings (D39; Q6).** One function in `internal/config` normalizes the four learning settings after
     unmarshalling and returns the list of fallbacks (setting, value as written, value used); the config load logs one
-    warning per fallback and keeps the list for `self_check` (`config_warnings`).
+    warning per fallback and keeps the list for `self_check` (`config_warnings`). *Amended 2026-12-29 (owner, "Max 3,650 days, above is invalid (Recommended)"):* `learning_retention_days` above 3,650 takes the default 90 the same way (`LearningRetentionDaysCap`).
 16. **CHANGELOG.** The fleet ruling of 2026-11-14 ("a new changelog starts at the latest tag") applies: Phase 7 creates
     the root `CHANGELOG.md` at `v1.7.1` with an `Unreleased` section that lists 0056's removal (unreleased since
     `v1.7.1`) and this record's changes.
@@ -952,11 +952,87 @@ real timer").
 
 **Follow-ups (not rows, not fixed; to be decided before the phase named).**
 
-1. **Retention days overflow `time.Duration` (decide before Phase 4).** `learningPositiveInt` (`internal/config/config.go`)
+1. **Closed 2026-12-29** (owner, "Max 3,650 days, above is invalid (Recommended)"; D39 amended, built in Phase 3, pass 1). ~~**Retention days overflow `time.Duration` (decide before Phase 4).** `learningPositiveInt` (`internal/config/config.go`)
    accepts `learning_retention_days` up to `math.MaxInt32`, but days times 24 hours overflows `time.Duration` (an int64
    of nanoseconds) above about 106,751 days. D39 sets no upper bound, so the cap, or a refusal above one, is a decision
-   for the owner before Phase 4 turns days into a duration.
+   for the owner before Phase 4 turns days into a duration.~~
 2. **The replay harness copies the production inline gate's logic rather than calling it.** The two can drift; Phase 4
    or 5, when the production gate exists, should have the harness call it.
 3. **Phase 4 must use the injected clock on every `db` write** (D36(c)): no write stamps `time.Now`, so the scan above
    covers `internal/learning` and the `db` write path takes its time from the injected `Clock`.
+
+### Phase 3, pass 1 (2026-12-29)
+
+Owner's words, verbatim, 2026-12-29: "Approve Phase 3 (Recommended)" and, on `learning_retention_days`, "Max 3,650
+days, above is invalid (Recommended)". Built in a scratch clone (`git clone --no-local`) on branch `m0057-p3` from
+`0b8e7c0`.
+
+**Retention ruling (D39 amended).** Red first: the new rows of `TestLearningInvalidSettingsFailSafe` (3,651 and
+MaxInt32 were used as written; the MaxInt32 duration wrapped to `1454224h17m9.329846272s`) and the subtest "retention
+above the cap" of `TestInvalidLearningSettingsLoadsAndWarnsOnce` (3,651 loaded as written, 0 warnings over two loads)
+failed. `LearningRetentionDaysCap = 3650` in `internal/config/config.go`. Green.
+
+**Phase 3 input/state table, written before any Phase 3 code.** "Detail" is a case the rows are silent on, settled
+here as a PLAN-stage detail. "OPEN" needs the owner.
+
+| # | Input or state | Outcome | Test | Status |
+| :--- | :--- | :--- | :--- | :--- |
+| S1 | memo miss, one caller | one `Embed` of the normalized text; the vector is stored and a copy returned | `TestNoDuplicateEmbedWhenFusionEmbeds` | decided (D5, decision 2) |
+| S2 | memo hit (repeat, retry, unconstrained retry) | no `Embed` | `TestRetryReusesVector` | decided (D30(c)) |
+| S3 | concurrent misses on one key | one shared `Embed`, every caller gets its result | `TestSingleFlightEmbed` | decided (D30(a)) |
+| S4 | concurrent misses on different keys | one `Embed` each, none waits on another | `TestSingleFlightEmbed` | detail |
+| S5 | `Embed` fails | every waiter gets the error; nothing memoized; the last-outcome table holds it; the search is BM25-only as today | `TestEmbedErrorNotMemoized` | decided (decision 2) |
+| S6 | retry after a failure | embeds again; success clears the recorded error | `TestEmbedErrorNotMemoized` | decided (decision 2) |
+| S7 | `Embed` returns no vector, or one of the wrong size, without an error | not memoized | `TestEmbedErrorNotMemoized` | detail |
+| S8 | one waiting caller is cancelled | it returns its own context error at once; the others still get the result | `TestCancelledCallerLeavesFlight` | detail |
+| S9 | every waiting caller is cancelled | the shared `Embed` is cancelled, nothing is recorded as a failure, the next call starts a new one | `TestCancelledCallerLeavesFlight` | detail |
+| S10 | more than 512 keys (memo and last-outcome table) | least recently used evicted; an evicted key embeds again | `TestMemoEviction` | decided (decision 2) |
+| S11 | sentinel changes while idle | memo and last-outcome table cleared | `TestMemoInvalidatedOnModelChange` | decided (D5) |
+| S12 | sentinel changes while a flight is running | the flight's result reaches its own callers and is not stored; later calls embed under the new key | `TestMemoInvalidatedOnModelChange` | detail (the `intelligence:` block is restart-only, so no running process reaches it today) |
+| S13 | same text, different task type | separate keys | `TestRetryReusesVector` | decided (decision 2) |
+| S14 | no embedder, or `vector_enabled` false | no memo use, no `Embed` | existing BM25 tests | decided (D2) |
+| S15 | case, surrounding or repeated whitespace, trailing `.?!,;:` | one align cache key and one memo key | `TestAlignCacheKeyNormalized` | decided (D30(d), decision 3); a case-only variant of a URN therefore shares the URN's entry |
+| S16 | a query made only of whitespace and `.?!,;:` (for example `???`) | decision 3 leaves an empty string: `Embed("")`, and the same cache key as a `server_name` or `category` call with no query | - | **OPEN-1** |
+| S17 | expanded search (PRF), query vector in the memo | `unit(q + beta * mean(v1..v3))` over the top three results' graph vectors; no `Embed` | `TestPRFVectorSpaceNoSecondEmbed` | decided (D30(b), decision 4) |
+| S18 | a top-three result has no graph vector (native, BM25-only, tombstoned) | the mean is over those that have one; with none, `q' = q` | `TestPRFVectorSpaceNoSecondEmbed` | detail |
+| S19 | PRF with no query vector (the first search failed to embed, or took a bypass path) | PRF does not embed: the expanded search is lexical only | `TestPRFVectorSpaceNoSecondEmbed` | detail |
+| S20 | beta on the fixture | from {0.25, 0.5, 0.75}; none without loss stops the phase | `TestReplayPRFNoAccuracyLoss` | decided (decision 4) |
+| P1 | no `user_prompt` in the arguments or `_meta` | nothing changes | `TestNoPromptMetaNoBehaviorChange` | decided (D7) |
+| P2 | argument and `_meta` both present | the argument | `TestUserPromptOverridesQuery` | decided (D7) |
+| P3 | empty or whitespace-only argument or `_meta` value; a `_meta` value that is not a string | treated as absent | `TestUserPromptOverridesQuery` | detail |
+| P4 | over 1,024 bytes, from either source | truncated at a rune boundary | `TestUserPromptOverCapTruncated` | decided (D7) |
+| P5 | the call is answered by the align cache, a fast path or an internal match | the prompt is still embedded, once | `TestUserPromptEmbeddedOncePerAlignCall` | decided (D37) |
+| P6 | the same prompt again, or concurrently | the memo and single-flight serve it | `TestUserPromptVectorFromMemo` | decided (D30, D37) |
+| P7 | the prompt's `Embed` fails | the align call is unaffected; the error is recorded for the prompt's key | `TestUserPromptEmbeddedOncePerAlignCall` | decided (D5 `embed_failed`, D36 fail open) |
+| P8 | a call refused before searching (no query, server or category) | no `Embed` | `TestUserPromptEmbeddedOncePerAlignCall` | detail |
+| P9 | `learning_mode: off` (learning inactive, embedder configured) and a call carries a prompt | D37 reads "align_tools embeds it"; nothing consumes the vector, and the prompt leaves for the provider | - | **OPEN-2** |
+| P10 | the prompt in logs, traces, the collision ring, `SearchTools` | never | `TestUserPromptNeverLogged`, `TestUserPromptNeverInTrace` | decided (D7) |
+
+**Stopped on the open rows (stop rule); no Phase 3 code was written.** Questions, recommended first:
+
+- **OPEN-1** (S16). (a) *Recommended:* when stripping would leave nothing, keep the lower-cased, collapsed text
+  unstripped; cost: `?` and `??` stay separate keys. (b) Strip to empty, and give such a query no vector leg and no
+  align cache entry; cost: one more branch in both, BM25 only. (c) Decision 3 as written; cost: an empty string goes to
+  the provider, and `???` shares a cache entry with the no-query listing of the same server or category.
+- **OPEN-2** (P9). (a) *Recommended:* embed the prompt only when the D2 gate is active, else drop it unread; cost:
+  `internal/handler` calls `learning.Evaluate` from Phase 3, and one more test leg. (b) Embed whenever an embedder is
+  configured; cost: with `off`, the raw prompt still goes to the provider for no use. (c) Declare the argument now and
+  embed it from Phase 4; cost: D37's two embed tests move to Phase 4.
+
+**Risk, not measured.** The Phase 2 harness ranks every tool of the corpus and has no lexical leg, so the D14 plant for
+`TestReplayPRFNoAccuracyLoss` (Rocchio weight zeroed must fail) holds only if embedded-string expansion gains on the
+fixture. If it does not, the step stops again.
+
+**Plants** (`scripts/plants/0057-p3.json`, go-shared `scripts/plant.py`, through `run-heavy` on this macOS machine):
+"plants: 2 run, 2 caught, 0 not caught" (no upper bound on the retention days; 3,650 itself refused).
+
+**Gates** (this macOS machine; the retention change only).
+
+- `gofmt -l internal/config`: nothing. `go vet ./...`: exit 0. golangci-lint v2.15.0 over the root module with
+  `CGO_ENABLED=0` for darwin, windows and linux: exit 0 each.
+- `run-heavy -- go test -tags magictoolstestseam -count=1 ./...` (the root module): exit 0, 25 packages `ok`.
+- `run-heavy -- go test -race -tags magictoolstestseam -count=1 ./internal/config ./internal/configtest`: exit 0, two
+  `ok`, no `DATA RACE`.
+- No goroutine or timer test was added, so no `-race -count=50` run and no Linux run.
+- `go mod tidy`: `go.mod` and `go.sum` unchanged. `make check-records` and `make markdownlint`: exit 0, run again after
+  this entry was written, before the commit.
