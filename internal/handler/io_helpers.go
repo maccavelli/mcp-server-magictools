@@ -44,15 +44,6 @@ func unmarshalArgsOrWarn(args json.RawMessage, v any) {
 	unmarshalOrWarn(args, v)
 }
 
-func sliceAnyOrWarn(v any) []any {
-	s, ok := v.([]any)
-	if !ok {
-		slog.Warn("handler: expected []any type assertion failed")
-		return nil
-	}
-	return s
-}
-
 func matchesSliceOrWarn(v any) []map[string]any {
 	s, ok := v.([]map[string]any)
 	if !ok {

@@ -51,31 +51,9 @@ func (h *OrchestratorHandler) QueryCompliance(ctx context.Context, req *mcp.Call
 
 	e := vector.GetEngine()
 	if e == nil || !e.VectorEnabled() {
-		if h.RecallClient != nil && h.RecallClient.RecallEnabled() {
-			standardsText := h.RecallClient.SearchStandards(ctx, input.Query, "", "", 5)
-
-			envelope := map[string]any{
-				keyMetadata: map[string]any{
-					keyQuery:  input.Query,
-					keySource: sourceRecallFallbackBM25,
-				},
-			}
-			envJSON := marshalIndentOrEmpty(envelope)
-
-			if standardsText == "" {
-				return &mcp.CallToolResult{Content: []mcp.Content{&mcp.TextContent{Text: fmt.Sprintf("```json\n%s\n```\n\nNo specific standards matching the query were found via offline BM25 fallback natively.", string(envJSON))}}}, nil
-			}
-			return &mcp.CallToolResult{
-				Content: []mcp.Content{
-					&mcp.TextContent{
-						Text: fmt.Sprintf("```json\n%s\n```\n\n✨ Offline Standards Memory Bank Response:\n%s\n\n(Note: Generated natively via offline Recall fallback bypassing Vector dependencies.)", string(envJSON), standardsText),
-					},
-				},
-			}, nil
-		}
 		return &mcp.CallToolResult{
 			IsError: true,
-			Content: []mcp.Content{&mcp.TextContent{Text: "Vector Intelligence Offline and Recall Unreachable. Set LLM API Environment Variables securely to unlock Hydrator Database mapping."}},
+			Content: []mcp.Content{&mcp.TextContent{Text: "Vector Intelligence Offline. Set LLM API Environment Variables securely to unlock Hydrator Database mapping."}},
 		}, nil
 	}
 
@@ -102,7 +80,7 @@ func (h *OrchestratorHandler) QueryCompliance(ctx context.Context, req *mcp.Call
 	return &mcp.CallToolResult{
 		Content: []mcp.Content{
 			&mcp.TextContent{
-				Text: fmt.Sprintf("```json\n%s\n```\n\n✨ RAG Standards Memory Bank Response:\nFound %d relevant context bounds exactly matching concept structurally.\nMatched Identifiers natively: %v\n\n(Note: Full document fetching from these identifiers requires recall or direct filesystem interaction.)", string(envJSON), len(urns), urns),
+				Text: fmt.Sprintf("```json\n%s\n```\n\n✨ RAG Standards Memory Bank Response:\nFound %d relevant context bounds exactly matching concept structurally.\nMatched Identifiers natively: %v\n\n(Note: Full document fetching from these identifiers requires direct filesystem interaction.)", string(envJSON), len(urns), urns),
 			},
 		},
 	}, nil
@@ -119,42 +97,6 @@ func (h *OrchestratorHandler) GetHealthReport(ctx context.Context, req *mcp.Call
 
 	report := map[string]any{
 		"servers": statusReport,
-	}
-
-	// 🛡️ RECALL ENRICHMENT: Add historical trends from past boot snapshots
-	if h.RecallClient != nil && h.RecallClient.RecallEnabled() {
-		raw := h.RecallClient.CallDatabaseTool(ctx, "list", map[string]any{
-			keyNamespace: namespaceServerStatus,
-			keyServerID:  serverMagictools,
-			keyLimit:     50,
-		})
-		if raw != "" {
-			var envelope map[string]any
-			if json.Unmarshal([]byte(raw), &envelope) == nil {
-				var entries []any
-				if e, ok := envelope["entries"].([]any); ok {
-					entries = e
-				} else if data, ok := envelope["data"].(map[string]any); ok {
-					entries = sliceAnyOrWarn(data["entries"])
-				}
-				var validEntriesCount int
-				for _, entryRaw := range entries {
-					if entry, ok := entryRaw.(map[string]any); ok {
-						if rec, ok := entry["record"].(map[string]any); ok {
-							if rec[keySessionID] == "magictools-diagnostics" {
-								validEntriesCount++
-							}
-						}
-					}
-				}
-				if validEntriesCount > 0 {
-					report["historical_trends"] = map[string]any{
-						"boot_snapshots_available": validEntriesCount,
-						keySource:                  sourceRecall,
-					}
-				}
-			}
-		}
 	}
 
 	data, err := util.MarshalIndent(report)
@@ -208,19 +150,6 @@ func (h *OrchestratorHandler) AnalyzeSystemLogs(ctx context.Context, req *mcp.Ca
 			fixes, sErr := e.Search(ctx, filtered[0], 1)
 			if sErr == nil && len(fixes) > 0 && fixes[0] != "" {
 				filtered = append(filtered, "---", "✨ Semantic Telemetry: Correlated Historical Diagnostic Context:", fixes[0])
-			}
-		}
-
-		// 🛡️ RECALL ENRICHMENT: Query past diagnostic snapshots for historical error patterns
-		if input.Severity == severityError && h.RecallClient != nil && h.RecallClient.RecallEnabled() {
-			raw := h.RecallClient.CallDatabaseTool(ctx, "list", map[string]any{
-				keyNamespace: namespaceServerStatus,
-				keyServerID:  serverMagictools,
-				keyLimit:     5,
-			})
-			if raw != "" {
-				filtered = append(filtered, "---", "📊 Historical Context (from Recall):",
-					fmt.Sprintf("  Cross-session diagnostic data available (%d chars)", len(raw)))
 			}
 		}
 	}
@@ -384,9 +313,6 @@ func (h *OrchestratorHandler) SelfCheck(ctx context.Context, req *mcp.CallToolRe
 
 	if vectorPayload := selfCheckVectorPayload(); vectorPayload != nil {
 		payload["vector"] = vectorPayload
-	}
-	if recallPayload := selfCheckRecallPayload(ctx, h); recallPayload != nil {
-		payload["session_memory"] = recallPayload
 	}
 
 	// 🛡️ LLM BACKPLANE TELEMETRY: Surface pool metrics and HFSC_LLM_TRACE entries

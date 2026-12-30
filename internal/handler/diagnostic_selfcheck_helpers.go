@@ -1,8 +1,6 @@
 package handler
 
 import (
-	"context"
-	"encoding/json"
 	"math"
 
 	"github.com/maccavelli/mcp-server-magictools/internal/telemetry"
@@ -40,51 +38,6 @@ func selfCheckVectorPayload() map[string]any {
 		"query_embed_latency_ms": telemetry.SearchMetrics.QueryEmbedLatencyMs.Load(),
 		"graph_completeness":     math.Float64frombits(telemetry.SearchMetrics.GraphCompletenessRatio.Load()),
 	}
-}
-
-func selfCheckRecallPayload(ctx context.Context, h *OrchestratorHandler) map[string]any {
-	if h == nil || h.RecallClient == nil {
-		return nil
-	}
-	recallStatus := map[string]any{
-		"connected": h.RecallClient.RecallEnabled(),
-	}
-	if !h.RecallClient.RecallEnabled() {
-		return recallStatus
-	}
-	raw := h.RecallClient.CallDatabaseTool(ctx, "list", map[string]any{
-		keyNamespace: namespaceServerStatus,
-		keyServerID:  serverMagictools,
-		keyLimit:     defaultRecallLimit,
-	})
-	lastSnapshotAvailable := false
-	if raw != "" {
-		var envelope map[string]any
-		if json.Unmarshal([]byte(raw), &envelope) == nil {
-			var entries []any
-			if e, ok := envelope["entries"].([]any); ok {
-				entries = e
-			} else if data, ok := envelope["data"].(map[string]any); ok {
-				entries = sliceAnyOrWarn(data["entries"])
-			}
-			for _, entryRaw := range entries {
-				entry, ok := entryRaw.(map[string]any)
-				if !ok {
-					continue
-				}
-				rec, ok := entry["record"].(map[string]any)
-				if !ok {
-					continue
-				}
-				if rec[keySessionID] == "magictools-diagnostics" {
-					lastSnapshotAvailable = true
-					break
-				}
-			}
-		}
-	}
-	recallStatus["last_snapshot_available"] = lastSnapshotAvailable
-	return recallStatus
 }
 
 func selfCheckArgumentRepairsPayload() map[string]any {

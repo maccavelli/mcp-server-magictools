@@ -1,0 +1,127 @@
+{
+  "plants": [
+    {
+      "name": "PL6 an mcplib import re-added to handlers.go",
+      "row": "RC32",
+      "file": "internal/handler/handlers.go",
+      "old": "\t\"github.com/maccavelli/mcp-server-magictools/internal/util\"\n",
+      "new": "\t\"github.com/maccavelli/mcp-server-magictools/internal/util\"\n\t_ \"github.com/maccavelli/mcplib\"\n",
+      "packages": [
+        "./internal/handler"
+      ],
+      "test": "TestMcplibOnlyInS4Files",
+      "want": "internal/handler/handlers.go: imports github.com/maccavelli/mcplib"
+    },
+    {
+      "name": "PL7 a Recall API name in an allowed mcplib file",
+      "row": "RC32",
+      "file": "cmd/mcp-server-magictools/main.go",
+      "old": "var (\n\trealStdout = os.Stdout\n",
+      "new": "var _ = mcplib.NewRecallClient\n\nvar (\n\trealStdout = os.Stdout\n",
+      "packages": [
+        "./internal/handler"
+      ],
+      "test": "TestMcplibOnlyInS4Files",
+      "want": "uses mcplib.NewRecallClient"
+    },
+    {
+      "name": "PL8 LRULimit assigned in a non-test cmd file",
+      "row": "RC3",
+      "file": "cmd/mcp-server-magictools/main.go",
+      "old": "\tcfg.NoOptimize = noOptimize\n",
+      "new": "\tcfg.NoOptimize = noOptimize\n\tcfg.LRULimit = 1\n",
+      "packages": [
+        "./internal/handler"
+      ],
+      "test": "TestBootDoesNotRetune",
+      "want": "assigns .LRULimit"
+    },
+    {
+      "name": "PL9 panicAudit's stderr write deleted",
+      "row": "RC6",
+      "file": "cmd/mcp-server-magictools/main.go",
+      "old": "\tfmt.Fprintf(os.Stderr, \"PANIC [%s]: %v\\n%s\\n\", funcName, r, stack)\n",
+      "new": "\t_ = stack\n",
+      "packages": [
+        "./cmd/mcp-server-magictools"
+      ],
+      "test": "TestPanicAuditWritesStderrAndLog",
+      "want": "stderr does not hold the PANIC line"
+    },
+    {
+      "name": "PL10 the vector-off text names Recall again",
+      "row": "RC7",
+      "file": "internal/handler/diagnostic_handlers.go",
+      "old": "\"Vector Intelligence Offline. Set",
+      "new": "\"Vector Intelligence Offline and Recall Unreachable. Set",
+      "packages": [
+        "./internal/handler"
+      ],
+      "test": "TestQueryComplianceVectorOffIsError",
+      "want": "Recall Unreachable"
+    },
+    {
+      "name": "PL11 historical_trends set unconditionally",
+      "row": "RC9",
+      "file": "internal/handler/diagnostic_handlers.go",
+      "old": "\t\t\"servers\": statusReport,\n\t}\n",
+      "new": "\t\t\"servers\": statusReport,\n\t}\n\treport[\"historical_trends\"] = map[string]any{\"boot_snapshots_available\": 1}\n",
+      "packages": [
+        "./internal/handler"
+      ],
+      "test": "TestHealthReportHasNoHistoricalTrends",
+      "want": "report carries historical_trends"
+    },
+    {
+      "name": "PL12 a Historical Context line for every ERROR call",
+      "row": "RC10",
+      "file": "internal/handler/diagnostic_handlers.go",
+      "old": "\t// Format output as Markdown code block\n",
+      "new": "\tif input.Severity == severityError {\n\t\tfiltered = append(filtered, \"---\", \"Historical Context (from Recall):\")\n\t}\n\t// Format output as Markdown code block\n",
+      "packages": [
+        "./internal/handler"
+      ],
+      "test": "TestAnalyzeSystemLogsErrorHasNoHistoricalContext",
+      "want": "answer carries a Historical Context line"
+    },
+    {
+      "name": "PL13 session_memory set unconditionally",
+      "row": "RC11",
+      "file": "internal/handler/diagnostic_handlers.go",
+      "old": "\tif vectorPayload := selfCheckVectorPayload(); vectorPayload != nil {\n",
+      "new": "\tpayload[\"session_memory\"] = map[string]any{\"connected\": false}\n\tif vectorPayload := selfCheckVectorPayload(); vectorPayload != nil {\n",
+      "packages": [
+        "./internal/handler"
+      ],
+      "test": "TestSelfCheckHasNoSessionMemory",
+      "want": "self_check carries session_memory"
+    },
+    {
+      "name": "PL14 the child environment starts empty",
+      "row": "RC13",
+      "file": "internal/client/lifecycle.go",
+      "old": "\tcmdEnv := os.Environ()\n",
+      "new": "\tcmdEnv := []string{}\n",
+      "packages": [
+        "./internal/client"
+      ],
+      "test": "TestChildEnvironmentInheritsThenOverlays",
+      "want": "want the parent's value inherited"
+    },
+    {
+      "name": "PL15 the servers[].env overlay skipped",
+      "row": "RC24",
+      "file": "internal/client/lifecycle.go",
+      "old": "\tfor k, v := range env {\n\t\tcmdEnv = append(cmdEnv, fmt.Sprintf(\"%s=%s\", k, v))\n\t}\n",
+      "new": "\t_ = env\n",
+      "packages": [
+        "./internal/client"
+      ],
+      "test": [
+        "TestChildEnvironmentInheritsThenOverlays",
+        "TestSeamSpawnEnvironmentCarriesTheOwner"
+      ],
+      "want": "want servers[].env to override the parent"
+    }
+  ]
+}

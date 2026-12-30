@@ -19,9 +19,7 @@ const (
 	keyMetadata   = "metadata"
 	keyQuery      = "query"
 	keySource     = "source"
-	keyNamespace  = "namespace"
 	keyServerID   = "server_id"
-	keyLimit      = "limit"
 	keyHits       = "hits"
 	keyMisses     = "misses"
 	keyItems      = "items"
@@ -39,12 +37,9 @@ const (
 	keyLogLevel   = "logLevel"
 )
 
-// Recall and diagnostic sources.
+// Diagnostic severities.
 const (
-	sourceRecallFallbackBM25 = "recall_fallback_bm25"
-	sourceRecall             = "recall"
-	namespaceServerStatus    = "server_status"
-	severityError            = "ERROR"
+	severityError = "ERROR"
 )
 
 // JSON Schema type literals.
@@ -66,7 +61,6 @@ const (
 // Cache and limit defaults.
 const (
 	defaultAlignCacheSize = 500
-	defaultRecallLimit    = 50
 )
 
 // Mutation verbs shared across safety checks.

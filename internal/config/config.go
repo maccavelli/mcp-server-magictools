@@ -31,15 +31,6 @@ const (
 	ServersConfigFile = "servers.yaml"
 )
 
-// ResolveRecallURL returns the canonicalized MCP_REC_URL environment variable.
-func ResolveRecallURL() string {
-	val := os.Getenv("MCP_REC_URL")
-	if val == "" {
-		return ""
-	}
-	return strings.TrimSpace(val)
-}
-
 // ResolveSocraticURL returns the canonicalized MCP_SOC_URL environment variable.
 func ResolveSocraticURL() string {
 	val := os.Getenv("MCP_SOC_URL")

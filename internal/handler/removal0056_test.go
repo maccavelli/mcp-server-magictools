@@ -241,7 +241,7 @@ func TestMutationRequiredPassthrough(t *testing.T) {
 		}
 	})
 	recallWrites := &atomic.Int32{}
-	connectFakeServer(t, f.h.Registry, sourceRecall, map[string]mcp.ToolHandler{
+	connectFakeServer(t, f.h.Registry, "recall", map[string]mcp.ToolHandler{
 		"save_to_recall": func(context.Context, *mcp.CallToolRequest) (*mcp.CallToolResult, error) {
 			recallWrites.Add(1)
 			return &mcp.CallToolResult{Content: []mcp.Content{&mcp.TextContent{Text: "saved"}}}, nil

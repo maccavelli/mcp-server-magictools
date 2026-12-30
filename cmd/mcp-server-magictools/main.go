@@ -71,8 +71,7 @@ type OrchestratorApp struct {
 	ideSrv  *http.Server // IDE-facing HTTP server — drained first on shutdown for close events
 
 	bootOnce       sync.Once
-	hydratorSignal chan struct{}        // 🛡️ HYDRATOR GATE: Signaled when boot or sync actions complete
-	recallClient   *mcplib.RecallClient // 🛡️ RECALL CLIENT: HTTP streaming connection to mcp-server-recall
+	hydratorSignal chan struct{} // 🛡️ HYDRATOR GATE: Signaled when boot or sync actions complete
 
 	ProcessStartTime time.Time // 🛡️ TELEMETRY: Anchors the boot duration calculation at the physical binary entry point
 
@@ -354,10 +353,6 @@ func (app *OrchestratorApp) Stop() {
 			slog.Error("Background shutdown error", "error", waitErr)
 		}
 
-		if app.recallClient != nil {
-			app.recallClient.Close()
-		}
-
 		// 🛡️ SERIALIZATION: Flush the spatial-node relationships safely locally
 		if e := vector.GetEngine(); e != nil {
 			if err := e.Save(); err != nil {
@@ -387,16 +382,9 @@ func (app *OrchestratorApp) Stop() {
 func (app *OrchestratorApp) Start() error {
 	defer app.Stop()
 
-	// 🛡️ PRE-INJECT RECALL: Instantiated early to guarantee memory pointer availability for handlers
-	recallURL := config.ResolveRecallURL()
-	if recallURL != "" {
-		app.recallClient = mcplib.NewRecallClient(recallURL, "magictools")
-	}
-
 	// 🛡️ [BOILERPLATE] Standard MCP Tool Registration
 	h := handler.NewHandler(app.store, app.reg, app.cfg)
 	h.SetLogLevel(app.levelVar)
-	h.RecallClient = app.recallClient     // 🛡️ RECALL WIRING: Direct HTTP client for the recall integration
 	h.HydratorSignal = app.hydratorSignal // 🛡️ HYDRATOR WIRING: Daemon continuation channel
 	h.Responses.SetStore(app.store)       // ── Phase 5: L2 Persistent Cache Wire-up ──
 	app.handler = h                       // 🛡️ HANDLER REF: Stored for post-init LLM pool wiring
@@ -1132,7 +1120,7 @@ func (app *OrchestratorApp) startLegacyVectorSweep() {
 	app.eg.Go(func() error {
 		defer func() {
 			if r := recover(); r != nil {
-				panicAudit(app, "LegacyVectorSweep", r)
+				panicAudit("LegacyVectorSweep", r)
 			}
 		}()
 		legacyVectorSweep(app.egCtx, app.store, vector.GetEngine())
@@ -1166,7 +1154,7 @@ func (app *OrchestratorApp) startBackgroundWorkers() {
 	app.eg.Go(func() error {
 		defer func() {
 			if r := recover(); r != nil {
-				panicAudit(app, "Reconciler", r)
+				panicAudit("Reconciler", r)
 			}
 		}()
 		app.reg.StartReconciler(app.egCtx)
@@ -1175,7 +1163,7 @@ func (app *OrchestratorApp) startBackgroundWorkers() {
 	app.eg.Go(func() error {
 		defer func() {
 			if r := recover(); r != nil {
-				panicAudit(app, "HealthMonitor", r)
+				panicAudit("HealthMonitor", r)
 			}
 		}()
 		app.reg.StartHealthMonitor(app.egCtx, 10*time.Second)
@@ -1185,7 +1173,7 @@ func (app *OrchestratorApp) startBackgroundWorkers() {
 	app.eg.Go(func() error {
 		defer func() {
 			if r := recover(); r != nil {
-				panicAudit(app, "BackgroundGC", r)
+				panicAudit("BackgroundGC", r)
 			}
 		}()
 		app.store.StartBackgroundGC(app.egCtx, db.ResolveGCInterval())
@@ -1197,7 +1185,7 @@ func (app *OrchestratorApp) startBackgroundWorkers() {
 		app.eg.Go(func() error {
 			defer func() {
 				if r := recover(); r != nil {
-					panicAudit(app, "watchdog", r)
+					panicAudit("watchdog", r)
 				}
 			}()
 			watchdog(app.egCtx, app.cancel)
@@ -1207,7 +1195,7 @@ func (app *OrchestratorApp) startBackgroundWorkers() {
 	app.eg.Go(func() error {
 		defer func() {
 			if r := recover(); r != nil {
-				panicAudit(app, "zombieReaper", r)
+				panicAudit("zombieReaper", r)
 			}
 		}()
 		setupZombieReaper(app.egCtx)
@@ -1216,7 +1204,7 @@ func (app *OrchestratorApp) startBackgroundWorkers() {
 	app.eg.Go(func() error {
 		defer func() {
 			if r := recover(); r != nil {
-				panicAudit(app, "watchBinary", r)
+				panicAudit("watchBinary", r)
 			}
 		}()
 		watchBinary(app.egCtx, app.cancel)
@@ -1239,52 +1227,11 @@ func (app *OrchestratorApp) startBackgroundWorkers() {
 	app.eg.Go(func() error {
 		defer func() {
 			if r := recover(); r != nil {
-				panicAudit(app, "RecallPriming", r)
-			}
-		}()
-
-		// Wait for initial delay to let recall client establish
-		select {
-		case <-time.After(30 * time.Second):
-		case <-app.egCtx.Done():
-			return nil
-		}
-
-		// Run operational priming and boot snapshot once on activation
-		if app.recallClient != nil {
-			primeFromRecall(app.egCtx, app.recallClient, app.cfg)
-
-			if app.recallClient.RecallEnabled() {
-				app.recallClient.SaveToRecallWithNamespace(app.egCtx, "magictools-diagnostics", "", "server_status", struct {
-					Stage     string `json:"stage"`
-					BootTime  string `json:"boot_time"`
-					Servers   int    `json:"servers"`
-					Recall    bool   `json:"recall"`
-					DBMetrics any    `json:"db_metrics"`
-				}{
-					Stage:     "boot_snapshot",
-					BootTime:  time.Now().Format(time.RFC3339),
-					Servers:   len(app.cfg.GetManagedServers()),
-					Recall:    true,
-					DBMetrics: app.store.GetMetrics(),
-				})
-				slog.Info("boot diagnostic snapshot emitted to recall", "component", "recall_diagnostics", "namespace", "server_status")
-			}
-		}
-		return nil
-	})
-	app.eg.Go(func() error {
-		defer func() {
-			if r := recover(); r != nil {
-				panicAudit(app, "cacheMetrics", r)
+				panicAudit("cacheMetrics", r)
 			}
 		}()
 		metricsTicker := time.NewTicker(30 * time.Second)
 		defer metricsTicker.Stop()
-
-		// 🛡️ HEARTBEAT TELEMETRY: 5-minute periodic snapshot to Recall server_status namespace
-		heartbeatTicker := time.NewTicker(5 * time.Minute)
-		defer heartbeatTicker.Stop()
 
 		for {
 			select {
@@ -1302,115 +1249,8 @@ func (app *OrchestratorApp) startBackgroundWorkers() {
 						"total_searches", telemetry.SearchMetrics.TotalSearches.Load(),
 					)
 				}
-			case <-heartbeatTicker.C:
-				if app.recallClient == nil || !app.recallClient.RecallEnabled() {
-					continue
-				}
-				// Collect metrics atomically (read-only, no locks held)
-				sysStats := telemetry.GetSystemProcessStats()
-				dbMetrics := app.store.GetMetrics()
-
-				cachePayload := map[string]any{
-					"align_cache": map[string]any{
-						"hits":   telemetry.SearchMetrics.AlignCacheHits.Load(),
-						"misses": telemetry.SearchMetrics.AlignCacheMisses.Load(),
-					},
-					"registry_cache": map[string]any{
-						"hits":    dbMetrics.Hits,
-						"misses":  dbMetrics.Misses,
-						"entries": dbMetrics.Entries,
-					},
-				}
-
-				vectorPayload := map[string]any{}
-				if e := vector.GetEngine(); e != nil && e.VectorEnabled() {
-					vectorPayload = map[string]any{
-						"graph_nodes":     e.Len(),
-						"needs_hydration": e.RequiresHydration(),
-						"vector_wins":     telemetry.SearchMetrics.VectorWins.Load(),
-						"lexical_wins":    telemetry.SearchMetrics.LexicalWins.Load(),
-						"total_searches":  telemetry.SearchMetrics.TotalSearches.Load(),
-					}
-				}
-
-				// Phase 2: Sub-server telemetry aggregation from GlobalTracker
-				subServers := map[string]any{}
-				for name, metrics := range telemetry.GlobalTracker.GetAll() {
-					subServers[name] = map[string]any{
-						"calls":           metrics.Calls,
-						"total_spinup_ms": metrics.TotalSpinupMs,
-						"faults":          metrics.Faults,
-						"soft_failures":   metrics.SoftFailures,
-					}
-				}
-
-				heartbeat := map[string]any{
-					"stage":       "heartbeat",
-					"timestamp":   time.Now().Format(time.RFC3339),
-					"system":      sysStats,
-					"cache":       cachePayload,
-					"vector":      vectorPayload,
-					"db_metrics":  dbMetrics,
-					"sub_servers": subServers,
-					"latencies": map[string]any{
-						"align_tools":    telemetry.MetaLatencies.AlignTools,
-						"call_proxy":     telemetry.MetaLatencies.CallProxy,
-						"call_proxy_hot": telemetry.MetaLatencies.CallProxyHot,
-						"boot_latency":   telemetry.MetaLatencies.BootLatency,
-					},
-				}
-
-				heartbeatJSON, err := json.Marshal(heartbeat)
-				if err != nil {
-					slog.Warn("heartbeat: failed to marshal payload", "error", err)
-					continue
-				}
-
-				// Write with 2-second timeout to prevent blocking if Recall hangs
-				heartbeatCtx, heartbeatCancel := context.WithTimeout(context.Background(), 2*time.Second)
-				_, hErr := app.recallClient.CallDatabaseToolE(heartbeatCtx, "save_to_recall", map[string]any{
-					"server_id":  "magictools",
-					"project_id": "global",
-					"outcome":    "saved",
-					"session_id": fmt.Sprintf("magictools-heartbeat-%d", time.Now().Unix()),
-					"namespace":  "server_status",
-					"state_data": string(heartbeatJSON),
-				})
-				heartbeatCancel()
-				if hErr != nil {
-					slog.Warn("heartbeat: failed to emit telemetry to recall", "error", hErr)
-				} else {
-					slog.Info("heartbeat telemetry emitted to recall", "component", "telemetry", "namespace", "server_status")
-				}
 			}
 		}
-	})
-
-	// 🛡️ RECALL CLIENT: Establish HTTP streaming connection to mcp-server-recall
-	app.establishStreamingClient()
-}
-
-// establishStreamingClient initializes the recall HTTP MCPClient and spawns its
-// reconnect loop as a background worker. Mirrors the brainstorm/go-modernizer pattern.
-// If MCP_REC_URL is not configured, this is a safe no-op.
-func (app *OrchestratorApp) establishStreamingClient() {
-	if app.recallClient == nil {
-		slog.Info("MCP_REC_URL not configured — recall HTTP client disabled (standalone mode)", "component", "recall")
-		return
-	}
-
-	slog.Info("starting external context client background connection", "component", "recall")
-	app.eg.Go(func() error {
-		defer func() {
-			if r := recover(); r != nil {
-				panicAudit(app, "RecallClient", r)
-			}
-		}()
-		// Start() has its own exponential backoff retry loop (1s → 30s).
-		// The 30s boot delay inside Start() prevents premature connection attempts.
-
-		app.recallClient.Start(app.egCtx)
-		return nil
 	})
 }
 
@@ -1422,7 +1262,7 @@ func (app *OrchestratorApp) executeBootSequence() {
 
 		defer func() {
 			if r := recover(); r != nil {
-				panicAudit(app, "BootSequence", r)
+				panicAudit("BootSequence", r)
 			}
 		}()
 
@@ -1654,103 +1494,15 @@ func (app *OrchestratorApp) executeBootSequence() {
 
 // panicAudit implements fail-safe crash recovery for background goroutines.
 // It writes the crash dump to stderr first (guaranteed visibility), then to
-// structured logging, then attempts a best-effort Recall write. The Recall
-// write is wrapped in a nested recover() to suppress secondary panics caused
-// by OOM or heap corruption during JSON marshaling or HTTP allocation.
-func panicAudit(app *OrchestratorApp, funcName string, r any) {
+// structured logging.
+func panicAudit(funcName string, r any) {
 	stack := debug.Stack()
 
-	// 1. Stderr-first: guaranteed visibility even if slog or Recall is broken
+	// 1. Stderr-first: guaranteed visibility even if slog is broken
 	fmt.Fprintf(os.Stderr, "PANIC [%s]: %v\n%s\n", funcName, r, stack)
 
 	// 2. Structured log (may fail under OOM)
 	slog.Error("errgroup: panic in background goroutine", "func", funcName, "panic", r)
-
-	// 3. Recall audit (wrapped in nested recovery to suppress secondary panics)
-	func() {
-		defer func() { recover() }()
-		if app.recallClient != nil && app.recallClient.RecallEnabled() {
-			crashCtx, cancel := context.WithTimeout(context.Background(), 2*time.Second)
-			defer cancel()
-			crashPayload, _ := json.Marshal(map[string]any{
-				"panic":     fmt.Sprint(r),
-				"stack":     string(stack),
-				"func":      funcName,
-				"timestamp": time.Now().Format(time.RFC3339),
-			})
-			_, _ = app.recallClient.CallDatabaseToolE(crashCtx, "save_to_recall", map[string]any{
-				"server_id":  "magictools",
-				"project_id": "global",
-				"outcome":    "error",
-				"session_id": fmt.Sprintf("magictools-crash-%d", time.Now().Unix()),
-				"namespace":  "server_status",
-				"state_data": string(crashPayload),
-			})
-		}
-	}()
-}
-
-// primeFromRecall queries recall for historical session telemetry and
-// auto-tunes runtime parameters. Currently calibrates TokenSpendThresh
-// to 120% of the historical average token spend, preventing both
-// runaway burns and overly conservative static limits.
-//
-// Safe no-op when recallClient is nil or recall is offline.
-func primeFromRecall(ctx context.Context, rc *mcplib.RecallClient, cfg *config.Config) {
-	if rc == nil || !rc.RecallEnabled() {
-		return
-	}
-
-	profile := rc.GetOperationalProfile(ctx, 20)
-	if profile == nil || profile.SessionCount < 3 {
-		slog.Info("operational priming: insufficient historical data, using static defaults",
-			"component", "priming")
-		return
-	}
-
-	// Auto-calibrate TokenSpendThresh to 120% of historical average.
-	// Only override if the current value is at the default (1,500,000).
-	const defaultTokenThresh = 1500000
-	if profile.AvgTokenSpend > 0 && cfg.TokenSpendThresh == defaultTokenThresh {
-		calibrated := min(
-			// Clamp to reasonable bounds [500_000, 5_000_000]
-			max(
-
-				int(profile.AvgTokenSpend*1.2), 500000), 5000000)
-		slog.Info("operational priming: TokenSpendThresh auto-calibrated from recall",
-			"component", "priming",
-			"old_value", cfg.TokenSpendThresh,
-			"new_value", calibrated,
-			"avg_historical", int(profile.AvgTokenSpend),
-			"sessions_analyzed", profile.SessionCount)
-		cfg.TokenSpendThresh = calibrated
-	}
-
-	// Log server failure rates for observability
-	for server, rate := range profile.ServerFailureRates {
-		if rate > 0.3 {
-			slog.Warn("operational priming: elevated server failure rate detected",
-				"component", "priming",
-				"server", server,
-				"failure_rate", fmt.Sprintf("%.1f%%", rate*100))
-		}
-	}
-
-	// 🛡️ LRU CACHE AUTO-TUNING: Increase LRU limit if cache miss rate is persistently high.
-	// Only applies when we have at least 3 heartbeat records providing cache data.
-	if profile.AvgCacheMissRate > 0.6 && profile.SessionCount >= 3 {
-		newLimit := min(max(int(float64(cfg.LRULimit)*1.2), 500), 10000)
-		if newLimit != cfg.LRULimit {
-			slog.Info("operational priming: LRULimit auto-tuned from recall heartbeat data",
-				"component", "priming",
-				"old_value", cfg.LRULimit,
-				"new_value", newLimit,
-				"avg_cache_miss_rate", fmt.Sprintf("%.1f%%", profile.AvgCacheMissRate*100),
-				"avg_memory_mb", fmt.Sprintf("%.1f", profile.AvgMemoryMB),
-				"sessions_analyzed", profile.SessionCount)
-			cfg.LRULimit = newLimit
-		}
-	}
 }
 
 func loadConfigAndDB(configPath, dbPath, logPath string, noOptimize, debug bool) (*db.Store, *config.Config, error) {

@@ -20,7 +20,6 @@ import (
 	"github.com/maccavelli/mcp-server-magictools/internal/prompt_registry"
 	"github.com/maccavelli/mcp-server-magictools/internal/telemetry"
 	"github.com/maccavelli/mcp-server-magictools/internal/util"
-	"github.com/maccavelli/mcplib"
 
 	lru "github.com/hashicorp/golang-lru/v2"
 )
@@ -42,7 +41,6 @@ type OrchestratorHandler struct {
 	Config           *config.Config
 	Telemetry        *telemetry.Tracker
 	Responses        *db.ResponseCache
-	RecallClient     *mcplib.RecallClient                 // 🛡️ RECALL: Direct HTTP client for the diagnostic tools' recall queries (query_compliance, get_health_report, analyze_system_logs)
 	HydratorSignal   chan struct{}                        // 🛡️ HYDRATOR GATE: Non-blocking trigger signal for the daemon
 	InternalTools    []*InternalTool                      // 🛡️ STATIC INVENTORY: Hardcoded internal tools list with categories
 	LogLevel         *slog.LevelVar                       // 🛡️ DYNAMIC LEVEL: Shared with all slog handlers for live reload

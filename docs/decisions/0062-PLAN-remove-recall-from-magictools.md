@@ -1,5 +1,5 @@
 ---
-status: proposed
+status: in-progress
 date: 2026-12-30
 associated-madr: "0062-MADR-remove-recall-from-magictools.md"
 ---
@@ -234,7 +234,7 @@ tested and RC43's commit order shown in the execution record.
 
 | Phase | Files |
 | :--- | :--- |
-| 1 | `cmd/mcp-server-magictools/main.go`, `main_test.go`, a test file for `panicAudit`; `internal/handler/handlers.go`, `diagnostic_handlers.go`, `diagnostic_selfcheck_helpers.go`, `constants.go`, `removal0056_test.go`, `recall_removal_test.go` (new), a test file for the four handler rows; `internal/config/config.go`; `internal/client` test file for RC13 |
+| 1 | `cmd/mcp-server-magictools/main.go`, `main_test.go`, a test file for `panicAudit`; `internal/handler/handlers.go`, `diagnostic_handlers.go`, `diagnostic_selfcheck_helpers.go`, `constants.go`, `removal0056_test.go`, `recall_removal_test.go` (new), a test file for the four handler rows; `internal/config/config.go`; `internal/client` test file for RC13; *2026-12-30 (Deviation 1, RC12):* `internal/handler/io_helpers.go` |
 | 2 | `internal/config/templates.go`; `cmd/mcp-server-magictools/dashboard_views_mid.go`, `service.go`, `service_definition.go`, `service_refresh.go`, `service_task_definition.go`, `serve.go`, `main.go` (comment), `service_task_definition_test.go`, `service_task_phase3_test.go`, `service_hardening_test.go`; `internal/client/snapshot_helpers.go`, `health_monitor.go`, `sync_manager.go`, `constants.go`, `sync_helpers.go`, `sync_helpers_test.go`; `internal/db/badger.go`, `constants.go`, a trigger test file; `internal/handler/inventory.go`, `proxy_handlers.go` (comment), `recall_removal_test.go`; `internal/telemetry/boot_spans.go`; RC28's renamed fixture files (the 18 test files that name a recall server at `5fa32a3`, Phase 0 step 7 re-lists them): `cmd/mcp-server-magictools/dashboard_render_test.go`, `main_test.go`, `service_hardening_test.go`; `internal/client/reap_hazard_test.go`, `reap_helpers_test.go`, `reap_rules_test.go`, `snapshot_search_test.go`, `sync_helpers_test.go`; `internal/db/domain_visibility_test.go`, `embedding_text_test.go`, `search_domain_test.go`, `search_golden_test.go`, `search_integration_test.go`, `vectorsearch0057_test.go` (*2026-12-30:* added by 0057 Phase 3, which lands first; RC28's 19th file); `internal/handler/diagnostic_handlers_test.go`, `proxy_handlers_test.go` (also 0057's), `proxy_helpers_test.go`, `proxy_service_resolve_test.go`, `removal0056_test.go` (also 0057's); `docs/guides/configuration.md`, `mcp-tools.md`, `cli-reference.md`, `services-and-transports.md`, `getting-started.md`; `CHANGELOG.md` ~~(new)~~ (*2026-12-30:* created by 0057 Phase 3; edited here, RC30); `docs/decisions/0056-MADR-…`, `0025-MADR-…`, this PLAN; `docs/README.md`. *2026-12-30 (RC39 to RC41):* also `internal/client/sync_save_helpers.go` (`compositeSyncHash`), a test file in `internal/client` for RC41, a test file in `cmd/mcp-server-magictools` for RC39, and the trigger test file in `internal/db` for RC40. Phase 2a (RC43) touches only RC28's renamed fixture files and this PLAN |
 
 A file outside this list is a deviation: stop, amend, re-approve.
@@ -489,7 +489,9 @@ Verbatim, each mapped in the MADR's record pass 2:
 
 ## Execution record
 
-Not started.
+~~Not started.~~ *2026-12-30:* the owner approved this PLAN, verbatim: "Approve, build now (Recommended)" (build
+phase by phase, red-first, in a scratch clone; 0057 Phase 3 is not on `main` yet, and this record re-grounds when it
+lands). Built on branch `r0062` from `main` at `51aeee5`. The phase entries follow the re-ground below.
 
 ### Re-ground, 2026-12-30 (read-only; not Phase 0)
 
@@ -555,3 +557,159 @@ against go-mcp-lib's tags (`v0.1.0`, `v0.2.0`, `v0.2.1`), `fleet/go.mod:8` (`v0.
 on 0053 R14. Not applied: item 3's five moved lines, which Phase 0 corrects at its own start head after 0057 Phase 3
 lands; item 4, left to 0063's O7. The landing order is 0057 Phase 3, then this record, then S4's code phases, then a
 re-ground (0053 record pass 3).
+
+Ruled, 2026-12-30, the owner, verbatim: "Delete it, add the file (Recommended)". `sliceAnyOrWarn` is deleted under
+RC12 ("any constant or helper" RC7 to RC11 leave unused) and `internal/handler/io_helpers.go` is in Phase 1's Files
+list. After the deletion golangci-lint over the four packages exits 0 for darwin, windows and linux (the last two
+with `CGO_ENABLED=0`).
+
+### Deviation 2, ruling (2026-12-30)
+
+The owner, 2026-12-30, verbatim: "why can't we remove them and clean the code up". The coordinator's reading,
+recorded as the ruling: **no recall-named inputs in tests at all**. G1 keeps its single exemption (the gate's own
+file). The upgrade rows prove their mechanisms with neutral stale inputs: RC39 (boot seeding replaces any stale
+trigger set) uses made-up stale trigger keys; RC41 (the derivation version re-derives every stored tool) uses a
+neutral stale stored record; RC18's server-name derivation and RC20 use neutral names. Where a row's mechanism is
+recall-specific (code that special-cases a recall name, which the removal deletes), the row asserts the special case
+is gone with neutral inputs, and G1 proves no recall text remains.
+
+### Phase 0, pass 1 (2026-12-30)
+
+Read-only, at `main` `51aeee5`, in a scratch clone on branch `r0062`. The hooks path resolves to the global hooks
+directory.
+
+1. **Citations.** Between the re-ground's head `0b8e7c0` and `51aeee5` no Go file, template or fixture changed: the
+   only non-record changes are `README.md`, `docs/guides/cli-reference.md` and `docs/guides/platform-installation.md`
+   (`git diff --stat 0b8e7c0 51aeee5`). The re-ground's table therefore stands for every code citation (91 held, 5
+   moved, 1 changed), and the five moved lines were re-read here: `internal/config/config.go:34-41`
+   (`ResolveRecallURL`), `internal/db/badger.go:2340-2343` (the four recall triggers), `:2298-2382`
+   (`PopulateDefaultTriggers`), `:2284` (`SaveTrigger`), `internal/handler/proxy_handlers.go:55` (the comment). One
+   more MOVED: `docs/guides/cli-reference.md:136` (RC29) is now `:162`, text unchanged ("omits service binds, Recall
+   and Socratic endpoints").
+2. **Search.** Phase 0 step 2's `git grep`, exit 0, 324 lines in 54 files, identical to the re-ground's count; every
+   hit maps to a row (the re-ground's mapping, plus `cli-reference.md:162` to RC29). No unmapped hit.
+3. **mcplib.** `handlers.go` imports mcplib for `RecallClient` only (`:23`, `:45`). Root importers: `main.go`,
+   `handlers.go`, `diagnostic_handlers.go`, `internal/client/sync_save_helpers.go`, `internal/logging/buffer.go`,
+   `internal/util/io_test.go`. HELD.
+4. **Upgrade path and RC39 to RC41 facts.** `update_service.go:128-129` still says the reconcile "does not spawn service
+   refresh"; `service refresh` and `service reinstall` are listed at `cli-reference.md:113-126`. `PopulateDefaultTriggers`
+   has one caller (`internal/client/sync_manager.go:81`); `executeBootSequence` (`main.go:1413`) does not call it; its
+   write runs through `s.update` (`badger.go:2369`); `UpdateWithRetry` exists (`:607`). `hydratorVersion` is
+   `hydrated:v3` (`sync_helpers.go:321`); `compositeSyncHash` hashes `SchemaHash` only (`sync_save_helpers.go:270-279`).
+   All HELD.
+5. **SaveTrigger and CHANGELOG.** `SaveTrigger` has no production caller (callers are tests only). HELD. **CHANGED
+   against step 5 as amended:** there is no root `CHANGELOG.md` at `51aeee5`, because 0057 Phase 3 (branch `m0057-p3`)
+   is not on `main`. The owner's approval of 2026-12-30 directs this build onto `main` as it is, with a re-ground when
+   0057 Phase 3 lands; RC30's "this record creates one" branch therefore applies here (no `## v1.7.1` heading, so the
+   file matches the amended `TestChangelogNamesRecallRemoval` and PL23), and the rebase onto 0057 Phase 3 merges the
+   two new files (an add/add conflict, resolved by moving this record's `### Removed` subsection after 0057's
+   subsections inside its `## Unreleased`).
+6. **Overlap with 0057 Phase 3** (`m0057-p3` at `4e26783`, plus its working copy of 2026-12-30): it changes
+   `cmd/mcp-server-magictools/main.go`, `internal/handler/handlers.go`, `inventory.go`, `proxy_handlers.go`,
+   `internal/config/config.go`, `docs/guides/configuration.md` and `CHANGELOG.md` (new), all files this record edits;
+   none of its hunks touches a recall line (`git diff 0b8e7c0 -G` over its Go files, the CHANGELOG and the guides shows
+   recall text only in `search_fusion_helpers.go` and `search_tools_helpers.go`, both `searchRecallK`, RC35's allowed
+   token, and in its new `internal/db/vectorsearch0057_test.go`). That test reads `goldenSearchTools()` from
+   `search_golden_test.go`, whose `recall:get_metrics` fixture RC28 renames, and names `recall:get_metrics` itself
+   three times: after the rebase it must take the neutral name in the same change, or it fails (no vector for the old
+   URN) and G1 fails on it. `proxy_handlers_test.go` and `removal0056_test.go` are not touched by 0057 Phase 3's diff
+   from `0b8e7c0`.
+7. **Fixture name and test files.** The neutral name is `atlas`: it matches no `deriveCategory` rule, contains
+   neither "recall" nor "memory", is no synonym key, and occurs nowhere in the tree (`git grep -n -i -w atlas`, empty;
+   control `git grep -c -w module -- go.mod` printed 1). `git grep -c -i recall -- '*_test.go'` lists exactly the 18
+   files of the Files list (`vectorsearch0057_test.go` is not on `main`).
+
+Exit: met. No CHANGED fact contradicts a decided row (step 5's is the landing order the owner's approval names); no
+unmapped hit.
+
+### Phase 1, pass 1 (2026-12-30)
+
+Built in the scratch clone on `r0062` (start head `51aeee5`); **not committed**: one gate fails on a file outside
+this phase's Files list (Deviation 1 below), and the phase waits for the owner's ruling.
+
+**Tests first, run on the start tree** (`go test -count=1 -run '<the eight tests>'` per package, this macOS machine):
+
+| Test (row) | File | Start tree | Changed tree |
+| :--- | :--- | :--- | :--- |
+| G2 `TestMcplibOnlyInS4Files` (RC1, RC32) | `internal/handler/recall_removal_test.go` | FAIL: `main.go: uses mcplib.NewRecallClient`, `uses mcplib.RecallClient` (x2), `handlers.go: imports github.com/maccavelli/mcplib, and it is not one of S4's files` | ok |
+| G3 `TestBootDoesNotRetune` (RC3) | same | FAIL: `main.go: assigns .LRULimit`, `assigns .TokenSpendThresh` | ok |
+| `TestQueryComplianceVectorOffIsError` (RC7) | `internal/handler/diagnostics0062_test.go` | FAIL: text "Vector Intelligence Offline and Recall Unreachable. …" | ok |
+| `TestHealthReportHasNoHistoricalTrends` (RC9) | same | pass (needs a live client; PL11 proves it) | ok |
+| `TestAnalyzeSystemLogsErrorHasNoHistoricalContext` (RC10) | same | pass (needs a live client; PL12) | ok |
+| `TestSelfCheckHasNoSessionMemory` (RC11) | same | pass (needs a live client; PL13) | ok |
+| `TestChildEnvironmentInheritsThenOverlays` (RC13, RC24) | `internal/client/childenv0062_test.go` | pass (kept behaviour; PL14, PL15) | ok |
+| `TestPanicAuditWritesStderrAndLog` (RC6) | `cmd/mcp-server-magictools/panicaudit0062_test.go` | does not compile: `not enough arguments in call to panicAudit` (written against RC6's signature without `app`; kept behaviour, PL9 proves it) | ok |
+
+G2 holds each S4 file to the mcplib names its row uses (`NewStdioPipeline`; `RegisterDiagnosticTool`;
+`IsOptionalTelemetryField`; `NewLogBuffer`; the four `io_test.go` helpers), which is how PL7 (a Recall API name in an
+allowed file) fails it. No new test waits on a goroutine or a timer, so no repeat-race run is owed in this phase.
+
+**Changes.** `main.go`: the `recallClient` field, its construction and handler wiring, its `Close`, the priming and
+boot-snapshot goroutine, the heartbeat ticker and case (the 30 s `cache metrics` case kept), the connect loop and
+`establishStreamingClient`, `panicAudit`'s step 3 and its `app` parameter (nine callers), and `primeFromRecall`;
+the mcplib import stays for `NewStdioPipeline`. `main_test.go`: `TestPrimeFromRecallNoClient` deleted.
+`handlers.go`: the field and the mcplib import. `diagnostic_handlers.go`: RC7's text, RC8's note, the
+`get_health_report` and `analyze_system_logs` enrichments, the `session_memory` line. `diagnostic_selfcheck_helpers.go`:
+`selfCheckRecallPayload` and its `context` and `encoding/json` imports. `constants.go`: `sourceRecallFallbackBM25`,
+`sourceRecall`, `defaultRecallLimit`, and `keyNamespace`, `keyLimit`, `namespaceServerStatus`, which RC9 to RC11
+left unused. `removal0056_test.go`: `sourceRecall` becomes the literal `"recall"` (step 7; Phase 2a renames it).
+`config.go`: `ResolveRecallURL`. Plants: `scripts/plants/0062-recall-removal.json`, PL6 to PL15.
+
+**Gates (this macOS machine).** `go build ./...` and `go vet` on the four packages: exit 0. `gofmt -l` on the twelve
+changed Go files: empty. `go mod tidy -diff`: exit 0, empty (RC31). golangci-lint v2 with `.golangci.yml` over
+`./cmd/mcp-server-magictools/... ./internal/handler/... ./internal/config/... ./internal/client/...`, for darwin,
+and for windows and linux with `CGO_ENABLED=0`: exit 1 on each, one finding, the same on all three:
+`internal/handler/io_helpers.go:47:6: func sliceAnyOrWarn is unused (unused)`. Its only callers were the RC9 and RC11
+code this phase deletes. That is Deviation 1.
+
+**Plants** (go-shared `scripts/plant.py` at `6597b8c`, `--repo` the scratch clone, this macOS machine): first run
+exit 1, 9 of 10 caught. PL15 (the `servers[].env` overlay skipped) made `TestChildEnvironmentInheritsThenOverlays`
+fail with its own line, and also the existing `TestSeamSpawnEnvironmentCarriesTheOwner` (`stamp_environment_test.go:88`,
+"the server's own configured environment was lost"), which pins the same overlay; the judge refuses a failure outside
+the plant's tests, so PL15 names both tests, and its `want` stays the new test's line. Re-run of PL15 alone: exit 0,
+caught. Result: 10 of 10, each on the named test's assertion:
+
+| Plant | Failing line |
+| :--- | :--- |
+| PL6 | `FAIL [RC32] internal/handler/handlers.go: imports github.com/maccavelli/mcplib, and it is not one of S4's files` |
+| PL7 | `FAIL [RC32] cmd/mcp-server-magictools/main.go: uses mcplib.NewRecallClient, not one of S4's names NewStdioPipeline` |
+| PL8 | `FAIL [RC3] cmd/mcp-server-magictools/main.go: assigns .LRULimit` |
+| PL9 | `FAIL [RC6] stderr does not hold the PANIC line and the stack` |
+| PL10 | `FAIL [RC7] IsError=true text "Vector Intelligence Offline and Recall Unreachable. …"` |
+| PL11 | `FAIL [RC9] report carries historical_trends` |
+| PL12 | `FAIL [RC10] answer carries a Historical Context line` |
+| PL13 | `FAIL [RC11] self_check carries session_memory: map[connected:false]` |
+| PL14 | `FAIL [RC13] MAGICTOOLS_0062_INHERITED = "" (present false), want the parent's value inherited` |
+| PL15 | `FAIL [RC24] MAGICTOOLS_0062_OVERLAID = "from-parent" (present true), want servers[].env to override the parent` |
+
+**Suites (this macOS machine, through `run-heavy`).** Root module, `go test -count=1 -tags magictoolstestseam ./...`:
+exit 0, 25 packages ok. The fleet module's suite was queued and then cancelled behind a long shared queue: the phase is
+not being committed now, `fleet/go.mod` does not require the root module, and no `fleet/` file changed (RC37), so it
+runs at the commit after Deviation 1's ruling. Race: no new concurrent test in this phase.
+
+### Deviation 1 (2026-12-30): an orphaned helper outside Phase 1's Files list (~~open, for the owner~~ ruled)
+
+Found: RC9 and RC11 delete the only two callers of `sliceAnyOrWarn` (`internal/handler/io_helpers.go:47-54`, at
+`51aeee5` called from `diagnostic_handlers.go:138` and `diagnostic_selfcheck_helpers.go:68`), so golangci-lint's
+`unused` fails on it for darwin, windows and linux. RC12 deletes "any constant RC7 to RC11 leave unused", with
+golangci-lint `unused` as its gate, but names constants only, and `io_helpers.go` is not in Phase 1's Files list ("A
+file outside this list is a deviation: stop, amend, re-approve"). Not pre-existing: the helper is used at `51aeee5`.
+Phase 1 is built and verified but not committed; Phase 2a waits behind it (RC43's order).
+
+### Deviation 2 (2026-12-30): G1's test-file rule against four rows' own fixtures (~~open, for the owner~~ ruled)
+
+Found while reading Phase 2b's rows before building them. RC28 holds every `_test.go` file to G1's production rule
+("recall" and `MCP_REC_URL` fail there too, apart from RC35's tokens and the gate file itself). Four decided rows
+require a recall-named input in a test that cannot live in the gate file (`internal/handler/recall_removal_test.go`):
+
+* RC18: `TestDeriveCategory` amended to `mcp-server-recall` → `plugin` (`internal/client/sync_helpers_test.go:18`,
+  package `client`; `deriveCategory` is unexported).
+* RC20: `TestPopulateDefaultTriggersReplacesSet` seeds the four old recall keys (`trigger:recall`, and three keys
+  whose stored value is `recall`), package `db`.
+* RC39: `TestBootReplacesStaleTriggers` seeds the same four keys and runs `executeBootSequence`, package `main`, which
+  no other package can import.
+* RC41: `TestStaleDerivationRehydrates` stores a recall-named server, a "recall" synonym and the phrase "recall memory",
+  package `client` (`compositeSyncHash` and the hydrator are unexported).
+
+As written, G1 fails on each of these tests, or the tests cannot hold the inputs their rows name. Spelling the names
+so the scan misses them would defeat the gate. Phase 2b is not started.

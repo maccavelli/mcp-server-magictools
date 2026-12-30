@@ -3,8 +3,6 @@ package main
 import (
 	"os"
 	"testing"
-
-	"github.com/maccavelli/mcp-server-magictools/internal/config"
 )
 
 // TestConfigDiscovery verifies environmental discovery logic for the database and config paths.
@@ -18,17 +16,4 @@ func TestConfigDiscovery(t *testing.T) {
 
 	// This is hard to test from main() without a sub-process
 	// but we've covered the individual components.
-}
-
-// TestPrimeFromRecallNoClient asserts safe fail-open capability when initialized with a nil recall client.
-func TestPrimeFromRecallNoClient(t *testing.T) {
-	cfg := &config.Config{}
-	cfg.TokenSpendThresh = 1500000 // Default value
-
-	// Should be a safe no-op with nil client — no panic, no config changes
-	primeFromRecall(t.Context(), nil, cfg)
-
-	if cfg.TokenSpendThresh != 1500000 {
-		t.Errorf("expected TokenSpendThresh to remain at default 1500000, got %d", cfg.TokenSpendThresh)
-	}
 }
