@@ -92,8 +92,8 @@ through, not deleted.
   rebuilding them (section 2, "Shared primitives").
 - `fleet/orchestrator` writes the version 2 tool-outcome signal (Appendix A.10), and `fleet/diagnostics.RegisterTool`
   is deprecated (row O5).
-- CSSA's own `fleet/v*` tag (row Y6) is published after CS3: `fleet/v0.5.0`, after 0044 has tagged `fleet/v0.4.0` for
-  G81 to G84 (row K6, owner ruling 2026-12-25; ~~`fleet/v0.4.0` if 0044's P5 has tagged `fleet/v0.3.0` first, otherwise `fleet/v0.3.0`~~).
+- CSSA's own `fleet/v*` tag (row Y6) is published after CS3: ~~`fleet/v0.5.0`, after 0044 has tagged `fleet/v0.4.0` for
+  G81 to G84~~ (row K6, owner ruling 2026-12-25; ~~`fleet/v0.4.0` if 0044's P5 has tagged `fleet/v0.3.0` first, otherwise `fleet/v0.3.0`~~). *Amended 2026-12-30 (owner ruling, verbatim: "One tag: fleet/v0.4.0 (Recommended)"):* it is `fleet/v0.4.0`, one tag carrying 0044's G81 to G84 too.
 - MagicTools adopts CSSA (section 14 steps 2 and 3, phases CS4 and CS5) after the one S4 change of row K1, and the
   legacy internal to MagicTools (the UDP server, the ring slog handler and the mmap ring) is gone (row Y10).
 - The MADR's state table has ~~186 rows: **184 decided**~~ 187 rows: **185 decided** (*record pass 5, 2026-12-15:* L21
@@ -250,7 +250,7 @@ The owner's interleaving of 2026-12-15 governs. Where the MADR's outline places 
 | 1 | CS0 | 0044 P0; 0047 LV0 with CS0. 0025's Phases 6 to 8 run independently, with Phase 7's HFSC half dropped (0044 U8) |
 | 2 | CS1 | 0044 PS and P1 to P4 |
 | 3 | CS2, after 0044's PS | 0044 P1 to P4 |
-| 4 | CS3, after CS2 and after 0044's P1 (`hfsccssa` imports `fleet/hfsc`); 0047's LV1 inside it, before the tag; then CSSA's tag: `fleet/v0.5.0`, after 0044's own `fleet/v0.4.0` for G81 to G84 (K6; ~~`fleet/v0.4.0` or `fleet/v0.3.0`~~) | 0044 Gate R, P5 and its `fleet/v0.3.0` and `fleet/v0.4.0` tags, before CS3's tag step (K2, K5, K6) |
+| 4 | CS3, after CS2 and after 0044's P1 (`hfsccssa` imports `fleet/hfsc`); 0047's LV1 inside it, before the tag; then CSSA's tag: `fleet/v0.5.0`, after 0044's own `fleet/v0.4.0` for G81 to G84 (K6; ~~`fleet/v0.4.0` or `fleet/v0.3.0`~~) | 0044 Gate R, P5 and its `fleet/v0.3.0` and `fleet/v0.4.0` tags, before CS3's tag step (K2, K5, K6) *Amended 2026-12-30 (owner ruling, verbatim: "One tag: fleet/v0.4.0 (Recommended)"):* one tag, `fleet/v0.4.0`, for CSSA and G81 to G84; no separate 0044 tag precedes it. |
 | 5 | — | The S4 change (0044 K1, this record's K1): the runtime move, the root `require` and `replace => ./fleet` with the release tag gate (0044 F5), 0044's P6, and the go-sdk log handler's deletion at `internal/client/lifecycle.go:292-308` |
 | 6 | CS4, with or after P6, and only after the S4 change | — |
 | 7 | CS5, after CS4 (row Y10 governs its deletions); 0047's LV2 and LV3 inside it, after S4 | — |
@@ -643,11 +643,11 @@ rulings follow the phase rows; out-of-scope rows close the table.
 | L21 | CS3 (*record pass 5, 2026-12-15*; owner ruling "Keep args, cap at 256 KiB (Recommended)") | `TestInternalLogsOutputBounded`: `max_lines` absent, 0 and −1 return 25 small records with no truncation line, 5000 returns 1000; `session_id` keeps only matching records, and one matching nothing returns `[NO LOGS AVAILABLE FOR SESSION]`; 1000 records of 16 KiB return text of at most 262,144 bytes holding only whole records, the newest kept, with exactly one truncation line naming the count ~~left out~~ left out by the byte cap; the same on a child's copy (L19); `InternalLogsOptions` of −1, `MaxLines` 1001 and `MaxOutputBytes` 262,145 fail registration; *record pass 5, second set (floor):* `MaxOutputBytes` one byte below one 16 KiB record plus the longest truncation line (naming 999) fails registration, and at that floor it registers and 1000 records of 16 KiB return the newest record whole with one truncation line naming 999 | the cap removed in a scratch copy, so 1000 × 16 KiB exceeds 4 MiB; *second set:* the floor check removed in a scratch copy, so `MaxOutputBytes` 1 registers and the newest record does not fit |
 | O5 | CS3 | `TestDiagnosticsRegisterToolDeprecated` | the `Deprecated:` comment removed; `RegisterTool` deleted, so a caller on `*Buffer` no longer builds |
 | Y4 | CS3 | `ci_contract_check.py` exit 0 with its fleet cases unchanged; `fleet_consumer_smoke.py` case `consumer-build` with the public CSSA packages generated from the tree in `PACKAGES` (K7: 14 at the tag, `cssa/export` among them) | one CSSA package dropped from the consumer's imports, `FAIL consumer-build` (0048 G7's plant, extended); `working-directory: fleet` removed from a fleet step fails its contract case (0048 G11) |
-| Y6 | CS3 (tag step; `fleet/v0.5.0`, K6) | with `<tag>` the tag as a parameter: 0048 section 7's P2 evidence (two `ls-remote` lines; the proxy's `go list -m`; `fleet_consumer_smoke.py --version <tag>`, `consumer-tagged` ok); a Python read that `fleet/CHANGELOG.md` has the `<tag>` heading naming the orchestrator change (*record pass 8:* and 0047's `collect` API); K2's case; `changelog-source` ok | `--version fleet/v0.9.9` fails in resolution (0048's); a scratch CHANGELOG with no heading for `<tag>` fails the read; *record pass 8:* a scratch entry without 0047's `collect` API fails the read; a scratch entry repeating the phrase, `FAIL changelog-source` |
+| Y6 | CS3 (tag step; `fleet/v0.5.0`, K6) | with `<tag>` the tag as a parameter: 0048 section 7's P2 evidence (two `ls-remote` lines; the proxy's `go list -m`; `fleet_consumer_smoke.py --version <tag>`, `consumer-tagged` ok); a Python read that `fleet/CHANGELOG.md` has the `<tag>` heading naming the orchestrator change (*record pass 8:* and 0047's `collect` API); K2's case; `changelog-source` ok | `--version fleet/v0.9.9` fails in resolution (0048's); a scratch CHANGELOG with no heading for `<tag>` fails the read; *record pass 8:* a scratch entry without 0047's `collect` API fails the read; a scratch entry repeating the phrase, `FAIL changelog-source` *Amended 2026-12-30 (owner ruling, verbatim: "One tag: fleet/v0.4.0 (Recommended)"):* `<tag>` is `fleet/v0.4.0`. |
 | Y7 | CS3 | `TestToolCallSignals` and `TestObservationSlotNotReplaced` (T2) at the core version `fleet/go.mod` requires; the pinned build: `cssamcp` built in a scratch copy whose `fleet/go.mod` is set to go-mcp-lib `v0.1.0` (`GOWORK=off`), exit 0 | a `cssamcp.Install` that replaces an installed observer fails `TestObservationSlotNotReplaced`; a scratch `cssamcp` file calling `mcp.ResourceLinkResult` fails the pinned `v0.1.0` build, whatever `fleet/go.mod` requires |
 | K2 | CS3 (tag step) | `fleet_boundary_check.py --case changelog-unreleased --version <tag> --engine cssa`, the one engine-agnostic case pinned in 0044's PLAN (row K2 there): every `fleet/hfsc` package directory in the tag's tree is named in the `<tag>` entry's "unstable, unreleased" list; whichever of 0044's P5 and CS3 lands first adds it with `fleet_boundary_check_test.py` cases for both engines, red first; the other only calls it | `--engine cssa`: a scratch entry omitting one present `fleet/hfsc` package, `FAIL changelog-unreleased`; a missing or unknown `--engine`, `FAIL changelog-unreleased` naming the option; control: a scratch tree with no HFSC package and an empty list passes |
 | K5 | CS3 (tag step) | `test_changelog_unreleased_skips_released` (`scripts/fleet_boundary_check_test.py`): an earlier entry that released `fleet/hfsc` leaves an empty list passing `--engine cssa`; an earlier entry that listed it only as unstable keeps it demanded | the released filter removed |
-| K6 | CS3 (tag step) | Y6's evidence with `--version fleet/v0.5.0` | a scratch CHANGELOG whose CSSA entry repeats HFSC's G81 to G84 bullets fails the read |
+| K6 | CS3 (tag step) | Y6's evidence with `--version fleet/v0.5.0` | a scratch CHANGELOG whose CSSA entry repeats HFSC's G81 to G84 bullets fails the read *Amended 2026-12-30 (owner ruling, verbatim: "One tag: fleet/v0.4.0 (Recommended)"):* run with `--version fleet/v0.4.0`; the one entry holds HFSC's G81 to G84 bullets by design, so the plant no longer applies. |
 | K7 | CS3 | `test_cssa_packages_generated_from_tree`, `test_tree_packages_scratch`, `test_changelog_names_every_public_cssa_package`; `consumer-build` imports each of the 14 | the `internal` filter removed; the walk stopped at depth one; the hand list restored without `cssa/export` |
 | K8 | CS3 | `TestDeadInstanceReclaimed` (extended; Windows leg on the laptop) | `RemoveAll` restored; the age guard removed; the self-skip removed |
 | K9 | CS3 | `TestPointerRenameRetries` (extended; Windows leg on the laptop) | the share flag dropped |
@@ -1018,11 +1018,11 @@ Steps:
    the hook at log-session open, the per-server cut-over state and the control-session client, 0047 rows LP1 to LP5;
    and the restricted profile's `pattern`, row S13); any requirement made direct; AF7's mention of AF5 and AF6
    when it is the first tag after `fleet/v0.2.0`; and every `fleet/hfsc/...` package present that no earlier tag released listed as "unstable,
-   unreleased" (K2, K5; none at `fleet/v0.5.0`); every package `--list-packages --engine cssa` prints (K7); `Inject`'s change to the version 2
+   unreleased" (K2, K5; none at ~~`fleet/v0.5.0`~~ `fleet/v0.4.0`, *amended 2026-12-30*); every package `--list-packages --engine cssa` prints (K7); `Inject`'s change to the version 2
    form, as a behaviour change for a reader of version 1: `success` is no longer carried; `confidence` and `intent_context` stay as
    optional members, the latter capped at 256 bytes and never logged (K10); without repeating the `changelog-source` phrase.
 10. Tag step, after the owner's commit and push and a green `main` CI run: the owner cuts and pushes `<tag>`,
-    `fleet/v0.5.0` (K6; 0044's `fleet/v0.4.0` is cut first); Y6's and K2's evidence is recorded with
+    ~~`fleet/v0.5.0` (K6; 0044's `fleet/v0.4.0` is cut first)~~ `fleet/v0.4.0`, cut once, with no separate HFSC tag first (*Amended 2026-12-30 (owner ruling, verbatim: "One tag: fleet/v0.4.0 (Recommended)"):* amends K6); Y6's and K2's evidence is recorded with
     `<tag>` as the parameter, K2's case run as `--engine cssa`.
 
 *Steps added 2026-12-25 (owner rulings, K8 and K9), done before step 10:*
@@ -1065,14 +1065,14 @@ writes no code until 0056 lands (owner).
 | `scripts/fleet_boundary_check.py` `changelog-unreleased` (step 8, K2) | `:473-501`, added by 0044's P5 | held: CS3 only calls it; see K5 |
 | `scripts/fleet_consumer_smoke.py` `PACKAGES` (step 7, Y4) | `:44-45`, no CSSA package yet | held; see K7 |
 | `fleet/CHANGELOG.md` (step 9) | `## Unreleased` holds HFSC's G81 to G84 only; no CSSA entry | held; see K6 |
-| `fleet/hfsc` (PR5), `fleet/v0.3.0` (step 10) | present; tag at `1177d96` | held; K6 (ruled): 0044 tags `fleet/v0.4.0` first, CSSA's tag is `fleet/v0.5.0` |
+| `fleet/hfsc` (PR5), `fleet/v0.3.0` (step 10) | present; tag at `1177d96` | held; K6 (ruled): 0044 tags `fleet/v0.4.0` first, CSSA's tag is `fleet/v0.5.0` *Amended 2026-12-30 (owner ruling, verbatim: "One tag: fleet/v0.4.0 (Recommended)"):* one tag, `fleet/v0.4.0`, for both. |
 | `fleet/cssa/{cssamcp,hfsccssa,cssatest}` | absent | to build |
 | 0047's PLAN (PR8) | `in-progress`; LV1 not run | held: LV1 runs inside CS3 |
 | 0056 at `16da459` against CS3's files | touches nothing under `fleet/` and no `scripts/fleet_*` file; `dag_status` and `dag_metrics.go` go (its D6, D16), which row I1 meets in CS4 | no CS3 cite gone |
 
 Order: 0056, then CS3 (its files are `fleet/` and `scripts/fleet_*` only, so it needs neither the S4 change nor
 0053, still `proposed`), then the S4 change with 0044's P6, CS4 and CS5, as the owner's ledger order and 0056's D33
-have it. K6 (ruled 2026-12-25) puts 0044's `fleet/v0.4.0` tag for G81 to G84 before CS3's tag step. ~~K11 (ruled 2026-12-25): 0057 builds after CS4 ("after 0046 CS4"), on CSSA's `metric` API.~~ K11 (revisited 2026-12-26, owner, verbatim: "revisit K11 so 0057 doesn't wait for CS4"): 0057 does not wait for CS4 and registers through `internal/telemetry`; whichever of 0057 and CS4 lands later maps the `learning_*` counters into CS4's inventory (O4).
+have it. K6 (ruled 2026-12-25) puts 0044's `fleet/v0.4.0` tag for G81 to G84 before CS3's tag step. (*Amended 2026-12-30 (owner ruling, verbatim: "One tag: fleet/v0.4.0 (Recommended)"):* they are one tag.) ~~K11 (ruled 2026-12-25): 0057 builds after CS4 ("after 0046 CS4"), on CSSA's `metric` API.~~ K11 (revisited 2026-12-26, owner, verbatim: "revisit K11 so 0057 doesn't wait for CS4"): 0057 does not wait for CS4 and registers through `internal/telemetry`; whichever of 0057 and CS4 lands later maps the `learning_*` counters into CS4's inventory (O4).
 
 Rows K5 to K11 are ruled (owner, 2026-12-25) and `accepted`; no row is open. Their tests join this phase's map below; K11's is CS4's and 0057's (2026-12-26: the mapping duty).
 
@@ -5329,7 +5329,7 @@ line.
 | `scripts/fleet_boundary_check.py:473-501` (`changelog-unreleased`, K2, K5) | same lines | held: CS3 calls it and adds K5's filter |
 | `scripts/fleet_consumer_smoke.py:44-45` (`PACKAGES`, Y4, K7) | same lines | held |
 | `fleet/CHANGELOG.md` (`## Unreleased`: HFSC's G81 to G84 only) | unchanged | held |
-| `fleet/v0.3.0` (`1177d96`); `fleet/v0.4.0` (K6) | tags `fleet/v0.2.0`, `fleet/v0.3.0` only | held: 0044's `fleet/v0.4.0` is not cut yet; it precedes CS3's tag step, not CS3's build |
+| `fleet/v0.3.0` (`1177d96`); `fleet/v0.4.0` (K6) | tags `fleet/v0.2.0`, `fleet/v0.3.0` only | held: 0044's `fleet/v0.4.0` is not cut yet; it precedes CS3's tag step, not CS3's build *Amended 2026-12-30 (owner ruling, verbatim: "One tag: fleet/v0.4.0 (Recommended)"):* `fleet/v0.4.0` is CS3's own tag step. |
 | `internal/handler/proxy_postprocess_helpers.go:45-54` (the gateway reads only the text `__orchestrator_signal`; no Go code reads `MetaKey`) | same lines; a search of every `.go` file finds `MetaKey` read only in `fleet/orchestrator` and its test | held |
 | Go 1.27.5 `syscall/syscall_windows.go:395` (`sharemode` without `FILE_SHARE_DELETE`, K9) | `:395` | held |
 | `fleet/cssa/{cssamcp,hfsccssa,cssatest}` | absent | to build |
@@ -5487,7 +5487,7 @@ without `--dry-run` was left to expire at its 1,800 s TTL.
 * `cssatest`'s fake collector, fault peers and the record and replay harness with Confirmation's four invariants
   (step 5): only the fake clock is built.
 * The CHANGELOG entry (step 9): it lands in CS3's last commit, after LV1 and after 0044's `fleet/v0.4.0` entry, which
-  still sits under `## Unreleased`.
+  still sits under `## Unreleased`. (*Amended 2026-12-30 (owner ruling, verbatim: "One tag: fleet/v0.4.0 (Recommended)"):* one `## v0.4.0` entry holds both.)
 * The tag step (step 10) and Y6's, K2's and K6's tag evidence: the owner's.
 * The Windows legs (A35/K8's refused remove, K9) and their two plants (`goos: windows`) need the Windows laptop; this
   pass gates on one host, so they run in the pre-push host run.
@@ -5589,7 +5589,7 @@ evidence: its test fails without the plant too.
    content. For the owner, recommended first: (a) write the drafted entry once 0044's `## v0.4.0` heading lands, as
    CS3's last commit (cost: one short follow-up, no code); (b) write it now under `## Unreleased`, beside HFSC's, and
    split at the tags (cost: the owner's v0.4.0 step must move it); (c) write `## v0.5.0` now above `## Unreleased`
-   (cost: the file reads out of order until 0044's tag).
+   (cost: the file reads out of order until 0044's tag). (*Amended 2026-12-30 (owner ruling, verbatim: "One tag: fleet/v0.4.0 (Recommended)"):* the question is closed: CSSA's entry is in `## v0.4.0`.)
 4. *Step 10, the tag:* the owner's.
 
 **Findings (not fixed: outside this pass's list; each blocks CS3's exit until ruled).**
@@ -5846,3 +5846,35 @@ the root module's `go test ./...`, where `internal/testsafety` scans `fleet/`. *
 module's `go test ./...`; the fleet module's `go test ./...`; `make race` (both modules); and `make lint` with
 `GOOS=linux`, `GOOS=windows CGO_ENABLED=0` and `GOOS=darwin CGO_ENABLED=0`, as CI runs it (a darwin lint on a Linux host
 without `CGO_ENABLED=0` fails to type-check gopsutil's cgo files; that is the invocation, not the code).
+
+### CS3 tag step, pre-tag (2026-12-30)
+
+**Owner's word (2026-12-30, verbatim).** "One tag: fleet/v0.4.0 (Recommended)" (amends K6: HFSC's G81 to G84 and CSSA,
+with 0047's fleet side, ship together) and "Commit on origin/main (Recommended)". **Base.** `origin/main` at
+`e8fe1e1`, CI run 52340404522 green. Records and `fleet/CHANGELOG.md` only; no code. No tag was cut and nothing was
+pushed by this step.
+
+**CHANGELOG.** `## Unreleased` is now `## v0.4.0`; "present at CSSA's tag" reads "present at this tag".
+
+**Evidence**, over a `git stash create` commit of the tree with the new CHANGELOG (no ref is created). "Pre-tag" calls
+`check_changelog_unreleased` from `scripts/fleet_boundary_check.py` with its `tag_commit` replaced by that commit,
+since `refs/tags/fleet/v0.4.0` does not exist yet.
+
+| Command | Exit | Key output |
+| :--- | :--- | :--- |
+| `fleet_boundary_check.py --case changelog-unreleased --version fleet/v0.4.0 --engine cssa` | 1 | the tag does not resolve (expected before the tag) |
+| the same, `--engine hfsc` | 1 | the same |
+| pre-tag, `--engine cssa` | 0 | `ok changelog-unreleased` |
+| pre-tag, `--engine hfsc` | 1 | 21 `FAIL` lines: each `fleet/cssa` package, internal ones included, is not listed "unstable, unreleased" |
+| `fleet_consumer_smoke.py --list-packages --engine cssa` | 0 | 14 packages |
+| `fleet_consumer_smoke.py --changelog-packages fleet/v0.4.0` | 0 | `ok changelog-packages` |
+| `fleet_boundary_check.py` | 0 | 12 `ok` lines; `changelog-unreleased` skipped |
+| `make check-records` | 0 | |
+| `make markdownlint` | 0 | |
+
+**The `--engine hfsc` failure.** K2 reads a tag as one engine's and demands the other engine's packages as "unstable,
+unreleased". `fleet/v0.4.0` releases CSSA, so listing them so would be false; the entry does not. This step's PLAN runs
+K2 as `--engine cssa` (step 10), which passes. No script was changed.
+
+**Not done.** The tag; after it, the `--version fleet/v0.4.0` runs above against the real tag, and Y6's `ls-remote`,
+`go list -m` and `consumer-tagged` evidence.

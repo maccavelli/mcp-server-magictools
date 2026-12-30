@@ -3,7 +3,7 @@
 All notable changes to the module `github.com/maccavelli/mcp-server-magictools/fleet`. The module is pre-1.0: a
 minor version may break its API. Each tag `fleet/vX.Y.Z` has an entry here.
 
-## Unreleased
+## v0.4.0
 
 `fleet/hfsc`: the view lifecycle (0044-MADR-build-hfsc-into-fleet-as-the-large-content-engine.md, rows G81 to G84).
 
@@ -68,7 +68,7 @@ Deprecated: `fleet/diagnostics.RegisterTool`; use `cssamcp.RegisterInternalLogsT
 
 New direct requirements: none (`github.com/google/jsonschema-go` became direct at `fleet/v0.3.0`).
 
-The packages of HFSC present at CSSA's tag were all released at `fleet/v0.3.0`.
+The packages of HFSC present at this tag were all released at `fleet/v0.3.0`.
 
 ## v0.3.0
 

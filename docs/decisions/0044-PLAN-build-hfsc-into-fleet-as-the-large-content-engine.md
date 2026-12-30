@@ -5312,3 +5312,12 @@ Two added: `latestOf` left at the own-flags check (`FAIL` in `publish_latest`) a
 #### Exit
 
 No blocker in the code; G84 tested red then green; 12 of 12 plants caught. **Open: the two Linux runs** (the package suite and the `-race -count=50` repeat) did not run, the Linux machine being below its free-space floor; they wait for it, for the coordinator's pre-push run, or for the owner's word. The README rows are a patch against `HEAD` in the scratch directory. Nothing is staged or committed.
+
+*Note, 2026-12-30 (added at the `fleet/v0.4.0` pre-tag step).* The package suite has since run on Linux over this
+change. CI run 51695778012 on `4ee8615`, which contains `289b3c1`, passed its Linux job (`go test ./...` in `fleet/`)
+and its Linux race job (`make race`, both modules); 0056's PLAN ("Phase 5, deviation 16" and its passes) records
+`make race` exit 0 on the Linux machine. **Still unrecorded:** the Linux `-race -count=50` repeat of
+`TestSourceChoiceSkipsUnreadableChain`; no record or commit shows it.
+
+*Amendment, 2026-12-30 (owner ruling, verbatim: "One tag: fleet/v0.4.0 (Recommended)"):* G81 to G84 get no tag of
+their own. They ship with CSSA in `fleet/v0.4.0` (0046's row K6, amended).
