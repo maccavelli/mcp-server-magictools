@@ -371,7 +371,7 @@ failing `TestEveryReachingPackageIsolates`).
 
 ## Phase 3: one query vector per align call (D5 memo, D7, D30, D37)
 
-**Status: complete 2026-12-30** (pass 5; execution record below).
+**Status: complete 2026-12-30** (pass 7; execution record below).
 
 Size: medium to large (about 9 production files, 14 new tests). Behaviour change outside learning: vector PRF and the
 normalized align cache key apply whatever the learning mode.
@@ -1265,7 +1265,7 @@ by dated note.
 | X7 | 4 prompt embeds are in flight on the server and another prompt arrives | dropped, not queued; `...{reason="saturated"}` +1; an ended embed frees its place | `TestUserPromptEmbedsBounded` | decided ("bounded"); the value 4: detail |
 | X8 | the prompt's vector is already memoized | no embed, no place taken, nothing counted | `TestUserPromptEmbedsBounded` | detail |
 | X9 | learning off or the D2 gate closed; shadow mode | off: no embed and no goroutine (P9); shadow: as `on` | `TestUserPromptIgnoredWhenLearningInactive`; every X test runs in shadow | decided (OPEN-2) |
-| X10 | the server stops while an embed is in flight | it ends with the process; it holds no store, so nothing is written | none | detail |
+| X10 | the server stops while an embed is in flight | it ends with the process; it holds no store, so nothing is written | ~~none~~ *pass 6:* `TestUserPromptEmbedAtServerStop` | detail |
 
 P7 and S14 keep their wording; each now has a plant. S14's is on the new `TestNoEmbedderNoMemo`. S5's panic case now
 calls the flight directly first, so the lost recover is an assertion failure, not a dead test binary.
@@ -1307,3 +1307,96 @@ binary with a panic, now waits for its own embed and fails on assertions.
 plant is caught. Phase 3 is complete. Open, and not this phase's: the PRF follow-up of pass 3, and the two embedding
 client items above.
 
+
+### Phase 3, pass 6 (2026-12-30)
+
+Owner's ruling, verbatim, 2026-12-30: "Pass 6: X10 test + key leak (Recommended)". The option read: test X10
+red-first; strip the key from every transport error and log (redact the query, or send the key in a header if Gemini
+allows); a test and a plant.
+
+**Input/state table.** "Detail" is a case the ruling is silent on, settled here. ADR 007: no secrets in logs.
+
+| # | Input or state | Outcome | Test | Status |
+| :--- | :--- | :--- | :--- | :--- |
+| W24 | an embedding request fails in transport, on the first attempt or after the retry path has logged | neither the error nor a log record holds the API key or anything of `embedding_api_url` but its scheme and host; the error stays a `*url.Error` with its cause. Gemini's key goes in `x-goog-api-key`, not the query | `TestEmbedTransportErrorNeverHoldsSecret` (all four providers) | decided (ruling) |
+| W25 | Gemini answers a redirect that leaves its host, or leaves https | the key's header is dropped; on the same host it is kept. `net/http` strips `Authorization` itself but forwards any other header | `TestEmbedKeyNeverFollowsRedirect` | detail (without it the header form would send the key where the query form did not) |
+| W26 | Ollama's `embedding_api_url` does not parse | the error says only that the setting is not a valid URL: `net/url` quotes the URL, or parts of it | `TestEmbedUnparsedURLNeverHoldsSecret` | detail (ruling: every error) |
+| W27 | a key that cannot be a header value (a newline in it) | the request fails and no error or record holds the key; `net/http` names the header only | `TestEmbedUnsendableKeyNeverHeld` | detail (ruling: every error) |
+| X10 | the server stops while an answered call's embed is in flight | pass 5's row: nothing waits for it, it ends without a store write, and it is not counted as a drop | `TestUserPromptEmbedAtServerStop` (no store write; the store closing while the embed is held) | detail (pass 5) |
+
+**Providers.** Gemini's key was in the URL query: fixed at the source (W24). The header is the form the Gemini provider
+of `go-llmprovider-sdk` v1.35.0 (`llmprovider/providers/gemini`) and Google's `genai` v1.63.0 (`api_client.go`) send.
+OpenAI and Voyage send their key only in `Authorization`, over constant URLs: not affected, and covered by W24 and W27.
+Ollama's configured URL could put user information, a path or a query in the error: fixed (W24, W26).
+
+**Red first.** On the pass 5 code: W24 (Gemini: the key in the error and the query; Ollama: the URL's user name, path
+and query), W25 (no key header), W26 (all three URLs) and W27 (Gemini: the parse error quoted the key) failed on their
+assertions. X10 decides what the code already does, so its test passed at once; its two plants show it failing.
+
+**Open, a case the ruling does not settle** (the LLM tiers, outside `internal/vector`; no code changed). Their keys
+travel in headers. A hand-edited `api_url` or `thinking_api_url` holding a credential is different: the SDK's transport
+error quotes the URL with its user name and query (its password shows as `***`), seen with synthetic values on the
+`openai` and `gemini` providers. The setup wizard refuses such a URL. Options: (1) refuse or ignore such a URL when
+the configuration loads, with a warning that does not show it (recommended; one rule, but a deployment that relies on
+it stops working); (2) redact the URL in `internal/llm`'s errors (keeps it working; every error path must pass through
+it); (3) leave it, as an unsupported form. Also still open from pass 5: `Retry-After` of any size.
+
+**Plants** (`scripts/plants/0057-p3.json`): 11 new, for W24 (four), W25 (three), W26, W27 and X10 (two).
+
+**Gates** (this macOS machine). Pass 6's own run: the module's tests and race x50 of the new tests exit 0; the plant
+run caught 87 of 89. The two misses were wrong entries in the plants file, not code: "D37 the prompt not embedded"
+lacked `TestUserPromptEmbedAtServerStop` in its test list, and "X10 the prompt's embed writes to the store" wanted
+text the test does not print. Pass 7 fixed both; its full run below is pass 6's too.
+
+### Phase 3, pass 7 (2026-12-30)
+
+Owner's ruling, verbatim, 2026-12-30: "Refuse at config load (Recommended)". The problem it rules on is pass 6's open
+case: a hand-edited `api_url` or `thinking_api_url` holding a credential is quoted in SDK transport errors. The rule: a
+configured URL carrying userinfo or a credential-bearing query is rejected when the configuration loads, with an error
+that never shows the credential; the user moves the key to the key field.
+
+**Fields.** The three that take a provider URL: `configuration.intelligence.api_url`, `.thinking_api_url` and
+`.embedding_api_url`, each checked whether or not its tier's provider is set.
+
+**Query rule: any query is refused**, not a list of names. Every consumer appends its path to the URL as text (the
+SDK's providers: `baseURL + "/responses"` and alike; the Ollama embedder: `+ "/api/embed"`), so a base URL with a query
+never worked, and refusing all of them breaks nothing that did. A list of names (`key`, `api_key`, `token`, ...) can
+never be complete.
+
+**Input/state table.** "Detail" is a case the ruling is silent on, settled here. The check reads the text, after
+trimming space, so it also decides a URL that does not parse, and no parser error can quote one.
+
+| # | Input or state | Outcome | Test | Status |
+| :--- | :--- | :--- | :--- | :--- |
+| W28 | `user@`, `user:pw@`, with or without `http://`; a password that keeps the URL from parsing | refused | `TestProviderURLCredentialRefused` | decided (ruling: userinfo) |
+| W29 | an empty userinfo (`http://@host`, `http://:@host`) | refused: it is userinfo, and nobody needs it | the same | detail |
+| W30 | a percent-encoded `@` (`%40`) before the first `/`, `?` or `#` of the authority | refused: no host name holds one, so it encodes user information | the same | detail |
+| W31 | a `@` after that point when the authority holds a `:` (`http://user:12/pw@host`, a password with a `/`; also `host:8080/a@b`) | refused | the same | detail (the reading ruled for the same shape in go-llmprovider-sdk 0107; no provider base path holds a `@`) |
+| W32 | a `?` anywhere: `key=`, `api_key=`, `token=`, any other name, a bare `?` | refused | the same | decided (ruling); "any query": detail, above |
+| W33 | a clean URL: empty, host and port, a path, IPv6, no scheme; `@` or `%40` in the path of a URL with no port | accepted, value unchanged | `TestProviderURLAccepted` | detail |
+| W34 | any of the three fields, or several at once, at `Load`, `New` or `Reload` (all go through `LoadFromViper`) | a load error naming the file, each bad field and its key field, never any part of the URL | `TestProviderURLEveryFieldNamed` | decided (ruling) |
+| W35 | the value comes from `MAGIC_TOOLS_CONFIGURATION_INTELLIGENCE_*_API_URL` over a key in the file | refused the same way, and the error names the variable. A variable for a key the file lacks is not read, as before | `TestProviderURLFromEnvironment` | detail |
+| W36 | an existing file holds such a URL at upgrade | `serve`, `configure` and every other command that loads the configuration stop with W34's error (`failed to load config: ...`); the user edits the file by hand. `init --force` also replaces it. The CHANGELOG says so | `TestProviderURLFromEnvironment` (`New`, the commands' loader) | decided (ruling: rejected at load) |
+| W37 | the file gains such a URL while the service runs | the reload fails, is logged without the URL, and the booted configuration stays, the reload's other settings included | `TestProviderURLHotReloadKeepsRunning` | detail (the existing failed-reload path) |
+| W38 | a write would put such a URL in the file (`configure`'s save, through `Store.Apply`) | the save fails; the file is unchanged | `TestProviderURLNeverSaved` | detail (otherwise the next start fails) |
+
+**Open, outside the ruling; no code.** A secret in a URL's path or fragment is neither userinfo nor a query, so it
+loads as before, and an SDK transport error can quote it. Options: (1) leave it, and say in the configuration guide
+that keys go in the key fields only (recommended: a path is a normal part of a base URL, and no rule can tell a token
+from a route); (2) refuse any `#` too (a fragment never works, by the same appending; paths stay open); (3) cut the
+path and fragment from `internal/llm`'s errors.
+
+**CHANGELOG.** The root `CHANGELOG.md` did not exist; decision 16 creates it at `v1.7.1`. This pass creates it with
+this breaking change; Phase 7 adds the rest of decision 14's and 16's entries.
+
+**Red first.** With the tests and no check, W28 to W32 and W34 to W38 failed on their assertions (the configuration
+loaded, the reload applied, the file saved). W33 pins what already held; its plant shows it failing.
+
+**Plants:** 19 new, for W28 to W38. A quick run of them with the two repaired entries found faults in the new entries
+and test lists (the tool judges an untagged `[row]` line by the plant's own test list, and two edits did not build or
+did not isolate their row); fixed, it caught 21 of 21.
+
+**Gates** (this macOS machine, one `run-heavy` run): all plants in `scripts/plants/0057-p3.json` in one run, 108 of
+108 caught; `go test -tags magictoolstestseam ./...` exit 0; race x50 with `GOMAXPROCS=2` of pass 6's concurrent
+tests and the reload test exit 0; `go vet` exit 0; `gofmt -l` empty; `golangci-lint` for darwin, windows and linux
+with `CGO_ENABLED=0` exit 0; `go mod tidy -diff` empty; `make check-records` and `make markdownlint` exit 0.

@@ -206,6 +206,70 @@ func TestUserPromptEmbedsBounded(t *testing.T) {
 	})
 }
 
+// TestUserPromptEmbedAtServerStop is X10. A server stop closes the store while an answered call's embed may still
+// run: nothing waits for it, its goroutine ends, and it is not counted as a drop. It writes nothing to the store,
+// which is checked outside a bubble: badger ends the process on a write made from inside one.
+func TestUserPromptEmbedAtServerStop(t *testing.T) {
+	t.Run("no store write", func(t *testing.T) {
+		h, _ := newOneVectorHandler(t)
+		written := h.Store.DB.MaxVersion()
+		h.alignEmbedUserPrompt(context.Background(), "prompt unwritten")()
+		h.promptEmbeds.wg.Wait()
+		if h.Store.DB.MaxVersion() != written {
+			t.Error("FAIL [X10] the prompt's embed wrote to the store")
+		}
+	})
+	t.Run("the store closes while the embed is held", func(t *testing.T) {
+		h, emb := newOneVectorHandler(t)
+		synctest.Test(t, func(t *testing.T) {
+			release := make(chan struct{})
+			holdPrompts(emb, release, nil, make(chan error, 1))
+			base := countsSince(promptCounts{})
+			answered := make(chan struct{})
+			go func() {
+				align(t, h, map[string]any{"query": "read the file contents", "server_name": "fs",
+					"user_prompt": "prompt at stop"}, nil, noWait)
+				close(answered)
+			}()
+			synctest.Wait()
+			select {
+			case <-answered:
+			default:
+				t.Error("FAIL [X10] the call is not answered while its prompt embed is held")
+				close(release)
+				<-answered
+				h.promptEmbeds.wg.Wait()
+				return
+			}
+			if n := h.promptEmbeds.inFlight.Load(); n != 1 {
+				t.Errorf("FAIL [X10] %d embeds in flight at the stop, want 1", n)
+			}
+			if err := h.Store.Close(); err != nil {
+				t.Errorf("FAIL [X10] the store did not close with an embed in flight: %v", err)
+			}
+			close(release)
+			ended := make(chan struct{})
+			go func() {
+				h.promptEmbeds.wg.Wait()
+				close(ended)
+			}()
+			synctest.Wait()
+			select {
+			case <-ended:
+			default:
+				t.Error("FAIL [X10] the embed's goroutine is still running after Embed returned")
+				<-ended
+			}
+			if n := h.promptEmbeds.inFlight.Load(); n != 0 {
+				t.Errorf("FAIL [X10] %d places still held", n)
+			}
+			if got := countsSince(base); got != (promptCounts{}) {
+				t.Errorf("FAIL [X10] counted %+v, want no drop", got)
+			}
+		})
+	})
+}
+
 // echoProvider is an Ollama endpoint that answers any input holding "zz" with status 400 and the request echoed,
 // and every other input with a vector.
 func echoProvider(t *testing.T) *httptest.Server {

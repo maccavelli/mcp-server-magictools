@@ -137,6 +137,10 @@ func DecodeConfiguration(data []byte) (*Config, error) {
 		return nil, fmt.Errorf("failed to unmarshal candidate configuration: %w", err)
 	}
 
+	if err := checkProviderURLs(ide.Configuration.Intelligence); err != nil {
+		return nil, err
+	}
+
 	cfg := &Config{
 		LogFormat:    ide.Configuration.LogFormat,
 		LogLevel:     ide.Configuration.LogLevel,

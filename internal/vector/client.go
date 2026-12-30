@@ -4,10 +4,12 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"io"
 	"log/slog"
 	"net/http"
+	"net/url"
 	"strconv"
 	"strings"
 	"time"
@@ -113,14 +115,15 @@ func (e *GeminiEmbedder) Embed(ctx context.Context, text string) ([]float32, err
 	}
 
 	reqBytes, _ := json.Marshal(body)
-	url := fmt.Sprintf("https://generativelanguage.googleapis.com/v1beta/models/%s:embedContent?key=%s",
-		modelName, e.apiKey)
+	url := fmt.Sprintf("https://generativelanguage.googleapis.com/v1beta/models/%s:embedContent", modelName)
 
 	req, err := http.NewRequestWithContext(ctx, "POST", url, bytes.NewReader(reqBytes))
 	if err != nil {
 		return nil, fmt.Errorf("gemini embed: request build failed: %w", err)
 	}
 	req.Header.Set("Content-Type", "application/json")
+	// The key is a header, never the query: a transport error and a parse error both quote the URL (ADR 007).
+	req.Header.Set(geminiKeyHeader, e.apiKey)
 
 	resp, err := doWithRetry(ctx, req)
 	if err != nil {
@@ -273,7 +276,8 @@ func (e *OllamaEmbedder) Embed(ctx context.Context, text string) ([]float32, err
 	url := strings.TrimRight(e.apiURL, "/") + "/api/embed"
 	req, err := http.NewRequestWithContext(ctx, "POST", url, bytes.NewReader(reqBytes))
 	if err != nil {
-		return nil, fmt.Errorf("ollama embed: request build failed: %w", err)
+		// net/url's error quotes the URL, or parts of it, and embedding_api_url may hold a credential.
+		return nil, fmt.Errorf("ollama embed: request build failed: embedding_api_url is not a valid URL")
 	}
 	req.Header.Set("Content-Type", "application/json")
 	if e.apiKey != "" {
@@ -314,9 +318,39 @@ func WithTaskType(ctx context.Context, taskType string) context.Context {
 	return context.WithValue(ctx, ctxKeyTaskType, taskType)
 }
 
+// geminiKeyHeader carries the Gemini API key.
+const geminiKeyHeader = "x-goog-api-key"
+
 // httpClient is a shared HTTP client with sane timeouts for all embedding REST calls.
 var httpClient = &http.Client{
-	Timeout: 30 * time.Second,
+	Timeout:       30 * time.Second,
+	CheckRedirect: keepKeyOnItsHost,
+}
+
+// keepKeyOnItsHost drops the Gemini key from a redirect that leaves the host it was sent to, or leaves https:
+// net/http does that for Authorization, but forwards a header of any other name. It keeps net/http's limit of 10.
+func keepKeyOnItsHost(req *http.Request, via []*http.Request) error {
+	if len(via) >= 10 {
+		return errors.New("stopped after 10 redirects")
+	}
+	if req.URL.Scheme != "https" || req.URL.Host != via[0].URL.Host {
+		req.Header.Del(geminiKeyHeader)
+	}
+	return nil
+}
+
+// withoutURLSecrets is err with the request URL of a *url.Error cut to its scheme and host: a configured URL may
+// hold a credential in its user information, path or query. The type and the cause stay.
+func withoutURLSecrets(err error) error {
+	urlErr, ok := errors.AsType[*url.Error](err)
+	if !ok {
+		return err
+	}
+	shown := ""
+	if u, parseErr := url.Parse(urlErr.URL); parseErr == nil {
+		shown = (&url.URL{Scheme: u.Scheme, Host: u.Host}).String()
+	}
+	return &url.Error{Op: urlErr.Op, URL: shown, Err: urlErr.Err}
 }
 
 // doWithRetry executes an http.Request with exponential backoff and retries.
@@ -338,7 +372,7 @@ func doWithRetry(ctx context.Context, req *http.Request) (*http.Response, error)
 		resp, err = httpClient.Do(req)
 		if err != nil {
 			if attempt == maxRetries {
-				return nil, err
+				return nil, withoutURLSecrets(err)
 			}
 			select {
 			case <-ctx.Done():

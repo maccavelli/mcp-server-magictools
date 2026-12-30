@@ -1114,6 +1114,9 @@ func LoadFromViper(v *viper.Viper) (*Config, error) {
 		return nil, fmt.Errorf("failed to unmarshal config: %w", err)
 	}
 	unused = withoutLearningKeys(unused)
+	if err := checkProviderURLs(ide.Configuration.Intelligence); err != nil {
+		return nil, fmt.Errorf("%s: %w", v.ConfigFileUsed(), err)
+	}
 	ide.Configuration.MaxResponseTokens = tokenSetting
 
 	// Dynamic Discovery: Look for actual IDE mcp_config.json for configuration block only.
