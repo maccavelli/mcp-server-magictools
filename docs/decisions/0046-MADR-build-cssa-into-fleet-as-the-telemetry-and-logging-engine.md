@@ -5071,3 +5071,51 @@ row's outcome until 0063's open rows are ruled and this record is amended:
   profiles) and row A1's labels; section 7's dashboard discovery (A13, A22); section 9's out-of-process readers and
   rows A11, A21, A39, C1 and S35, which assume the dashboard reads over today's reader and control sessions; section 11's
   renderers; the grounding row "Dashboard transport". Section 7's "Never a fallback" to UDP holds as written.
+
+**Note, 2026-12-30 (records 0053 and 0063, the owner's rulings on their missing-case record review; a dated note, not
+a re-decision).** No row of this record changes outcome in this note. Where a ruling changes what a phase of this
+record's PLAN contains, the PLAN is amended when that phase is next approved.
+
+* **Step 2 (CS4): `get_internal_logs` moves into S4.** The owner ruled on 2026-12-30, verbatim: "Move
+  get_internal_logs to cssamcp now" (0053 row R18, not the recommended option). In the S4 change, MagicTools registers
+  `get_internal_logs` with `cssamcp.RegisterInternalLogsTool` (section 5; rows L7's MagicTools-own default, L19, L21;
+  A.11), not with `fleet/diagnostics.RegisterTool`, so row O5's deprecated function never gains a root caller. Because
+  the function reads a `query.Reader` over an engine, S4 also constructs MagicTools' in-process engine and puts
+  `logs.Handler` on its slog chain. Whether more of step 2 moves with it (`analyze_system_logs`, L7's `*` reads,
+  `GlobalLogBuffer`) is 0053's open row R29; the collector, discovery, the spawn variables, the exporter and
+  `hfsccssa` (T4) stay in step 2 unless R29 moves them. Section 5's "replaced at section 14's step 2" reads "replaced
+  in the S4 change" for that registration.
+* **MagicTools' log notifications to MCP clients.** The owner ruled on 2026-12-30, in the owner's words: "logging
+  will be routed to the cssa logs channel." (0053 row R22). S4 deletes MagicTools' server-side `notifications/message`
+  log stream and its per-session routing; MagicTools' records go to its engine's log ring, carried by section 6's log
+  channel. This matches section 14's prerequisite note that FA43 forbids a server `notifications/message` sender.
+* **The wire (0063 O8, O10, O12, O13).** Rulings, verbatim: O12 "One channel per signal, OTLP/protobuf
+  (Recommended)"; O10 "Add within cssa/1 (Recommended)"; O8 "Existing socket/pipe for all (Recommended)"; O13 "Keep
+  CSSA's log records (Recommended)". Section 6 gains, when 0063's PLAN builds it, two `cssa/1` profiles, one for
+  metrics and one for traces, each carrying OTLP/protobuf, each with its own session, budget and ring like the `logs`
+  profile (Q10, W6), negotiated in `cssa.hello` with one live session per credential and profile (A.9) and section
+  7's authentication and source binding; no protocol version bump, so row A1's labels hold. The `default` profile keeps
+  state, catalog and manifests. The `logs` profile keeps A.2's `log` record; a structured JSON `body` and attributes
+  pass through without re-encoding. Every channel uses `fleet/internal/ipc`'s socket or pipe. The protobuf library is
+  a new fleet dependency and needs a MADR of its own first. These channels carry OTLP from producers into the
+  collector; section 1's out-of-scope OTLP exporter (data out of the collector) is not decided by this note.
+* **The dashboard's reads (0063 O1, O3, O4, O5, O9).** The `dash` process uses one out-of-process reader session
+  (section 9; A11, A21, A39): `cssa.snapshot.get`, `cssa.series.read` with `*` (S11) and `cssa.records.read` once per
+  source, merged by collector time in `dash`; driven by `cssa.subscribe` and `cssa.changed`, reconnecting after an idle
+  close (A39); every read in A.4's DTOs. It shows explicit badges for an unavailable collector (A13), one not started,
+  a secondary instance (A23) and stdio mode, and a refused connection as "permission denied" with no ACL widened. It
+  holds the reader credential always and the control credential only while 0047's dial is in use. No wire read is
+  added.
+* **Row O4's inventory.** 0063 O2 ("Rebuild today's ten tabs on CSSA", not the recommended option) maps every field
+  today's ten tabs render to a descriptor, so this record's O4 instruments are a dependency of the dashboard's rewrite,
+  which runs in a phase of its own after step 2 (0063 O7).
+
+**Note, 2026-12-30 (record 0053, rows R28 and R29; a dated note, not a re-decision).** The owner ruled on 2026-12-30,
+verbatim: "Minimum engine; delete GlobalLogBuffer (Recommended)". Moved from step 2 (CS4) into the S4 change: the
+smallest in-process engine that `cssamcp.RegisterInternalLogsTool`'s `query.Reader` needs, with `logs.Handler` on the
+slog chain (already noted above for `get_internal_logs`); `analyze_system_logs` reading MagicTools' own source through
+that reader, which replaces its tail of the log file; and the deletion of `GlobalLogBuffer`, with no backwards
+compatibility. Still step 2 and CS5: the collector, discovery, the spawn variables, the exporter, sub-server sources,
+row L7's `*` and every-source reads and `hfsccssa`. So until those land, `analyze_system_logs` does not see the lines
+sub-servers write to the log file, and this record's "keeps tailing that path" no longer describes it. R28 ("Drop
+the stdio tap") moves nothing from this record.

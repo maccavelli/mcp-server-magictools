@@ -7,7 +7,7 @@ associated-madr: "0053-MADR-move-the-magictools-runtime-onto-go-mcp-lib.md"
 # Implement: move MagicTools' MCP runtime onto go-mcp-lib
 
 Associated MADR: [0053-MADR-move-the-magictools-runtime-onto-go-mcp-lib.md](0053-MADR-move-the-magictools-runtime-onto-go-mcp-lib.md)
-(`proposed`). Row IDs are that record's. 0044's P6 is cited, not copied. Its steps stay in
+(~~`proposed`~~ `accepted`, 2026-12-30). Row IDs are that record's. 0044's P6 is cited, not copied. Its steps stay in
 [0044-PLAN-build-hfsc-into-fleet-as-the-large-content-engine.md](0044-PLAN-build-hfsc-into-fleet-as-the-large-content-engine.md).
 
 Nothing here runs until the MADR is `accepted` and the owner says `proceed` or `do phase N`. Row W1 is ruled (2026-12-17, option 1): this change does not edit the publish pin.
@@ -24,6 +24,17 @@ this change gains a `fleet/go.mod` bump to `v0.3.0` and a fleet tag cut after it
 to R19 are proposed and open; no step builds them until they are ruled. The landing order is recorded in
 Prerequisites (G6). Replaced text is struck through. The status stays `proposed`.
 
+**Record pass 4, 2026-12-30.** Follows the MADR's record pass 4: the owner ruled R16 to R19 and the record review's
+cases C53-1 to C53-9 (rows R20 to R27; R7, R9 and R14 amended). Rows R28 (the stdio wire tap under `StdioStreams`) and
+R29 (how much of 0046 CS4 moves into S4) are open; no step builds them until they are ruled (G7). G3 now also needs
+go-mcp-lib's 0036 inside `v0.3.0`. Phase S0 gains the checks the new rows name; Phase S1 gains their tests and ports;
+the Row-to-test map below lists one test per decided row. Replaced text is struck through. The status stays
+`proposed`.
+
+**Record pass 5, 2026-12-30.** Follows the MADR's record pass 5: R28, verbatim "Drop the stdio tap", and R29, verbatim
+"Minimum engine; delete GlobalLogBuffer (Recommended)". The MADR is `accepted`. This PLAN stays `proposed`: the owner
+has not approved its execution, and the code phases wait for go-mcp-lib `v0.3.0` with 0036 inside (G3).
+
 ## Goal
 
 - No root Go file imports `github.com/modelcontextprotocol/go-sdk` or `github.com/maccavelli/mcplib` (R1, R2).
@@ -36,13 +47,13 @@ Prerequisites (G6). Replaced text is struck through. The status stays `proposed`
 
 ## Scope
 
-In scope: the root module's MCP runtime, `go.mod`, `go.sum`, the boundary case B3, the release check, and the files 0044's P6 already names, executed here in 0044's order. *Record pass 3, 2026-12-30 (R14):* also `fleet/go.mod` and `fleet/go.sum` (go-mcp-lib `v0.2.0` to `v0.3.0`, go-sdk `v1.8.0` to `v1.9.1` indirect), the `fleet/CHANGELOG.md` entry for that bump, and the fleet tag cut after it (its version follows the fleet CHANGELOG, 0044 F6 and 0046 Y6 and K6; the tag needs the owner's word in that turn).
+In scope: the root module's MCP runtime, `go.mod`, `go.sum`, the boundary case B3, the release check, and the files 0044's P6 already names, executed here in 0044's order. *Record pass 4, 2026-12-30:* also the service-mode HTTP muxes and `proxy.go` (R20), the initialized hook's body (R21), the deletion of `McpLogHandler`'s client routing (R22), `DecoderConnection` and its repairs and traces (R23, R26), error classification in `internal/client` (R24), `connector.go`'s close bound (R25), the boot list-changed signal (R27), and MagicTools' in-process CSSA engine with `logs.Handler` and `get_internal_logs` through `cssamcp` (R18). *Record pass 3, 2026-12-30 (R14):* also `fleet/go.mod` and `fleet/go.sum` (go-mcp-lib `v0.2.0` to `v0.3.0`, go-sdk `v1.8.0` to `v1.9.1` indirect), the `fleet/CHANGELOG.md` entry for that bump, and the fleet tag cut after it (its version follows the fleet CHANGELOG, 0044 F6 and 0046 Y6 and K6; the tag needs the owner's word in that turn).
 
 Out of scope:
 
 - 0044's PS and P1 to P5, and the go-mcp-lib records that cut ~~`v0.2.0`~~ *(record pass 3)* `v0.2.0` and `v0.3.0` (go-mcp-lib's 0029 and 0035, among others). This repository does not edit go-mcp-lib.
-- *Record pass 3:* rows R16 to R19 until the owner rules them. A ruling adds their steps by amendment.
-- 0046's CS0 to CS6, except that this change must leave `diagnostic_handlers.go` in the state 0046's CS4 expects to rebase onto: `fleet/diagnostics.RegisterTool`, not `cssamcp`.
+- *Record pass 3:* rows R16 to R19 until the owner rules them. A ruling adds their steps by amendment. *(Record pass 4, 2026-12-30: R16 to R19 are ruled and their steps added; R28 and R29 are out until ruled.)*
+- 0046's CS0 to CS6, except that this change must leave `diagnostic_handlers.go` in the state 0046's CS4 expects to rebase onto: ~~`fleet/diagnostics.RegisterTool`, not `cssamcp`~~ *(record pass 4, R18:* `cssamcp.RegisterInternalLogsTool` over MagicTools' in-process engine; 0046 CS4 rebases onto that, and what else of CS4 moves here is R29). *(Record pass 5: R29 moves only `analyze_system_logs`' read through that engine.)*
 - 0047, 0025, 0049, 0050, and duckduckgo.
 - The `publish` job. W1 is ruled: S0 records the pin, and no phase edits it. The publisher change is [0055-PLAN-adopt-go-selfupdate-lib-release-pipeline.md](0055-PLAN-adopt-go-selfupdate-lib-release-pipeline.md), not this change. 0054 is superseded.
 
@@ -64,13 +75,13 @@ Facts this PLAN rests on, read at `753abd4`:
 
 | ID | Prerequisite | Needed before | State at drafting |
 | :--- | :--- | :--- | :--- |
-| G1 | This MADR `accepted`, and this PLAN approved | S1 | not yet. W1 is ruled |
+| G1 | This MADR `accepted`, and this PLAN approved | S1 | not yet. W1 is ruled. *Record pass 5:* the MADR is `accepted`; this PLAN is not approved |
 | G2 | The owner says `proceed` or `do phase S0` | S0 | not yet |
-| G3 | ~~0044's P5 has landed, `fleet/go.mod` requires the go-mcp-lib tag that carries 0024 and 0025, and that tag is pushed (0044 F7, G8; MADR R14)~~ *Record pass 3, 2026-12-30 (R14, "v0.3.0 (Recommended)"):* go-mcp-lib `v0.3.0` tagged and pushed, after go-mcp-lib's `0035-MADR-add-a-root-licence.md` and its `0029-PLAN-fix-stream-large-frame-throughput-and-bounded-session-close.md` Phases 4 and 5 | S1 | ~~not met. 0024 and 0025 are `accepted` and untagged~~ *Record pass 3:* not met. `v0.2.0` and `v0.2.1` are tagged (0044 P5's gate is met: `fleet/go.mod` requires `v0.2.0`); `v0.3.0` is not; 0029's PLAN is `in-progress` with no Phase 4 or 5 pass, and 0035's PLAN is `in-progress` |
+| G3 | ~~0044's P5 has landed, `fleet/go.mod` requires the go-mcp-lib tag that carries 0024 and 0025, and that tag is pushed (0044 F7, G8; MADR R14)~~ *Record pass 3, 2026-12-30 (R14, "v0.3.0 (Recommended)"):* go-mcp-lib `v0.3.0` tagged and pushed, after go-mcp-lib's `0035-MADR-add-a-root-licence.md` and its `0029-PLAN-fix-stream-large-frame-throughput-and-bounded-session-close.md` Phases 4 and 5 | S1 | ~~not met. 0024 and 0025 are `accepted` and untagged~~ *Record pass 3:* not met. `v0.2.0` and `v0.2.1` are tagged (0044 P5's gate is met: `fleet/go.mod` requires `v0.2.0`); `v0.3.0` is not; 0029's PLAN is `in-progress` with no Phase 4 or 5 pass, and 0035's PLAN is `in-progress`. *Record pass 4, 2026-12-30 (R14, "New record, inside v0.3.0 (Recommended)"):* `v0.3.0` must also carry go-mcp-lib's `0036-MADR-add-stdio-streams-initialized-hook-and-notify-tools-changed.md` (`transport.StdioStreams`, `ServerOptions.Initialized`, `Server.NotifyToolsChanged`); by its row X7, 0029 Phase 4 finishes, 0036 builds, 0029 Phase 4's API check, CHANGELOG and release preparation re-run, then 0029 Phase 5 tags. Not met: 0036 is `proposed`, in go-mcp-lib's working tree |
 | G4 | 0044's PLAN is `accepted` | S3, which runs P6 | met |
 | G5 | 0049's build, for a Windows primary-bind test that does not skip | such a test, if S3 adds one | 0049's execution record is "Not started". Tests skip, naming 0049 (R13) |
 | G6 | *Record pass 3, 2026-12-30.* The landing order: 0057's Phase 3 on `main`, then [0062-PLAN-remove-recall-from-magictools.md](0062-PLAN-remove-recall-from-magictools.md) on `main`, then this change's code phases, then a re-ground | S0's final run, and S1 | not met. 0057 Phase 3 is on a scratch branch; 0062 is `proposed` |
-| G7 | *Record pass 3, 2026-12-30.* The owner's rulings on R16 to R19 | S1 | not met. Proposed and open |
+| G7 | *Record pass 3, 2026-12-30.* The owner's rulings on R16 to R19 *(record pass 4: and on R28 and R29)* | S1 | ~~not met. Proposed and open~~ *Record pass 4, 2026-12-30:* R16 to R19 met (ruled 2026-12-30); R28 and R29 not met (open). *Record pass 5:* R28 and R29 met (ruled 2026-12-30) |
 
 S0 does not wait on G3. S1 does. A tree where `fleet/go.mod` still requires `v0.1.0` is not a tree S1 may edit. *(Record pass 3: S1 waits on G3, G6 and G7. Until G3, S0 records `transport.IO` at go-mcp-lib's HEAD and says it is not the tag's.)*
 
@@ -84,6 +95,15 @@ S0 does not wait on G3. S1 does. A tree where `fleet/go.mod` still requires `v0.
 4. Confirm ~~`transport.Command`'s parameters~~ *(record pass 2)* `transport.IO`'s parameters and its close contract ("Their Close methods must unblock pending IO; processes remain caller-owned") at the commit 0024 will tag, once that commit exists. Until G3, record them at go-mcp-lib's HEAD and do not treat them as the tag's. *(Record pass 3, 2026-12-30: the tag is `v0.3.0`; also record `ClientSession.Close`'s bounded drain (5 s, `ErrCancelled`, go-mcp-lib 0029) and the go-sdk version `v0.3.0` pins, which R4's edge and R6's close tests rest on.)*
 5. ~~List the eight Recall call sites and the `fleet/recall` method each will use. A site with no expression is reported. It does not get a shim.~~ *Struck 2026-12-22 (deviation 1).*
 6. Record `.github/workflows/ci.yml:530` and whether W1 has been ruled.
+7. *Record pass 4, 2026-12-30.* At go-mcp-lib's `v0.3.0` (until G3, at its HEAD, marked as not the tag's): `go doc`
+   of `transport.StdioStreams`, `ServerOptions.Initialized`, `Server.NotifyToolsChanged` and `ServerOptions.DeclarePrompts`,
+   and `Server.HTTPHandler`'s options with the range `LegacySessionTimeout` accepts (R7, R14, R16, R20, R21, R27).
+8. *Record pass 4.* In this repository at the start head: every lookup of `ActiveSessions` and whether it tolerates a
+   miss (R21); `connector.go`'s close timer and whether a backstop is needed, recorded as a dated note on MADR R25; the
+   configured children (templates, and the owner's hosts' `servers.yaml` read-only) that depend on `DecoderConnection`'s
+   repairs, and what `v0.3.0`'s wire policy does with an unknown message type (R23); the error-text matches in
+   `internal/client` (R24); `generate_audit_report.go` still absent (R19); the IPC handler's long timeout value chosen
+   (R20). A finding that contradicts a decided row stops S0 for the owner.
 
 Files: none in the tree, other than this execution record.
 
@@ -91,23 +111,26 @@ Exit: the citation table is in the execution record, and no decided row was cont
 
 ### Phase S1: the runtime port, tests first
 
-Rows R1, R2, R6, R7, R8, R9, R10, R11. Not R3: the root does not require fleet until S2, so this phase's scratch module uses a `replace` only in the test module, not in the root `go.mod`.
+Rows R1, R2, R6, R7, R8, R9, R10, R11. Not R3: the root does not require fleet until S2, so this phase's scratch module uses a `replace` only in the test module, not in the root `go.mod`. *Record pass 4, 2026-12-30:* also R16 to R27. R18 imports `fleet/cssa` the way R9 imported `fleet/diagnostics`, through the same test-module `replace` until S2. ~~R28 and R29 are not built until ruled.~~ *Record pass 5:* also R28 and R29.
 
 1. Write `TestNoDirectGoSDKImports` and `TestNoMcplibImports` in `internal/testsafety`. See them fail on this tree.
-2. Write `TestChildStdoutFirewallStillDropsBleed`, *(record pass 2)* `TestChildIOCloseUnblocksRead`, `TestChildIOClosedOnHandshakeFailure`, `TestStdioModeUsesTransportStdio`, ~~`TestRecallCallsUseFleetClient`~~ *(struck 2026-12-22, deviation 1)*, `TestDiagnosticToolUsesFleetBuffer`, `TestOptionalTelemetryFieldsUnchanged` and `TestStringValueLocalOrAbsent`. See each fail on its plant, in a scratch copy.
+2. Write `TestChildStdoutFirewallStillDropsBleed`, *(record pass 2)* `TestChildIOCloseUnblocksRead`, `TestChildIOClosedOnHandshakeFailure`, `TestStdioModeUsesTransportStdio`, ~~`TestRecallCallsUseFleetClient`~~ *(struck 2026-12-22, deviation 1)*, ~~`TestDiagnosticToolUsesFleetBuffer`~~ *(record pass 4: struck, R9 superseded by R18)*, `TestOptionalTelemetryFieldsUnchanged` and `TestStringValueLocalOrAbsent`. See each fail on its plant, in a scratch copy.
+   *Record pass 4, 2026-12-30:* also `TestStdioModeRepliesOnRealStdout` (R7), `TestPromptsCapabilityAdvertised` ported (R16), `TestTeardownDoesNotLeakTransportGoroutines` ported (R17), `TestServiceIDEHandlerSessionTimeout`, `TestServiceIPCHandlerJSONLongTimeout`, `TestServiceOuterLayersWrapHTTPHandler` and `TestProxyReinitializesOn404` (R20), `TestStdioBootStartsOnFirstHandshake`, `TestSessionCacheCreatedAndReaped` and `TestModernHTTPCallRunsWithoutSessionCache` (R21), `TestNoClientLogNotifications` (R22), `TestNonConformingChildReported` and `TestChildFramesCarryJSONRPC` (R23), `TestChildErrorClassification` and `TestNoErrorTextMatching` (R24), `TestHostCloseBoundAboveLibraryDrain` (R25), `TestWireTapRedactsArguments` (R26) and `TestBootSignalsToolsChanged` (R27). *Record pass 5:* `TestWireTapRedactsArguments` is struck; write `TestNoStdioWireTap` (R28), `TestAnalyzeSystemLogsReadsCSSA` and `TestNoGlobalLogBuffer` (R29). Each runs over an in-process pipe pair, an `httptest` server or a child the test starts itself (0010), with an injected boot function, dialer or clock where it waits; no test decides by elapsed time. R17's, R21's and R27's tests repeat under `GOMAXPROCS=2 go test -race -count=50` on this macOS machine through `~/.agents/skills/available-dev-hosts/scripts/run-heavy` before the commit, and on the Linux machine in the pre-push run.
 3. Port production files off go-sdk and mcplib until those tests pass:
    - the server at `main.go:407` becomes `go-mcp-lib/mcp.NewServer`;
    - ~~child sessions use `transport.Command` only if the firewall and the log filter still sit on the child's stdout (R6). If the tagged constructor has no such place, stop. Do not delete `newJsonRPCFirewall`;~~ *record pass 2:* the host keeps spawning the child (`lifecycle.go:540-578`); `DecoderTransport` is replaced by `transport.IO(firewall, stdin, &limits)`, with the log filter and `newJsonRPCFirewall` kept on the child's stdout, the firewall's `Close` closing the stdout pipe, and the failure paths closing the pair once and reaping the child (R6). Do not delete `newJsonRPCFirewall`;
    - stdio mode uses `transport.Stdio` (R7);
    - ~~Recall call sites use `fleet/recall` (R8);~~ *(struck 2026-12-22, deviation 1)*
-   - `GlobalLogBuffer` becomes `diagnostics.NewBuffer`, and `get_internal_logs` becomes `diagnostics.RegisterTool` (R9);
+   - ~~`GlobalLogBuffer` becomes `diagnostics.NewBuffer`, and `get_internal_logs` becomes `diagnostics.RegisterTool` (R9);~~ *record pass 4 (R18):* MagicTools constructs its in-process `cssa.Engine`, puts `logs.NewHandler` on the slog chain, and registers `get_internal_logs` with `cssamcp.RegisterInternalLogsTool` over `query.NewReader`; ~~`GlobalLogBuffer` and `analyze_system_logs` wait for R29's ruling;~~ *record pass 5 (R29):* the engine is the smallest the `query.Reader` needs, `analyze_system_logs` reads through that reader instead of tailing the file, and `GlobalLogBuffer`, its slog handler (`logging.go:111-112`) and `internal/logging/buffer.go` are deleted;
+   - *record pass 4:* stdio mode serves over `transport.StdioStreams(realStdin, realStdout, &limits)` and the mcplib pipeline and its flush goroutine are deleted (R7; ~~the wire tap's place waits for R28~~ *record pass 5 (R28):* `WireTapReader`, `WireTapWriter` and the tap at `main.go:505-517` are deleted, with nothing in their place); `newServerOptions` sets `DeclarePrompts: true` (R16); the `InitializedHandler` body moves to `ServerOptions.Initialized`, boot started in a goroutine (R21); `McpLogHandler`, its per-session routing and its reaper are deleted (R22); `DecoderConnection`, its repairs, its raw-frame traces and 0040 S12's fix are deleted, with a dated note on 0040's row S12 (R17, R23, R26); error classification moves to `errors.Is` (R24); the host close bound follows S0's reading (R25); the dummy tool becomes `NotifyToolsChanged` (R27);
+   - *record pass 4:* both service-mode muxes serve `Server.HTTPHandler` inside the kept auth, readiness and rate-limit layers, with R20's timeouts; the event store is deleted; `proxy.go` re-initializes once on a 404 (R20);
    - the four optional-field names move to `internal/client` (R10);
    - `StringValue` becomes local, or is absent if `generate_audit_report.go` is already gone (R11).
 4. Port the test files in the same change. A test that needs a live path sets K3's fourteen variables (R15).
 
 Files: the 38 production and 54 test files S0 counted, plus `internal/logging/buffer.go`, `internal/util/io_test.go`, and the new tests. S0's count is the list. A file outside that list which still imports go-sdk or mcplib is in scope; the exit test is the import scan, not the count.
 
-Exit: R1, R2 and R6 to R11 green, plants caught. ~~R6's stop, if it fires, is a deviation. S2 does not start on a stopped R6.~~ *Record pass 2:* R6 has no stop; a `transport.IO` at the tag that differs from the MADR's grounding (parameters or close contract) stops the phase as a changed fact.
+Exit: R1, R2 and R6 to R11 green, plants caught. *(Record pass 5: also R28 and R29.)* *(Record pass 4: and R16 to R27, each test seen failing on its plant; the repeat-race runs pass.)* ~~R6's stop, if it fires, is a deviation. S2 does not start on a stopped R6.~~ *Record pass 2:* R6 has no stop; a `transport.IO` at the tag that differs from the MADR's grounding (parameters or close contract) stops the phase as a changed fact.
 
 ### Phase S2: the module graph and the boundary case
 
@@ -143,6 +166,42 @@ Exit: 0044's P6 exit, plus R5. A P6 stop is a stop here.
 3. `docs/README.md` says this PLAN is `complete` only when the completion criteria below hold. They do not hold at the end of S3 alone if a plant was not caught.
 4. Re-read `.github/workflows/ci.yml:530`. It is still the mcplib SHA. A diff of that line in this change fails R12.
 
+## Row-to-test map
+
+*Record pass 4, 2026-12-30.* One test or gate per decided MADR row; plants are the MADR's, run in a scratch copy, each
+seen to fail before its phase exits.
+
+| Row | Test or gate | Phase |
+| :--- | :--- | :--- |
+| R1 | `TestNoDirectGoSDKImports` | S1 |
+| R2 | `TestNoMcplibImports` (parses import declarations, re-ground item 4) | S1 |
+| R3 | the amended `root-not-requiring-fleet` case in `scripts/fleet_boundary_check.py` | S2 |
+| R4 | the `go mod graph` record, before and after | S2 |
+| R5 | 0044's `TestNoLegacyCarrier`, under 0044's PLAN | S3 |
+| R6 | `TestChildStdoutFirewallStillDropsBleed`, `TestChildIOCloseUnblocksRead`, `TestChildIOClosedOnHandshakeFailure` | S1 |
+| R7 | `TestStdioModeUsesTransportStdio`; `TestStdioModeRepliesOnRealStdout` | S1 |
+| R8 | none (out of scope, superseded) | — |
+| R9 | superseded for `get_internal_logs` by R18; `GlobalLogBuffer` is R29's | — |
+| R10 | `TestOptionalTelemetryFieldsUnchanged` | S1 |
+| R11, R19 | `TestStringValueLocalOrAbsent` (absent leg only) | S1 |
+| R12 | `TestPublishPinUnchanged` | S4 |
+| R13 | the Windows skip names 0049 (0044 K3's gate) | S3 |
+| R14 | G3's prerequisite check, including the three 0036 names at the tag | S0, S1 |
+| R15 | 0044's `TestTestsIsolateFromLiveService`, extended to this change's tests | S3 |
+| R16 | `TestPromptsCapabilityAdvertised` (ported) | S1 |
+| R17 | `TestTeardownDoesNotLeakTransportGoroutines` (ported; repeat-race) | S1 |
+| R18 | `TestInternalLogsToolIsCSSA`; the lint run with no SA1019 | S1 |
+| R20 | `TestServiceIDEHandlerSessionTimeout`, `TestServiceIPCHandlerJSONLongTimeout`, `TestServiceOuterLayersWrapHTTPHandler`, `TestProxyReinitializesOn404` | S1 |
+| R21 | `TestStdioBootStartsOnFirstHandshake`, `TestSessionCacheCreatedAndReaped`, `TestModernHTTPCallRunsWithoutSessionCache` (repeat-race) | S1 |
+| R22 | `TestNoClientLogNotifications` | S1 |
+| R23 | `TestNonConformingChildReported`; `TestChildFramesCarryJSONRPC` | S1 |
+| R24 | `TestChildErrorClassification`; `TestNoErrorTextMatching` | S1 |
+| R25 | `TestHostCloseBoundAboveLibraryDrain` (R17's test is the behaviour leg) | S1 |
+| R26 | ~~`TestWireTapRedactsArguments`~~ *(record pass 5: R28's `TestNoStdioWireTap`)* | S1 |
+| R27 | `TestBootSignalsToolsChanged` (repeat-race) | S1 |
+| R28 | `TestNoStdioWireTap` (static and behaviour legs; plants: tap types re-added, a middleware tap added) | S1 |
+| R29 | `TestAnalyzeSystemLogsReadsCSSA`; `TestNoGlobalLogBuffer` (plants: file tail restored, a filter dropped, `GlobalLogBuffer` re-added) | S1 |
+
 ## Verification
 
 - `go test ./...` on this macOS machine, the Linux machine (`--need linux --no-wsl`), and the Windows laptop (`--need windows`), for the packages S1 and S3 touched. Linux also runs `-race` on `internal/client` and `internal/handler`.
@@ -171,6 +230,7 @@ A revert after 0046's CS4 has landed is not this plan's rollback. CS4's own plan
 - Every decided row is green, and each plant was caught.
 - ~~R6 did not fire, or it fired, was ruled, and the MADR was amended before S1 continued.~~ *Record pass 2:* R6's three tests are green, each plant caught, and the firewall is still on every child's stdout.
 - 0044's P6 exit holds on this tree.
+- *Record pass 4, 2026-12-30:* R28 and R29 are built (ruled, record pass 5); `v0.3.0` carries go-mcp-lib's 0036; every row in the Row-to-test map is green.
 - The status moves to `complete` only when all of the above hold.
 
 ## Execution record
@@ -275,3 +335,12 @@ R14 is amended, and this PLAN's G3, Scope and Phase S2 (steps 1a and 5) carry th
 the fleet tag (item 6's fleet tag). Items 1, 2, 3 and 5 are the MADR's proposed rows R16, R17, R18 and R19, open until
 ruled (G7). The landing order above is G6. Items 4, 6's line and count corrections, and 8 stay for S0. The "go-mcp-lib
 v0.2.2" text is corrected in 0062's records.
+
+**Disposition, 2026-12-30 (record pass 4).** The owner ruled R16 to R19 and the record review's nine cases (MADR record
+pass 4, verbatim there). Applied here: the record pass 4 note at the top; Scope (in and out); G3 (0036 inside
+`v0.3.0`) and G7 (R28 and R29 open); S0 steps 7 and 8; S1's rows, tests and ports; the Row-to-test map; Completion
+Criteria. Not applied: R28 and R29, open; no step builds them.
+
+**Disposition, 2026-12-30 (record pass 5).** The owner ruled R28 and R29 (MADR record pass 5, verbatim there). Applied
+here: the record pass 5 note; G1 and G7; S1's tests, port steps and exit; the Row-to-test map; Completion Criteria.
+No phase has run.

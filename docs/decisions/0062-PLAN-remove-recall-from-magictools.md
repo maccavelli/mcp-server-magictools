@@ -28,9 +28,10 @@ line at the head it starts from.
 
 ## Prerequisites
 
-* MADR `accepted` (RC27 and RC28 were ruled on 2026-12-27; the missing-case
-  record review is still owed); this PLAN approved; the owner's `proceed` or
-  `do phase N`.
+* MADR `accepted` (RC27 and RC28 were ruled on 2026-12-27; ~~the missing-case
+  record review is still owed~~ *2026-12-30:* the missing-case record review
+  ran and its rulings are rows RC39 to RC43; the MADR is `accepted`); this
+  PLAN approved; the owner's `proceed` or `do phase N`.
 * Build on a branch from `main` as the owner directs. Other work in the tree
   (CS3 under `fleet/`, 0057's records) is not touched; staging lists come
   from `git status --porcelain`.
@@ -56,9 +57,22 @@ record says so.
    the owner.
 3. Confirm `handlers.go` imports mcplib only for `RecallClient`, and list the
    root's mcplib importers (RC32's five files plus `handlers.go`).
-4. Confirm `service update` runs the new binary's `service refresh` before it
+4. ~~Confirm `service update` runs the new binary's `service refresh` before it
    restarts the service, on Unix and Windows (RC26). If it does not, stop for
-   the owner.
+   the owner.~~ *Amended 2026-12-30 (RC42, "Operator step, docs only
+   (Recommended)"):* no `service update` command exists and `update` does not
+   run `service refresh` (review C62-4). Confirm instead that
+   `cmd/mcp-server-magictools/update_service.go:128-139` still does not spawn
+   `service refresh`, and that `service refresh` and `service reinstall` still
+   exist as `docs/guides/cli-reference.md` lists them. A change in either is a
+   CHANGED fact for the owner.
+
+   *Added 2026-12-30 (RC39 to RC41):* confirm that `PopulateDefaultTriggers` still
+   has one caller (`internal/client/sync_manager.go:81`) and that
+   `executeBootSequence` does not call it; that `badger.go`'s trigger write
+   still runs through `s.update` and `UpdateWithRetry` still exists; and that
+   `hydratorVersion` is still `hydrated:v3` and `compositeSyncHash` still
+   hashes `SchemaHash` only. Record each line.
 5. Confirm `SaveTrigger` still has no production caller (RC20), and that the
    repository still has no root `CHANGELOG.md` (RC30). *(Amended 2026-12-30,
    from the re-ground: 0057 Phase 3 lands first and creates it. Confirm
@@ -127,7 +141,18 @@ on the start tree; plants PL6 to PL15 caught.
 Size: about 20 files, about 150 production lines and about 60 fixture lines
 changed, about 15 doc lines, one new CHANGELOG.
 
-1. **Tests first.** Add G1 `TestNoRecallInRoot` to
+*Amended 2026-12-30 (RC43, "Separate commits (Recommended)"; rows RC39 to
+RC42 added).* Phase 2 is two commits. **Phase 2a** is step 9 alone (RC28's
+fixture rename): its re-baseline of any search golden, with RC28's dated note,
+its gates (the renamed files' packages only) and its commit. **Phase 2b** is
+every other step below, on top of 2a. A golden that moves in 2b is RC19's
+ranking change: 2b's execution record either shows every golden unchanged or
+carries its own dated re-baseline note naming RC19, with the old and new
+expected values. A golden that moves in 2b for any other reason is a
+deviation: stop. G1 is written in 2b (step 1), not in 2a, because it fails on
+production code until 2b's deletions.
+
+1. **Tests first** *(Phase 2b)*. Add G1 `TestNoRecallInRoot` to
    `internal/handler/recall_removal_test.go`. It scans production files,
    templates, docs, scripts and `_test.go` files alike (RC28, "Rename all"),
    excluding the paths of Phase 0 step 2, `CHANGELOG.md` and the gate file
@@ -137,8 +162,12 @@ changed, about 15 doc lines, one new CHANGELOG.
    `TestRenderDatabasesShowsOrchestratorOnly`,
    `TestPopulateDefaultTriggersReplacesSet` (it seeds the four old recall
    keys, RC20); amend `TestDeriveCategory`
-   (`mcp-server-recall` → `plugin`). Run them on the start tree; each must
-   fail there (G1 lists every remaining hit).
+   (`mcp-server-recall` → `plugin`). *2026-12-30:* also
+   `TestBootReplacesStaleTriggers` (RC39), `TestPopulateDefaultTriggersConcurrent`
+   (RC40), `TestStaleDerivationRehydrates` (RC41), and RC42's extension of
+   `TestChangelogNamesRecallRemoval` (`service refresh` and `service
+   reinstall` named; `service update` absent from the file). Run them on the
+   start tree; each must fail there (G1 lists every remaining hit).
 2. **Templates** (`internal/config/templates.go`): delete both recall entries
    with their headers (`:565-583`, `:891-909`), the commented `MCP_REC_URL`
    lines and descriptions (`:354`, `:404-405`, `:540`, `:680`, `:728-729`,
@@ -150,10 +179,18 @@ changed, about 15 doc lines, one new CHANGELOG.
 4. **Sync and routing** (`internal/client`): `sync_manager.go:215-216` deleted
    (10 s for all); `constants.go` drops `serverRecall`, `synonymRecall`, and
    renames `phraseRecallMemory` to a "store memory" constant; `sync_helpers.go`
-   per RC18 and RC19.
+   per RC18 and RC19. *2026-12-30 (RC41):* `hydratorVersion` becomes
+   `hydrated:v4` (`sync_helpers.go:321`), and `compositeSyncHash`
+   (`sync_save_helpers.go:270-279`) folds in a derivation version constant, so
+   each stored tool re-indexes and re-hydrates once; LLM-hydrated fields are
+   kept.
 5. **Triggers** (`internal/db`): `badger.go` drops the four recall defaults and
    `PopulateDefaultTriggers` deletes non-default `trigger:` keys in its
-   transaction (RC20); `constants.go` drops `serverRecall`.
+   transaction (RC20); `constants.go` drops `serverRecall`. *2026-12-30:* that
+   transaction runs through `UpdateWithRetry`, not `s.update` (RC40); and
+   `executeBootSequence` (`cmd/mcp-server-magictools/main.go`) calls
+   `PopulateDefaultTriggers` before the per-server syncs, keeping the
+   global-sync call (RC39).
 6. **Schema examples and comments**: `inventory.go:25`, `:192`, `:232` (RC21);
    `proxy_handlers.go:46`, `main.go:1461-1462`, `boot_spans.go:9` (RC22).
 7. **Service env** (`cmd/mcp-server-magictools`): `service.go:271-272`,
@@ -161,8 +198,11 @@ changed, about 15 doc lines, one new CHANGELOG.
    `service_refresh.go:212`, `:219`; `service_task_definition.go:48`, `:75-76`;
    `serve.go:46`. Fixtures per RC25.
 8. **RC27** (docs only): no code. The CHANGELOG entry, guide sentence and
-   operator checklist below carry it.
-9. **Fixture rename (RC28, "Rename all").** Rename every test fixture that
+   operator checklist below carry it. *2026-12-30 (RC42):* so does the
+   operator step before `update` (`service refresh` with `MCP_REC_URL` unset,
+   or `service reinstall` after it); no record or doc names `service update`.
+9. **Fixture rename (RC28, "Rename all")** *(Phase 2a, its own commit before
+   every other step of this phase; RC43)*. Rename every test fixture that
    uses `recall` as a server name to the neutral name fixed in Phase 0, in the
    ~~18~~ 19 test files of the Files list (about 150 lines; *2026-12-30:*
    0057 Phase 3's `internal/db/vectorsearch0057_test.go` added, its
@@ -183,17 +223,19 @@ changed, about 15 doc lines, one new CHANGELOG.
 11. **Records**: dated notes on 0056 MADR row D25 and its scope line `:24`,
     and on 0025 MADR's `self_check` row and C5/C6 (RC34); this PLAN's execution
     record; `docs/README.md` rows for 0062, 0061 and 0053.
-12. Gates, plants PL1 to PL5 and PL16 to PL24, commit.
+12. Gates, plants PL1 to PL5 and PL16 to PL24, commit. *2026-12-30:* plus
+    PL25 to PL29; Phase 2a commits first (step 9), Phase 2b here (RC43).
 
 Exit: no blocker; RC14 to RC30 and RC34 tested; the step-1 tests
-seen red on the start tree; plants caught.
+seen red on the start tree; plants caught. *2026-12-30:* also RC39 to RC42
+tested and RC43's commit order shown in the execution record.
 
 ## Files
 
 | Phase | Files |
 | :--- | :--- |
 | 1 | `cmd/mcp-server-magictools/main.go`, `main_test.go`, a test file for `panicAudit`; `internal/handler/handlers.go`, `diagnostic_handlers.go`, `diagnostic_selfcheck_helpers.go`, `constants.go`, `removal0056_test.go`, `recall_removal_test.go` (new), a test file for the four handler rows; `internal/config/config.go`; `internal/client` test file for RC13 |
-| 2 | `internal/config/templates.go`; `cmd/mcp-server-magictools/dashboard_views_mid.go`, `service.go`, `service_definition.go`, `service_refresh.go`, `service_task_definition.go`, `serve.go`, `main.go` (comment), `service_task_definition_test.go`, `service_task_phase3_test.go`, `service_hardening_test.go`; `internal/client/snapshot_helpers.go`, `health_monitor.go`, `sync_manager.go`, `constants.go`, `sync_helpers.go`, `sync_helpers_test.go`; `internal/db/badger.go`, `constants.go`, a trigger test file; `internal/handler/inventory.go`, `proxy_handlers.go` (comment), `recall_removal_test.go`; `internal/telemetry/boot_spans.go`; RC28's renamed fixture files (the 18 test files that name a recall server at `5fa32a3`, Phase 0 step 7 re-lists them): `cmd/mcp-server-magictools/dashboard_render_test.go`, `main_test.go`, `service_hardening_test.go`; `internal/client/reap_hazard_test.go`, `reap_helpers_test.go`, `reap_rules_test.go`, `snapshot_search_test.go`, `sync_helpers_test.go`; `internal/db/domain_visibility_test.go`, `embedding_text_test.go`, `search_domain_test.go`, `search_golden_test.go`, `search_integration_test.go`, `vectorsearch0057_test.go` (*2026-12-30:* added by 0057 Phase 3, which lands first; RC28's 19th file); `internal/handler/diagnostic_handlers_test.go`, `proxy_handlers_test.go` (also 0057's), `proxy_helpers_test.go`, `proxy_service_resolve_test.go`, `removal0056_test.go` (also 0057's); `docs/guides/configuration.md`, `mcp-tools.md`, `cli-reference.md`, `services-and-transports.md`, `getting-started.md`; `CHANGELOG.md` ~~(new)~~ (*2026-12-30:* created by 0057 Phase 3; edited here, RC30); `docs/decisions/0056-MADR-…`, `0025-MADR-…`, this PLAN; `docs/README.md` |
+| 2 | `internal/config/templates.go`; `cmd/mcp-server-magictools/dashboard_views_mid.go`, `service.go`, `service_definition.go`, `service_refresh.go`, `service_task_definition.go`, `serve.go`, `main.go` (comment), `service_task_definition_test.go`, `service_task_phase3_test.go`, `service_hardening_test.go`; `internal/client/snapshot_helpers.go`, `health_monitor.go`, `sync_manager.go`, `constants.go`, `sync_helpers.go`, `sync_helpers_test.go`; `internal/db/badger.go`, `constants.go`, a trigger test file; `internal/handler/inventory.go`, `proxy_handlers.go` (comment), `recall_removal_test.go`; `internal/telemetry/boot_spans.go`; RC28's renamed fixture files (the 18 test files that name a recall server at `5fa32a3`, Phase 0 step 7 re-lists them): `cmd/mcp-server-magictools/dashboard_render_test.go`, `main_test.go`, `service_hardening_test.go`; `internal/client/reap_hazard_test.go`, `reap_helpers_test.go`, `reap_rules_test.go`, `snapshot_search_test.go`, `sync_helpers_test.go`; `internal/db/domain_visibility_test.go`, `embedding_text_test.go`, `search_domain_test.go`, `search_golden_test.go`, `search_integration_test.go`, `vectorsearch0057_test.go` (*2026-12-30:* added by 0057 Phase 3, which lands first; RC28's 19th file); `internal/handler/diagnostic_handlers_test.go`, `proxy_handlers_test.go` (also 0057's), `proxy_helpers_test.go`, `proxy_service_resolve_test.go`, `removal0056_test.go` (also 0057's); `docs/guides/configuration.md`, `mcp-tools.md`, `cli-reference.md`, `services-and-transports.md`, `getting-started.md`; `CHANGELOG.md` ~~(new)~~ (*2026-12-30:* created by 0057 Phase 3; edited here, RC30); `docs/decisions/0056-MADR-…`, `0025-MADR-…`, this PLAN; `docs/README.md`. *2026-12-30 (RC39 to RC41):* also `internal/client/sync_save_helpers.go` (`compositeSyncHash`), a test file in `internal/client` for RC41, a test file in `cmd/mcp-server-magictools` for RC39, and the trigger test file in `internal/db` for RC40. Phase 2a (RC43) touches only RC28's renamed fixture files and this PLAN |
 
 A file outside this list is a deviation: stop, amend, re-approve.
 
@@ -224,6 +266,11 @@ A file outside this list is a deviation: stop, amend, re-approve.
 | RC33 | Phase 0 step 6 | n/a | none |
 | RC34 | `make check-records` | n/a | none |
 | RC35 | G1's allowlist | n/a | PL3 |
+| RC39 | `TestBootReplacesStaleTriggers` | yes (boot does not seed at the start head) | PL25 |
+| RC40 | `TestPopulateDefaultTriggersConcurrent` (`-race -count=50`, `GOMAXPROCS=2`) | yes (the stale key stays at the start head) | PL26 |
+| RC41 | `TestStaleDerivationRehydrates` | yes | PL27, PL28 |
+| RC42 | `TestChangelogNamesRecallRemoval` (extended) | yes | PL29 |
+| RC43 | the execution record: Phase 2a's commit before Phase 2b's, each with its own golden run and re-baseline note or none | n/a | none (a commit-order row) |
 
 ## Plants
 
@@ -258,6 +305,11 @@ must make its named test fail; the failing line goes in the execution record.
 | PL21 | re-add `MCP_REC_URL` to `serviceEnvKeys` | `TestServiceEnvKeysExact` |
 | PL22 | delete the `MCP_REC_URL` / `servers[].env` sentence from `CHANGELOG.md` | `TestChangelogNamesRecallRemoval` |
 | PL23 | ~~delete the `## v1.7.1` heading from `CHANGELOG.md`~~ *2026-12-30 (RC30, amended):* insert a `## v1.7.1` heading after `## Unreleased`'s other subsections and before `### Removed`, so the entry sits under a released version | `TestChangelogNamesRecallRemoval` |
+| PL25 | *2026-12-30 (RC39):* remove the `PopulateDefaultTriggers` call from `executeBootSequence` | `TestBootReplacesStaleTriggers` |
+| PL26 | *2026-12-30 (RC40):* run the replacement through `s.update` instead of `UpdateWithRetry` | `TestPopulateDefaultTriggersConcurrent` (one run returns `ErrConflict`, or the stale key survives) |
+| PL27 | *2026-12-30 (RC41):* leave the derivation version out of `compositeSyncHash` | `TestStaleDerivationRehydrates` |
+| PL28 | *2026-12-30 (RC41):* leave `hydratorVersion` at `hydrated:v3` | `TestStaleDerivationRehydrates` |
+| PL29 | *2026-12-30 (RC42):* write "upgrade with `service update`" into the `### Removed` entry | `TestChangelogNamesRecallRemoval` |
 
 ## Verification
 
@@ -282,7 +334,10 @@ machine", "the Windows laptop"), never by name.
 4. `-race` on the same packages through `run-on-host --need linux --no-wsl
    --race -- go test -race <packages>`. No new test waits on goroutines or
    timers; one that is added repeats under `GOMAXPROCS=2 go test -race
-   -count=50` on this macOS machine before the commit.
+   -count=50` on this macOS machine before the commit. *2026-12-30:* RC40's
+   `TestPopulateDefaultTriggersConcurrent` is such a test: it repeats there
+   through `~/.agents/skills/available-dev-hosts/scripts/run-heavy`, and on
+   the Linux machine in the pre-push run.
 5. `internal/configtest`'s `TestEveryReachingPackageIsolates` passes. No new
    test package is planned; a new one follows 0056's rule (a `TestMain` through
    `configtest.Isolate` and `Finish` wherever that test requires one).
@@ -360,6 +415,13 @@ and `## Unreleased` lines and the `## v1.7.1` heading in this block are supersed
 RC27 (docs only, ruled 2026-12-27) is this entry, RC29's guide sentence and the
 operator checklist below; no code carries it.
 
+*Amended 2026-12-30 (RC42, "Operator step, docs only (Recommended)").* The last
+bullet's sentence "Run `service refresh` after replacing the binary by hand."
+is replaced, in the file Phase 2b writes, by: "`update` does not refresh the
+service definition: before `update`, run `service refresh` from a shell with
+`MCP_REC_URL` unset, or run `service reinstall` after it." The entry names no
+`service update` command (PL29).
+
 ## Rollout
 
 **Operator checklist** (the owner, per host, before installing the release
@@ -370,19 +432,25 @@ that carries 0062):
   `servers.yaml`.
 - [ ] If recall should keep running under MagicTools, keep or add an ordinary
   `recall` entry.
-- [ ] Upgrade with `service update` (it refreshes the definition); after a
-  manual binary swap, run `service refresh`.
+- [ ] ~~Upgrade with `service update` (it refreshes the definition); after a
+  manual binary swap, run `service refresh`.~~ *2026-12-30 (RC42):* before
+  `update`, run `service refresh` from a shell with `MCP_REC_URL` unset, so
+  the definition no longer carries it; or run `service reinstall` after
+  `update`. After a manual binary swap, run `service refresh`.
 
 ## Rollback
 
 Revert the phase commits. The old `PopulateDefaultTriggers`
-re-seeds its recall triggers at the next boot; a service definition regains
+re-seeds its recall triggers ~~at the next boot~~ *(2026-12-30, RC39: at the
+next global sync; the old binary does not seed at boot)*; *(2026-12-30, RC41:
+records stamped `hydrated:v4` do not match the old `hydrated:v3`, so each tool
+re-hydrates once more under the old binary)*; a service definition regains
 `MCP_REC_URL` at its next `refresh` from a shell that sets it; recall's stored
 data is untouched; no `servers.yaml` is rewritten either way.
 
 ## Completion Criteria
 
-* MADR accepted (RC27 and RC28 ruled 2026-12-27); no blocker; every decided row's test
+* MADR accepted (RC27 and RC28 ruled 2026-12-27; RC39 to RC43 ruled 2026-12-30); no blocker; every decided row's test
   exists and passes; the red-first tests failed on their start tree; every
   plant caught; phase gates exit 0; `go.mod` and `go.sum` unchanged.
 * The pre-push run passes before the push.
@@ -404,6 +472,20 @@ data is untouched; no `servers.yaml` is rewritten either way.
   *(Note, 2026-12-30: 0057 Phase 3 creates the file first, so RC30's "created
   first" branch applies: a `### Removed` subsection in its `## Unreleased`, no
   `## v1.7.1` heading; PL23 amended.)*
+
+## Owner rulings, 2026-12-30 (the missing-case record review)
+
+Verbatim, each mapped in the MADR's record pass 2:
+
+* C62-1, "Seed at boot (Recommended)": RC39; Phase 2 steps 1 and 5; PL25.
+* C62-2, "Retry like other sweeps (Recommended)": RC40; Phase 2 steps 1 and 5;
+  PL26; the repeat-race run.
+* C62-3, "Version the derivation (Recommended)": RC41; Phase 2 steps 1 and 4;
+  PL27, PL28.
+* C62-4, "Operator step, docs only (Recommended)": RC42; Phase 0 step 4; Phase
+  2 steps 1 and 8; the CHANGELOG section; the Rollout checklist; PL29.
+* C62-5, "Separate commits (Recommended)": RC43; Phase 2 split into 2a (step 9)
+  and 2b.
 
 ## Execution record
 
