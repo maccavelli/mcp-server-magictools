@@ -312,6 +312,9 @@ stays `proposed`.
 * **Superseded.** The "keep the stdio tap" part of R26 (Q17, "Drop child-side raw trace (Recommended)").
 * **Fact corrected.** `analyze_system_logs` tails the log file, not `GlobalLogBuffer` (R29). The ruling stands as
   given; its cost is recorded in Consequences.
+* **Confirmed with the corrected fact, 2026-12-30.** The owner was asked again with the file tail stated
+  (`internal/handler/diagnostic_handlers.go:188-203`; lines from earlier runs and lines sub-servers write are lost
+  until CS4 and CS5) and answered, verbatim: "Switch to the engine now". R29 stands as written.
 * **Other records.** 0046 has a dated note naming what moved from CS4.
 * **Changed.** Frontmatter `status` and `consulted`; Decision Outcome; rows R7, R9, R18, R26, R28 and R29;
   Consequences; Confirmation.

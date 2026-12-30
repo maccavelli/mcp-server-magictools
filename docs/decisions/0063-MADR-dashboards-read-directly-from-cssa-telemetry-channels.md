@@ -93,8 +93,11 @@ Every UDP listener, sender, port setting, port probe and port fallback in the ro
 (`fleet/internal/ipc/listen_unix.go:92`) or a Windows named pipe (`fleet/internal/ipc/listen_windows.go:79`). Neither
 takes a host port.
 
-**Not a dashboard source.** `get_internal_logs` and `analyze_system_logs` read `logging.GlobalLogBuffer`, an MCP
-tool surface that 0053 R9 and 0046 CS4 own. The 0047 dashboard dial already speaks CSSA (`cssa.control.setLevel`
+**Not a dashboard source.** ~~`get_internal_logs` and `analyze_system_logs` read `logging.GlobalLogBuffer`, an MCP
+tool surface that 0053 R9 and 0046 CS4 own.~~ *(Corrected 2026-12-30: `get_internal_logs` read
+`logging.GlobalLogBuffer`, and `analyze_system_logs` tails the log file,
+`internal/handler/diagnostic_handlers.go:188-203`. Both are MCP tool surfaces that 0053 owns: R18 and R29 move them
+onto MagicTools' in-process CSSA engine in S4, and delete `GlobalLogBuffer`.)* The 0047 dashboard dial already speaks CSSA (`cssa.control.setLevel`
 over a control session, 0047 section 4).
 
 **Sub-servers.** No sub-server in the fleet has adopted HFSC or CSSA at `0b8e7c0`. Recall, Socratic Thinker and
