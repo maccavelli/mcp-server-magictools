@@ -79,6 +79,16 @@ func TestProviderURLCredentialRefused(t *testing.T) {
 	}
 }
 
+// TestProviderURLAtInPathSaysWhat is W31's message for a URL that need hold no credential: it names what was refused
+// and how to write it.
+func TestProviderURLAtInPathSaysWhat(t *testing.T) {
+	_, err := Load(writeConfigFile(t, intelligenceYAML(map[string]string{"api_url": "http://zzhost.invalid:8080/a@b"})))
+	if err == nil || !strings.Contains(err.Error(), `an "@" in its path`) || !strings.Contains(err.Error(), "%40") ||
+		strings.Contains(err.Error(), "user information") {
+		t.Errorf("FAIL [W31] the refusal does not say what was refused: %v", err)
+	}
+}
+
 func TestProviderURLAccepted(t *testing.T) {
 	for name, url := range map[string]string{
 		"empty":                  "",

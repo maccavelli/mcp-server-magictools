@@ -318,6 +318,25 @@ func WithTaskType(ctx context.Context, taskType string) context.Context {
 	return context.WithValue(ctx, ctxKeyTaskType, taskType)
 }
 
+// RetryAfterCap is the longest Retry-After a prompt's embed waits for (0057 Phase 3, pass 8; owner ruling
+// 2026-12-30, "Cap it and cancel on stop"). It bounds each wait, not their sum, and applies to Engine.PromptVector
+// only.
+const RetryAfterCap = 60 * time.Second
+
+// ctxKeyLongRetry holds the func() doWithRetry calls when a provider asks for more than RetryAfterCap.
+const ctxKeyLongRetry ctxKey = "embedding_long_retry"
+
+// retryAfterAboveCap reports whether a Retry-After value, seconds or an HTTP date, asks for more than
+// RetryAfterCap. A number too large to read does; any other unreadable value does not.
+func retryAfterAboveCap(value string) bool {
+	seconds, err := strconv.ParseInt(value, 10, 64)
+	if err == nil || errors.Is(err, strconv.ErrRange) {
+		return seconds > int64(RetryAfterCap/time.Second)
+	}
+	at, err := http.ParseTime(value)
+	return err == nil && time.Until(at) > RetryAfterCap
+}
+
 // geminiKeyHeader carries the Gemini API key.
 const geminiKeyHeader = "x-goog-api-key"
 
@@ -409,6 +428,11 @@ func doWithRetry(ctx context.Context, req *http.Request) (*http.Response, error)
 		retryDelay := backoff
 		if resp.StatusCode == 429 {
 			if retryAfterStr := resp.Header.Get("Retry-After"); retryAfterStr != "" {
+				// A caller that will not wait this long is told, and leaves; the wait below then ends with ctx
+				// unless another caller still shares the request.
+				if long, ok := ctx.Value(ctxKeyLongRetry).(func()); ok && retryAfterAboveCap(retryAfterStr) {
+					long()
+				}
 				if delaySec, err := strconv.Atoi(retryAfterStr); err == nil && delaySec > 0 {
 					retryDelay = time.Duration(delaySec) * time.Second
 				}

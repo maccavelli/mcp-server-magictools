@@ -346,6 +346,10 @@ func (app *OrchestratorApp) Stop() {
 		app.reg.DisconnectAll()
 
 		app.cancel()
+		// The prompt embeds outlive their requests, so app.cancel does not reach them (0057 Phase 3, pass 8).
+		if app.handler != nil {
+			app.handler.StopPromptEmbeds()
+		}
 		if waitErr := app.eg.Wait(); waitErr != nil && !errors.Is(waitErr, context.Canceled) {
 			slog.Error("Background shutdown error", "error", waitErr)
 		}

@@ -70,6 +70,13 @@ Tools that declare a format enum are exempt.
 
 ### LLM and embedding providers
 
+Keys go only in the key fields: `intelligence.api_key`, `thinking_api_key` and
+`embedding_api_key`. The URL fields (`api_url`, `thinking_api_url` and
+`embedding_api_url`) must hold no credential. User information (`user@host`) and
+query strings are refused when the configuration loads. So is an `@` in the path
+of a URL that has a port; write it as `%40`. A secret placed in a URL's path or
+`#fragment` is not detected, and a request error can quote it.
+
 The wizard derives generative-provider choices from the
 `go-llmprovider-sdk` registry and currently supports Gemini, Claude, OpenAI,
 Grok, OpenCode Zen, OpenCode Go, Hugging Face, Kilo, Together, and Ollama for

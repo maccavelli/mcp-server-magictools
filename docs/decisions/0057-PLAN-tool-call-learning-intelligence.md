@@ -271,7 +271,9 @@ phase's tests are final.
     warning per fallback and keeps the list for `self_check` (`config_warnings`). *Amended 2026-12-29 (owner, "Max 3,650 days, above is invalid (Recommended)"):* `learning_retention_days` above 3,650 takes the default 90 the same way (`LearningRetentionDaysCap`).
 16. **CHANGELOG.** The fleet ruling of 2026-11-14 ("a new changelog starts at the latest tag") applies: Phase 7 creates
     the root `CHANGELOG.md` at `v1.7.1` with an `Unreleased` section that lists 0056's removal (unreleased since
-    `v1.7.1`) and this record's changes.
+    `v1.7.1`) and this record's changes. *Note 2026-12-30 (Phase 3, pass 7):* pass 7 created the root
+    `CHANGELOG.md` early, with an `Unreleased` entry only; Phase 7 adds the `v1.7.1` baseline and 0056's removal
+    entry.
 17. **The replay harness (D14; dated amendment, Phase 2, 2026-12-28).** The fixture is written by a generator in
     `internal/learning/replay_test.go` (seed 57, 64 dimensions, 21 tools on six servers, 63 phrasings, four rounds:
     252 main triples) and checked in as `testdata/replay_v1.json`; `TestReplayFixtureIsGenerated` keeps the two
@@ -371,7 +373,7 @@ failing `TestEveryReachingPackageIsolates`).
 
 ## Phase 3: one query vector per align call (D5 memo, D7, D30, D37)
 
-**Status: complete 2026-12-30** (pass 7; execution record below).
+**Status: complete 2026-12-30** (pass 8; execution record below).
 
 Size: medium to large (about 9 production files, 14 new tests). Behaviour change outside learning: vector PRF and the
 normalized align cache key apply whatever the learning mode.
@@ -1400,3 +1402,66 @@ did not isolate their row); fixed, it caught 21 of 21.
 108 caught; `go test -tags magictoolstestseam ./...` exit 0; race x50 with `GOMAXPROCS=2` of pass 6's concurrent
 tests and the reload test exit 0; `go vet` exit 0; `gofmt -l` empty; `golangci-lint` for darwin, windows and linux
 with `CGO_ENABLED=0` exit 0; `go mod tidy -diff` empty; `make check-records` and `make markdownlint` exit 0.
+
+### Phase 3, pass 8 (2026-12-30)
+
+Owner's rulings, verbatim, 2026-12-30: "Cap it and cancel on stop (Recommended)" and "Document keys-only
+(Recommended)". The first option read: a `Retry-After` above a fixed cap (for example 60 s, recorded) fails the embed
+and counts it as dropped; server stop cancels in-flight embeds; a test and a plant each; no clock decides. The problem:
+prompt embeds obeyed a `Retry-After` of any length and, since pass 5, outlived their call, so four long 429 answers
+held all 4 places until restart.
+
+**Cap: 60 s** (`vector.RetryAfterCap`). Provider rate-limit windows are commonly counted per minute; a longer ask
+points at a quota that three retries will not outlast, and the prompt's vector is learning data only.
+
+**Scope: per wait, prompt embeds only.** Each `Retry-After` is compared with the cap by itself; there is no total. With
+at most 3 waits of 60 s and 4 requests of 30 s (the client's timeout), a place is held for a bounded time. The ruling
+is about the prompt's embed ("counts it as dropped"), so `doWithRetry`, which the align query's embed and document
+indexing also use, keeps its waits for them; `doWithRetry` only reports a long ask to a caller that listens for it
+(`Engine.PromptVector`).
+
+**Input/state table, written before the code.** "Detail" is a case the ruling is silent on, settled here.
+
+| # | Input or state | Outcome | Test | Status |
+| :--- | :--- | :--- | :--- | :--- |
+| R1 | a 429 asks 61 s or more (also a number too large for 64 bits) for a prompt embed | the embed fails at once, no retry; `...{reason="embed_failed"}` +1; recorded in the last-outcome table; its place is free | `TestPromptRetryAfterCap`, `TestLongRetryAfterNeverHoldsPromptPlaces` | decided (ruling) |
+| R2 | it asks exactly 60 s, or less | waited, as before | `TestPromptRetryAfterCap` | decided (ruling: "above") |
+| R3 | zero, negative or unparseable | not obeyed: the backoff, as before | `TestPromptRetryAfterCap` | detail |
+| R4 | an HTTP date more than 60 s ahead | as R1 | `TestPromptRetryAfterCap` | detail (it is a `Retry-After` above the cap) |
+| R5 | an HTTP date 60 s ahead or less, or past | the backoff, as before: a date was never obeyed | `TestPromptRetryAfterCap` | detail |
+| R6 | several asks, each 60 s or less, their sum above 60 s | all waited; not dropped | `TestPromptRetryAfterCapPerWait` | detail (per wait) |
+| R7 | a `Retry-After` on a 5xx, or on the last attempt | not waited on, as before: no cap to apply | existing | detail |
+| R8 | the align query's embed, or a document's, asked for 61 s | waited, as before | `TestRetryAfterCapOnlyForPrompts` | detail (scope) |
+| R9 | the prompt shares a flight with a query of the same text, which started first | a long ask drops the prompt, also when it joins during the wait; the query goes on and gets the vector, which is memoized | `TestPromptRetryAfterSharedFlight` | detail (D30, D37) |
+| R10 | as R9, the prompt's embed started the flight | the same: the flight lives while the query waits | `TestPromptRetryAfterSharedFlight` | detail |
+| R11 | the drop's label | `embed_failed`, no new label: the provider's answer failed the embed | R1's tests | detail (D12 unchanged) |
+| T1 | server stop during a `Retry-After` wait | the embed is cancelled, no further request, its place is free; stop waits for it; not counted, not recorded as a failure | `TestStopCancelsPromptEmbeds` | decided (ruling) |
+| T2 | server stop while the request is in flight | the request is cancelled; as T1 | `TestStopCancelsPromptEmbeds` | decided (ruling) |
+| T3 | server stop with no embed in flight, and a second stop | returns; nothing else | `TestStopWithNoPromptEmbeds` | detail |
+| T4 | a prompt arrives after the stop, or while it runs | after: no embed, nothing counted. While: it is cancelled or never starts | `TestStopWithNoPromptEmbeds`, `TestStopRacesPromptStarts` | detail |
+| T5 | which stop | `OrchestratorApp.Stop`, which every orderly exit runs, calls `StopPromptEmbeds` before the store closes. The stdio path's `exitFunc(2)` ends the process, and the embeds with it | `TestAppStopCancelsPromptEmbeds` | detail |
+| T6 | the other embeds at a stop | unchanged: each ends with its own context. Only the prompt's embed outlives its call | existing | detail (scope) |
+
+X10 (passes 5 and 6) now reads: ~~nothing waits for it~~ a server stop cancels it and waits for it to leave; it
+still writes nothing to the store and is not counted as a drop.
+
+**Also.** Decision 16 gets a dated note; the refusal of `http://h:8080/a@b` says what was refused (review Minor 1 and
+2); `docs/guides/configuration.md` says that keys go only in key fields and that a secret in a URL's path or fragment
+is not detected.
+
+**Red first.** With the new names added and the old behaviour kept: R1, R4, R9, R10, T1, T2, T4 and T5 failed on their
+assertions. R2, R3, R5, R6 and R8 pin what already held; their plants show them failing.
+
+**Plants** (`scripts/plants/0057-p3.json`, go-shared `scripts/plant.py` at `6597b8c`): 12 new, for R1 (four), R2, R4, R8,
+T1 (two), T4, T5 and W31; "plants: 120 run, 120 caught, 0 not caught". Three older plants were re-anchored on moved text.
+Older plants whose break a new test also sees name that test now; a first full run caught 108 of 120 and a second 118
+for that reason.
+
+**Gates** (this macOS machine, under `run-heavy`): `go test -tags magictoolstestseam -count=1 ./...` exit 0; race x50
+with `GOMAXPROCS=2` of the new and changed concurrent tests (`internal/vector`, `internal/handler`,
+`cmd/mcp-server-magictools`) exit 0; `go vet` exit 0; `gofmt -l cmd internal` empty; golangci-lint for darwin, windows
+and linux with `CGO_ENABLED=0` exit 0 (a first run refused five naked returns, now named); `go mod tidy -diff` empty;
+`make check-records` and `make markdownlint` exit 0, run again after this entry. The Linux run happens before a push.
+
+**Exit.** No blocker; rows R1 to R11 and T1 to T6 are decided. Open, outside the ruling: the align query's embed and
+document indexing still wait out a `Retry-After` of any length (R8).

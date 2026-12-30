@@ -38,6 +38,29 @@ const promptEmbedLimit = 4
 type promptEmbeds struct {
 	inFlight atomic.Int64
 	wg       sync.WaitGroup
+
+	mu       sync.Mutex // orders a start against the stop
+	running  context.Context
+	shutDown context.CancelFunc
+}
+
+// runningHeld is the context the embeds live in, done once the server stops. The caller holds mu.
+func (p *promptEmbeds) runningHeld() context.Context {
+	if p.running == nil {
+		p.running, p.shutDown = context.WithCancel(context.Background())
+	}
+	return p.running
+}
+
+// StopPromptEmbeds cancels the prompt embeds in flight, waits for them to leave, and lets no more start: the server
+// is stopping (0057 Phase 3, pass 8).
+func (h *OrchestratorHandler) StopPromptEmbeds() {
+	p := &h.promptEmbeds
+	p.mu.Lock()
+	p.runningHeld()
+	p.shutDown()
+	p.mu.Unlock()
+	p.wg.Wait()
 }
 
 // The user prompt (0057 D7): the align_tools argument, or the request's _meta under userPromptMetaKey.
@@ -71,32 +94,41 @@ func userPrompt(argument string, meta map[string]any) string {
 // otherwise the prompt is dropped. The text goes nowhere else: not logged, traced or stored.
 //
 // The embed runs beside the align call and never delays it (owner ruling 2026-12-30, "Embed beside the search"). At
-// most promptEmbedLimit run at once; a prompt over that, or one whose embed fails, is dropped and counted. ctx
-// cancels the embed only until the caller calls answered, which it does when the call is answered: the server then
-// ends the request's context, and the embed goes on. It writes only the memo, and ends when Embed returns.
+// most promptEmbedLimit run at once; a prompt over that, or one whose embed fails, is dropped and counted. An embed
+// whose provider asks for a wait above vector.RetryAfterCap fails. ctx cancels the embed only until the caller calls
+// answered, which it does when the call is answered: the server then ends the request's context, and the embed goes
+// on. StopPromptEmbeds cancels it at any time. It writes only the memo.
 func (h *OrchestratorHandler) alignEmbedUserPrompt(ctx context.Context, prompt string) (answered func()) {
 	answered = func() {}
 	if prompt == "" {
-		return
+		return answered
 	}
 	e := vector.GetEngine()
 	if e == nil || !learning.Evaluate(h.Config, e.Embedder()).Active {
-		return
+		return answered
 	}
 	if _, ok := e.MemoVector(prompt); ok {
-		return
+		return answered
+	}
+	h.promptEmbeds.mu.Lock()
+	defer h.promptEmbeds.mu.Unlock()
+	running := h.promptEmbeds.runningHeld()
+	if running.Err() != nil {
+		return answered
 	}
 	if h.promptEmbeds.inFlight.Add(1) > promptEmbedLimit {
 		h.promptEmbeds.inFlight.Add(-1)
 		telemetry.LearningMetrics.PromptEmbedsSaturated.Add(1)
-		return
+		return answered
 	}
 	embedCtx, cancel := context.WithCancel(context.WithoutCancel(ctx))
 	stop := context.AfterFunc(ctx, cancel)
+	stopAtShutdown := context.AfterFunc(running, cancel)
 	h.promptEmbeds.wg.Go(func() {
 		defer h.promptEmbeds.inFlight.Add(-1)
 		defer cancel()
-		if _, err := e.QueryVector(embedCtx, prompt); err != nil && embedCtx.Err() == nil {
+		defer stopAtShutdown()
+		if _, err := e.PromptVector(embedCtx, prompt); err != nil && embedCtx.Err() == nil {
 			telemetry.LearningMetrics.PromptEmbedFailures.Add(1)
 			// The error is not logged: a provider's error can quote its input.
 			slog.Debug("align_tools: user prompt embed failed")

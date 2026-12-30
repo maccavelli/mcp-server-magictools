@@ -27,11 +27,18 @@ func checkProviderURLs(ie IntelligenceEngine) error {
 		if env := os.Getenv(variable); env != "" && env == f.value {
 			source = " (set by " + variable + ")"
 		}
-		errs = append(errs, fmt.Errorf("%s%s%s holds %s: move the key to %s%s and remove it from the URL",
-			learningKeyPrefix, f.urlKey, source, found, learningKeyPrefix, f.keyKey))
+		format := "%s%s%s holds %s: move the key to %s%s and remove it from the URL"
+		if found == atInPath {
+			format = "%s%s%s has %s: write a path \"@\" as %%40; if it is part of a password, move the key to %s%s " +
+				"and remove it from the URL"
+		}
+		errs = append(errs, fmt.Errorf(format, learningKeyPrefix, f.urlKey, source, found, learningKeyPrefix, f.keyKey))
 	}
 	return errors.Join(errs...)
 }
+
+// atInPath is what providerURLCredential finds in a URL that may hold no credential at all.
+const atInPath = `an "@" in its path after a ":" such as a port's, refused because it reads like a password holding a "/"`
 
 // providerURLCredential says what in raw may hold a credential, or "" for nothing. It reads the text rather than
 // parsing it, so a URL that does not parse is judged too.
@@ -58,7 +65,7 @@ func providerURLCredential(raw string) string {
 	case strings.Contains(authority, "@"), strings.Contains(authority, "%40"):
 		return userinfo
 	case strings.Contains(authority, ":") && strings.Contains(tail, "@"):
-		return userinfo
+		return atInPath
 	}
 	return ""
 }

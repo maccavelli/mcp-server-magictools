@@ -36,7 +36,7 @@
       "old": "done := m.group.DoChan(string(key[:]), func() (any, error) {\n\t\treturn e.runFlight(key, fl, taskType, normalized)\n\t})",
       "new": "done := make(chan singleflight.Result, 1)\n\tgo func() {\n\t\tv, err := e.runFlight(key, fl, taskType, normalized)\n\t\tdone <- singleflight.Result{Val: v, Err: err}\n\t}()",
       "packages": ["./internal/vector"],
-      "test": ["TestSingleFlightEmbed", "TestCancelledCallerLeavesFlight", "TestEmbedErrorNotMemoized"],
+      "test": ["TestSingleFlightEmbed", "TestCancelledCallerLeavesFlight", "TestEmbedErrorNotMemoized", "TestPromptRetryAfterSharedFlight", "TestPromptRetryAfterCap"],
       "want": "8 embeds for 8 concurrent callers"
     },
     {
@@ -63,8 +63,8 @@
       "name": "S5 a failed embed not recorded",
       "row": "S5",
       "file": "internal/vector/memo.go",
-      "old": "\t\tm.failed.Add(key, struct{}{})\n",
-      "new": "",
+      "old": "if err != nil {\n\t\tm.failed.Add(key, struct{}{})\n",
+      "new": "if err != nil {\n",
       "packages": ["./internal/vector"],
       "test": ["TestEmbedErrorNotMemoized", "TestMemoEviction"],
       "want": "not in the last-outcome table"
@@ -76,7 +76,7 @@
       "old": "\tm.failed.Remove(key)\n",
       "new": "",
       "packages": ["./internal/vector"],
-      "test": "TestEmbedErrorNotMemoized",
+      "test": ["TestEmbedErrorNotMemoized", "TestPromptRetryAfterSharedFlight", "TestPromptRetryAfterCap"],
       "want": "did not clear"
     },
     {
@@ -106,7 +106,7 @@
       "old": "\tif fl.waiters > 0 {\n\t\treturn\n",
       "new": "\tif fl.waiters > 0 {\n\t\tfl.cancel()\n\t\treturn\n",
       "packages": ["./internal/vector"],
-      "test": "TestCancelledCallerLeavesFlight",
+      "test": ["TestCancelledCallerLeavesFlight", "TestPromptRetryAfterSharedFlight", "TestPromptRetryAfterCap"],
       "want": "while a caller still waits"
     },
     {
@@ -116,7 +116,7 @@
       "old": "\tfl.cancel()\n\tif m.flights[key] == fl {",
       "new": "\tif m.flights[key] == fl {",
       "packages": ["./internal/vector"],
-      "test": "TestCancelledCallerLeavesFlight",
+      "test": ["TestCancelledCallerLeavesFlight", "TestPromptRetryAfterSharedFlight", "TestPromptRetryAfterCap"],
       "want": "was not cancelled"
     },
     {
@@ -381,10 +381,10 @@
       "name": "D37 a second embed of the prompt",
       "row": "P5",
       "file": "internal/handler/align_tools_helpers.go",
-      "old": "\t\tif _, err := e.QueryVector(embedCtx, prompt); err != nil && embedCtx.Err() == nil {",
-      "new": "\t\t_, _ = e.Embedder().Embed(embedCtx, prompt)\n\t\tif _, err := e.QueryVector(embedCtx, prompt); err != nil && embedCtx.Err() == nil {",
+      "old": "\t\tif _, err := e.PromptVector(embedCtx, prompt); err != nil && embedCtx.Err() == nil {",
+      "new": "\t\t_, _ = e.Embedder().Embed(embedCtx, prompt)\n\t\tif _, err := e.PromptVector(embedCtx, prompt); err != nil && embedCtx.Err() == nil {",
       "packages": ["./internal/handler"],
-      "test": ["TestUserPromptEmbeddedOncePerAlignCall", "TestUserPromptVectorFromMemo", "TestUserPromptOverCapTruncated", "TestUserPromptOverridesQuery"]
+      "test": ["TestUserPromptEmbeddedOncePerAlignCall", "TestUserPromptVectorFromMemo", "TestUserPromptOverCapTruncated", "TestUserPromptOverridesQuery", "TestLongRetryAfterNeverHoldsPromptPlaces", "TestStopCancelsPromptEmbeds", "TestStopWithNoPromptEmbeds", "TestStopWaitsForPromptEmbeds", "TestStopRacesPromptStarts"]
     },
     {
       "name": "D37 the prompt not embedded",
@@ -450,14 +450,14 @@
     {"name": "W22 the bridge logs the unparsed answer raw", "row": "W22", "file": "cmd/mcp-server-magictools/proxy.go", "old": "prefix := logging.RedactUserPrompt(resBytes)", "new": "prefix := string(resBytes)\n\t\t_ = logging.RedactUserPrompt", "packages": ["./cmd/mcp-server-magictools"], "test": ["TestProxyUnparsedResponseNeverLogsPrompt"], "want": "[W22]"},
     {"name": "W23 the bridge returns the error body raw", "row": "W23", "file": "cmd/mcp-server-magictools/proxy.go", "old": "resp.StatusCode, logging.RedactUserPrompt(body))", "new": "resp.StatusCode, string(body))", "packages": ["./cmd/mcp-server-magictools"], "test": ["TestProxyErrorStatusNeverReturnsPrompt"], "want": "[W23]"},
     {"name": "X1 the align call waits for the prompt's embed", "row": "X1", "packages": ["./internal/handler"], "test": ["TestUserPromptEmbedNeverDelaysAlign", "TestUserPromptEmbedCallerCancelled", "TestUserPromptEmbedsBounded", "TestUserPromptEmbedAtServerStop"], "want": "[X1]", "edits": [{"file": "internal/handler/align_tools_helpers.go", "old": "\th.promptEmbeds.wg.Go(func() {\n", "new": "\tended := make(chan struct{})\n\th.promptEmbeds.wg.Go(func() {\n\t\tdefer close(ended)\n"}, {"file": "internal/handler/align_tools_helpers.go", "old": "\treturn func() { stop() }\n", "new": "\t<-ended\n\treturn func() { stop() }\n"}]},
-    {"name": "X3 a failed prompt embed not counted", "row": "X3", "file": "internal/handler/align_tools_helpers.go", "old": "\t\t\ttelemetry.LearningMetrics.PromptEmbedFailures.Add(1)\n", "new": "", "packages": ["./internal/handler"], "test": ["TestUserPromptEmbedNeverDelaysAlign"], "want": "[X3]"},
+    {"name": "X3 a failed prompt embed not counted", "row": "X3", "file": "internal/handler/align_tools_helpers.go", "old": "\t\t\ttelemetry.LearningMetrics.PromptEmbedFailures.Add(1)\n", "new": "", "packages": ["./internal/handler"], "test": ["TestUserPromptEmbedNeverDelaysAlign", "TestLongRetryAfterNeverHoldsPromptPlaces"], "want": "[X3]"},
     {"name": "X5 the caller's cancel does not reach the embed", "row": "X5", "file": "internal/handler/align_tools_helpers.go", "old": "stop := context.AfterFunc(ctx, cancel)", "new": "stop := func() bool { return true }", "packages": ["./internal/handler"], "test": ["TestUserPromptEmbedCallerCancelled"], "want": "[X5]"},
-    {"name": "X5 a cancelled embed counted as a drop", "row": "X5", "file": "internal/handler/align_tools_helpers.go", "old": "err != nil && embedCtx.Err() == nil {", "new": "err != nil {", "packages": ["./internal/handler"], "test": ["TestUserPromptEmbedCallerCancelled"], "want": "[X5]"},
+    {"name": "X5 a cancelled embed counted as a drop", "row": "X5", "file": "internal/handler/align_tools_helpers.go", "old": "err != nil && embedCtx.Err() == nil {", "new": "err != nil {", "packages": ["./internal/handler"], "test": ["TestUserPromptEmbedCallerCancelled", "TestStopCancelsPromptEmbeds"], "want": "[X5]"},
     {"name": "X6 the embed bound to the request's context", "row": "X6", "file": "internal/handler/align_tools_helpers.go", "old": "context.WithCancel(context.WithoutCancel(ctx))", "new": "context.WithCancel(ctx)", "packages": ["./internal/handler"], "test": ["TestUserPromptEmbedCallerCancelled"], "want": "[X6]"},
     {"name": "X7 the in-flight bound lifted", "row": "X7", "file": "internal/handler/align_tools_helpers.go", "old": "Add(1) > promptEmbedLimit {", "new": "Add(1) > 1000*promptEmbedLimit {", "packages": ["./internal/handler"], "test": ["TestUserPromptEmbedsBounded"], "want": "[X7]"},
-    {"name": "X7 an ended embed keeps its place", "row": "X7", "file": "internal/handler/align_tools_helpers.go", "old": "\t\tdefer h.promptEmbeds.inFlight.Add(-1)\n", "new": "", "packages": ["./internal/handler"], "test": ["TestUserPromptEmbedsBounded", "TestUserPromptEmbedNeverDelaysAlign", "TestUserPromptEmbedAtServerStop"], "want": "[X7]"},
-    {"name": "X8 a memoized prompt takes a place", "row": "X8", "file": "internal/handler/align_tools_helpers.go", "old": "\tif _, ok := e.MemoVector(prompt); ok {\n\t\treturn\n\t}\n", "new": "", "packages": ["./internal/handler"], "test": ["TestUserPromptEmbedsBounded"], "want": "[X8]"},
-    {"name": "P7 the prompt's embed bypasses its memo key", "row": "P7", "file": "internal/handler/align_tools_helpers.go", "old": "e.QueryVector(embedCtx, prompt)", "new": "e.Embedder().Embed(embedCtx, prompt)", "packages": ["./internal/handler"], "test": ["TestUserPromptEmbeddedOncePerAlignCall", "TestUserPromptEmbedCallerCancelled", "TestUserPromptEmbedNeverDelaysAlign", "TestUserPromptEmbedsBounded", "TestUserPromptVectorFromMemo"], "want": "[P7]"},
+    {"name": "X7 an ended embed keeps its place", "row": "X7", "file": "internal/handler/align_tools_helpers.go", "old": "\t\tdefer h.promptEmbeds.inFlight.Add(-1)\n", "new": "", "packages": ["./internal/handler"], "test": ["TestUserPromptEmbedsBounded", "TestUserPromptEmbedNeverDelaysAlign", "TestUserPromptEmbedAtServerStop", "TestLongRetryAfterNeverHoldsPromptPlaces", "TestStopCancelsPromptEmbeds", "TestStopWithNoPromptEmbeds", "TestStopWaitsForPromptEmbeds", "TestStopRacesPromptStarts"], "want": "[X7]"},
+    {"name": "X8 a memoized prompt takes a place", "row": "X8", "file": "internal/handler/align_tools_helpers.go", "old": "\tif _, ok := e.MemoVector(prompt); ok {\n\t\treturn answered\n\t}\n", "new": "", "packages": ["./internal/handler"], "test": ["TestUserPromptEmbedsBounded"], "want": "[X8]"},
+    {"name": "P7 the prompt's embed bypasses its memo key", "row": "P7", "file": "internal/handler/align_tools_helpers.go", "old": "e.PromptVector(embedCtx, prompt)", "new": "e.Embedder().Embed(embedCtx, prompt)", "packages": ["./internal/handler"], "test": ["TestUserPromptEmbeddedOncePerAlignCall", "TestUserPromptEmbedCallerCancelled", "TestUserPromptEmbedNeverDelaysAlign", "TestUserPromptEmbedsBounded", "TestUserPromptVectorFromMemo", "TestLongRetryAfterNeverHoldsPromptPlaces"], "want": "[P7]"},
     {"name": "S14 no embedder reaches the memo", "row": "S14", "file": "internal/vector/memo.go", "old": "\tif !e.VectorEnabled() {\n\t\treturn nil, fmt.Errorf(\"cannot embed", "new": "\tif e == nil {\n\t\treturn nil, fmt.Errorf(\"cannot embed", "packages": ["./internal/vector"], "test": ["TestNoEmbedderNoMemo"], "want": "[S14]"},
     {"name": "W24 the Gemini key back in the query", "row": "W24", "packages": ["./internal/vector"], "test": ["TestEmbedTransportErrorNeverHoldsSecret", "TestEmbedUnsendableKeyNeverHeld"], "want": "carried the key in the query", "edits": [{"file": "internal/vector/client.go", "old": "models/%s:embedContent\", modelName)", "new": "models/%s:embedContent?key=%s\", modelName, e.apiKey)"}]},
     {"name": "W24 the Gemini key back in the error", "row": "W24", "packages": ["./internal/vector"], "test": ["TestEmbedTransportErrorNeverHoldsSecret", "TestEmbedUnsendableKeyNeverHeld"], "want": "the error holds \"zzsynthkey0057\"", "edits": [{"file": "internal/vector/client.go", "old": "models/%s:embedContent\", modelName)", "new": "models/%s:embedContent?key=%s\", modelName, e.apiKey)"}, {"file": "internal/vector/client.go", "old": "return nil, withoutURLSecrets(err)", "new": "return nil, err"}]},
@@ -475,19 +475,31 @@
     {"name": "W28 a padded URL not trimmed", "row": "W28", "packages": ["./internal/config"], "test": ["TestProviderURLCredentialRefused"], "want": "[W28]", "edits": [{"file": "internal/config/provider_urls.go", "old": "rest := strings.TrimSpace(raw)", "new": "rest := raw"}]},
     {"name": "W29 an empty userinfo accepted", "row": "W29", "packages": ["./internal/config"], "test": ["TestProviderURLCredentialRefused"], "want": "[W29]", "edits": [{"file": "internal/config/provider_urls.go", "old": "case strings.Contains(authority, \"@\"), ", "new": "case strings.Contains(authority, \"@\") && !strings.HasPrefix(authority, \"@\") && !strings.HasPrefix(authority, \":@\"), "}]},
     {"name": "W30 an encoded at accepted", "row": "W30", "packages": ["./internal/config"], "test": ["TestProviderURLCredentialRefused"], "want": "[W30]", "edits": [{"file": "internal/config/provider_urls.go", "old": ", strings.Contains(authority, \"%40\")", "new": ""}]},
-    {"name": "W31 an at after a colon accepted", "row": "W31", "packages": ["./internal/config"], "test": ["TestProviderURLCredentialRefused"], "want": "[W31]", "edits": [{"file": "internal/config/provider_urls.go", "old": "case strings.Contains(authority, \":\") && strings.Contains(tail, \"@\"):", "new": "case tail == \"\\x00\":"}]},
+    {"name": "W31 an at after a colon accepted", "row": "W31", "packages": ["./internal/config"], "test": ["TestProviderURLCredentialRefused", "TestProviderURLAtInPathSaysWhat"], "want": "[W31]", "edits": [{"file": "internal/config/provider_urls.go", "old": "case strings.Contains(authority, \":\") && strings.Contains(tail, \"@\"):", "new": "case tail == \"\\x00\":"}]},
     {"name": "W32 a query accepted", "row": "W32", "packages": ["./internal/config"], "test": ["TestProviderURLCredentialRefused"], "want": "[W32]", "edits": [{"file": "internal/config/provider_urls.go", "old": "if strings.Contains(rest, \"?\") {", "new": "if false {"}]},
     {"name": "W32 only a key query refused", "row": "W32", "packages": ["./internal/config"], "test": ["TestProviderURLCredentialRefused"], "want": "[W32]", "edits": [{"file": "internal/config/provider_urls.go", "old": "if strings.Contains(rest, \"?\") {", "new": "if strings.Contains(rest, \"key=\") {"}]},
     {"name": "W33 any at refused", "row": "W33", "packages": ["./internal/config"], "test": ["TestProviderURLAccepted"], "want": "[W33]", "edits": [{"file": "internal/config/provider_urls.go", "old": "\t}\n\treturn \"\"\n}", "new": "\t}\n\tif strings.Contains(raw, \"@\") {\n\t\treturn userinfo\n\t}\n\treturn \"\"\n}"}]},
     {"name": "W34 only the first field reported", "row": "W34", "packages": ["./internal/config"], "test": ["TestProviderURLEveryFieldNamed"], "want": "[W34]", "edits": [{"file": "internal/config/provider_urls.go", "old": "learningKeyPrefix, f.keyKey))\n", "new": "learningKeyPrefix, f.keyKey))\n\t\tbreak\n"}]},
     {"name": "W34 the thinking URL not checked", "row": "W34", "packages": ["./internal/config"], "test": ["TestProviderURLCredentialRefused", "TestProviderURLEveryFieldNamed", "TestProviderURLFromEnvironment", "TestProviderURLHotReloadKeepsRunning", "TestProviderURLNeverSaved"], "want": "[W34]", "edits": [{"file": "internal/config/provider_urls.go", "old": "\t\t{\"thinking_api_url\", \"thinking_api_key\", ie.ThinkingAPIURL},\n", "new": ""}]},
     {"name": "W34 the embedding URL not checked", "row": "W34", "packages": ["./internal/config"], "test": ["TestProviderURLCredentialRefused", "TestProviderURLEveryFieldNamed", "TestProviderURLFromEnvironment", "TestProviderURLHotReloadKeepsRunning", "TestProviderURLNeverSaved"], "want": "[W34]", "edits": [{"file": "internal/config/provider_urls.go", "old": "\t\t{\"embedding_api_url\", \"embedding_api_key\", ie.EmbeddingAPIURL},\n", "new": ""}]},
-    {"name": "W34 the URL echoed in the error", "row": "W34", "packages": ["./internal/config"], "test": ["TestProviderURLCredentialRefused", "TestProviderURLEveryFieldNamed", "TestProviderURLFromEnvironment", "TestProviderURLHotReloadKeepsRunning", "TestProviderURLNeverSaved"], "want": "[W34]", "edits": [{"file": "internal/config/provider_urls.go", "old": "source, found,", "new": "source, f.value,"}]},
+    {"name": "W34 the URL echoed in the error", "row": "W34", "packages": ["./internal/config"], "test": ["TestProviderURLCredentialRefused", "TestProviderURLEveryFieldNamed", "TestProviderURLFromEnvironment", "TestProviderURLHotReloadKeepsRunning", "TestProviderURLNeverSaved", "TestProviderURLAtInPathSaysWhat"], "want": "[W34]", "edits": [{"file": "internal/config/provider_urls.go", "old": "source, found,", "new": "source, f.value,"}]},
     {"name": "W34 the file not named", "row": "W34", "packages": ["./internal/config"], "test": ["TestProviderURLEveryFieldNamed"], "want": "[W34]", "edits": [{"file": "internal/config/config.go", "old": "return nil, fmt.Errorf(\"%s: %w\", v.ConfigFileUsed(), err)", "new": "return nil, err"}]},
     {"name": "W35 the variable not named", "row": "W35", "packages": ["./internal/config"], "test": ["TestProviderURLFromEnvironment"], "want": "[W35]", "edits": [{"file": "internal/config/provider_urls.go", "old": "source = \" (set by \" + variable + \")\"", "new": "source = \"\""}]},
-    {"name": "W36 the load not checked", "row": "W36", "packages": ["./internal/config"], "test": ["TestProviderURLCredentialRefused", "TestProviderURLEveryFieldNamed", "TestProviderURLFromEnvironment", "TestProviderURLHotReloadKeepsRunning", "TestProviderURLNeverSaved"], "want": "[W36]", "edits": [{"file": "internal/config/config.go", "old": "\tif err := checkProviderURLs(ide.Configuration.Intelligence); err != nil {\n\t\treturn nil, fmt.Errorf(\"%s: %w\", v.ConfigFileUsed(), err)\n\t}\n", "new": ""}]},
+    {"name": "W36 the load not checked", "row": "W36", "packages": ["./internal/config"], "test": ["TestProviderURLCredentialRefused", "TestProviderURLEveryFieldNamed", "TestProviderURLFromEnvironment", "TestProviderURLHotReloadKeepsRunning", "TestProviderURLNeverSaved", "TestProviderURLAtInPathSaysWhat"], "want": "[W36]", "edits": [{"file": "internal/config/config.go", "old": "\tif err := checkProviderURLs(ide.Configuration.Intelligence); err != nil {\n\t\treturn nil, fmt.Errorf(\"%s: %w\", v.ConfigFileUsed(), err)\n\t}\n", "new": ""}]},
     {"name": "W37 a refused reload applied", "row": "W37", "packages": ["./internal/config"], "test": ["TestProviderURLHotReloadKeepsRunning"], "want": "[W37]", "edits": [{"file": "internal/config/watcher.go", "old": "\"failed to reload config\", \"component\", \"config\", \"error\", err)\n\t\treturn\n", "new": "\"failed to reload config\", \"component\", \"config\", \"error\", err)\n\t\tcfg = w.liveConfig\n"}]},
     {"name": "W37 the load logs the URL", "row": "W37", "packages": ["./internal/config"], "test": ["TestProviderURLHotReloadKeepsRunning"], "want": "a log record holds the credential", "edits": [{"file": "internal/config/config.go", "old": "\tif err := checkProviderURLs(ide.Configuration.Intelligence); err != nil {\n\t\treturn nil, fmt.Errorf(\"%s: %w\", v.ConfigFileUsed(), err)\n\t}\n", "new": "\tslog.Info(\"config: endpoint\", \"api_url\", ide.Configuration.Intelligence.APIURL)\n\tif err := checkProviderURLs(ide.Configuration.Intelligence); err != nil {\n\t\treturn nil, fmt.Errorf(\"%s: %w\", v.ConfigFileUsed(), err)\n\t}\n"}]},
-    {"name": "W38 a save not checked", "row": "W38", "packages": ["./internal/config"], "test": ["TestProviderURLNeverSaved"], "want": "[W38]", "edits": [{"file": "internal/config/store.go", "old": "\tif err := checkProviderURLs(ide.Configuration.Intelligence); err != nil {\n\t\treturn nil, err\n\t}\n", "new": ""}]}
+    {"name": "W38 a save not checked", "row": "W38", "packages": ["./internal/config"], "test": ["TestProviderURLNeverSaved"], "want": "[W38]", "edits": [{"file": "internal/config/store.go", "old": "\tif err := checkProviderURLs(ide.Configuration.Intelligence); err != nil {\n\t\treturn nil, err\n\t}\n", "new": ""}]},
+    {"name": "R1 the Retry-After cap removed", "row": "R1", "packages": ["./internal/vector", "./internal/handler"], "test": ["TestPromptRetryAfterCap", "TestPromptRetryAfterSharedFlight", "TestLongRetryAfterNeverHoldsPromptPlaces"], "want": "[R1", "edits": [{"file": "internal/vector/client.go", "old": "ok && retryAfterAboveCap(retryAfterStr)", "new": "ok && false && retryAfterAboveCap(retryAfterStr)"}]},
+    {"name": "R2 the cap itself refused", "row": "R2", "packages": ["./internal/vector"], "test": ["TestPromptRetryAfterCap", "TestPromptRetryAfterCapPerWait"], "want": "[R2", "edits": [{"file": "internal/vector/client.go", "old": "return seconds > int64(", "new": "return seconds >= int64("}]},
+    {"name": "R4 an HTTP date never above the cap", "row": "R4", "packages": ["./internal/vector"], "test": ["TestPromptRetryAfterCap"], "want": "[R4", "edits": [{"file": "internal/vector/client.go", "old": "return err == nil && time.Until(at) > RetryAfterCap", "new": "return false && err == nil && time.Until(at) > RetryAfterCap"}]},
+    {"name": "R1 a number too large to read obeyed", "row": "R1", "packages": ["./internal/vector"], "test": ["TestPromptRetryAfterCap"], "want": "[R1", "edits": [{"file": "internal/vector/client.go", "old": "if err == nil || errors.Is(err, strconv.ErrRange) {", "new": "if err == nil {"}]},
+    {"name": "R8 the cap applied to the query", "row": "R8", "packages": ["./internal/vector"], "test": ["TestRetryAfterCapOnlyForPrompts", "TestPromptRetryAfterSharedFlight"], "want": "[R8", "edits": [{"file": "internal/vector/memo.go", "old": "\tif capped {\n", "new": "\tif capped || taskType == queryTaskType {\n"}]},
+    {"name": "R1 the prompt embed not capped", "row": "R1", "packages": ["./internal/handler"], "test": ["TestLongRetryAfterNeverHoldsPromptPlaces"], "want": "[R1", "edits": [{"file": "internal/handler/align_tools_helpers.go", "old": "e.PromptVector(embedCtx, prompt)", "new": "e.QueryVector(embedCtx, prompt)"}]},
+    {"name": "R1 a capped drop not recorded", "row": "R1", "packages": ["./internal/vector"], "test": ["TestPromptRetryAfterCap"], "want": "[R1", "edits": [{"file": "internal/vector/memo.go", "old": "\t\tm.fail(key, fl)\n", "new": ""}]},
+    {"name": "T1 the stop does not cancel", "row": "T1", "packages": ["./internal/handler"], "test": ["TestStopCancelsPromptEmbeds", "TestStopRacesPromptStarts"], "want": "[T1", "edits": [{"file": "internal/handler/align_tools_helpers.go", "old": "context.AfterFunc(running, cancel)", "new": "context.AfterFunc(running, func() {})"}]},
+    {"name": "T1 the stop does not wait", "row": "T1", "packages": ["./internal/handler"], "test": ["TestStopWaitsForPromptEmbeds"], "want": "[T1", "edits": [{"file": "internal/handler/align_tools_helpers.go", "old": "\tp.mu.Unlock()\n\tp.wg.Wait()\n", "new": "\tp.mu.Unlock()\n"}]},
+    {"name": "T4 a prompt starts after the stop", "row": "T4", "packages": ["./internal/handler"], "test": ["TestStopWithNoPromptEmbeds"], "want": "[T4", "edits": [{"file": "internal/handler/align_tools_helpers.go", "old": "if running.Err() != nil {", "new": "if running.Err() != nil && false {"}]},
+    {"name": "T5 the server's stop leaves the embeds", "row": "T5", "packages": ["./cmd/mcp-server-magictools"], "test": ["TestAppStopCancelsPromptEmbeds"], "want": "[T5", "edits": [{"file": "cmd/mcp-server-magictools/main.go", "old": "\t\t\tapp.handler.StopPromptEmbeds()\n", "new": ""}]},
+    {"name": "W31 the path at called user information", "row": "W31", "packages": ["./internal/config"], "test": ["TestProviderURLAtInPathSaysWhat"], "want": "[W31", "edits": [{"file": "internal/config/provider_urls.go", "old": "if found == atInPath {", "new": "if found == atInPath && false {"}]}
   ]
 }

@@ -25,6 +25,9 @@ const (
 	memoSize      = 512
 )
 
+// errRetryAfterAboveCap ends a prompt's embed whose provider asked for a wait above RetryAfterCap.
+var errRetryAfterAboveCap = errors.New("vector engine: the embedding provider's Retry-After is above the cap")
+
 // errUnusableVector is an embedder that answered without an error and without a vector of the configured size.
 var errUnusableVector = errors.New("vector engine: the embedder returned no vector of the expected size")
 
@@ -51,9 +54,18 @@ func newMemoKey(sentinel, taskType, normalized string) memoKey {
 
 // flight is one shared Embed and the callers waiting for it.
 type flight struct {
-	ctx     context.Context
-	cancel  context.CancelFunc
-	waiters int
+	ctx      context.Context
+	cancel   context.CancelFunc
+	waiters  int
+	longWait chan struct{} // closed once the provider asks for a wait above RetryAfterCap
+}
+
+// newFlight is a flight that keeps ctx's values and ends only when it is cancelled.
+func newFlight(ctx context.Context) *flight {
+	flightCtx, cancel := context.WithCancel(context.WithoutCancel(ctx))
+	longWait := make(chan struct{})
+	flightCtx = context.WithValue(flightCtx, ctxKeyLongRetry, sync.OnceFunc(func() { close(longWait) }))
+	return &flight{ctx: flightCtx, cancel: cancel, longWait: longWait}
 }
 
 // queryMemo is the engine's memo; its zero value is ready for use.
@@ -99,7 +111,19 @@ func (e *Engine) QueryVector(ctx context.Context, text string) ([]float32, error
 	return e.embedMemo(ctx, queryTaskType, text)
 }
 
+// PromptVector is QueryVector for a caller that will not wait out a Retry-After above RetryAfterCap: it leaves with
+// an error, and the failure is recorded. The key and the Embed are QueryVector's, so a query that shares the Embed
+// keeps waiting for it.
+func (e *Engine) PromptVector(ctx context.Context, text string) ([]float32, error) {
+	return e.sharedEmbed(ctx, queryTaskType, text, true)
+}
+
 func (e *Engine) embedMemo(ctx context.Context, taskType, text string) ([]float32, error) {
+	return e.sharedEmbed(ctx, taskType, text, false)
+}
+
+// sharedEmbed is the memo and the single flight; capped is PromptVector's refusal to wait out a long Retry-After.
+func (e *Engine) sharedEmbed(ctx context.Context, taskType, text string, capped bool) ([]float32, error) {
 	if !e.VectorEnabled() {
 		return nil, fmt.Errorf("cannot embed: Vector capability is offline")
 	}
@@ -115,8 +139,7 @@ func (e *Engine) embedMemo(ctx context.Context, taskType, text string) ([]float3
 	}
 	fl := m.flights[key]
 	if fl == nil {
-		flightCtx, cancel := context.WithCancel(context.WithoutCancel(ctx))
-		fl = &flight{ctx: flightCtx, cancel: cancel}
+		fl = newFlight(ctx)
 		m.flights[key] = fl
 	}
 	fl.waiters++
@@ -125,7 +148,15 @@ func (e *Engine) embedMemo(ctx context.Context, taskType, text string) ([]float3
 	})
 	m.mu.Unlock()
 
+	var longWait <-chan struct{} // nil, never ready, unless capped
+	if capped {
+		longWait = fl.longWait
+	}
 	select {
+	case <-longWait:
+		m.fail(key, fl)
+		m.leave(key, fl)
+		return nil, errRetryAfterAboveCap
 	case res := <-done:
 		m.leave(key, fl)
 		if res.Err != nil {
@@ -180,6 +211,15 @@ func (m *queryMemo) settle(key memoKey, fl *flight, vec []float32, err error) {
 	}
 	m.failed.Remove(key)
 	m.vectors.Add(key, slices.Clone(vec))
+}
+
+// fail records that a caller gave up on fl. A later success of the flight removes the record.
+func (m *queryMemo) fail(key memoKey, fl *flight) {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	if m.flights[key] == fl {
+		m.failed.Add(key, struct{}{})
+	}
 }
 
 // leave counts a caller out; the last one cancels the flight's context and frees its key for a new flight.
