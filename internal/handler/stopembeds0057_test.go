@@ -5,6 +5,7 @@ package handler
 // is the real HTTP client over a fake transport inside synctest bubbles, so no wall clock decides.
 
 import (
+	"cmp"
 	"context"
 	"io"
 	"net/http"
@@ -18,9 +19,10 @@ import (
 	"github.com/maccavelli/mcp-server-magictools/internal/vector"
 )
 
-// embedFake is the provider. An input holding "long" is answered 429 with retryAfter. An input holding "held" waits
-// for release or for the request's end. Every other input gets a vector.
+// embedFake is the provider. An input holding "long" is answered status (429 when zero) with retryAfter. An input
+// holding "held" waits for release or for the request's end. Every other input gets a vector.
 type embedFake struct {
+	status     int
 	retryAfter string
 	release    chan struct{}
 	calls      atomic.Int32
@@ -34,7 +36,7 @@ func (f *embedFake) RoundTrip(r *http.Request) (*http.Response, error) {
 		return nil, err
 	}
 	if strings.Contains(string(body), "long") {
-		return &http.Response{StatusCode: http.StatusTooManyRequests, Request: r,
+		return &http.Response{StatusCode: cmp.Or(f.status, http.StatusTooManyRequests), Request: r,
 			Header: http.Header{"Retry-After": {f.retryAfter}}, Body: http.NoBody}, nil
 	}
 	if strings.Contains(string(body), "held") {

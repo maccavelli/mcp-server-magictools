@@ -318,13 +318,13 @@ func WithTaskType(ctx context.Context, taskType string) context.Context {
 	return context.WithValue(ctx, ctxKeyTaskType, taskType)
 }
 
-// RetryAfterCap is the longest Retry-After a prompt's embed waits for (0057 Phase 3, pass 8; owner ruling
-// 2026-12-30, "Cap it and cancel on stop"). It bounds each wait, not their sum, and applies to Engine.PromptVector
-// only.
+// RetryAfterCap is the longest Retry-After an embed waits for (0057 Phase 3, passes 8 and 9; owner rulings
+// 2026-12-30, "Cap it and cancel on stop" and "Same cap for all embeds"). It bounds each wait, not their sum, and
+// applies to every caller of doWithRetry.
 const RetryAfterCap = 60 * time.Second
 
-// ctxKeyLongRetry holds the func() doWithRetry calls when a provider asks for more than RetryAfterCap.
-const ctxKeyLongRetry ctxKey = "embedding_long_retry"
+// errRetryAfterAboveCap ends an embed whose provider asked for a wait above RetryAfterCap.
+var errRetryAfterAboveCap = errors.New("vector engine: the embedding provider's Retry-After is above the cap")
 
 // retryAfterAboveCap reports whether a Retry-After value, seconds or an HTTP date, asks for more than
 // RetryAfterCap. A number too large to read does; any other unreadable value does not.
@@ -373,7 +373,8 @@ func withoutURLSecrets(err error) error {
 }
 
 // doWithRetry executes an http.Request with exponential backoff and retries.
-// It handles 429 Rate Limits (reading Retry-After header) and 5xx Server Errors.
+// It handles 429 Rate Limits (reading Retry-After header) and 5xx Server Errors. A 429 that asks for a wait above
+// RetryAfterCap ends the request with errRetryAfterAboveCap.
 func doWithRetry(ctx context.Context, req *http.Request) (*http.Response, error) {
 	var resp *http.Response
 	var err error
@@ -428,10 +429,8 @@ func doWithRetry(ctx context.Context, req *http.Request) (*http.Response, error)
 		retryDelay := backoff
 		if resp.StatusCode == 429 {
 			if retryAfterStr := resp.Header.Get("Retry-After"); retryAfterStr != "" {
-				// A caller that will not wait this long is told, and leaves; the wait below then ends with ctx
-				// unless another caller still shares the request.
-				if long, ok := ctx.Value(ctxKeyLongRetry).(func()); ok && retryAfterAboveCap(retryAfterStr) {
-					long()
+				if retryAfterAboveCap(retryAfterStr) {
+					return nil, fmt.Errorf("embedding error: status %d: %w", resp.StatusCode, errRetryAfterAboveCap)
 				}
 				if delaySec, err := strconv.Atoi(retryAfterStr); err == nil && delaySec > 0 {
 					retryDelay = time.Duration(delaySec) * time.Second

@@ -128,7 +128,7 @@ func (h *OrchestratorHandler) alignEmbedUserPrompt(ctx context.Context, prompt s
 		defer h.promptEmbeds.inFlight.Add(-1)
 		defer cancel()
 		defer stopAtShutdown()
-		if _, err := e.PromptVector(embedCtx, prompt); err != nil && embedCtx.Err() == nil {
+		if _, err := e.QueryVector(embedCtx, prompt); err != nil && embedCtx.Err() == nil {
 			telemetry.LearningMetrics.PromptEmbedFailures.Add(1)
 			// The error is not logged: a provider's error can quote its input.
 			slog.Debug("align_tools: user prompt embed failed")

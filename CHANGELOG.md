@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+### Changed
+
+- **An embedding provider's `Retry-After` above 60 seconds is no longer waited for.** The embed fails at once:
+  `align_tools` answers from its lexical search, a tool's vector is embedded by a later sweep, and the semantic search
+  returns the provider's error. A wait of 60 seconds or less is honoured as before.
+
 ### Breaking changes
 
 - **A provider URL that carries a credential is refused when the configuration loads.** This covers

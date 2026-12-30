@@ -373,7 +373,7 @@ failing `TestEveryReachingPackageIsolates`).
 
 ## Phase 3: one query vector per align call (D5 memo, D7, D30, D37)
 
-**Status: complete 2026-12-30** (pass 8; execution record below).
+**Status: complete 2026-12-30** (pass 9; execution record below).
 
 Size: medium to large (about 9 production files, 14 new tests). Behaviour change outside learning: vector PRF and the
 normalized align cache key apply whatever the learning mode.
@@ -1414,7 +1414,7 @@ held all 4 places until restart.
 **Cap: 60 s** (`vector.RetryAfterCap`). Provider rate-limit windows are commonly counted per minute; a longer ask
 points at a quota that three retries will not outlast, and the prompt's vector is learning data only.
 
-**Scope: per wait, prompt embeds only.** Each `Retry-After` is compared with the cap by itself; there is no total. With
+**Scope: per wait, ~~prompt embeds only~~** (*2026-12-30, pass 9: every embed, by the owner's ruling "Same cap for all embeds"*)**.** Each `Retry-After` is compared with the cap by itself; there is no total. With
 at most 3 waits of 60 s and 4 requests of 30 s (the client's timeout), a place is held for a bounded time. The ruling
 is about the prompt's embed ("counts it as dropped"), so `doWithRetry`, which the align query's embed and document
 indexing also use, keeps its waits for them; `doWithRetry` only reports a long ask to a caller that listens for it
@@ -1431,9 +1431,9 @@ indexing also use, keeps its waits for them; `doWithRetry` only reports a long a
 | R5 | an HTTP date 60 s ahead or less, or past | the backoff, as before: a date was never obeyed | `TestPromptRetryAfterCap` | detail |
 | R6 | several asks, each 60 s or less, their sum above 60 s | all waited; not dropped | `TestPromptRetryAfterCapPerWait` | detail (per wait) |
 | R7 | a `Retry-After` on a 5xx, or on the last attempt | not waited on, as before: no cap to apply | existing | detail |
-| R8 | the align query's embed, or a document's, asked for 61 s | waited, as before | `TestRetryAfterCapOnlyForPrompts` | detail (scope) |
-| R9 | the prompt shares a flight with a query of the same text, which started first | a long ask drops the prompt, also when it joins during the wait; the query goes on and gets the vector, which is memoized | `TestPromptRetryAfterSharedFlight` | detail (D30, D37) |
-| R10 | as R9, the prompt's embed started the flight | the same: the flight lives while the query waits | `TestPromptRetryAfterSharedFlight` | detail |
+| ~~R8~~ | ~~the align query's embed, or a document's, asked for 61 s~~ | ~~waited, as before~~ | ~~`TestRetryAfterCapOnlyForPrompts`~~ | superseded by pass 9 |
+| ~~R9~~ | ~~the prompt shares a flight with a query of the same text, which started first~~ | ~~a long ask drops the prompt, also when it joins during the wait; the query goes on and gets the vector, which is memoized~~ | ~~`TestPromptRetryAfterSharedFlight`~~ | superseded by pass 9 |
+| ~~R10~~ | ~~as R9, the prompt's embed started the flight~~ | ~~the same: the flight lives while the query waits~~ | ~~`TestPromptRetryAfterSharedFlight`~~ | superseded by pass 9 |
 | R11 | the drop's label | `embed_failed`, no new label: the provider's answer failed the embed | R1's tests | detail (D12 unchanged) |
 | T1 | server stop during a `Retry-After` wait | the embed is cancelled, no further request, its place is free; stop waits for it; not counted, not recorded as a failure | `TestStopCancelsPromptEmbeds` | decided (ruling) |
 | T2 | server stop while the request is in flight | the request is cancelled; as T1 | `TestStopCancelsPromptEmbeds` | decided (ruling) |
@@ -1465,3 +1465,68 @@ and linux with `CGO_ENABLED=0` exit 0 (a first run refused five naked returns, n
 
 **Exit.** No blocker; rows R1 to R11 and T1 to T6 are decided. Open, outside the ruling: the align query's embed and
 document indexing still wait out a `Retry-After` of any length (R8).
+
+### Phase 3, pass 9 (2026-12-30)
+
+Owner's ruling, verbatim, 2026-12-30: "Same cap for all embeds (Recommended)". The option read: the 60 s per-wait cap
+applies to every `doWithRetry` caller; over the cap, the align query falls back as it does today on a provider error;
+document embeds fail and retry later; a test and a plant per caller. It supersedes pass 8's "prompt embeds only".
+
+**Callers.** `doWithRetry` is called by the four embedders' `Embed` (Gemini, OpenAI, Voyage, Ollama). No other code in
+this repository waits on an embedding provider's `Retry-After`. Their users:
+
+| User of the embed | Over the cap, before | After |
+| :--- | :--- | :--- |
+| the align query (`searchScored`, through the memo) | waited the whole `Retry-After` on the user's call | the vector leg errors at once and the search is BM25 only, as on any provider error |
+| the prompt (`alignEmbedUserPrompt`) | dropped at once, `embed_failed` (pass 8) | the same |
+| a document (`UpsertDocument` from the hydrator; `AddDocument` has no production caller) | waited, at most until the sweep's 2-minute context ended, holding the tools behind it | fails at once, logged; the next sweep embeds it |
+| `Engine.Search` (the semantic search tool, the log analysis) | waited the whole `Retry-After` | errors at once: the tool returns its provider error, the analysis omits its correlation |
+
+**The retry-later mechanism** exists: a failed embed stores no hash, and `collectVectorBackfillTargets` and
+`collectHNSWBackfillCandidate` (`internal/intelligence`) pick every tool that is not in the graph or whose stored
+`EmbeddingHash` differs. Sweeps run at boot, at each `sync_servers`, and, with no LLM configured and more than 10
+tools pending, again every 2.5 s. As on any provider error, `UpsertDocument` has already deleted a changed tool's old
+vector, so the tool is out of vector search until a sweep succeeds.
+
+**Change.** `doWithRetry` itself ends the request (`errRetryAfterAboveCap`). Pass 8's `Engine.PromptVector`, its
+context value and the flight's long-wait channel are removed; the prompt calls `QueryVector`.
+
+**Input/state table, written before the code.** R2 to R7 and R11 stand and now hold for every caller.
+
+| # | Input or state | Outcome | Test | Status |
+| :--- | :--- | :--- | :--- | :--- |
+| N1 | the align query's embed is asked for more than 60 s | the call returns without waiting; its result is that of any other provider error; the key is recorded as failed, not memoized | `TestRetryAfterCapAlignQueryLeg`, `TestAlignQueryRetryAfterAboveCap` | decided (ruling) |
+| N2 | the prompt's embed, the same | R1, unchanged | `TestLongRetryAfterNeverHoldsPromptPlaces` | decided (ruling) |
+| N3 | a document's embed, the same | fails at once; no vector, no stored hash | `TestRetryAfterCapDocument`, `TestVectorBackfill_RetryAfterAboveCapIsRetried` | decided (ruling) |
+| N4 | the sweep after N3, the provider answering | the document is embedded | `TestVectorBackfill_RetryAfterAboveCapIsRetried` | decided (ruling: "retry later") |
+| N5 | `Engine.Search`, the same | errors at once | `TestRetryAfterCapSearch` | decided (ruling: every caller) |
+| N6 | each of the four embedders | errors after one request | `TestRetryAfterCapEveryProvider` | decided (ruling) |
+| N7 | a prompt and a query share one embed | both fail at once, one request | `TestRetryAfterCapSharedFlight` | detail |
+| N8 | exactly 60 s; zero, negative, unparseable; an HTTP date above, at or past the cap | R2 to R5 | `TestRetryAfterCap` | decided (ruling: "above") |
+| N9 | the caller's context is cancelled during a wait | it leaves at once with the context's error; no further request | `TestRetryWaitCancelled` | detail |
+
+**Open, outside the ruling; no code.** In the vector-only mode with more than 10 tools pending, the sweep's 2.5 s
+continuation repeats while the first 10 keep failing, so a provider asking a long wait now gets about 10 requests every
+2.5 s until it answers (before, each embed waited, up to 2 minutes a sweep). The loop already behaves so on any other
+provider error. Options: (1) a sweep in which every embed failed reports no more work, so the next boot or sync retries
+(recommended: a few lines and one test, and it covers other errors too); (2) the sweep waits 60 s after a refused wait
+before it continues; (3) leave it.
+
+**Red first.** With the tests and pass 8's code: N1, N3, N5, N6, N7 and R1 and R4 failed on their assertions. N9 and
+R2, R3, R5 and R6 pin what already held; their plants show them failing.
+
+**Plants** (`scripts/plants/0057-p3.json`): per caller, the cap bypassed for that caller alone (the four embedders, the
+align query, the prompt, documents, the search), and one each for N1's result, N4, N7 and N9. Three of pass 8's plants
+of removed code are dropped, and its "cap removed" plant is replaced by these.
+
+**Gates** (this macOS machine, one `run-heavy` run started after the last edit of this pass): all plants in
+`scripts/plants/0057-p3.json` in one run (go-shared `scripts/plant.py` at `6597b8c`), 128 of 128 caught;
+`go test -tags magictoolstestseam -count=1 ./...` exit 0; race x50 with `GOMAXPROCS=2` of the new and changed
+concurrent tests (`internal/vector`, `internal/handler`, `internal/intelligence`, `cmd/mcp-server-magictools`) exit 0
+(`-timeout 40m`: a first run stopped at go test's 10-minute default in `internal/handler`, which pass 8 had used 475 s of);
+`go vet` exit 0; `gofmt -l cmd internal` empty; golangci-lint for darwin, windows and linux with `CGO_ENABLED=0`
+exit 0; `go mod tidy -diff` empty; `make check-records` and `make markdownlint` exit 0. The Linux run happens before a
+push. A first plant run caught 121 of 128: six older or new plants also failed a test missing from their list, and the
+N4 plant broke an earlier test's sweep instead of its own; both were fixed.
+
+**Exit.** No blocker; rows N1 to N9 are decided. Open: the vector-only sweep's repeat, above.

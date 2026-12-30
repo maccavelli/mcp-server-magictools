@@ -27,7 +27,7 @@
       "old": "targetVec, err := e.QueryVector(ctx, intent)",
       "new": "targetVec, err := e.embedder.Embed(WithTaskType(ctx, \"RETRIEVAL_QUERY\"), intent)",
       "packages": ["./internal/vector", "./internal/handler"],
-      "test": ["TestRetryReusesVector", "TestNoDuplicateEmbedWhenFusionEmbeds", "TestPRFVectorSpaceNoSecondEmbed"]
+      "test": ["TestRetryReusesVector", "TestNoDuplicateEmbedWhenFusionEmbeds", "TestPRFVectorSpaceNoSecondEmbed", "TestRetryAfterCap", "TestRetryAfterCapPerWait", "TestRetryAfterCapEveryProvider", "TestRetryAfterCapAlignQueryLeg", "TestRetryAfterCapDocument", "TestRetryAfterCapSearch", "TestRetryAfterCapSharedFlight", "TestRetryWaitCancelled"]
     },
     {
       "name": "D30 the single-flight removed",
@@ -36,7 +36,7 @@
       "old": "done := m.group.DoChan(string(key[:]), func() (any, error) {\n\t\treturn e.runFlight(key, fl, taskType, normalized)\n\t})",
       "new": "done := make(chan singleflight.Result, 1)\n\tgo func() {\n\t\tv, err := e.runFlight(key, fl, taskType, normalized)\n\t\tdone <- singleflight.Result{Val: v, Err: err}\n\t}()",
       "packages": ["./internal/vector"],
-      "test": ["TestSingleFlightEmbed", "TestCancelledCallerLeavesFlight", "TestEmbedErrorNotMemoized", "TestPromptRetryAfterSharedFlight", "TestPromptRetryAfterCap"],
+      "test": ["TestSingleFlightEmbed", "TestCancelledCallerLeavesFlight", "TestEmbedErrorNotMemoized", "TestRetryAfterCapSharedFlight", "TestRetryAfterCap"],
       "want": "8 embeds for 8 concurrent callers"
     },
     {
@@ -56,7 +56,7 @@
       "old": "\t\tm.failed.Add(key, struct{}{})\n\t\treturn\n",
       "new": "\t\tm.failed.Add(key, struct{}{})\n",
       "packages": ["./internal/vector"],
-      "test": ["TestEmbedErrorNotMemoized", "TestMemoEviction"],
+      "test": ["TestEmbedErrorNotMemoized", "TestMemoEviction", "TestRetryAfterCap", "TestRetryAfterCapPerWait", "TestRetryAfterCapEveryProvider", "TestRetryAfterCapAlignQueryLeg", "TestRetryAfterCapDocument", "TestRetryAfterCapSearch", "TestRetryAfterCapSharedFlight", "TestRetryWaitCancelled"],
       "want": "a failed embed was memoized"
     },
     {
@@ -66,7 +66,7 @@
       "old": "if err != nil {\n\t\tm.failed.Add(key, struct{}{})\n",
       "new": "if err != nil {\n",
       "packages": ["./internal/vector"],
-      "test": ["TestEmbedErrorNotMemoized", "TestMemoEviction"],
+      "test": ["TestEmbedErrorNotMemoized", "TestMemoEviction", "TestRetryAfterCap", "TestRetryAfterCapPerWait", "TestRetryAfterCapEveryProvider", "TestRetryAfterCapAlignQueryLeg", "TestRetryAfterCapDocument", "TestRetryAfterCapSearch", "TestRetryAfterCapSharedFlight", "TestRetryWaitCancelled"],
       "want": "not in the last-outcome table"
     },
     {
@@ -76,7 +76,7 @@
       "old": "\tm.failed.Remove(key)\n",
       "new": "",
       "packages": ["./internal/vector"],
-      "test": ["TestEmbedErrorNotMemoized", "TestPromptRetryAfterSharedFlight", "TestPromptRetryAfterCap"],
+      "test": ["TestEmbedErrorNotMemoized", "TestRetryAfterCapSharedFlight", "TestRetryAfterCap"],
       "want": "did not clear"
     },
     {
@@ -106,7 +106,7 @@
       "old": "\tif fl.waiters > 0 {\n\t\treturn\n",
       "new": "\tif fl.waiters > 0 {\n\t\tfl.cancel()\n\t\treturn\n",
       "packages": ["./internal/vector"],
-      "test": ["TestCancelledCallerLeavesFlight", "TestPromptRetryAfterSharedFlight", "TestPromptRetryAfterCap"],
+      "test": ["TestCancelledCallerLeavesFlight", "TestRetryAfterCapSharedFlight", "TestRetryAfterCap"],
       "want": "while a caller still waits"
     },
     {
@@ -116,7 +116,7 @@
       "old": "\tfl.cancel()\n\tif m.flights[key] == fl {",
       "new": "\tif m.flights[key] == fl {",
       "packages": ["./internal/vector"],
-      "test": ["TestCancelledCallerLeavesFlight", "TestPromptRetryAfterSharedFlight", "TestPromptRetryAfterCap"],
+      "test": ["TestCancelledCallerLeavesFlight", "TestRetryAfterCapSharedFlight", "TestRetryAfterCap", "TestRetryAfterCapPerWait", "TestRetryAfterCapEveryProvider", "TestRetryAfterCapAlignQueryLeg", "TestRetryAfterCapDocument", "TestRetryAfterCapSearch", "TestRetryWaitCancelled"],
       "want": "was not cancelled"
     },
     {
@@ -381,8 +381,8 @@
       "name": "D37 a second embed of the prompt",
       "row": "P5",
       "file": "internal/handler/align_tools_helpers.go",
-      "old": "\t\tif _, err := e.PromptVector(embedCtx, prompt); err != nil && embedCtx.Err() == nil {",
-      "new": "\t\t_, _ = e.Embedder().Embed(embedCtx, prompt)\n\t\tif _, err := e.PromptVector(embedCtx, prompt); err != nil && embedCtx.Err() == nil {",
+      "old": "\t\tif _, err := e.QueryVector(embedCtx, prompt); err != nil && embedCtx.Err() == nil {",
+      "new": "\t\t_, _ = e.Embedder().Embed(embedCtx, prompt)\n\t\tif _, err := e.QueryVector(embedCtx, prompt); err != nil && embedCtx.Err() == nil {",
       "packages": ["./internal/handler"],
       "test": ["TestUserPromptEmbeddedOncePerAlignCall", "TestUserPromptVectorFromMemo", "TestUserPromptOverCapTruncated", "TestUserPromptOverridesQuery", "TestLongRetryAfterNeverHoldsPromptPlaces", "TestStopCancelsPromptEmbeds", "TestStopWithNoPromptEmbeds", "TestStopWaitsForPromptEmbeds", "TestStopRacesPromptStarts"]
     },
@@ -457,7 +457,7 @@
     {"name": "X7 the in-flight bound lifted", "row": "X7", "file": "internal/handler/align_tools_helpers.go", "old": "Add(1) > promptEmbedLimit {", "new": "Add(1) > 1000*promptEmbedLimit {", "packages": ["./internal/handler"], "test": ["TestUserPromptEmbedsBounded"], "want": "[X7]"},
     {"name": "X7 an ended embed keeps its place", "row": "X7", "file": "internal/handler/align_tools_helpers.go", "old": "\t\tdefer h.promptEmbeds.inFlight.Add(-1)\n", "new": "", "packages": ["./internal/handler"], "test": ["TestUserPromptEmbedsBounded", "TestUserPromptEmbedNeverDelaysAlign", "TestUserPromptEmbedAtServerStop", "TestLongRetryAfterNeverHoldsPromptPlaces", "TestStopCancelsPromptEmbeds", "TestStopWithNoPromptEmbeds", "TestStopWaitsForPromptEmbeds", "TestStopRacesPromptStarts"], "want": "[X7]"},
     {"name": "X8 a memoized prompt takes a place", "row": "X8", "file": "internal/handler/align_tools_helpers.go", "old": "\tif _, ok := e.MemoVector(prompt); ok {\n\t\treturn answered\n\t}\n", "new": "", "packages": ["./internal/handler"], "test": ["TestUserPromptEmbedsBounded"], "want": "[X8]"},
-    {"name": "P7 the prompt's embed bypasses its memo key", "row": "P7", "file": "internal/handler/align_tools_helpers.go", "old": "e.PromptVector(embedCtx, prompt)", "new": "e.Embedder().Embed(embedCtx, prompt)", "packages": ["./internal/handler"], "test": ["TestUserPromptEmbeddedOncePerAlignCall", "TestUserPromptEmbedCallerCancelled", "TestUserPromptEmbedNeverDelaysAlign", "TestUserPromptEmbedsBounded", "TestUserPromptVectorFromMemo", "TestLongRetryAfterNeverHoldsPromptPlaces"], "want": "[P7]"},
+    {"name": "P7 the prompt's embed bypasses its memo key", "row": "P7", "file": "internal/handler/align_tools_helpers.go", "old": "e.QueryVector(embedCtx, prompt)", "new": "e.Embedder().Embed(embedCtx, prompt)", "packages": ["./internal/handler"], "test": ["TestUserPromptEmbeddedOncePerAlignCall", "TestUserPromptEmbedCallerCancelled", "TestUserPromptEmbedNeverDelaysAlign", "TestUserPromptEmbedsBounded", "TestUserPromptVectorFromMemo", "TestLongRetryAfterNeverHoldsPromptPlaces"], "want": "[P7]"},
     {"name": "S14 no embedder reaches the memo", "row": "S14", "file": "internal/vector/memo.go", "old": "\tif !e.VectorEnabled() {\n\t\treturn nil, fmt.Errorf(\"cannot embed", "new": "\tif e == nil {\n\t\treturn nil, fmt.Errorf(\"cannot embed", "packages": ["./internal/vector"], "test": ["TestNoEmbedderNoMemo"], "want": "[S14]"},
     {"name": "W24 the Gemini key back in the query", "row": "W24", "packages": ["./internal/vector"], "test": ["TestEmbedTransportErrorNeverHoldsSecret", "TestEmbedUnsendableKeyNeverHeld"], "want": "carried the key in the query", "edits": [{"file": "internal/vector/client.go", "old": "models/%s:embedContent\", modelName)", "new": "models/%s:embedContent?key=%s\", modelName, e.apiKey)"}]},
     {"name": "W24 the Gemini key back in the error", "row": "W24", "packages": ["./internal/vector"], "test": ["TestEmbedTransportErrorNeverHoldsSecret", "TestEmbedUnsendableKeyNeverHeld"], "want": "the error holds \"zzsynthkey0057\"", "edits": [{"file": "internal/vector/client.go", "old": "models/%s:embedContent\", modelName)", "new": "models/%s:embedContent?key=%s\", modelName, e.apiKey)"}, {"file": "internal/vector/client.go", "old": "return nil, withoutURLSecrets(err)", "new": "return nil, err"}]},
@@ -489,17 +489,25 @@
     {"name": "W37 a refused reload applied", "row": "W37", "packages": ["./internal/config"], "test": ["TestProviderURLHotReloadKeepsRunning"], "want": "[W37]", "edits": [{"file": "internal/config/watcher.go", "old": "\"failed to reload config\", \"component\", \"config\", \"error\", err)\n\t\treturn\n", "new": "\"failed to reload config\", \"component\", \"config\", \"error\", err)\n\t\tcfg = w.liveConfig\n"}]},
     {"name": "W37 the load logs the URL", "row": "W37", "packages": ["./internal/config"], "test": ["TestProviderURLHotReloadKeepsRunning"], "want": "a log record holds the credential", "edits": [{"file": "internal/config/config.go", "old": "\tif err := checkProviderURLs(ide.Configuration.Intelligence); err != nil {\n\t\treturn nil, fmt.Errorf(\"%s: %w\", v.ConfigFileUsed(), err)\n\t}\n", "new": "\tslog.Info(\"config: endpoint\", \"api_url\", ide.Configuration.Intelligence.APIURL)\n\tif err := checkProviderURLs(ide.Configuration.Intelligence); err != nil {\n\t\treturn nil, fmt.Errorf(\"%s: %w\", v.ConfigFileUsed(), err)\n\t}\n"}]},
     {"name": "W38 a save not checked", "row": "W38", "packages": ["./internal/config"], "test": ["TestProviderURLNeverSaved"], "want": "[W38]", "edits": [{"file": "internal/config/store.go", "old": "\tif err := checkProviderURLs(ide.Configuration.Intelligence); err != nil {\n\t\treturn nil, err\n\t}\n", "new": ""}]},
-    {"name": "R1 the Retry-After cap removed", "row": "R1", "packages": ["./internal/vector", "./internal/handler"], "test": ["TestPromptRetryAfterCap", "TestPromptRetryAfterSharedFlight", "TestLongRetryAfterNeverHoldsPromptPlaces"], "want": "[R1", "edits": [{"file": "internal/vector/client.go", "old": "ok && retryAfterAboveCap(retryAfterStr)", "new": "ok && false && retryAfterAboveCap(retryAfterStr)"}]},
-    {"name": "R2 the cap itself refused", "row": "R2", "packages": ["./internal/vector"], "test": ["TestPromptRetryAfterCap", "TestPromptRetryAfterCapPerWait"], "want": "[R2", "edits": [{"file": "internal/vector/client.go", "old": "return seconds > int64(", "new": "return seconds >= int64("}]},
-    {"name": "R4 an HTTP date never above the cap", "row": "R4", "packages": ["./internal/vector"], "test": ["TestPromptRetryAfterCap"], "want": "[R4", "edits": [{"file": "internal/vector/client.go", "old": "return err == nil && time.Until(at) > RetryAfterCap", "new": "return false && err == nil && time.Until(at) > RetryAfterCap"}]},
-    {"name": "R1 a number too large to read obeyed", "row": "R1", "packages": ["./internal/vector"], "test": ["TestPromptRetryAfterCap"], "want": "[R1", "edits": [{"file": "internal/vector/client.go", "old": "if err == nil || errors.Is(err, strconv.ErrRange) {", "new": "if err == nil {"}]},
-    {"name": "R8 the cap applied to the query", "row": "R8", "packages": ["./internal/vector"], "test": ["TestRetryAfterCapOnlyForPrompts", "TestPromptRetryAfterSharedFlight"], "want": "[R8", "edits": [{"file": "internal/vector/memo.go", "old": "\tif capped {\n", "new": "\tif capped || taskType == queryTaskType {\n"}]},
-    {"name": "R1 the prompt embed not capped", "row": "R1", "packages": ["./internal/handler"], "test": ["TestLongRetryAfterNeverHoldsPromptPlaces"], "want": "[R1", "edits": [{"file": "internal/handler/align_tools_helpers.go", "old": "e.PromptVector(embedCtx, prompt)", "new": "e.QueryVector(embedCtx, prompt)"}]},
-    {"name": "R1 a capped drop not recorded", "row": "R1", "packages": ["./internal/vector"], "test": ["TestPromptRetryAfterCap"], "want": "[R1", "edits": [{"file": "internal/vector/memo.go", "old": "\t\tm.fail(key, fl)\n", "new": ""}]},
+    {"name": "N7 a shared embed's refusal not recorded", "row": "N7", "packages": ["./internal/vector"], "test": ["TestRetryAfterCapSharedFlight", "TestEmbedErrorNotMemoized"], "want": "[N7", "edits": [{"file": "internal/vector/memo.go", "old": "\tif err != nil {\n\t\tm.failed.Add(key, struct{}{})", "new": "\tif err != nil && fl.waiters < 2 {\n\t\tm.failed.Add(key, struct{}{})"}]},
+    {"name": "R2 the cap itself refused", "row": "R2", "packages": ["./internal/vector"], "test": ["TestRetryAfterCap", "TestRetryAfterCapPerWait", "TestRetryWaitCancelled"], "want": "[R2", "edits": [{"file": "internal/vector/client.go", "old": "return seconds > int64(", "new": "return seconds >= int64("}]},
+    {"name": "R4 an HTTP date never above the cap", "row": "R4", "packages": ["./internal/vector"], "test": ["TestRetryAfterCap"], "want": "[R4", "edits": [{"file": "internal/vector/client.go", "old": "return err == nil && time.Until(at) > RetryAfterCap", "new": "return false && err == nil && time.Until(at) > RetryAfterCap"}]},
+    {"name": "R1 a number too large to read obeyed", "row": "R1", "packages": ["./internal/vector"], "test": ["TestRetryAfterCap"], "want": "[R1", "edits": [{"file": "internal/vector/client.go", "old": "if err == nil || errors.Is(err, strconv.ErrRange) {", "new": "if err == nil {"}]},
     {"name": "T1 the stop does not cancel", "row": "T1", "packages": ["./internal/handler"], "test": ["TestStopCancelsPromptEmbeds", "TestStopRacesPromptStarts"], "want": "[T1", "edits": [{"file": "internal/handler/align_tools_helpers.go", "old": "context.AfterFunc(running, cancel)", "new": "context.AfterFunc(running, func() {})"}]},
     {"name": "T1 the stop does not wait", "row": "T1", "packages": ["./internal/handler"], "test": ["TestStopWaitsForPromptEmbeds"], "want": "[T1", "edits": [{"file": "internal/handler/align_tools_helpers.go", "old": "\tp.mu.Unlock()\n\tp.wg.Wait()\n", "new": "\tp.mu.Unlock()\n"}]},
     {"name": "T4 a prompt starts after the stop", "row": "T4", "packages": ["./internal/handler"], "test": ["TestStopWithNoPromptEmbeds"], "want": "[T4", "edits": [{"file": "internal/handler/align_tools_helpers.go", "old": "if running.Err() != nil {", "new": "if running.Err() != nil && false {"}]},
     {"name": "T5 the server's stop leaves the embeds", "row": "T5", "packages": ["./cmd/mcp-server-magictools"], "test": ["TestAppStopCancelsPromptEmbeds"], "want": "[T5", "edits": [{"file": "cmd/mcp-server-magictools/main.go", "old": "\t\t\tapp.handler.StopPromptEmbeds()\n", "new": ""}]},
-    {"name": "W31 the path at called user information", "row": "W31", "packages": ["./internal/config"], "test": ["TestProviderURLAtInPathSaysWhat"], "want": "[W31", "edits": [{"file": "internal/config/provider_urls.go", "old": "if found == atInPath {", "new": "if found == atInPath && false {"}]}
+    {"name": "W31 the path at called user information", "row": "W31", "packages": ["./internal/config"], "test": ["TestProviderURLAtInPathSaysWhat"], "want": "[W31", "edits": [{"file": "internal/config/provider_urls.go", "old": "if found == atInPath {", "new": "if found == atInPath && false {"}]},
+    {"name": "N6 the cap bypassed for gemini", "row": "N6", "packages": ["./internal/vector"], "test": ["TestRetryAfterCapEveryProvider"], "want": "[N6 gemini", "edits": [{"file": "internal/vector/client.go", "old": "resp, err := doWithRetry(ctx, req)\n\tif err != nil {\n\t\treturn nil, fmt.Errorf(\"gemini embed: %w\", err)", "new": "resp, err := doWithRetry(context.WithValue(ctx, \"nocap\", true), req)\n\tif err != nil {\n\t\treturn nil, fmt.Errorf(\"gemini embed: %w\", err)"}, {"file": "internal/vector/client.go", "old": "if retryAfterAboveCap(retryAfterStr) {", "new": "if retryAfterAboveCap(retryAfterStr) && ctx.Value(\"nocap\") != true {"}]},
+    {"name": "N6 the cap bypassed for openai", "row": "N6", "packages": ["./internal/vector"], "test": ["TestRetryAfterCapEveryProvider"], "want": "[N6 openai", "edits": [{"file": "internal/vector/client.go", "old": "resp, err := doWithRetry(ctx, req)\n\tif err != nil {\n\t\treturn nil, fmt.Errorf(\"openai embed: %w\", err)", "new": "resp, err := doWithRetry(context.WithValue(ctx, \"nocap\", true), req)\n\tif err != nil {\n\t\treturn nil, fmt.Errorf(\"openai embed: %w\", err)"}, {"file": "internal/vector/client.go", "old": "if retryAfterAboveCap(retryAfterStr) {", "new": "if retryAfterAboveCap(retryAfterStr) && ctx.Value(\"nocap\") != true {"}]},
+    {"name": "N6 the cap bypassed for voyage", "row": "N6", "packages": ["./internal/vector"], "test": ["TestRetryAfterCapEveryProvider"], "want": "[N6 voyage", "edits": [{"file": "internal/vector/client.go", "old": "resp, err := doWithRetry(ctx, req)\n\tif err != nil {\n\t\treturn nil, fmt.Errorf(\"voyage embed: %w\", err)", "new": "resp, err := doWithRetry(context.WithValue(ctx, \"nocap\", true), req)\n\tif err != nil {\n\t\treturn nil, fmt.Errorf(\"voyage embed: %w\", err)"}, {"file": "internal/vector/client.go", "old": "if retryAfterAboveCap(retryAfterStr) {", "new": "if retryAfterAboveCap(retryAfterStr) && ctx.Value(\"nocap\") != true {"}]},
+    {"name": "N6 the cap bypassed for ollama", "row": "N6", "packages": ["./internal/vector"], "test": ["TestRetryAfterCapEveryProvider"], "want": "[N6 ollama", "edits": [{"file": "internal/vector/client.go", "old": "resp, err := doWithRetry(ctx, req)\n\tif err != nil {\n\t\treturn nil, fmt.Errorf(\"ollama embed: %w\", err)", "new": "resp, err := doWithRetry(context.WithValue(ctx, \"nocap\", text == \"every provider\"), req)\n\tif err != nil {\n\t\treturn nil, fmt.Errorf(\"ollama embed: %w\", err)"}, {"file": "internal/vector/client.go", "old": "if retryAfterAboveCap(retryAfterStr) {", "new": "if retryAfterAboveCap(retryAfterStr) && ctx.Value(\"nocap\") != true {"}]},
+    {"name": "N1 the cap bypassed for the align query", "row": "N1", "packages": ["./internal/vector", "./internal/handler"], "test": ["TestRetryAfterCapAlignQueryLeg", "TestAlignQueryRetryAfterAboveCap"], "want": "[N1", "edits": [{"file": "internal/vector/store.go", "old": "targetVec, err := e.QueryVector(ctx, intent)", "new": "targetVec, err := e.QueryVector(context.WithValue(ctx, \"nocap\", true), intent)"}, {"file": "internal/vector/client.go", "old": "if retryAfterAboveCap(retryAfterStr) {", "new": "if retryAfterAboveCap(retryAfterStr) && ctx.Value(\"nocap\") != true {"}]},
+    {"name": "R1 the cap bypassed for the prompt", "row": "R1", "packages": ["./internal/handler"], "test": ["TestLongRetryAfterNeverHoldsPromptPlaces"], "want": "[R1", "edits": [{"file": "internal/handler/align_tools_helpers.go", "old": "e.QueryVector(embedCtx, prompt)", "new": "e.QueryVector(context.WithValue(embedCtx, \"nocap\", true), prompt)"}, {"file": "internal/vector/client.go", "old": "if retryAfterAboveCap(retryAfterStr) {", "new": "if retryAfterAboveCap(retryAfterStr) && ctx.Value(\"nocap\") != true {"}]},
+    {"name": "N3 the cap bypassed for documents", "row": "N3", "packages": ["./internal/vector", "./internal/intelligence"], "test": ["TestRetryAfterCapDocument", "TestVectorBackfill_RetryAfterAboveCapIsRetried"], "want": "[N3", "edits": [{"file": "internal/vector/store.go", "old": "docCtx := WithTaskType(ctx, \"RETRIEVAL_DOCUMENT\")", "new": "docCtx := WithTaskType(context.WithValue(ctx, \"nocap\", true), \"RETRIEVAL_DOCUMENT\")"}, {"file": "internal/vector/client.go", "old": "if retryAfterAboveCap(retryAfterStr) {", "new": "if retryAfterAboveCap(retryAfterStr) && ctx.Value(\"nocap\") != true {"}]},
+    {"name": "N5 the cap bypassed for the search", "row": "N5", "packages": ["./internal/vector"], "test": ["TestRetryAfterCapSearch"], "want": "[N5", "edits": [{"file": "internal/vector/store.go", "old": "queryCtx := WithTaskType(ctx, \"RETRIEVAL_QUERY\")", "new": "queryCtx := WithTaskType(context.WithValue(ctx, \"nocap\", true), \"RETRIEVAL_QUERY\")"}, {"file": "internal/vector/client.go", "old": "if retryAfterAboveCap(retryAfterStr) {", "new": "if retryAfterAboveCap(retryAfterStr) && ctx.Value(\"nocap\") != true {"}]},
+    {"name": "N1 a long wait changes the align result", "row": "N1", "packages": ["./internal/handler"], "test": ["TestAlignQueryRetryAfterAboveCap"], "want": "[N1", "edits": [{"file": "internal/db/search_fusion_helpers.go", "old": "results, searchErr = leg(ctx, e)", "new": "results, searchErr = leg(ctx, e)\n\tif searchErr != nil && strings.Contains(searchErr.Error(), \"above the cap\") {\n\t\tresults = []vector.ScoredResult{{Key: \"git:show_log\", Score: 1}}\n\t}"}]},
+    {"name": "N4 a failed document never tried again", "row": "N4", "packages": ["./internal/intelligence"], "test": ["TestVectorBackfill_RetryAfterAboveCapIsRetried"], "want": "[N4", "edits": [{"file": "internal/intelligence/hydrator.go", "old": "\ttargets := collectVectorBackfillTargets(store, cfg, e)\n", "new": "\ttargets := collectVectorBackfillTargets(store, cfg, e)\n\tif sweptStores[store] {\n\t\treturn false\n\t}\n\tsweptStores[store] = true\n"}, {"file": "internal/intelligence/hydrator.go", "old": "// runVectorBackfillSweep embeds tools", "new": "var sweptStores = map[*db.Store]bool{}\n\n// runVectorBackfillSweep embeds tools"}]},
+    {"name": "N9 a wait ignores the caller's cancel", "row": "N9", "packages": ["./internal/vector"], "test": ["TestRetryWaitCancelled"], "want": "[N9", "edits": [{"file": "internal/vector/client.go", "old": "\t\tcase <-ctx.Done():\n\t\t\treturn nil, ctx.Err()\n\t\tcase <-time.After(retryDelay):\n", "new": "\t\tcase <-time.After(retryDelay):\n"}]}
   ]
 }
