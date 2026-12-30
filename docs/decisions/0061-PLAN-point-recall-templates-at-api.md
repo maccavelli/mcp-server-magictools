@@ -1,10 +1,16 @@
 ---
-status: "proposed"
-date: 2026-12-25
+status: "superseded by 0062-PLAN-remove-recall-from-magictools.md"
+date: 2026-12-27
 associated-madr: "0061-MADR-point-recall-templates-at-api.md"
 ---
 
 # Implement: Point the recall URL in the servers templates at /api
+
+> Superseded 2026-12-27 by
+> [0062-PLAN-remove-recall-from-magictools.md](0062-PLAN-remove-recall-from-magictools.md)
+> (owner ruling, 2026-12-27: "Supersede 0061"). No phase of this plan was
+> executed, and its operator step (M11) is not to be run. Execute 0062's plan
+> instead. The status before supersession was `proposed`.
 
 Associated MADR: [0061-MADR-point-recall-templates-at-api.md](0061-MADR-point-recall-templates-at-api.md)
 

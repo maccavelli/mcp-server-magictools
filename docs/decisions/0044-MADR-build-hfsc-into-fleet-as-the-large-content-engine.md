@@ -4249,3 +4249,20 @@ caught in a scratch copy.
 
 **PLAN.** A PLAN is not part of this record. It follows once this record is
 accepted, starting with P0, then PS.
+
+**Note, 2026-12-30 (record 0063; a dated note, not a re-decision).** The owner
+ruled on 2026-12-30 that dashboards are refactored to read CSSA telemetry
+channels directly, with no backwards compatibility for dashboards, and that the
+UDP dashboard stack goes
+([0063-MADR-dashboards-read-directly-from-cssa-telemetry-channels.md](0063-MADR-dashboards-read-directly-from-cssa-telemetry-channels.md),
+`proposed`, open rows O1 to O11). For this record: rows U3 and I1 stand as
+decided, and P6's dashboard steps (the PLAN's P6 retirement bullet: the four
+legacy counters, the five `hfsc_*` keys and the dashboard HFSC cards; its
+Files entry for `dashboard_views_ext.go` and `dashboard_views_mid.go`) remove
+the cards with no interim card, re-pointed counter or placeholder (0063 DB6).
+U3's "`hfsccssa` metrics replace them when CSSA cuts MagicTools over" reads as
+"a refactored dashboard reads `artifact.transfer.*` from CSSA"; which view
+shows them is 0063's open row O2, and in which phase the dashboard is rewritten
+is O7. "The 'CSSA & HFSC Backplane' card loses its HFSC half" keeps no promise
+that the card's other half survives the refactor (0063 DB8). Nothing else in
+this record changes.

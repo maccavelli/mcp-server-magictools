@@ -5046,3 +5046,28 @@ The front matter is `accepted` (2026-12-25): the owner ruled rows K5 to K11 the 
 * **Not changed.** No row is added and no other row's outcome changes; the A.4 document, the schema bundle and its
   hash (the type is not one of the hashed DTOs); the wire; the phase boundaries; `fleet/go.mod`.
 * **Changed.** Row S8 (the dated amendment).
+
+**Note, 2026-12-30 (record 0063; a dated note, not a re-decision).** The owner ruled on 2026-12-30, verbatim: "Also,
+dashboards are going to be entirely refactored to read directly from the cssa telemetry channels, both on magictools,
+and also on any mcp subserver when they adopt the extensions. Coding backwards compatibility for dashboards is not
+necessary." The same day the owner added: "Dashboards reading the telemetry cssa channel directly removes the need for
+udp ports and that entire network stack, making the codebases more canonical, cleaner, standards adherent, and removes
+the host port availability dependency. It also allows us to optimize the cssa protocol and leverage multiple channel
+technologies to provide a native channel for dashboards that could be optimized for open telemetry metrics delivery."
+Recorded in [0063-MADR-dashboards-read-directly-from-cssa-telemetry-channels.md](0063-MADR-dashboards-read-directly-from-cssa-telemetry-channels.md)
+(`proposed`; decided rows DB1 to DB8, DB11 and DB12; open rows O1 to O11). What it touches here, without changing any
+row's outcome until 0063's open rows are ruled and this record is amended:
+
+* **Step 2 (CS4)**, "the read API and the TUI dashboard on the engine": the TUI dashboard is an entire refactor onto
+  CSSA channels, not a port of today's views; no snapshot-key adapter, no fallback, no view kept for compatibility
+  (0063 DB1 to DB3, DB8). Row O4's inventory still maps each snapshot field for the non-dashboard readers (0063 DB9).
+* **Step 3 (CS5)** and rows O3 and Y10: the UDP server, the mmap ring and the ring slog handler stop being dashboard
+  sources; the UDP stack is deleted whole with `MCP_TELEMETRY_UDP_PORTS` (0063 DB11). Whether that deletion stays in
+  CS5 or moves to the phase that rewrites the dashboard is 0063 O7.
+* **Section 14, "Cutover"**: "the gateway keeps the legacy telemetry paths (UDP snapshots, `get_metrics` pulls ...)
+  only for servers not yet cut over" no longer covers dashboards: no dashboard reads a legacy path for a server not
+  cut over (0063 DB2, DB7). The non-dashboard exceptions it names are unchanged.
+* **The wire, if 0063 O8 to O10 add a native dashboard channel**: section 6 (`cssa/1`, the `default` and `logs`
+  profiles) and row A1's labels; section 7's dashboard discovery (A13, A22); section 9's out-of-process readers and
+  rows A11, A21, A39, C1 and S35, which assume the dashboard reads over today's reader and control sessions; section 11's
+  renderers; the grounding row "Dashboard transport". Section 7's "Never a fallback" to UDP holds as written.

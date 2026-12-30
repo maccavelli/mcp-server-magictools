@@ -2589,3 +2589,20 @@ and "Step 3's pointer form is not built" are struck. 0046's row S8 carries the t
 (`TestControlAuditOptionalMembers`). The PLAN's LV1 step 3 is annotated (the pointer form restored). No row is added
 and no row's outcome other than U50's changes: 129 rows, 127 decided, 2 out of scope, 0 open. Status stays
 `accepted`; re-acceptance rides the owner's ruling quoted here.
+
+**Note, 2026-12-30 (record 0063; a dated note, not a re-decision).** The owner ruled on 2026-12-30 that dashboards are
+refactored to read CSSA telemetry channels directly, with no backwards compatibility for dashboards, that the UDP
+dashboard stack goes, and that CSSA may gain a native dashboard channel
+([0063-MADR-dashboards-read-directly-from-cssa-telemetry-channels.md](0063-MADR-dashboards-read-directly-from-cssa-telemetry-channels.md),
+`proposed`, open rows O1 to O11). For this record:
+
+* **LV2** writes no dashboard file; its rows are unchanged. Its place after CS4 and inside CS5 may move if 0063 O7
+  moves the dashboard rewrite.
+* **LV3**'s dashboard dial is unchanged in behaviour (section 4; 0063 DB10). The PLAN's shared-file line "LV3 rebases
+  onto CS4's tree, without HFSC cards and on the read API" reads as "onto the refactored dashboard", with no old view
+  kept to host the dial (0063 DB8).
+* **Rows that assume today's wire**: section 4 and Appendix A.1 (`cssa.control.setLevel` over a control session), U2
+  (the dashboard process alone holds the control credential) and V1. None assumes UDP. If 0063's native dashboard
+  channel (O8 to O10) carries the dial, these are re-read then.
+
+No row's outcome changes; the status stays `accepted`.

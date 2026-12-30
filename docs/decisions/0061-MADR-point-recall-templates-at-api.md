@@ -1,10 +1,21 @@
 ---
-status: "accepted"
-date: 2026-12-25
+status: "superseded by 0062-MADR-remove-recall-from-magictools.md"
+date: 2026-12-27
 decision-makers: owner
 ---
 
 # Point the recall URL in the servers templates at /api
+
+> Superseded 2026-12-27 by
+> [0062-MADR-remove-recall-from-magictools.md](0062-MADR-remove-recall-from-magictools.md)
+> (owner ruling, 2026-12-27: "Supersede 0061"). MagicTools removes all Recall
+> functionality: its own client, the template entries and commented
+> `MCP_REC_URL` lines this record would have changed, the boot warning of M9,
+> and the service-env copy of M11. Nothing of this record was built. The
+> status before supersession was `accepted` (2026-12-25, M9 ruled); the text
+> below is kept as history. mcp-server-recall
+> `0018-MADR-serve-http-endpoints-on-api.md` is another repository's record;
+> its tag stays the owner's call.
 
 ## Context and Problem Statement
 

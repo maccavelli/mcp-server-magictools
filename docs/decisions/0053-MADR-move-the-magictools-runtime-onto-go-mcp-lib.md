@@ -1,8 +1,8 @@
 ---
 status: proposed
-date: 2026-12-18
+date: 2026-12-30
 decision-makers: repository owner
-consulted: "0043-REPORT D2, D3, D4, D6 and D7 item 4, re-read 2026-12-17; 0044-MADR rows K1, F5, F7, L8, P12, I4 and G7; 0046-MADR rows K1 and Y5; 0048-MADR row B3 and scripts/fleet_boundary_check.py; this repository at 753abd4; go-mcp-lib at 573ac17 (0024 and 0025 accepted, untagged); mcplib v1.4.1 as required by go.mod; record pass 2 (2026-12-18): the owner's ruling of 2026-12-18 on row R6 (quoted in More Information), go-mcp-lib at its tag v0.1.0 and at ee7a367 (transport/transport.go, internal/transporthandle/io.go, mcp/resource_error.go, its 0024 PLAN's execution record), and this repository at 753abd4 (internal/client/lifecycle.go:311-321,540-578)"
+consulted: "0043-REPORT D2, D3, D4, D6 and D7 item 4, re-read 2026-12-17; 0044-MADR rows K1, F5, F7, L8, P12, I4 and G7; 0046-MADR rows K1 and Y5; 0048-MADR row B3 and scripts/fleet_boundary_check.py; this repository at 753abd4; go-mcp-lib at 573ac17 (0024 and 0025 accepted, untagged); mcplib v1.4.1 as required by go.mod; record pass 2 (2026-12-18): the owner's ruling of 2026-12-18 on row R6 (quoted in More Information), go-mcp-lib at its tag v0.1.0 and at ee7a367 (transport/transport.go, internal/transporthandle/io.go, mcp/resource_error.go, its 0024 PLAN's execution record), and this repository at 753abd4 (internal/client/lifecycle.go:311-321,540-578); record pass 3 (2026-12-30): the owner's ruling of 2026-12-30 on R14 (quoted in More Information), the PLAN's re-ground of 2026-12-30 at 0b8e7c0, go-mcp-lib's tags v0.2.0 and v0.2.1 and its records 0029-MADR-fix-stream-large-frame-throughput-and-bounded-session-close.md, 0032-MADR-move-the-go-sdk-pin-to-1-9-1.md and 0035-MADR-add-a-root-licence.md, 0056-MADR row D37 and 0040-MADR row S12"
 informed: "0044 and 0046, whose P6, CS4 and CS5 wait on this pair; 0048, whose boundary case B3 this record amends when it lands"
 ---
 
@@ -77,9 +77,9 @@ Read at this repository's `753abd4` unless another revision is named.
 
 Chosen option: "One change: go-mcp-lib runtime, fleet `require` and `replace`, 0044's P6, and one deletion of the go-sdk log handler", because that is the owner's K1 ruling, and the other three drop HFSC, ship a raise on its own, or leave mcplib in the binary this move exists to remove.
 
-This record is `proposed`. Row W1 is decided (owner, 2026-12-17, option 1). *Record pass 2, 2026-12-18:* row R6 is re-decided by the owner ("Amend R6 to use transport.IO (Recommended)"). No row is open. Nothing here is built until the owner accepts this record and approves its PLAN.
+This record is `proposed`. Row W1 is decided (owner, 2026-12-17, option 1). *Record pass 2, 2026-12-18:* row R6 is re-decided by the owner ("Amend R6 to use transport.IO (Recommended)"). ~~No row is open.~~ *Record pass 3, 2026-12-30:* row R14 is re-decided by the owner ("v0.3.0 (Recommended)"); rows R16 to R19 are proposed from the PLAN's re-ground and are open. Nothing here is built until the owner accepts this record and approves its PLAN.
 
-The change does not start until 0044's P5 has moved `fleet/go.mod` to the go-mcp-lib tag that carries 0024 and 0025, and that tag is pushed. That is `v0.2.0`, or `v0.3.0` if 0025's build stops and 0024 tags alone (0044 row G8, go-mcp-lib 0025 row H26). The root `require`s that same tag. It does not require `v0.1.0` beside it.
+~~The change does not start until 0044's P5 has moved `fleet/go.mod` to the go-mcp-lib tag that carries 0024 and 0025, and that tag is pushed. That is `v0.2.0`, or `v0.3.0` if 0025's build stops and 0024 tags alone (0044 row G8, go-mcp-lib 0025 row H26).~~ *Record pass 3, 2026-12-30 (owner ruling on R14, "v0.3.0 (Recommended)"):* 0044's P5 has moved `fleet/go.mod` to `v0.2.0`, which carries 0024 and 0025 and is pushed; that gate is met. The change's code phases now start only after go-mcp-lib `v0.3.0` is tagged and pushed (go-mcp-lib's 0035 licence and its 0029 Phases 4 and 5 come first). This change itself moves `fleet/go.mod` to `v0.3.0` and cuts the fleet tag the root then requires (R3, R14). The root `require`s that same tag. It does not require `v0.1.0` beside it.
 
 What this record decides:
 
@@ -111,8 +111,12 @@ What this record decides:
 | R11 | `generate_audit_report.go` present, or already deleted by 0050 | decided — if present, `StringValue` is local to that file; if absent, no helper is added. 0050's removal is not this record's job (0044 I4) | `TestStringValueLocalOrAbsent`. Plant: an mcplib import added to the file, if the file exists, fails `TestNoMcplibImports` |
 | R12 | The `publish` job's mcplib workflow pin | decided (owner, 2026-12-17, option 1) — this change does not edit `.github/workflows/ci.yml:530`. The pin stays `8d4d89ff34ff79c1ed65f223cc3d83b3ec0550aa`. Where the publisher lives after that is [0055-MADR-adopt-go-selfupdate-lib-release-pipeline.md](0055-MADR-adopt-go-selfupdate-lib-release-pipeline.md) (0054 is superseded), and that change is not this one | `TestPublishPinUnchanged`: the `uses:` line is still that SHA. Plant: the line retargeted in a scratch copy of this change fails |
 | R13 | 0049 not landed | decided — Windows tests that bind the primary pipe skip, naming 0049, as 0044 K3 already says. This record does not implement 0049 | the skip names 0049. Plant: a Windows primary-bind test that runs against the default pipe name fails 0044's K3 gate |
-| R14 | go-mcp-lib `v0.2.0` not tagged | decided — this change does not start. P5 and the tag are the gate (0044 F7, G8) | the PLAN's prerequisite check. Plant: a root `require` of `v0.1.0` while `fleet/go.mod` requires `v0.2.0` fails R3 |
+| R14 | go-mcp-lib ~~`v0.2.0`~~ *(record pass 3)* `v0.3.0` not tagged | ~~decided — this change does not start. P5 and the tag are the gate (0044 F7, G8)~~ *Record pass 3:* decided (owner ruling, 2026-12-30, verbatim: "v0.3.0 (Recommended)") — this change's code phases (S1 to S3) do not start until go-mcp-lib `v0.3.0` is tagged and pushed; go-mcp-lib's `0035-MADR-add-a-root-licence.md` and its `0029-PLAN-fix-stream-large-frame-throughput-and-bounded-session-close.md` Phases 4 and 5 come first. `v0.3.0` gives R6's close tests the bounded `ClientSession.Close` they need (a 5 s drain that returns `ErrCancelled`, go-mcp-lib 0029) and pins go-sdk `v1.9.1` (go-mcp-lib `0032-MADR-move-the-go-sdk-pin-to-1-9-1.md`), so R4's recorded edge reads go-sdk `v1.9.1`. The change moves `fleet/go.mod` from `v0.2.0` to `v0.3.0` and cuts a new fleet tag after that move, which the root requires (R3); S0 records `v0.2.0` and `v0.2.1` as the tags that exist and are not used. Phase S0 is read-only and may run before the tag | the PLAN's prerequisite check (G3). Plants: a root `require` of `v0.2.1` while `fleet/go.mod` requires `v0.3.0` fails R3; a `fleet/go.mod` still on `v0.2.0` beside a root `require` of `v0.3.0` fails R3 |
 | R15 | A test resolves the live cache, the primary socket, or the default store root | decided — it sets 0044 K3's fourteen variables with `t.Setenv` before the call. No built binary of this module runs except through the smoke gate | 0044's `TestTestsIsolateFromLiveService`, extended to this change's tests. *Verified by* 0044's PLAN for the gate; this PLAN adds the new tests to its scan |
+| R16 | The `prompts` capability with no local prompt (record pass 3, from the PLAN's re-ground of 2026-12-30). 0056 D37 left `newServerOptions` (`cmd/mcp-server-magictools/main.go:472-481` at `0b8e7c0`) setting go-sdk's deprecated `HasPrompts: true` under `//nolint:staticcheck`, with the comment "revisit when 0053 moves the runtime onto go-mcp-lib (0056 D37)"; `PromptsMiddleware` lists and routes the downstream prompts | **open (proposed 2026-12-30)** — proposed: after the change the server still advertises `prompts` in its `initialize` result with no local prompt, through whatever go-mcp-lib `v0.3.0` offers for it, and keeps the default `logging` capability. Question for the owner: if `v0.3.0` has no way to advertise `prompts` with none registered, is that a go-mcp-lib request (that repository's record) or a stop | proposed: 0056's `TestPromptsCapabilityAdvertised` (`removal0056_test.go`, D43), ported to the go-mcp-lib server and kept with its two legs and plants |
+| R17 | 0040's teardown leak fix after `DecoderTransport` goes (record pass 3, from the re-ground). 0040 row S12 added `defer close(c.resChan)` to `DecoderConnection.readLoop` (`internal/client/transport.go:94-100` at `0b8e7c0`), pinned by `TestTeardownDoesNotLeakTransportGoroutines` in `internal/client/transport_leak_test.go`, over the filter, firewall, `DecoderTransport` and go-sdk client stack. R6 replaces `DecoderTransport` with `transport.IO` | **open (proposed 2026-12-30)** — proposed: the leak test is ported to the `transport.IO` handle's close (200 sessions torn down at once, no `session close timed out` line, goroutines back at baseline, under `-race -count=50` with `GOMAXPROCS=2`), and S12's fix is deleted with `DecoderConnection`, with a dated note in 0040. Alternative for the owner: retire the test with that note | proposed: `TestTeardownDoesNotLeakTransportGoroutines` over `transport.IO`. Plant: the firewall's `Close` not closing the child's stdout (R6's second plant) also fails it |
+| R18 | R9's call of the deprecated `fleet/diagnostics.RegisterTool` (record pass 3, from the re-ground). Since CS3, `fleet/diagnostics/tool.go:93` is marked `Deprecated:` in favour of `cssamcp.RegisterInternalLogsTool` (0046 O5, Y10), and golangci-lint's staticcheck reports SA1019 on a root call of it | **open (proposed 2026-12-30)** — question for the owner: (a) keep R9 and suppress SA1019 at the one call with its reason (0046 CS4 replaces it); (b) move `get_internal_logs` to `cssamcp` in this change, which pulls part of 0046 CS4 into S4 and reverses R9's "does not import `fleet/cssa`" | proposed: R9's `TestDiagnosticToolUsesFleetBuffer`, and a lint run over the changed packages with no unexplained SA1019 |
+| R19 | R11's branch at `0b8e7c0` (record pass 3, from the re-ground) | **open (proposed 2026-12-30)** — proposed: `internal/handler/generate_audit_report.go` is gone (0056), so R11 takes its "absent" branch: no `StringValue` helper is added, and `TestStringValueLocalOrAbsent` asserts the absent case only. To be confirmed at S0 | proposed: `TestStringValueLocalOrAbsent`, absent leg. Plant: a `StringValue` helper added anywhere in the root fails it |
 
 ## Consequences
 
@@ -121,10 +125,11 @@ What this record decides:
 * Bad, because the change is large: 38 production files and 54 test files import go-sdk today, and it cannot be split into a releasable prefix without dropping HFSC or shipping the go-sdk raise alone.
 * ~~Bad, because `transport.Command` may not accept the firewall. R6 stops the phase rather than deleting the check. That can send a request back to go-mcp-lib, which this repository does not edit.~~ *Record pass 2, 2026-12-18:* Neutral, because R6 now uses `transport.IO`, which takes the firewall as its reader, so no go-mcp-lib change is needed. The host keeps the child's process lifecycle it owns today; go-mcp-lib `Command`'s shutdown sequence and stderr hook are not used, and the host's own are kept.
 * Neutral, because CSSA, log-level control, 0025, 0049 and 0050 stay on their own records. This change does not make them smaller.
+* *Record pass 3, 2026-12-30:* Bad, because S4's code phases now wait for go-mcp-lib `v0.3.0` (its 0035 licence and 0029 Phases 4 and 5), and the change grows by a `fleet/go.mod` bump and a fleet tag. Good, because R6's close tests are written once against the bounded close and the go-sdk version the change ships with.
 
 ### Confirmation
 
-* Row W1 is ruled (owner, 2026-12-17, option 1). *Record pass 2:* row R6 is ruled (owner, 2026-12-18, "Amend R6 to use transport.IO (Recommended)"). This record stays `proposed` until the owner accepts the runtime decision. No row is open.
+* Row W1 is ruled (owner, 2026-12-17, option 1). *Record pass 2:* row R6 is ruled (owner, 2026-12-18, "Amend R6 to use transport.IO (Recommended)"). This record stays `proposed` until the owner accepts the runtime decision. ~~No row is open.~~ *Record pass 3, 2026-12-30:* R14 is re-ruled ("v0.3.0 (Recommended)"); R16 to R19 are open until the owner rules them.
 * The PLAN's Phase 0 re-grounds every cited line at the head it starts from, and re-counts the go-sdk and mcplib files. A count other than 38 and 54, or 7 and 2, is recorded. It does not by itself reopen a row: R1 and R2 assert zero, not those counts (0044 I4).
 * `TestNoDirectGoSDKImports` and `TestNoMcplibImports` are seen failing on today's tree and passing on the changed tree.
 * 0044's P6 tests are seen failing and then passing inside the same change, under 0044's PLAN. This record does not copy them.
@@ -197,6 +202,60 @@ stays `proposed`.
   bullet; a note on 0044 G7's wording); rows R6 and R7; Consequences;
   Confirmation; Relationships.
 * **Unchanged.** Every other row; W1; the gate on `v0.2.0` (R14).
+
+**Note, 2026-12-27 (record 0062).** The question raised against this record
+on 2026-12-27, that R2 ("no root file imports mcplib") and R4 (go-sdk only
+indirectly, through go-mcp-lib) cannot hold while the 2026-12-22 ruling on R8
+keeps mcplib's `RecallClient`, is resolved by
+[0062-MADR-remove-recall-from-magictools.md](0062-MADR-remove-recall-from-magictools.md)
+(owner ruling, 2026-12-27: "New record 0062, before S4 (Recommended)"). 0062
+lands before this change and removes MagicTools' Recall client, so the root's
+remaining mcplib importers are this record's R7, R9 and R10 and the
+`io_test.go` helpers, and R2 and R4 hold as written, with no allowlist. 0062's
+interim gate `TestMcplibOnlyInS4Files` is replaced by R2's
+`TestNoMcplibImports` when this change lands. The R8 note of 2026-12-22 and
+the PLAN's deviation 1 are superseded by 0062; this record's own record pass
+reconciles their text. Nothing else in this record is changed by this note.
+
+**Note, 2026-12-30 (record 0063).** The owner ruled on 2026-12-30 that
+dashboards are refactored to read CSSA telemetry channels directly, with no
+backwards compatibility for dashboards, and that the UDP dashboard stack goes
+([0063-MADR-dashboards-read-directly-from-cssa-telemetry-channels.md](0063-MADR-dashboards-read-directly-from-cssa-telemetry-channels.md),
+`proposed`, open rows O1 to O11). For this record: this change does not
+rebuild the dashboard. Phase S3 runs 0044's P6, whose dashboard steps remove
+the HFSC cards with no interim card (0044 U3; 0063 DB6). The PLAN's Scope line
+on `diagnostic_handlers.go` is unaffected: `get_internal_logs` is an MCP tool,
+not a dashboard (0063 "Not a dashboard source"). Whether the dashboard rewrite
+lands before, inside or after this change is 0063's open row O7; until it is
+ruled, this record's scope and rows are unchanged.
+
+**Record pass 3, 2026-12-30 (owner ruling on R14; the re-ground's open obligations; landing order).** The status
+stays `proposed`.
+
+* **Ruling, verbatim.** "v0.3.0 (Recommended)". The option read: amend R14 so that S4's code phases start after
+  go-mcp-lib `v0.3.0` is tagged (go-mcp-lib's 0035 licence and its 0029 Phases 4 and 5 first); S4 gets the bounded
+  close its tests need; this adds a fleet bump and re-tag to S4. The evidence put to the owner is the PLAN's
+  "Re-ground, 2026-12-30", "The go-mcp-lib gate (R14, G3)".
+* **Facts re-read.** go-mcp-lib's tags are `v0.1.0`, `v0.2.0` and `v0.2.1`; `v0.3.0` is not tagged. `fleet/go.mod`
+  requires go-mcp-lib `v0.2.0` and go-sdk `v1.8.0` indirect (`fleet/go.mod:8`, `:20`). go-mcp-lib's
+  `0035-MADR-add-a-root-licence.md` is `accepted` and its PLAN `in-progress`; its
+  `0029-PLAN-fix-stream-large-frame-throughput-and-bounded-session-close.md` is `in-progress`, with Phase 4
+  (benchmarks, API check, CHANGELOG) and Phase 5 (three-OS preflight, the owner's `v0.3.0` tag, push) still to run.
+* **The fleet bump and re-tag.** R3 already needed a new fleet tag: `fleet/` at `0b8e7c0` differs from `fleet/v0.3.0`
+  in 154 files (the re-ground). Moving `fleet/go.mod` to `v0.3.0` is now part of this change, and the fleet tag the
+  root requires is cut after that move. The tag's version follows the fleet CHANGELOG at that time (0044 F6; 0046 Y6
+  and K6); it is not chosen here, and the tag needs the owner's word in its turn.
+* **Proposed rows, not decided.** R16 (0056 D37's `HasPrompts`), R17 (0040 S12's `DecoderConnection` close and
+  `transport_leak_test.go`), R18 (R9's deprecated `fleet/diagnostics.RegisterTool`, SA1019) and R19 (R11's "absent"
+  branch). Each is open until the owner rules it. The re-ground's other proposals (R2 parsing imports; the corrected
+  counts and lines) stay in the PLAN's re-ground entry for S0.
+* **Landing order, recorded 2026-12-30.** 0057's Phase 3 lands on `main` first, then
+  [0062-MADR-remove-recall-from-magictools.md](0062-MADR-remove-recall-from-magictools.md), then this change's code
+  phases, then a re-ground. Phase S0 also re-grounds at the head the code phases start from, after 0057 Phase 3 and
+  0062 have landed.
+* **Changed.** Frontmatter `date` and `consulted`; Decision Outcome (the status paragraph and the gate paragraph); row
+  R14; rows R16 to R19 added; Consequences; Confirmation.
+* **Unchanged.** Every other decided row; W1; R6's `transport.IO` design.
 
 **Not decided here.** DuckDuckGo's adoption, 0025's phases, 0049's pipe
 name, 0050's removal, and any CSSA package. 0044's P7 stays dropped.
