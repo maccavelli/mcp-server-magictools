@@ -163,6 +163,10 @@ func vectorBootEngine(dbDir string, cfg *config.Config) error {
 		expectedDims: cfg.Intelligence.EmbeddingDimensionality,
 	}
 	if embedder != nil {
+		GlobalEngine.SetSentinel(computeSentinelHash(
+			cfg.Intelligence.EmbeddingProvider, cfg.Intelligence.EmbeddingModel,
+			cfg.Intelligence.EmbeddingDimensionality, cfg.Intelligence.EmbeddingAPIURL,
+		))
 		vectorApplyTombstones(GlobalEngine, loadedTombstones)
 	}
 	vectorLogReady(embedder, cfg, needsRebuild, len(loadedTombstones))

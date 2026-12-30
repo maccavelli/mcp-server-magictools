@@ -19,6 +19,409 @@
       "packages": ["./internal/config"],
       "test": "TestLearningInvalidSettingsFailSafe",
       "want": "retention at the cap"
+    },
+    {
+      "name": "D30 the search path bypasses the memo",
+      "row": "S2",
+      "file": "internal/vector/store.go",
+      "old": "targetVec, err := e.QueryVector(ctx, intent)",
+      "new": "targetVec, err := e.embedder.Embed(WithTaskType(ctx, \"RETRIEVAL_QUERY\"), intent)",
+      "packages": ["./internal/vector", "./internal/handler"],
+      "test": ["TestRetryReusesVector", "TestNoDuplicateEmbedWhenFusionEmbeds", "TestPRFVectorSpaceNoSecondEmbed"]
+    },
+    {
+      "name": "D30 the single-flight removed",
+      "row": "S3",
+      "file": "internal/vector/memo.go",
+      "old": "done := m.group.DoChan(string(key[:]), func() (any, error) {\n\t\treturn e.runFlight(key, fl, taskType, normalized)\n\t})",
+      "new": "done := make(chan singleflight.Result, 1)\n\tgo func() {\n\t\tv, err := e.runFlight(key, fl, taskType, normalized)\n\t\tdone <- singleflight.Result{Val: v, Err: err}\n\t}()",
+      "packages": ["./internal/vector"],
+      "test": ["TestSingleFlightEmbed", "TestCancelledCallerLeavesFlight", "TestEmbedErrorNotMemoized"],
+      "want": "8 embeds for 8 concurrent callers"
+    },
+    {
+      "name": "D30 one flight for every key",
+      "row": "S4",
+      "file": "internal/vector/memo.go",
+      "old": "m.group.DoChan(string(key[:]),",
+      "new": "m.group.DoChan(\"k\",",
+      "packages": ["./internal/vector"],
+      "test": ["TestSingleFlightEmbed", "TestCancelledCallerLeavesFlight"],
+      "want": "each key must get its own"
+    },
+    {
+      "name": "S5 a failed embed memoized",
+      "row": "S5",
+      "file": "internal/vector/memo.go",
+      "old": "\t\tm.failed.Add(key, struct{}{})\n\t\treturn\n",
+      "new": "\t\tm.failed.Add(key, struct{}{})\n",
+      "packages": ["./internal/vector"],
+      "test": ["TestEmbedErrorNotMemoized", "TestMemoEviction"],
+      "want": "a failed embed was memoized"
+    },
+    {
+      "name": "S5 a failed embed not recorded",
+      "row": "S5",
+      "file": "internal/vector/memo.go",
+      "old": "\t\tm.failed.Add(key, struct{}{})\n",
+      "new": "",
+      "packages": ["./internal/vector"],
+      "test": ["TestEmbedErrorNotMemoized", "TestMemoEviction"],
+      "want": "not in the last-outcome table"
+    },
+    {
+      "name": "S6 success keeps the recorded failure",
+      "row": "S6",
+      "file": "internal/vector/memo.go",
+      "old": "\tm.failed.Remove(key)\n",
+      "new": "",
+      "packages": ["./internal/vector"],
+      "test": "TestEmbedErrorNotMemoized",
+      "want": "did not clear"
+    },
+    {
+      "name": "S7 an unusable vector accepted",
+      "row": "S7",
+      "file": "internal/vector/memo.go",
+      "old": "if err == nil && (len(vec) == 0",
+      "new": "if err == nil && false && (len(vec) == 0",
+      "packages": ["./internal/vector"],
+      "test": "TestEmbedErrorNotMemoized",
+      "want": "no error"
+    },
+    {
+      "name": "S5 an embedder panic not recovered",
+      "row": "S5",
+      "file": "internal/vector/memo.go",
+      "old": "if r := recover(); r != nil {",
+      "new": "if r := any(nil); r != nil {",
+      "packages": ["./internal/vector"],
+      "test": "TestEmbedErrorNotMemoized"
+    },
+    {
+      "name": "S8 one caller leaving cancels the shared embed",
+      "row": "S8",
+      "file": "internal/vector/memo.go",
+      "old": "\tif fl.waiters > 0 {\n\t\treturn\n",
+      "new": "\tif fl.waiters > 0 {\n\t\tfl.cancel()\n\t\treturn\n",
+      "packages": ["./internal/vector"],
+      "test": "TestCancelledCallerLeavesFlight",
+      "want": "while a caller still waits"
+    },
+    {
+      "name": "S9 the last caller leaves the embed running",
+      "row": "S9",
+      "file": "internal/vector/memo.go",
+      "old": "\tfl.cancel()\n\tif m.flights[key] == fl {",
+      "new": "\tif m.flights[key] == fl {",
+      "packages": ["./internal/vector"],
+      "test": "TestCancelledCallerLeavesFlight",
+      "want": "was not cancelled"
+    },
+    {
+      "name": "S10 the memo unbounded at 512",
+      "row": "S10",
+      "file": "internal/vector/memo.go",
+      "old": "memoSize      = 512",
+      "new": "memoSize      = 100000",
+      "packages": ["./internal/vector"],
+      "test": "TestMemoEviction",
+      "want": "was not evicted"
+    },
+    {
+      "name": "S11 a model change keeps the memo",
+      "row": "S11",
+      "file": "internal/vector/memo.go",
+      "old": "\tm.vectors.Purge()\n",
+      "new": "",
+      "packages": ["./internal/vector"],
+      "test": "TestMemoInvalidatedOnModelChange",
+      "want": "the memo was not cleared"
+    },
+    {
+      "name": "D5 the sentinel left out of the memo key",
+      "row": "S11",
+      "file": "internal/vector/memo.go",
+      "old": "sha256.Sum256([]byte(sentinel + \"\\x00\" +",
+      "new": "sha256.Sum256([]byte(\"\\x00\" +",
+      "packages": ["./internal/vector"],
+      "test": "TestMemoInvalidatedOnModelChange",
+      "want": "not part of the memo key"
+    },
+    {
+      "name": "S12 a stale flight is stored",
+      "row": "S12",
+      "file": "internal/vector/memo.go",
+      "old": "\tif m.flights[key] != fl {\n\t\treturn\n\t}\n",
+      "new": "",
+      "packages": ["./internal/vector"],
+      "test": "TestMemoInvalidatedOnModelChange",
+      "want": "straddled a model change"
+    },
+    {
+      "name": "S13 the task type left out of the memo key",
+      "row": "S13",
+      "file": "internal/vector/memo.go",
+      "old": "\"\\x00\" + taskType + \"\\x00\"",
+      "new": "\"\\x00\\x00\"",
+      "packages": ["./internal/vector"],
+      "test": "TestRetryReusesVector",
+      "want": "a separate key"
+    },
+    {
+      "name": "D30 align cache key normalization off",
+      "row": "S15",
+      "file": "internal/handler/align_tools_resolve_helpers.go",
+      "old": "vector.NormalizeQuery(args.Query), args.Category",
+      "new": "args.Query, args.Category",
+      "packages": ["./internal/handler"],
+      "test": "TestAlignCacheKeyNormalized",
+      "want": "want the key of"
+    },
+    {
+      "name": "OPEN-1 punctuation normalized to empty",
+      "row": "S16",
+      "file": "internal/vector/memo.go",
+      "old": "\tif collapsed != \"\" {\n\t\treturn collapsed\n\t}\n\treturn query\n",
+      "new": "\treturn \"\"\n",
+      "packages": ["./internal/vector", "./internal/handler"],
+      "test": ["TestPunctuationOnlyQueryKeptUnstripped", "TestAlignCacheKeyNormalized"]
+    },
+    {
+      "name": "D30 the second embed restored",
+      "row": "S17",
+      "file": "internal/handler/align_tools_resolve_helpers.go",
+      "old": "h.Store.SearchToolsWithVector(ctx, expandedQuery, args.Category, args.ServerName, threshold, h.Config.ScoreFusionAlpha, db.DomainUserLand, h.prfQueryVector(args.Query, results))",
+      "new": "h.Store.SearchTools(ctx, expandedQuery, args.Category, args.ServerName, threshold, h.Config.ScoreFusionAlpha, db.DomainUserLand, false)",
+      "packages": ["./internal/handler"],
+      "test": ["TestPRFVectorSpaceNoSecondEmbed", "TestNoDuplicateEmbedWhenFusionEmbeds", "TestNoPromptMetaNoBehaviorChange", "TestUserPromptEmbeddedOncePerAlignCall", "TestUserPromptIgnoredWhenLearningInactive", "TestUserPromptOverridesQuery"],
+      "want": "expansion embeds nothing"
+    },
+    {
+      "name": "S17 PRF searches the unmoved query vector",
+      "row": "S17",
+      "file": "internal/handler/align_tools_resolve_helpers.go",
+      "old": "return vector.ExpandQueryVector(q, vector.PRFBeta, neighbors)",
+      "new": "return vector.ExpandQueryVector(q, vector.PRFBeta, neighbors[:0])",
+      "packages": ["./internal/handler"],
+      "test": "TestPRFVectorSpaceNoSecondEmbed",
+      "want": "PRF vector"
+    },
+    {
+      "name": "S19 PRF embeds on a memo miss",
+      "row": "S19",
+      "file": "internal/handler/align_tools_resolve_helpers.go",
+      "old": "\tq, ok := e.MemoVector(query)\n\tif !ok {\n",
+      "new": "\tq, err := e.QueryVector(context.Background(), query)\n\tif err != nil {\n",
+      "packages": ["./internal/handler"],
+      "test": "TestPRFVectorSpaceNoSecondEmbed",
+      "want": "that one attempt only"
+    },
+    {
+      "name": "S17 the vector search embeds its text",
+      "row": "S17",
+      "file": "internal/db/search_tools_helpers.go",
+      "old": "return e.SearchWithVector(ctx, queryVector, searchRecallK)",
+      "new": "return e.SearchWithScores(ctx, query, searchRecallK)",
+      "packages": ["./internal/db"],
+      "test": "TestSearchToolsWithVector",
+      "want": "want no embed"
+    },
+    {
+      "name": "D14 the Rocchio weight zeroed",
+      "row": "S20",
+      "file": "internal/vector/prf.go",
+      "old": "const PRFBeta = 0.5",
+      "new": "const PRFBeta = 0.0",
+      "packages": ["./internal/learning"],
+      "test": "TestReplayPRFNoAccuracyLoss",
+      "want": "prf: vector feedback"
+    },
+    {
+      "name": "D14 a weight that loses on the fixture",
+      "row": "S20",
+      "file": "internal/vector/prf.go",
+      "old": "const PRFBeta = 0.5",
+      "new": "const PRFBeta = 0.25",
+      "packages": ["./internal/learning"],
+      "test": "TestReplayPRFNoAccuracyLoss",
+      "want": "prf: vector feedback"
+    },
+    {
+      "name": "D30 a weight the fixture rule does not give",
+      "row": "S20",
+      "file": "internal/vector/prf.go",
+      "old": "const PRFBeta = 0.5",
+      "new": "const PRFBeta = 0.75",
+      "packages": ["./internal/learning"],
+      "test": "TestReplayPRFNoAccuracyLoss",
+      "want": "decision 4 gives"
+    },
+    {
+      "name": "S18 the mean over every neighbor",
+      "row": "S18",
+      "file": "internal/vector/prf.go",
+      "old": "/float64(used)",
+      "new": "/float64(max(used, len(neighbors)))",
+      "packages": ["./internal/vector"],
+      "test": "TestExpandQueryVector",
+      "want": "mean over the usable"
+    },
+    {
+      "name": "S18 a tombstoned node gives a vector",
+      "row": "S18",
+      "file": "internal/vector/prf.go",
+      "old": "!e.isActiveDocument(id)",
+      "new": "!e.HasDocument(id)",
+      "packages": ["./internal/vector"],
+      "test": "TestSearchWithVector",
+      "want": "tombstoned"
+    },
+    {
+      "name": "S17 the vector size check removed",
+      "row": "S17",
+      "file": "internal/vector/prf.go",
+      "old": "(e.expectedDims > 0 && len(vec) != e.expectedDims)",
+      "new": "(e.expectedDims < 0)",
+      "packages": ["./internal/vector"],
+      "test": "TestSearchWithVector",
+      "want": "wrong size"
+    },
+    {
+      "name": "D7 _meta wins over the argument",
+      "row": "P2",
+      "file": "internal/handler/align_tools_helpers.go",
+      "old": "\tprompt := argument\n\tif strings.TrimSpace(prompt) == \"\" {\n\t\tprompt = stringFrom(meta[userPromptMetaKey])\n\t}\n",
+      "new": "\tprompt := stringFrom(meta[userPromptMetaKey])\n\tif strings.TrimSpace(prompt) == \"\" {\n\t\tprompt = argument\n\t}\n",
+      "packages": ["./internal/handler"],
+      "test": "TestUserPromptOverridesQuery",
+      "want": "argument over meta"
+    },
+    {
+      "name": "P3 a blank argument hides _meta",
+      "row": "P3",
+      "file": "internal/handler/align_tools_helpers.go",
+      "old": "\tprompt := argument\n\tif strings.TrimSpace(prompt) == \"\" {",
+      "new": "\tprompt := argument\n\tif prompt == \"\" {",
+      "packages": ["./internal/handler"],
+      "test": "TestUserPromptOverridesQuery",
+      "want": "blank argument"
+    },
+    {
+      "name": "D7 the 1,024-byte cap skipped",
+      "row": "P4",
+      "file": "internal/handler/align_tools_helpers.go",
+      "old": "if len(prompt) <= userPromptMaxBytes {",
+      "new": "if true {",
+      "packages": ["./internal/handler"],
+      "test": "TestUserPromptOverCapTruncated",
+      "want": "one over"
+    },
+    {
+      "name": "P4 the cap splits a rune",
+      "row": "P4",
+      "file": "internal/handler/align_tools_helpers.go",
+      "old": "!utf8.RuneStart(prompt[cut])",
+      "new": "!utf8.RuneStart(prompt[0])",
+      "packages": ["./internal/handler"],
+      "test": "TestUserPromptOverCapTruncated",
+      "want": "rune across the cap"
+    },
+    {
+      "name": "P1 a call with no prompt embeds one",
+      "row": "P1",
+      "file": "internal/handler/align_tools_helpers.go",
+      "old": "\t\treturn \"\"\n\t}\n\tif len(prompt)",
+      "new": "\t\treturn \"none\"\n\t}\n\tif len(prompt)",
+      "packages": ["./internal/handler"],
+      "test": ["TestNoPromptMetaNoBehaviorChange", "TestNoDuplicateEmbedWhenFusionEmbeds", "TestPRFVectorSpaceNoSecondEmbed"]
+    },
+    {
+      "name": "P2 the schema does not declare user_prompt",
+      "row": "P2",
+      "file": "internal/handler/inventory.go",
+      "old": "\"user_prompt\": {",
+      "new": "\"user_promptx\": {",
+      "packages": ["./internal/handler"],
+      "test": "TestUserPromptOverridesQuery",
+      "want": "does not declare"
+    },
+    {
+      "name": "D7 the prompt logged at debug",
+      "row": "P10",
+      "file": "internal/handler/align_tools_helpers.go",
+      "old": "\te := vector.GetEngine()\n\tif e == nil || !learning.Evaluate(h.Config, e.Embedder()).Active {",
+      "new": "\tslog.Debug(\"align_tools: prompt\", \"text\", prompt)\n\te := vector.GetEngine()\n\tif e == nil || !learning.Evaluate(h.Config, e.Embedder()).Active {",
+      "packages": ["./internal/handler"],
+      "test": ["TestUserPromptNeverLogged", "TestUserPromptIgnoredWhenLearningInactive"],
+      "want": "the log holds the prompt"
+    },
+    {
+      "name": "D7 the provider's error logged with the prompt",
+      "row": "P10",
+      "file": "internal/handler/align_tools_helpers.go",
+      "old": "slog.Debug(\"align_tools: user prompt embed failed\")",
+      "new": "slog.Debug(\"align_tools: user prompt embed failed\", keyError, err)",
+      "packages": ["./internal/handler"],
+      "test": "TestUserPromptNeverLogged",
+      "want": "zzfailsentinel"
+    },
+    {
+      "name": "D7 the prompt passed into the search",
+      "row": "P10",
+      "file": "internal/handler/proxy_handlers.go",
+      "old": "\t\tQuery: args.Query, ServerName: args.ServerName,",
+      "new": "\t\tQuery: strings.TrimSpace(args.Query + \" \" + userPrompt(args.UserPrompt, req.Params.Meta)), ServerName: args.ServerName,",
+      "packages": ["./internal/handler"],
+      "test": ["TestUserPromptNeverInTrace", "TestUserPromptEmbeddedOncePerAlignCall", "TestUserPromptIgnoredWhenLearningInactive", "TestUserPromptNeverLogged", "TestUserPromptOverCapTruncated", "TestUserPromptOverridesQuery", "TestUserPromptVectorFromMemo"],
+      "want": "holds the prompt"
+    },
+    {
+      "name": "D37 a second embed of the prompt",
+      "row": "P5",
+      "file": "internal/handler/align_tools_helpers.go",
+      "old": "\tif _, err := e.QueryVector(ctx, prompt); err != nil {\n\t\t// The error is not logged",
+      "new": "\t_, _ = e.Embedder().Embed(ctx, prompt)\n\tif _, err := e.QueryVector(ctx, prompt); err != nil {\n\t\t// The error is not logged",
+      "packages": ["./internal/handler"],
+      "test": ["TestUserPromptEmbeddedOncePerAlignCall", "TestUserPromptVectorFromMemo", "TestUserPromptOverCapTruncated", "TestUserPromptOverridesQuery"]
+    },
+    {
+      "name": "D37 the prompt not embedded",
+      "row": "P5",
+      "file": "internal/handler/proxy_handlers.go",
+      "old": "\th.alignEmbedUserPrompt(ctx, userPrompt(args.UserPrompt, req.Params.Meta))\n",
+      "new": "",
+      "packages": ["./internal/handler"],
+      "test": ["TestUserPromptEmbeddedOncePerAlignCall", "TestUserPromptOverCapTruncated", "TestUserPromptOverridesQuery", "TestUserPromptVectorFromMemo"],
+      "want": "searched"
+    },
+    {
+      "name": "P8 the prompt embedded before the refusal",
+      "row": "P8",
+      "packages": ["./internal/handler"],
+      "test": "TestUserPromptEmbeddedOncePerAlignCall",
+      "want": "a refused call embedded",
+      "edits": [{"file": "internal/handler/proxy_handlers.go", "old": "\th.alignEmbedUserPrompt(ctx, userPrompt(args.UserPrompt, req.Params.Meta))\n", "new": ""}, {"file": "internal/handler/proxy_handlers.go", "old": "\tshowFullSchema := true\n", "new": "\th.alignEmbedUserPrompt(ctx, userPrompt(args.UserPrompt, req.Params.Meta))\n\tshowFullSchema := true\n"}]
+    },
+    {
+      "name": "D37 the memo key holding the text",
+      "row": "P6",
+      "file": "internal/vector/memo.go",
+      "old": "\treturn sha256.Sum256([]byte(sentinel + \"\\x00\" + taskType + \"\\x00\" + normalized))\n",
+      "new": "\tvar key memoKey\n\tcopy(key[:], normalized+taskType+sentinel)\n\treturn key\n",
+      "packages": ["./internal/vector"],
+      "test": ["TestUserPromptVectorFromMemo", "TestMemoInvalidatedOnModelChange", "TestRetryReusesVector"],
+      "want": "the memo holds the text"
+    },
+    {
+      "name": "OPEN-2 the prompt embedded with learning off",
+      "row": "P9",
+      "file": "internal/handler/align_tools_helpers.go",
+      "old": "!learning.Evaluate(h.Config, e.Embedder()).Active",
+      "new": "!learning.Evaluate(h.Config, e.Embedder()).Active && h == nil",
+      "packages": ["./internal/handler"],
+      "test": "TestUserPromptIgnoredWhenLearningInactive",
+      "want": "want none"
     }
   ]
 }

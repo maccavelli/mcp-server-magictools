@@ -206,6 +206,10 @@ var InternalToolsInventoryJSON = []byte(`
         "bypass_minification": {
           "type": "boolean",
           "description": "Skip Markdown transformation on inline execution results. Only applies when arguments are provided and inline execution succeeds."
+        },
+        "user_prompt": {
+          "type": "string",
+          "description": "Optional: the user's own words for the task, up to 1024 bytes (longer is truncated). Used only while tool-call learning is active: it is sent to the configured embedding provider and is never logged or stored."
         }
       },
       "required": ["query"],

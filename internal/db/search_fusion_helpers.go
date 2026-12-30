@@ -15,8 +15,18 @@ import (
 	"github.com/maccavelli/mcp-server-magictools/internal/vector"
 )
 
-func (s *Store) runVectorSearchOverlay(ctx context.Context, query string, skipVector bool) (results []vector.ScoredResult, attempted bool, searchErr error) {
-	if skipVector {
+// vectorLeg is one search's vector side; nil means the search is lexical only.
+type vectorLeg func(ctx context.Context, e *vector.Engine) ([]vector.ScoredResult, error)
+
+// textLeg searches by query's own embedding, taken from the query memo.
+func textLeg(query string) vectorLeg {
+	return func(ctx context.Context, e *vector.Engine) ([]vector.ScoredResult, error) {
+		return e.SearchWithScores(ctx, query, searchRecallK)
+	}
+}
+
+func (s *Store) runVectorSearchOverlay(ctx context.Context, leg vectorLeg) (results []vector.ScoredResult, attempted bool, searchErr error) {
+	if leg == nil {
 		return nil, false, nil
 	}
 	e := vector.GetEngine()
@@ -25,7 +35,7 @@ func (s *Store) runVectorSearchOverlay(ctx context.Context, query string, skipVe
 	}
 	attempted = true
 	telemetry.SearchMetrics.VectorSearchAttempts.Add(1)
-	results, searchErr = e.SearchWithScores(ctx, query, searchRecallK)
+	results, searchErr = leg(ctx, e)
 	if searchErr != nil {
 		telemetry.SearchMetrics.VectorSearchErrors.Add(1)
 		slog.Log(ctx, util.LevelTrace, "db: vector search unavailable, using pure BM25", "error", searchErr)

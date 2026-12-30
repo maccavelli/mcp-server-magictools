@@ -11,12 +11,13 @@ import (
 	"github.com/maccavelli/mcp-server-magictools/internal/db"
 	"github.com/maccavelli/mcp-server-magictools/internal/intelligence"
 	"github.com/maccavelli/mcp-server-magictools/internal/telemetry"
+	"github.com/maccavelli/mcp-server-magictools/internal/vector"
 )
 
 func alignBuildCacheKey(h *OrchestratorHandler, args *alignToolsInput, showFullSchema bool) string {
 	hasArgs := args.Arguments != nil
 	return fmt.Sprintf("%s|%s|%s|%v|%v|prf:%f|thr:%f|alpha:%f|strict:%v|fallback:%v|gates:%f/%f|gen:%d",
-		args.Query, args.Category, args.ServerName, showFullSchema, hasArgs,
+		vector.NormalizeQuery(args.Query), args.Category, args.ServerName, showFullSchema, hasArgs,
 		h.Config.PRFConfidenceSkip,
 		h.Config.ScoreThreshold,
 		h.Config.ScoreFusionAlpha,
@@ -118,7 +119,9 @@ func (h *OrchestratorHandler) alignApplyPRFExpansion(
 		return results
 	}
 	expandedQuery := args.Query + " " + strings.Join(prfTerms, " ")
-	expandedResults, expandErr := h.Store.SearchTools(ctx, expandedQuery, args.Category, args.ServerName, threshold, h.Config.ScoreFusionAlpha, db.DomainUserLand, false)
+	// The vector leg searches the query's own vector moved toward the top results (0057 D30(b)): the expanded string
+	// is searched lexically and never embedded.
+	expandedResults, expandErr := h.Store.SearchToolsWithVector(ctx, expandedQuery, args.Category, args.ServerName, threshold, h.Config.ScoreFusionAlpha, db.DomainUserLand, h.prfQueryVector(args.Query, results))
 	if expandErr != nil || len(expandedResults) == 0 {
 		return results
 	}
@@ -141,6 +144,30 @@ func (h *OrchestratorHandler) alignApplyPRFExpansion(
 	sortResultsByConfidence(enriched)
 	slog.Debug("align_tools: PRF expansion enriched", "terms", prfTerms, "overlap", overlap)
 	return enriched
+}
+
+// prfTopResults is how many results PRF feeds back (0057 PLAN-stage decision 4).
+const prfTopResults = 3
+
+// prfQueryVector is the expanded search's query vector: the memoized vector of query moved toward the graph vectors
+// of the top results (those that have one). nil when the memo holds no vector for query (its embed failed, or the
+// search took a path that did not embed): PRF never embeds.
+func (h *OrchestratorHandler) prfQueryVector(query string, results []*db.ToolRecord) []float32 {
+	e := vector.GetEngine()
+	if e == nil {
+		return nil
+	}
+	q, ok := e.MemoVector(query)
+	if !ok {
+		return nil
+	}
+	var neighbors [][]float32
+	for _, r := range results[:min(prfTopResults, len(results))] {
+		if v, ok := e.ActiveVector(r.URN); ok {
+			neighbors = append(neighbors, v)
+		}
+	}
+	return vector.ExpandQueryVector(q, vector.PRFBeta, neighbors)
 }
 
 func (h *OrchestratorHandler) alignDiscoverResults(ctx context.Context, args *alignToolsInput) ([]*db.ToolRecord, error) {

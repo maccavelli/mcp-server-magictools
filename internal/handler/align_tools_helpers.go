@@ -7,14 +7,17 @@ import (
 	"slices"
 	"strings"
 	"time"
+	"unicode/utf8"
 
 	"github.com/google/uuid"
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 
 	"github.com/maccavelli/mcp-server-magictools/internal/config"
 	"github.com/maccavelli/mcp-server-magictools/internal/db"
+	"github.com/maccavelli/mcp-server-magictools/internal/learning"
 	"github.com/maccavelli/mcp-server-magictools/internal/telemetry"
 	"github.com/maccavelli/mcp-server-magictools/internal/util"
+	"github.com/maccavelli/mcp-server-magictools/internal/vector"
 )
 
 type alignToolsInput struct {
@@ -24,6 +27,49 @@ type alignToolsInput struct {
 	FullSchema         *bool
 	Arguments          map[string]any
 	BypassMinification bool
+}
+
+// The user prompt (0057 D7): the align_tools argument, or the request's _meta under userPromptMetaKey.
+const (
+	userPromptMetaKey  = "magictools/user_prompt"
+	userPromptMaxBytes = 1024
+)
+
+// userPrompt is the call's prompt, "" when it carries none: the argument wins over _meta, a blank value and a _meta
+// value that is not a string count as absent, and it is cut at a rune boundary to at most userPromptMaxBytes.
+func userPrompt(argument string, meta map[string]any) string {
+	prompt := argument
+	if strings.TrimSpace(prompt) == "" {
+		prompt = stringFrom(meta[userPromptMetaKey])
+	}
+	if strings.TrimSpace(prompt) == "" {
+		return ""
+	}
+	if len(prompt) <= userPromptMaxBytes {
+		return prompt
+	}
+	cut := userPromptMaxBytes
+	for cut > 0 && !utf8.RuneStart(prompt[cut]) {
+		cut--
+	}
+	return prompt[:cut]
+}
+
+// alignEmbedUserPrompt puts the prompt's vector in the query memo under the prompt's own key (0057 D37). Only while
+// learning is active (D2; owner ruling 2026-12-29, "Only when learning is active"): otherwise the prompt is dropped.
+// The text goes nowhere else: not logged, traced or stored.
+func (h *OrchestratorHandler) alignEmbedUserPrompt(ctx context.Context, prompt string) {
+	if prompt == "" {
+		return
+	}
+	e := vector.GetEngine()
+	if e == nil || !learning.Evaluate(h.Config, e.Embedder()).Active {
+		return
+	}
+	if _, err := e.QueryVector(ctx, prompt); err != nil {
+		// The error is not logged: a provider's error can quote its input.
+		slog.Debug("align_tools: user prompt embed failed")
+	}
 }
 
 func (h *OrchestratorHandler) alignTryInlineExecution(

@@ -174,7 +174,7 @@ copy (never the tree) through `go-shared/scripts/plant.py` and this repository's
 | D4 | `TestRingCapPrunesOldest`; the model-change tests are D32's | 4 | the cap delete skipped |
 | D5 | `TestNoDuplicateEmbedWhenFusionEmbeds`, `TestMemoInvalidatedOnModelChange` (3); `TestLearningNeverCallsEmbed`, `TestEventRecordedWithoutVectorOnMemoMiss`, `TestEventsWithoutVectorCountedByReason` (4) | 3, 4 | a fallback `Embed` in learning; the sentinel left out of the memo key; the reason increment skipped |
 | D6 | `TestAttributionPrecedence`, `TestSessionFallbackExpiry` (injected clock), `TestTokenEchoRoundTrip` | 4 | session preferred over token; the TTL check removed; the token not emitted in `_meta` |
-| D7 | `TestUserPromptOverridesQuery`, `TestUserPromptNeverLogged`, `TestUserPromptOverCapTruncated`, `TestNoPromptMetaNoBehaviorChange`, `TestUserPromptNeverInTrace` | 3 | `_meta` winning over the argument; the prompt logged at debug; the 1,024-byte cap skipped; the prompt passed into `SearchTools` |
+| D7 | `TestUserPromptOverridesQuery`, `TestUserPromptNeverLogged`, `TestUserPromptOverCapTruncated`, `TestNoPromptMetaNoBehaviorChange`, `TestUserPromptNeverInTrace`; `TestUserPromptIgnoredWhenLearningInactive` (2026-12-29) | 3 | `_meta` winning over the argument; the prompt logged at debug; the 1,024-byte cap skipped; the prompt passed into `SearchTools`; the gate check removed |
 | D8 | `TestOutcomeClassificationTable`, `TestCacheHitRecordsOkCached`, `TestBothPathsInstrumented`, `TestOutcomeLabelTable`, `TestCacheHitCountedOnce` (4); `TestClassifyTypedErrorsFirst` (1, with D38) | 1, 4 | `SERVER_UNAVAILABLE` at −1; the cache-hit dedupe removed; the inline path uninstrumented; the budget breaker labelled `TOOL_ERROR` |
 | D9 | `TestBoostMonotonicInSuccessRate`, `TestBoostCapped`, `TestShadowLeavesOrderUnchanged`, `TestBoostIgnoresLowSim`, `TestBoostPrefersRateOverVolume`, `TestGateAndBoostAgree`, `TestDecayHalvesWeightAt14Days`, `TestKernelZeroBelowThreshold` | 5 | the `n_eff` normalization removed; the 0.15 cap removed; the kernel threshold at 0.5; a 7-day half-life; shadow writing the order |
 | D10 | `TestInlineVetoBelowLB`, `TestLearningNeverCreatesInline`, `TestGateAndBoostAgree` (with D9), `TestLearningNeverLoosensGap`, `TestBoostNeverWidensInlineGap` (with D28) | 5 | the veto skipped; a bound ≥ 0.90 inlining a gap-refused call; the gate reading the boosted score |
@@ -187,14 +187,14 @@ copy (never the tree) through `go-shared/scripts/plant.py` and this repository's
 | D17 | none: out of scope, held by Scope above | — | — |
 | D28 | `TestInlineGapSameForEveryTool` (0056-built; stays green); `TestLearningNeverLoosensGap`, `TestBoostNeverWidensInlineGap` (5); 0056 step 2.6a's exit grep re-run (7) | 5, 7 | the ×0.60 relaxation restored; the gate reading the boosted score; the counter restored makes the grep print |
 | D29 | `TestAnalyzeIntentDeterministic` (three matching triggers, 100 calls, one answer; the plant run first to confirm 100 map-order calls disagree), `TestSortTieBreakByURN` (every sort of the facts list); Q2: `TestAlignResultsSortedByConfidence` (0056-built, tie leg changed to URN order) | 1 | map order returned; one sort's URN tie-break removed (one plant per sort, the final sort's included: input order returns and the tie leg fails) |
-| D30 | `TestSingleFlightEmbed`, `TestPRFVectorSpaceNoSecondEmbed`, `TestReplayPRFNoAccuracyLoss`, `TestRetryReusesVector`, `TestAlignCacheKeyNormalized` | 3 | the single-flight removed; the second embed restored; the Rocchio weight zeroed; the retry bypassing the memo; normalization off |
+| D30 | `TestSingleFlightEmbed`, `TestPRFVectorSpaceNoSecondEmbed`, `TestReplayPRFNoAccuracyLoss`, `TestRetryReusesVector`, `TestAlignCacheKeyNormalized`; `TestPunctuationOnlyQueryKeptUnstripped` (2026-12-29) | 3 | the single-flight removed; the second embed restored; the Rocchio weight zeroed; the retry bypassing the memo; normalization off; stripping to empty (OPEN-1) |
 | D31 | step 5.2's measurement and choice, recorded; `TestScoringLatencyAtCap` (Q5: a deterministic work bound by a dot-product counting hook, no clock); `BenchmarkScoringAtCap` (recorded, compared with the D36 budget by the gate step) | 5 | the scan reading every tool's rows fails the work bound; a recorded figure above the budget fails the gate step |
 | D32 | `TestEventKeyTimeOrdered`, `TestRetentionByTTL`, `TestOtherModelEventKeptAndCountedInStats` (rate 4, posterior 5, estimator 6), `TestFlusherStripsStaleVector`, `TestModelChangeNoDelete`, `TestVectorsRetiredCounterMoves`, `TestModelFlipBackDoesNotRestore`, `TestRingCapPrunesOldest` | 4, 5, 6 | the MADR's named plants: the scoring filter removed; the stats path filtering on `emb_model`; the flusher deleting instead of rewriting; `DropPrefix` restored; the increment skipped; a strip that keeps `emb`; the TTL omitted |
 | D33 | `TestEventCarriesBothRanks` (5); `TestEstimatorOnReplayFixture`, `TestSoakReportFromShadowEvents` (6) | 5, 6 | `learned_rank` left zero; ranks swapped flip the sign |
 | D34 | `TestAlignCacheHoldsStaticOnly`, `TestBoostAppliedAfterCacheRead`, `TestBoostNeverWidensInlineGap` | 5 | the boost written into the cache |
 | D35 | `TestURNOnlyNeverFeedsRouting`, `TestPerSourceCapBoundsContribution`, `TestQueryHashDedupe`; Q4: `TestPerSourceCapKeysOnSourceField`, `TestDedupeKeysOnSourceField` | 5 | URN-only events counted; the cap removed; the dedupe removed; the cap keyed on tool alone; the dedupe ignoring `source` |
 | D36 | `TestReplayDeterministic`, `TestNoWallClockInLearning` (2); `TestLearningPanicRecovered` (record and flusher legs 4; score, boost and gate legs 5); `TestLearningBudgetFailsOpen` (5); `TestAutoTripToShadow`, `TestAutoTripHysteresis` (6); Q3 (6): `TestTripStaysThroughCooldown`, `TestRecoversAfterCooldownAndConditions`, `TestRecoveryNeedsBothConditions`, `TestReTripOnRecurrence`, `TestRecoveryDoesNotReuseTrippingEvidence`, `TestTripNotPersistedAcrossRestart`, `TestConfiguredModeNeverRewritten` | 2, 4, 5, 6 | a `time.Now` in `internal/learning`; recovery removed per entry point; no budget; the estimator's sign flipped; hysteresis removed; Q3: the dwell check removed; recovery never fired; either condition alone recovering; the window not reset at recovery; the window starting at boot; a trip marker persisted; the configured mode rewritten |
-| D37 | `TestUserPromptEmbeddedOncePerAlignCall`, `TestUserPromptVectorFromMemo`, `TestUserPromptNeverInTrace` (3); `TestLearningNeverCallsEmbed` (4) | 3, 4 | a second embed of the prompt; the memo key holding the text |
+| D37 | `TestUserPromptEmbeddedOncePerAlignCall`, `TestUserPromptVectorFromMemo`, `TestUserPromptNeverInTrace` (3); `TestLearningNeverCallsEmbed` (4); `TestUserPromptIgnoredWhenLearningInactive` (3, 2026-12-29) | 3, 4 | a second embed of the prompt; the memo key holding the text; the gate check removed |
 | D38 | `TestClassifyWordBoundary`, `TestClassifyTypedErrorsFirst`, `TestClassifyErrorTable`, `TestRecordToolErrorLabels` | 1 | the substring match restored; strings before types; one row's label changed |
 | D39 | Q6: `TestLearningInvalidSettingsFailSafe`, `TestInvalidLearningSettingsLoadsAndWarnsOnce`, `TestSelfCheckListsLearningConfigWarnings` | 2 (the first two), 6 (the third) | an unknown mode treated as `shadow`; a boost above the cap used as written; the load refused; the section omitting `config_warnings` |
 
@@ -216,7 +216,7 @@ phase's tests are final.
    `golang.org/x/sync/singleflight`. A last-outcome side table (same bound) records an embed error per key, so learning
    can tell `embed_failed` from `memo_miss`; it never stops a retry from embedding.
 3. **Normalization (D30(d)).** Lower case, trim, collapse whitespace runs to one space, strip trailing `.?!,;:`. One
-   function keys the align cache and the memo.
+   function keys the align cache and the memo. *Amended 2026-12-29 (owner, "Keep it unstripped (Recommended)"):* it applies only where it leaves a non-empty string; otherwise the lower-cased, collapsed text is kept, and a text of only spaces is left as typed.
 4. **Vector PRF (D30(b)).** `q' = unit(q + β · mean(v₁..v₃))` over the top three results' graph vectors (read as
    `SearchByNode` reads them, `store.go:855`), searched through a new `SearchWithVector`; the lexical leg keeps its term
    expansion. β is set on the fixture from {0.25, 0.5, 0.75}: the largest top-1 with no loss against embedded-string
@@ -283,6 +283,16 @@ phase's tests are final.
     50 inline. Top-1 accuracy is hits over the `ok` triples; inline precision is inlines that picked the dispatched
     tool with an `ok` outcome over all inlines. Each scenario uses query variants whose static top three are stable,
     sources `sNN` (one per session), and tools no other scenario uses, so scenarios replay independently.
+18. **The feedback set (D14(b), D30(b); dated amendment, Phase 3, pass 2, 2026-12-29).** On the main triples the static
+    order gets top-1 141/231 and the embedded-string expansion 88/231, so "no loss against the embedded string" held with the
+    Rocchio weight zeroed. The fixture's `prf` set (`replay_prf_test.go`) is a corpus of twelve clusters, ranked apart from
+    the main corpus: a decoy with the query's three words and four others, the intended tool with the three words and three of
+    its own, and a helper with one query word and the intended tool's three. There the static order gets 7/12 and the embedded
+    string 11/12; the test fails when the string does not gain, so the set cannot go vacuous unnoticed. Decision 4's rule is
+    applied over both sets: beta 0.25 loses on `prf` (8/12); 0.50 and 0.75 lose nothing and tie at 146 top-1 hits (main 134,
+    `prf` 12), and a tie goes to the smaller: **beta = 0.50**. The test drives the production `vector.ExpandQueryVector`
+    and `vector.PRFBeta`. Its limit: the harness reranks a whole corpus by the vector leg alone; in `align_tools`, feedback only
+    adds tools the first search did not return.
 
 ## Stop rule
 
@@ -992,7 +1002,7 @@ here as a PLAN-stage detail. "OPEN" needs the owner.
 | S13 | same text, different task type | separate keys | `TestRetryReusesVector` | decided (decision 2) |
 | S14 | no embedder, or `vector_enabled` false | no memo use, no `Embed` | existing BM25 tests | decided (D2) |
 | S15 | case, surrounding or repeated whitespace, trailing `.?!,;:` | one align cache key and one memo key | `TestAlignCacheKeyNormalized` | decided (D30(d), decision 3); a case-only variant of a URN therefore shares the URN's entry |
-| S16 | a query made only of whitespace and `.?!,;:` (for example `???`) | decision 3 leaves an empty string: `Embed("")`, and the same cache key as a `server_name` or `category` call with no query | - | **OPEN-1** |
+| S16 | a query made only of whitespace and `.?!,;:` (for example `???`) | ~~decision 3 leaves an empty string~~ normalization applies only where it leaves a non-empty string: the punctuation is kept (`?` and `??` are two keys and embed as typed); spaces alone are left as typed | `TestPunctuationOnlyQueryKeptUnstripped`, `TestAlignCacheKeyNormalized` | ~~OPEN-1~~ decided 2026-12-29 (owner, "Keep it unstripped (Recommended)") |
 | S17 | expanded search (PRF), query vector in the memo | `unit(q + beta * mean(v1..v3))` over the top three results' graph vectors; no `Embed` | `TestPRFVectorSpaceNoSecondEmbed` | decided (D30(b), decision 4) |
 | S18 | a top-three result has no graph vector (native, BM25-only, tombstoned) | the mean is over those that have one; with none, `q' = q` | `TestPRFVectorSpaceNoSecondEmbed` | detail |
 | S19 | PRF with no query vector (the first search failed to embed, or took a bypass path) | PRF does not embed: the expanded search is lexical only | `TestPRFVectorSpaceNoSecondEmbed` | detail |
@@ -1005,7 +1015,7 @@ here as a PLAN-stage detail. "OPEN" needs the owner.
 | P6 | the same prompt again, or concurrently | the memo and single-flight serve it | `TestUserPromptVectorFromMemo` | decided (D30, D37) |
 | P7 | the prompt's `Embed` fails | the align call is unaffected; the error is recorded for the prompt's key | `TestUserPromptEmbeddedOncePerAlignCall` | decided (D5 `embed_failed`, D36 fail open) |
 | P8 | a call refused before searching (no query, server or category) | no `Embed` | `TestUserPromptEmbeddedOncePerAlignCall` | detail |
-| P9 | `learning_mode: off` (learning inactive, embedder configured) and a call carries a prompt | D37 reads "align_tools embeds it"; nothing consumes the vector, and the prompt leaves for the provider | - | **OPEN-2** |
+| P9 | `learning_mode: off` or the D2 gate otherwise closed, and a call carries a prompt | the prompt is ignored: not embedded, logged, traced or stored | `TestUserPromptIgnoredWhenLearningInactive` | ~~OPEN-2~~ decided 2026-12-29 (owner, "Only when learning is active (Recommended)") |
 | P10 | the prompt in logs, traces, the collision ring, `SearchTools` | never | `TestUserPromptNeverLogged`, `TestUserPromptNeverInTrace` | decided (D7) |
 
 **Stopped on the open rows (stop rule); no Phase 3 code was written.** Questions, recommended first:
@@ -1036,3 +1046,86 @@ fixture. If it does not, the step stops again.
 - No goroutine or timer test was added, so no `-race -count=50` run and no Linux run.
 - `go mod tidy`: `go.mod` and `go.sum` unchanged. `make check-records` and `make markdownlint`: exit 0, run again after
   this entry was written, before the commit.
+
+### Phase 3, pass 2 (2026-12-29)
+
+Owner's rulings, verbatim, 2026-12-29: on OPEN-1, "Keep it unstripped (Recommended)"; on OPEN-2, "Only when learning is
+active (Recommended)". The MADR's D7, D30 and D37 are amended by dated note; S16 and P9 above are decided rows. Built in
+pass 1's scratch clone on `m0057-p3` from `0b3fc8b`.
+
+**The D14 plant could not fail (pass 1's risk, measured before any Phase 3 code).** On the Phase 2 harness, over the 252
+main triples: no expansion gets top-1 141/231 and inline precision 47/50; the embedded-string expansion 88/231 and
+9/25; vector feedback at 0.25, 0.50, 0.75 gets 139, 134, 134 top-1 hits. "No loss against the embedded string" therefore
+held with the Rocchio weight zeroed. PLAN-stage decision 18 is the redesign; D14 carries the dated note. **beta = 0.50**.
+Follow-up, not a row: on the main triples every expansion, vector feedback included, gets fewer top-1 hits than none.
+The harness is synthetic and reranks by the vector leg alone, so this says nothing certain about production.
+
+**Rows added while building (details; no MADR row changes).**
+
+| # | Input or state | Outcome | Test | Status |
+| :--- | :--- | :--- | :--- | :--- |
+| S21 | a feedback comparison that passes with no feedback | the `prf` set, where the embedded string must gain (decision 18) | `TestReplayPRFNoAccuracyLoss` | detail |
+| S22 | the embedder panics inside the shared flight | an error, recorded as a failed embed; without the recover, the single-flight goroutine would end the process | `TestEmbedErrorNotMemoized` | detail |
+| S23 | the log level is TRACE and a frame carries `user_prompt` | **not met:** the stdio wire tap logs the raw frame | none | **OPEN-3** |
+
+**OPEN-3 (D7, "never logged"; found while building, not fixed).** `cmd/mcp-server-magictools/main.go` wraps stdin in
+`logging.WireTapReader`, which logs every read, raw, at TRACE (`internal/logging/logging.go`, `[WIRE-IN]`). A frame
+with a `user_prompt`, argument or `_meta`, is therefore logged at that level, whatever `align_tools` does. Seen in a
+scratch clone: a frame read through the tap put the prompt in the captured TRACE log. `TestUserPromptNeverLogged`
+calls the handler, so it cannot see the tap. The fix is outside this phase's files and changes what the wire log holds,
+so it waits for the owner. Recommended first:
+
+- (a) *Recommended:* the reading tap works by line (MCP stdio is one message per line) and replaces the two prompt
+  values before logging; a line that names `user_prompt` and does not parse is logged as its size only. Cost: the tap
+  buffers to the newline, and one test and plant.
+- (b) The reading tap logs only the size of any read or line that names `user_prompt`. Cost: smaller, but a marker
+  split across two reads needs the same line buffering, and the whole frame is lost to debugging.
+- (c) D7 is narrowed by dated note to what `align_tools` itself logs, and the docs say TRACE wire logging holds raw
+  frames. Cost: none in code; the prompt is on disk whenever TRACE is on.
+
+**Step 3.2.** `internal/vector/memo.go`: `NormalizeQuery`, the 512-entry memo keyed on SHA-256 over sentinel, task type
+and normalized text, one flight per key through `singleflight` with a count of waiting callers (the shared context is
+cancelled when the last leaves), and the last-outcome table, which holds keys only, never the provider's error.
+`searchScored` embeds through it; the boot path sets the sentinel; `alignBuildCacheKey` uses the normalized query.
+
+**Step 3.3.** `internal/vector/prf.go` (`PRFBeta`, `ExpandQueryVector`, `ActiveVector`, `SearchWithVector`),
+`Store.SearchToolsWithVector` (lexical leg on the expanded string, vector leg on the given vector, lexical only with
+none), and `alignApplyPRFExpansion` on it through `prfQueryVector`.
+
+**Step 3.4.** `userPrompt` and `alignEmbedUserPrompt` (`align_tools_helpers.go`), called once per `align_tools` call after
+the refusal of an empty call and before any search; `user_prompt` in the input schema. A provider error on the prompt is
+not logged: it can quote its input.
+
+**Files beyond the phase's list (dated deviation, 2026-12-29; no decision changes).** `internal/vector/prf.go`,
+`internal/vector/init_helpers.go` (the boot sets the memo's sentinel) and `internal/db/search_tools_helpers.go`
+(`SearchToolsWithVector`).
+
+**Red first.** Against stubs that behaved as before: the vector tests failed on their assertions (S1 to S3, S5 to
+S13, S15 to S18; S4 hung on the stub's waiter count and is shown by its plant), `TestSearchToolsWithVector` failed
+S17 and S19, `TestReplayPRFNoAccuracyLoss` failed with no `prf` set, and the handler tests failed S1, S15, S17 to S19
+and P1 to P9. `TestUserPromptNeverLogged` and `TestUserPromptNeverInTrace` pass with no prompt read at all, so their
+plants are what shows them failing.
+
+**Plants** (`scripts/plants/0057-p3.json`, go-shared `scripts/plant.py` at `6597b8c`, `run-heavy` on this macOS machine):
+"plants: 43 run, 43 caught, 0 not caught". The first run caught 30: in the other 13 the break also failed tests the
+plant did not name, which the tool refuses; each plant now names every test its break fails, one `want` was corrected,
+and two breaks were narrowed (the prompt joined to the query only when there is one; the raw memo key keeps task type
+and sentinel after the text). The retention ruling's two plants of pass 1 are among the 43. The D14 plants: weight 0 and
+0.25 lose on the `prf` set; 0.75 is refused by decision 4's rule.
+
+**Gates.**
+
+- This macOS machine: `gofmt -l cmd internal`: nothing. `go vet -tags magictoolstestseam ./...`: exit 0. golangci-lint
+  v2.15.0 over the root module with `CGO_ENABLED=0` for darwin, windows and linux: exit 0 each ("0 issues."; a first run
+  found four errcheck findings, fixed). `go mod tidy`: `go.mod` and `go.sum` unchanged.
+- This macOS machine, `run-heavy`: `go test -tags magictoolstestseam -count=1 ./...` (the root module,
+  `internal/testsafety` included): exit 0. `-race -count=1` over `internal/vector`, `internal/db`, `internal/handler`,
+  `internal/learning`, `internal/configtest`: exit 0. The new memo, prompt, key and PRF tests of `internal/vector` and
+  `internal/handler` with `GOMAXPROCS=2 -race -count=50`: exit 0.
+- The Linux machine (`run-on-host --race --with-git`), the same tests with `GOMAXPROCS=2 -race -count=50`: exit 0
+  (`internal/vector` 4 s, `internal/handler` 1,433 s). A first dispatch failed at once: its script was not in the copied
+  tree (exit 2, no test ran).
+- `make check-records` and `make markdownlint`: run after this entry was written, before the commit.
+
+**Not done.** OPEN-3 (above): D7's "never logged" is not met at TRACE level, so Phase 3 is not closed. Nothing reads the
+prompt's vector until Phase 4 (`intent_source`).

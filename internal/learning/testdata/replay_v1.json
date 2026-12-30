@@ -752,5 +752,59 @@
         {"query":"please open a text file and show its contents today","tool":"web:fetch_page","outcome":"TOOL_ERROR","source":"s22","phase":2}
       ]
     }
+  },
+  "prf": {
+    "tools": [
+      {"urn":"amber:decoy","server":"amber","description":"amberaska amberaskb amberaskc amberodda amberoddb amberoddc amberoddd"},
+      {"urn":"amber:target","server":"amber","description":"amberaska amberaskb amberaskc ambercorea ambercoreb ambercorec"},
+      {"urn":"amber:helper","server":"amber","description":"amberaska ambercorea ambercoreb ambercorec"},
+      {"urn":"basalt:decoy","server":"basalt","description":"basaltaska basaltaskb basaltaskc basaltodda basaltoddb basaltoddc basaltoddd"},
+      {"urn":"basalt:target","server":"basalt","description":"basaltaska basaltaskb basaltaskc basaltcorea basaltcoreb basaltcorec"},
+      {"urn":"basalt:helper","server":"basalt","description":"basaltaska basaltcorea basaltcoreb basaltcorec"},
+      {"urn":"cedar:decoy","server":"cedar","description":"cedaraska cedaraskb cedaraskc cedarodda cedaroddb cedaroddc cedaroddd"},
+      {"urn":"cedar:target","server":"cedar","description":"cedaraska cedaraskb cedaraskc cedarcorea cedarcoreb cedarcorec"},
+      {"urn":"cedar:helper","server":"cedar","description":"cedaraska cedarcorea cedarcoreb cedarcorec"},
+      {"urn":"dune:decoy","server":"dune","description":"duneaska duneaskb duneaskc duneodda duneoddb duneoddc duneoddd"},
+      {"urn":"dune:target","server":"dune","description":"duneaska duneaskb duneaskc dunecorea dunecoreb dunecorec"},
+      {"urn":"dune:helper","server":"dune","description":"duneaska dunecorea dunecoreb dunecorec"},
+      {"urn":"ember:decoy","server":"ember","description":"emberaska emberaskb emberaskc emberodda emberoddb emberoddc emberoddd"},
+      {"urn":"ember:target","server":"ember","description":"emberaska emberaskb emberaskc embercorea embercoreb embercorec"},
+      {"urn":"ember:helper","server":"ember","description":"emberaska embercorea embercoreb embercorec"},
+      {"urn":"fjord:decoy","server":"fjord","description":"fjordaska fjordaskb fjordaskc fjordodda fjordoddb fjordoddc fjordoddd"},
+      {"urn":"fjord:target","server":"fjord","description":"fjordaska fjordaskb fjordaskc fjordcorea fjordcoreb fjordcorec"},
+      {"urn":"fjord:helper","server":"fjord","description":"fjordaska fjordcorea fjordcoreb fjordcorec"},
+      {"urn":"glade:decoy","server":"glade","description":"gladeaska gladeaskb gladeaskc gladeodda gladeoddb gladeoddc gladeoddd"},
+      {"urn":"glade:target","server":"glade","description":"gladeaska gladeaskb gladeaskc gladecorea gladecoreb gladecorec"},
+      {"urn":"glade:helper","server":"glade","description":"gladeaska gladecorea gladecoreb gladecorec"},
+      {"urn":"heath:decoy","server":"heath","description":"heathaska heathaskb heathaskc heathodda heathoddb heathoddc heathoddd"},
+      {"urn":"heath:target","server":"heath","description":"heathaska heathaskb heathaskc heathcorea heathcoreb heathcorec"},
+      {"urn":"heath:helper","server":"heath","description":"heathaska heathcorea heathcoreb heathcorec"},
+      {"urn":"islet:decoy","server":"islet","description":"isletaska isletaskb isletaskc isletodda isletoddb isletoddc isletoddd"},
+      {"urn":"islet:target","server":"islet","description":"isletaska isletaskb isletaskc isletcorea isletcoreb isletcorec"},
+      {"urn":"islet:helper","server":"islet","description":"isletaska isletcorea isletcoreb isletcorec"},
+      {"urn":"juniper:decoy","server":"juniper","description":"juniperaska juniperaskb juniperaskc juniperodda juniperoddb juniperoddc juniperoddd"},
+      {"urn":"juniper:target","server":"juniper","description":"juniperaska juniperaskb juniperaskc junipercorea junipercoreb junipercorec"},
+      {"urn":"juniper:helper","server":"juniper","description":"juniperaska junipercorea junipercoreb junipercorec"},
+      {"urn":"kelp:decoy","server":"kelp","description":"kelpaska kelpaskb kelpaskc kelpodda kelpoddb kelpoddc kelpoddd"},
+      {"urn":"kelp:target","server":"kelp","description":"kelpaska kelpaskb kelpaskc kelpcorea kelpcoreb kelpcorec"},
+      {"urn":"kelp:helper","server":"kelp","description":"kelpaska kelpcorea kelpcoreb kelpcorec"},
+      {"urn":"larch:decoy","server":"larch","description":"larchaska larchaskb larchaskc larchodda larchoddb larchoddc larchoddd"},
+      {"urn":"larch:target","server":"larch","description":"larchaska larchaskb larchaskc larchcorea larchcoreb larchcorec"},
+      {"urn":"larch:helper","server":"larch","description":"larchaska larchcorea larchcoreb larchcorec"}
+    ],
+    "triples": [
+      {"query":"amberaska amberaskb amberaskc","tool":"amber:target","outcome":"ok"},
+      {"query":"basaltaska basaltaskb basaltaskc","tool":"basalt:target","outcome":"ok"},
+      {"query":"cedaraska cedaraskb cedaraskc","tool":"cedar:target","outcome":"ok"},
+      {"query":"duneaska duneaskb duneaskc","tool":"dune:target","outcome":"ok"},
+      {"query":"emberaska emberaskb emberaskc","tool":"ember:target","outcome":"ok"},
+      {"query":"fjordaska fjordaskb fjordaskc","tool":"fjord:target","outcome":"ok"},
+      {"query":"gladeaska gladeaskb gladeaskc","tool":"glade:target","outcome":"ok"},
+      {"query":"heathaska heathaskb heathaskc","tool":"heath:target","outcome":"ok"},
+      {"query":"isletaska isletaskb isletaskc","tool":"islet:target","outcome":"ok"},
+      {"query":"juniperaska juniperaskb juniperaskc","tool":"juniper:target","outcome":"ok"},
+      {"query":"kelpaska kelpaskb kelpaskc","tool":"kelp:target","outcome":"ok"},
+      {"query":"larchaska larchaskb larchaskc","tool":"larch:target","outcome":"ok"}
+    ]
   }
 }

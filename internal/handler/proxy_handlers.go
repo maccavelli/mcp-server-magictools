@@ -131,6 +131,7 @@ func (h *OrchestratorHandler) AlignTools(ctx context.Context, req *mcp.CallToolR
 		FullSchema         *bool          `json:"full_schema,omitempty,omitzero"`
 		Arguments          map[string]any `json:"arguments,omitempty,omitzero"`
 		BypassMinification bool           `json:"bypass_minification,omitempty,omitzero"`
+		UserPrompt         string         `json:"user_prompt,omitempty,omitzero"`
 	}
 	if err := json.Unmarshal(req.Params.Arguments, &args); err != nil {
 		ps := NewProxyService(h)
@@ -152,6 +153,9 @@ func (h *OrchestratorHandler) AlignTools(ctx context.Context, req *mcp.CallToolR
 			Content: []mcp.Content{&mcp.TextContent{Text: "align_tools requires a non-empty 'query' (or a server_name/category filter)."}},
 		}, nil
 	}
+
+	// One embed per align call that carries a prompt, however the call is answered (0057 D37).
+	h.alignEmbedUserPrompt(ctx, userPrompt(args.UserPrompt, req.Params.Meta))
 
 	// 🛡️ INTENT PRE-FILTER: Use as boost signal, not hard constraint.
 	// If the constrained search returns empty, retry without the constraint.

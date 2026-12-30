@@ -99,6 +99,7 @@ type replayFixture struct {
 	Tools       []replayTool              `json:"tools"`
 	Triples     []replayTriple            `json:"triples"`
 	Scenarios   map[string]replayScenario `json:"scenarios"`
+	PRF         replayPRFSet              `json:"prf"`
 	Baseline    replayBaseline            `json:"baseline"`
 }
 
@@ -247,18 +248,23 @@ func newStaticModel(fx *replayFixture) *staticModel {
 	return m
 }
 
-func (m *staticModel) rank(query string) []rankedTool {
-	q, _ := m.embedder.Embed(context.Background(), query)
-	out := make([]rankedTool, len(m.tools))
-	for i, tool := range m.tools {
-		out[i] = rankedTool{URN: tool.URN, Score: cosine(q, m.vectors[i])}
-	}
+// sortRanked orders by score, ties by URN (D29).
+func sortRanked(out []rankedTool) {
 	sort.Slice(out, func(i, j int) bool {
 		if out[i].Score != out[j].Score {
 			return out[i].Score > out[j].Score
 		}
 		return out[i].URN < out[j].URN
 	})
+}
+
+func (m *staticModel) rank(query string) []rankedTool {
+	q, _ := m.embedder.Embed(context.Background(), query)
+	out := make([]rankedTool, len(m.tools))
+	for i, tool := range m.tools {
+		out[i] = rankedTool{URN: tool.URN, Score: cosine(q, m.vectors[i])}
+	}
+	sortRanked(out)
 	return out
 }
 
@@ -677,6 +683,7 @@ func generateReplayFixture() (*replayFixture, error) {
 		return nil, err
 	}
 	fx.Scenarios = scenarios
+	fx.PRF = generatePRFSet()
 	res, err := runStaticReplay(fx, fx.Triples)
 	if err != nil {
 		return nil, err
@@ -872,7 +879,11 @@ func encodeReplayFixture(fx *replayFixture) ([]byte, error) {
 		}
 		b.WriteString("      ]\n    }" + sep + "\n")
 	}
-	b.WriteString("  }\n}\n")
+	b.WriteString("  },\n  \"prf\": {\n    \"tools\": [\n")
+	list("      ", len(fx.PRF.Tools), func(i int) string { return j(fx.PRF.Tools[i]) })
+	b.WriteString("    ],\n    \"triples\": [\n")
+	list("      ", len(fx.PRF.Triples), func(i int) string { return j(fx.PRF.Triples[i]) })
+	b.WriteString("    ]\n  }\n}\n")
 	if encErr != nil {
 		return nil, encErr
 	}

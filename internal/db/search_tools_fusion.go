@@ -7,12 +7,12 @@ import (
 	"github.com/maccavelli/mcp-server-magictools/internal/telemetry"
 )
 
-func (s *Store) searchToolsFuseResults(ctx context.Context, query string, category string, serverConstraint string, scoreThreshold float64, alpha float64, domain SearchDomain, skipVector bool) ([]*ToolRecord, error) {
+func (s *Store) searchToolsFuseResults(ctx context.Context, query string, category string, serverConstraint string, scoreThreshold float64, alpha float64, domain SearchDomain, leg vectorLeg) ([]*ToolRecord, error) {
 	searchResult, err := s.Index.Search(ctx, query, category, serverConstraint, domain)
 	if err != nil {
 		return nil, err
 	}
-	vecResults, vectorAttempted, vectorSearchErr := s.runVectorSearchOverlay(ctx, query, skipVector)
+	vecResults, vectorAttempted, vectorSearchErr := s.runVectorSearchOverlay(ctx, leg)
 	if res, done, err := s.handleFusionNoHits(query, category, serverConstraint, domain, len(searchResult.Hits), len(vecResults)); done {
 		return res, err
 	}

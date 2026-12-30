@@ -35,6 +35,7 @@ type Engine struct {
 	tombstones      sync.Map    // O(1) in-memory filter mask for deleted vectors
 	embeddingHashes sync.Map    // id -> content hash for upsert invalidation
 	expectedDims    int         // configured embedding dimensionality (0 = unchecked)
+	memo            queryMemo   // one query vector per text (0057 D5, D30)
 }
 
 var (
@@ -756,9 +757,8 @@ type ScoredResult struct {
 	Score float64
 }
 
-// searchScored is the scoring core: embed the intent, compute true cosine for
-// every candidate the HNSW graph returns, drop tombstoned nodes, sort by
-// descending score, and truncate to k.
+// searchScored is the scoring core: take the intent's vector from the query memo (embedding it on a miss, 0057
+// D5, D30) and score the graph's candidates against it.
 func (e *Engine) searchScored(ctx context.Context, intent string, k int) ([]ScoredResult, error) {
 	if !e.VectorEnabled() {
 		return nil, fmt.Errorf("cannot search: Vector capability is offline")
@@ -767,15 +767,16 @@ func (e *Engine) searchScored(ctx context.Context, intent string, k int) ([]Scor
 	// 🛡️ SELF-HEALING: Rebuild graph if previous search detected corruption
 	e.healIfCorrupt()
 
-	queryCtx := WithTaskType(ctx, "RETRIEVAL_QUERY")
-
-	embedStart := time.Now()
-	targetVec, err := e.embedder.Embed(queryCtx, intent)
-	telemetry.SearchMetrics.QueryEmbedLatencyMs.Add(time.Since(embedStart).Milliseconds())
+	targetVec, err := e.QueryVector(ctx, intent)
 	if err != nil {
 		return nil, err
 	}
+	return e.scoreByVector(targetVec, k), nil
+}
 
+// scoreByVector computes true cosine for every candidate the HNSW graph returns for targetVec, drops tombstoned
+// nodes, sorts by descending score, and truncates to k.
+func (e *Engine) scoreByVector(targetVec []float32, k int) []ScoredResult {
 	e.mu.RLock()
 	var nodes []hnsw.Node[string]
 	if e.graph.Len() > 0 {
@@ -812,7 +813,7 @@ func (e *Engine) searchScored(ctx context.Context, intent string, k int) ([]Scor
 	if len(results) > k {
 		results = results[:k]
 	}
-	return results, nil
+	return results
 }
 
 // SearchWithScores queries the HNSW index and returns actual cosine similarity scores
@@ -822,7 +823,12 @@ func (e *Engine) SearchWithScores(ctx context.Context, intent string, k int) ([]
 	if err != nil {
 		return nil, err
 	}
+	recordVectorSearch(results)
+	return results, nil
+}
 
+// recordVectorSearch counts one scored search and folds its top score into the confidence average.
+func recordVectorSearch(results []ScoredResult) {
 	telemetry.SearchMetrics.VectorSearches.Add(1)
 	if len(results) > 0 {
 		for {
@@ -843,8 +849,6 @@ func (e *Engine) SearchWithScores(ctx context.Context, intent string, k int) ([]
 			}
 		}
 	}
-
-	return results, nil
 }
 
 // SearchByNode looks up a pre-embedded URN natively within the HNSW graph and computes actual Cosine Distances.
