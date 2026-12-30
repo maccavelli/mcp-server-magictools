@@ -12,6 +12,7 @@
 | `db sync` | Rebuild Bleve from Badger while MagicTools is stopped |
 | `db wipe` | Delete Badger data and the Bleve index |
 | `service ...` | Install and manage the OS background service |
+| `update` | Download and install a GitHub release for this binary |
 | `showvars` | Print a partial environment-variable reference |
 | `completion` | Generate shell completion through Cobra |
 
@@ -121,10 +122,35 @@ mcp-server-magictools service reinstall
 mcp-server-magictools service uninstall
 mcp-server-magictools service logs [--lines N] [--follow]
 mcp-server-magictools service doctor
+mcp-server-magictools service refresh [--json]
 ```
 
-See [Services and transports](services-and-transports.md) for platform details
-and security boundaries.
+`service refresh` is a hidden command. It rewrites an existing service
+definition from this binary and never installs or enables a missing service.
+`--json` emits a machine-readable receipt. See [Services and
+transports](services-and-transports.md) for platform details and security
+boundaries.
+
+## `update`
+
+```bash
+mcp-server-magictools update
+mcp-server-magictools update --check
+mcp-server-magictools update --yes
+mcp-server-magictools update --force
+mcp-server-magictools update --version vX.Y.Z
+```
+
+Checks GitHub releases, verifies the release checksum, replaces this executable,
+and, when a managed service is installed for it, reconciles that service and
+restarts it if it was running; a stopped service stays stopped. `--check`
+reports only (exit 0 up to date, 10 actionable, 1 error). `--yes` approves
+without prompting. `--force` replaces a local build or reinstalls the selected
+version. `--version` installs that exact release tag (`vX.Y.Z`); a lower tag is
+an explicit rollback. Without `--check`, exit 0 means the update was installed,
+was not needed, or was declined. Set `GH_TOKEN` or `GITHUB_TOKEN` to raise API
+rate limits. This command starts no orchestrator, datastore, or MCP server of
+its own.
 
 ## `showvars`
 

@@ -45,6 +45,8 @@ the limit; the installer sends the token only to `https://api.github.com`
 release that is not immutable, installs nothing.
 
 Neither installer initializes configuration or installs a service.
+`install.sh` refuses linux/arm64 and darwin/amd64. `install.ps1` refuses
+windows/arm64.
 
 ## Installer options
 

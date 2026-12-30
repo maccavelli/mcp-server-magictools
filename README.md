@@ -31,8 +31,9 @@ irm https://github.com/maccavelli/mcp-server-magictools/releases/latest/download
 ```
 
 The installer verifies `SHA256SUMS` and places only the binary. It does not run
-`init` or `configure`, and it does not install or start a service. Published
-targets are Linux amd64, macOS arm64, and Windows amd64.
+`init` or `configure`, and it does not install or start a service. Published targets are Linux amd64, macOS arm64, and Windows amd64.
+`install.sh` refuses linux/arm64 and darwin/amd64; `install.ps1` refuses
+windows/arm64.
 
 ## Table of contents
 
