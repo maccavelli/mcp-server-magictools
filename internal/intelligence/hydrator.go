@@ -103,7 +103,12 @@ func runVectorBackfillSweep(ctx context.Context, store *db.Store, cfg *config.Co
 	}
 
 	slog.Info("hydrator: vector-only backfill sweep", "component", hydratorComponent, "tools", len(targets), "deferred", total-len(targets))
-	hydrateVectorGraph(ctx, store, cfg, targets)
+	// A sweep in which every embed failed ends the daemon's continuation: the next trigger tries again (0057 H1).
+	if attempted, added := hydrateVectorGraph(ctx, store, cfg, targets); attempted > 0 && added == 0 {
+		slog.Warn("hydrator: every embed in the sweep failed; paused until the next sync", "component", hydratorComponent,
+			"failed", attempted, "pending", total)
+		return false
+	}
 	return hasMore
 }
 
@@ -167,11 +172,12 @@ func updateToolStatus(store *db.Store, tool *db.ToolRecord, status string) {
 	}
 }
 
-// hydrateVectorGraph populates the HNSW vector index using canonical BuildEmbeddingText.
-func hydrateVectorGraph(ctx context.Context, store *db.Store, cfg *config.Config, tools []*db.ToolRecord) {
+// hydrateVectorGraph populates the HNSW vector index using canonical BuildEmbeddingText. It returns how many tools
+// it tried to add and how many it added.
+func hydrateVectorGraph(ctx context.Context, store *db.Store, cfg *config.Config, tools []*db.ToolRecord) (attempted, added int) {
 	e := vector.GetEngine()
 	if e == nil || !e.VectorEnabled() || store == nil {
-		return
+		return 0, 0
 	}
 	// The only production writer of graph nodes; while it runs, 0056 D41's orphan pass waits or stops (deviation 14).
 	defer store.BeginToolSync()()
@@ -180,7 +186,6 @@ func hydrateVectorGraph(ctx context.Context, store *db.Store, cfg *config.Config
 	vecCtx, cancel := context.WithTimeout(ctx, 2*time.Minute)
 	defer cancel()
 
-	count := 0
 	for _, tool := range tools {
 		if tool == nil {
 			continue
@@ -208,6 +213,7 @@ func hydrateVectorGraph(ctx context.Context, store *db.Store, cfg *config.Config
 			cachedVec = store.GetToolVector(rec.URN)
 		}
 		warmStart := rec.EmbeddingHash == contentHash && len(cachedVec) > 0
+		attempted++
 
 		func() {
 			defer func() {
@@ -220,7 +226,7 @@ func hydrateVectorGraph(ctx context.Context, store *db.Store, cfg *config.Config
 					slog.Warn("warm-start vector injection failed; falling back to embed", "component", hydratorComponent, "urn", rec.URN, "error", err)
 				} else {
 					telemetry.SearchMetrics.CacheHits.Add(1)
-					count++
+					added++
 					return
 				}
 			}
@@ -234,17 +240,18 @@ func hydrateVectorGraph(ctx context.Context, store *db.Store, cfg *config.Config
 				if saveErr := store.SaveTool(rec); saveErr != nil {
 					slog.Warn("failed to persist embedding hash", "component", hydratorComponent, "urn", rec.URN, "error", saveErr)
 				}
-				count++
+				added++
 			}
 		}()
 	}
-	if count > 0 {
-		slog.Info("post-sweep HNSW vectors committed", "component", hydratorComponent, "tools", count)
+	if added > 0 {
+		slog.Info("post-sweep HNSW vectors committed", "component", hydratorComponent, "tools", added)
 		if err := e.Save(); err != nil {
 			slog.Warn("post-sweep HNSW save failed", "component", hydratorComponent, "error", err)
 		}
 	}
 	db.RecordSearchGraphCompleteness(store)
+	return attempted, added
 }
 
 // normalizeProxyScores applies z-score normalization across all non-native tool

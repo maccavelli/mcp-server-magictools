@@ -7,6 +7,8 @@
 - **An embedding provider's `Retry-After` above 60 seconds is no longer waited for.** The embed fails at once:
   `align_tools` answers from its lexical search, a tool's vector is embedded by a later sweep, and the semantic search
   returns the provider's error. A wait of 60 seconds or less is honoured as before.
+- **Without an LLM, vector backfill pauses after a sweep in which every embed failed.** It used to try the same tools
+  again every 2.5 seconds. It now resumes at the next boot or `sync_servers`, for any provider error.
 
 ### Breaking changes
 

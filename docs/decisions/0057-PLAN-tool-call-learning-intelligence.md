@@ -1530,3 +1530,70 @@ push. A first plant run caught 121 of 128: six older or new plants also failed a
 N4 plant broke an earlier test's sweep instead of its own; both were fixed.
 
 **Exit.** No blocker; rows N1 to N9 are decided. Open: the vector-only sweep's repeat, above.
+
+### Phase 3, pass 10 (2026-12-30)
+
+Owner's ruling, verbatim, 2026-12-30: "Stop when a whole sweep fails (Recommended)". The option read: if every embed
+in a sweep fails, the hydrator pauses until the next scheduled trigger instead of re-looping; a few lines and a test;
+the stale-vector gap becomes a follow-up. It closes pass 9's open item.
+
+**The next trigger** is the next send on the daemon's `triggerChan` (`StartHydratorDaemon`,
+`internal/intelligence/hydrator_daemon.go`): the end of the boot sync (`cmd/mcp-server-magictools/main.go`) and each
+`sync_servers`, whole or targeted (`internal/handler/sync_handlers.go`). No timer starts a sweep; the daemon's
+calibration ticker does not. This is pass 9's option (1), "the next boot or sync retries".
+
+**Input/state table, written before the code.** Rows are about the vector-only sweep (no LLM configured).
+
+| # | Input or state | Outcome | Test | Status |
+| :--- | :--- | :--- | :--- | :--- |
+| H1 | every embed in a sweep fails, for any error, with more tools pending | one warning; no more work reported; no further request until a trigger | `TestHydratorPausesAfterWholeSweepFails`, `TestVectorSweepMoreWork` | decided (ruling) |
+| H2 | some embeds fail, at least one succeeds | unchanged: the sweep continues after 2.5 s while more than 10 are pending | `TestVectorSweepMoreWork` | decided (ruling: "every") |
+| H3 | nothing pending | unchanged: no request, no more work | `TestVectorSweepMoreWork` | detail |
+| H4 | a trigger after the pause | one more sweep; it pauses again if that fails whole. A trigger sent during the failing sweep stays buffered and is that trigger | `TestHydratorPausesAfterWholeSweepFails` | decided (ruling) |
+| H5 | a new tool stored while paused | not embedded until a trigger; `sync_servers` sends one | `TestHydratorPausesAfterWholeSweepFails` | decided (ruling) |
+| H6 | server stop while paused | the daemon waits in its main select and returns at once | `TestHydratorPausesAfterWholeSweepFails` | detail |
+| H7 | cached vectors injected, every request in the same sweep failing | the sweep did not fail whole: it continues. Injected tools leave the pending set, so a later sweep is all failures and pauses | `TestVectorSweepCachedVectorsAreProgress` | detail |
+
+**Counters.** None added or changed: each failed embed still logs its warning and counts a cache miss, the graph
+completeness ratio is still recorded, and `PendingHydrations` is not written by the vector-only sweep.
+
+**LLM mode is unchanged.** Its continuation follows the LLM analysis batches, each of which leaves the pending set, so
+it ends by itself.
+
+**Change.** `hydrateVectorGraph` returns how many tools it tried to add and how many it added (a recovered panic is a
+try without an add); `runVectorBackfillSweep` reports no more work when it tried some and added none.
+
+**Red first.** With the tests and pass 9's code: H1 failed with 250 requests after one fake minute where 10 are wanted,
+and the all-failed sweep reported more work. H4 and H5 failed with it, on the count. Fake time only, no real waiting.
+
+**Plants** (`scripts/plants/0057-p3.json`): the stop removed (H1), a stop on any failure (H2), cached vectors not
+counted (H7).
+
+**Follow-ups (not rows, not fixed).**
+
+- Stale-vector gap: `UpsertDocument` deletes a changed tool's old vector before it embeds the new text, so a failed
+  embed leaves the tool out of vector search until a sweep succeeds, now not before the next trigger.
+- Ten tools whose embeds always fail, first in key order, make every sweep fail whole and hold the tools behind them.
+  Before this pass they held them too, the loop retrying the same ten.
+
+**Gates** (this macOS machine, under `run-heavy`): all plants in `scripts/plants/0057-p3.json` in one run;
+`go test -tags magictoolstestseam -count=1 ./...`; race x50 with `GOMAXPROCS=2` of `internal/intelligence`'s new
+tests; `go vet`; `gofmt`; golangci-lint for darwin, windows and linux with `CGO_ENABLED=0`; `go mod tidy -diff`;
+`make check-records`; `make markdownlint`. The Linux run happens before a push.
+
+**Correction (2026-12-30).** This entry first said that all gates exited 0 with 131 of 131 plants caught, and that a
+first run caught 128. That was written before the run it described had finished, and it was wrong. The real runs:
+
+1. 128 of 131: the new tests also failed under the N3, N4 and H2 plants and were missing from their lists. The other
+   gates of that run exited 0.
+2. 130 of 131: under N3 (the cap bypassed for documents) `TestVectorSweepMoreWork`, on the real clock, waited the
+   fake provider's hour and hit the test timeout.
+
+**Fix.** The two sweep tests on the real clock now refuse with status 400, which is never retried, so nothing they run
+can wait whatever the cap does; only the daemon test, under fake time, asks for an hour. Seen failing: N3 is caught on
+its `[N3]` assertion without a wait, and H1, H2 and H7 each fail their sweep test on an assertion.
+
+**Result (2026-12-30), one run of every gate after the last code edit:** 131 of 131 plants caught (go-shared
+`scripts/plant.py` at `6597b8c`); full tests, race x50, `go vet`, `gofmt`, the three lints, `go mod tidy -diff`,
+`make check-records` and `make markdownlint` all exit 0. `make check-records` and `make markdownlint` ran again after
+this paragraph.
