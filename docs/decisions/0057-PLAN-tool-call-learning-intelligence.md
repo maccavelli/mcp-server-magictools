@@ -371,6 +371,8 @@ failing `TestEveryReachingPackageIsolates`).
 
 ## Phase 3: one query vector per align call (D5 memo, D7, D30, D37)
 
+**Status: complete 2026-12-29** (pass 4; execution record below).
+
 Size: medium to large (about 9 production files, 14 new tests). Behaviour change outside learning: vector PRF and the
 normalized align cache key apply whatever the learning mode.
 
@@ -1129,3 +1131,112 @@ and sentinel after the text). The retention ruling's two plants of pass 1 are am
 
 **Not done.** OPEN-3 (above): D7's "never logged" is not met at TRACE level, so Phase 3 is not closed. Nothing reads the
 prompt's vector until Phase 4 (`intent_source`).
+
+### Phase 3, pass 3 (2026-12-29)
+
+Owner's rulings, verbatim, 2026-12-29: on OPEN-3, "Tap redacts by line (Recommended)"; on the PRF finding of pass 2,
+"Follow-up after Phase 3 (Recommended)". The owner approved this third pass. Built in the same scratch clone on
+`m0057-p3` from `2330095`. S23 above is decided by W1 to W16.
+
+**Input/state table, written before the code.** The tap is `logging.WireTapReader` (stdin). "The rules" are W1 to W8.
+"Names the prompt" means the text, with `\uXXXX` escapes decoded, contains `user_prompt` in any letter case. "Detail"
+is a case the ruling is silent on, settled here.
+
+| # | Input or state | Outcome | Test | Status |
+| :--- | :--- | :--- | :--- | :--- |
+| W1 | a member `user_prompt` or `magictools/user_prompt` at any depth: `params.arguments`, `_meta`, nested objects, a batch array | only its value is replaced by `"[REDACTED]"`; every other byte of the line is logged as received | `TestWireTapRedactsUserPrompt` | decided (OPEN-3, D7) |
+| W2 | the name spelled with escapes (`user\u005fprompt`) | the line is parsed as JSON, not text-matched, so it is redacted | `TestWireTapRedactsUserPrompt` | detail |
+| W3 | the name in another letter case (`User_Prompt`, a long s) | redacted: `align_tools`'s decoder accepts those spellings | `TestWireTapRedactsUserPrompt` | detail |
+| W4 | the value is not a string | the whole value is replaced | `TestWireTapRedactsUserPrompt` | detail |
+| W5 | a repeated name, or the prompt under a member that a later duplicate shadows | every occurrence is replaced | `TestWireTapRedactsUserPrompt` | detail |
+| W6 | a string value that is itself JSON (stringified arguments, which the gateway repairs) | redacted inside and re-quoted; a string that names the prompt and is not JSON is replaced whole | `TestWireTapRedactsUserPrompt` | detail; cost: prose that says `user_prompt` is hidden |
+| W7 | a line that is not exactly one JSON value (broken, two values, invalid UTF-8) and names the prompt | its size only | `TestWireTapUnparsedLine` | detail (option (a) of OPEN-3) |
+| W8 | a line that does not name the prompt, JSON or not | logged unchanged | `TestWireTapUnparsedLine`, `TestWireTapRedactsUserPrompt` | decided (OPEN-3: TRACE otherwise keeps full detail) |
+| W9 | a line split across reads, or several lines in one read | one log record per line, under the rules | `TestWireTapLineFraming` | decided (OPEN-3, by line) |
+| W10 | a line over 1 MiB | the buffer is dropped and nothing of the line is logged but its size; the next line is logged as usual | `TestWireTapOverLongLine` | detail |
+| W11 | a partial last line when the read ends in an error (EOF, closed) | logged under the rules, once | `TestWireTapLineFraming` | detail |
+| W12 | CRLF line ends | the CR is not part of the line | `TestWireTapLineFraming` | detail |
+| W13 | any read | the reader's bytes, count and error are passed through unchanged | `TestWireTapPassThrough` | decided (the tap changes nothing) |
+| W14 | `Close` while a `Read` is blocked | `Close` touches no tap state; the unblocked `Read` logs what was buffered, under the rules | `TestWireTapCloseDuringRead` | detail |
+| W15 | TRACE turned on or off in the middle of a line | the tap always buffers and asks the level when the line ends, so the tail of a line is never logged on its own | `TestWireTapLevelChangeMidLine` | detail |
+| W16 | stdout (`WireTapWriter`) | ~~unchanged: the server writes no prompt into a response or an error, and redacting there would hide the `user_prompt` schema of `tools/list`~~ *Amended 2026-12-29 (pass 4):* the premise is false (a validation error returns the caller its arguments); decided by W20. The reading tap and a real server leave no prompt in the log | `TestUserPromptNeverOnTheWire` (both taps, a real server) | detail |
+| W17 | `call_proxy` arguments that every repair refuses, holding a `user_prompt` | the ERROR record holds the payload through the tap's redactor (`logging.RedactUserPrompt`): the prompt's value replaced, the rest kept | `TestUserPromptNeverOnTheWire`, `TestRedactUserPrompt` | ~~OPEN-4~~ decided 2026-12-29 (owner, "Redact via the tap's redactor (Recommended)") |
+| W18 | the redactor's other inputs | a payload that does not name the prompt is logged as received; one that names it and is not one JSON value is logged as its size | `TestRedactUserPrompt`, `TestUserPromptNeverOnTheWire` | decided (same ruling, option (a) of OPEN-4) |
+| W19 | `call_proxy` to `magictools:align_tools` refused by schema validation: the error holds `your_arguments`, and was logged at WARN | the record holds the error through the redactor; the error is not one JSON value, so one that names the prompt is logged as its size | `TestUserPromptNeverOnTheWire`, `TestRedactUserPrompt` | decided (same ruling) |
+| W20 | that error returned to the caller, on `[WIRE-OUT]` at TRACE | the record is redacted by the same rules; the bytes written to the client are unchanged. Cost: the TRACE record of `tools/list` shows the `user_prompt` property's schema as `"[REDACTED]"` | `TestWireTapWriterRedactsUserPrompt`, `TestUserPromptNeverOnTheWire` | detail (D7 "never logged"; OPEN-3's tap rules) |
+
+**Red first.** `TestUserPromptNeverOnTheWire` against the old tap: all five prompts in `[WIRE-IN]` records. The
+`internal/logging` tests against the old reader with only the new field and bound declared: every one failed on its
+assertions (W15 showed a line's tail logged on its own).
+
+**After the change** (`internal/logging/wiretap.go`): the `internal/logging` tap tests pass, also with
+`GOMAXPROCS=2 -race -count=50`; `gofmt -l cmd internal` lists nothing and `go vet` of the two packages exits 0.
+`TestUserPromptNeverOnTheWire` passes four prompts and **fails on the fifth**.
+
+**OPEN-4 (D7, "never logged"; found by W16's test, not fixed).** A `call_proxy` whose `arguments` are one JSON string
+holding `{"urn":"magictools:align_tools",…,"user_prompt":…}` is refused by every repair, and
+`internal/handler/proxy_service.go` (`unmarshalCallProxyArgs`, "all argument repair strategies exhausted") logs the raw
+payload at ERROR, so at every log level. The line predates this branch. It is not the wire tap, so the OPEN-3 ruling
+does not cover it. Recommended first:
+
+- (a) *Recommended:* that record logs the payload through the tap's redactor (exported from `internal/logging`); a
+  payload that names the prompt and is not JSON is logged as its size. Cost: one export, one call, one plant.
+- (b) That record logs the payload's size only. Cost: one line; the payload is lost to debugging for every failed repair.
+- (c) D7 is narrowed by dated note and the test's fifth frame goes. Cost: none in code; the prompt can reach the log at
+  any level.
+
+**PRF follow-up (owner, "Follow-up after Phase 3 (Recommended)"; no code change now).** On the Phase 2 harness's main
+triples every expansion gets fewer top-1 hits than none (none 141/231, embedded-string expansion 88/231). Before 0057
+closes, measure whether PRF should ship on by default.
+
+**Stopped on OPEN-4 (stop rule).** Not committed; the full gates and the plants of this pass have not run. Phase 3 is
+not closed.
+
+### Phase 3, pass 4 (2026-12-29)
+
+Owner's ruling on OPEN-4, verbatim, 2026-12-29: "Redact via the tap's redactor (Recommended)". The owner approved this
+fourth pass. Built in the same scratch clone on `m0057-p3` from `2330095`, pass 3's files kept. OPEN-4 is decided by
+W17; rows W18 to W20 are above.
+
+**Log calls that can emit a request payload or arguments, scanned before the code** (`cmd/` and `internal/`, every
+level).
+
+| Site | What it can hold | Outcome |
+| :--- | :--- | :--- |
+| `internal/handler/proxy_service.go:983` (ERROR) | the raw `call_proxy` payload | fixed, W17 |
+| `internal/handler/proxy_handlers.go:270` (WARN) | the validation error, with the arguments, `align_tools`' among them | fixed, W19 |
+| `internal/logging/logging.go:460` (`[WIRE-OUT]`, TRACE) | that error as returned to the caller | fixed, W20 |
+| `internal/logging/wiretap.go` (`[WIRE-IN]`, TRACE) | every frame read | pass 3, W1 to W15 |
+| `internal/handler/proxy_handlers.go:314` (WARN), `list_tools_handler.go:234` (WARN) | a sub-server tool's arguments only: `magictools` tools are dispatched in-process before a boot, and the namespaced form `magictools:align_tools` is refused before validation (frame 8 of the wire test) | not `align_tools`' prompt; unchanged |
+| `internal/client/transport.go:196` (TRACE) | arguments sent to a sub-server; `align_tools` is never dispatched there | unchanged |
+| `internal/client/transport.go:114`, `:129`, `internal_processor.go:30`, `:34`, `:91`, `lifecycle.go:832`, `proxy_service.go:611`, `:660`, `:675`, `intelligence/hydrator.go:513` | what a sub-server or a model sent back | not a request; unchanged |
+
+A sub-server tool's own argument that happens to be named `user_prompt` is not D7's prompt and is logged as before. The
+audit and trace writers (`SearchQueryTrace`, the trace ring, telemetry spans and metrics) hold no payload or arguments
+(D7, `TestUserPromptNeverInTrace`).
+
+**Red first.** Against a `RedactUserPrompt` that returned its input: `TestRedactUserPrompt` (W17, W18, W19) and
+`TestWireTapWriterRedactsUserPrompt` (W20) failed, and `TestUserPromptNeverOnTheWire` failed on W17, on W19 (the WARN
+record held the prompt) and on W20 (`[WIRE-OUT]` held it). W19 and W20 were found by the scan and seen failing before
+their fix.
+
+**Lint in pass 3's files, fixed here.** gosec G115 in `wiretap.go` (the `\u` escape is now parsed as 16 bits) and
+gocognit 56 in `TestUserPromptNeverOnTheWire` (split into `hasRecord` and `wireSecretsAbsent`).
+
+**Plants** (`scripts/plants/0057-p3.json`, go-shared `scripts/plant.py` at `6597b8c`, `run-heavy` on this macOS
+machine): "plants: 64 run, 64 caught, 0 not caught", each on an assertion, on the final code. The 21 new ones cover W1
+to W20 (W20 has two: the record unredacted, and the client's bytes redacted). Three of pass 2's plants now name
+`TestUserPromptNeverOnTheWire` too, which their break also fails.
+
+**Gates** (this macOS machine; passes 3 and 4 together).
+
+- `gofmt -l cmd internal`: nothing. `go vet -tags magictoolstestseam ./...`: exit 0. golangci-lint v2.15.0 over the root
+  module with `CGO_ENABLED=0` for darwin, windows and linux: exit 0 each. `go mod tidy`: `go.mod` and `go.sum`
+  unchanged.
+- `run-heavy -- go test -tags magictoolstestseam -count=1 ./...` (the root module): exit 0, 25 packages `ok`.
+- `GOMAXPROCS=2`, `run-heavy -- go test -race -tags magictoolstestseam -count=50` of the tap, redactor and wire tests
+  (`internal/logging`, `internal/handler`): exit 0, no `DATA RACE`. The Linux run happens before a push.
+- `make check-records` and `make markdownlint`: run after this entry was written, before the commit.
+
+**Exit.** No blocker; every row (S1 to S23, P1 to P10, W1 to W20) is decided and tested; every plant is caught. Phase 3
+is complete. Open, and not this phase's: the PRF follow-up of pass 3.

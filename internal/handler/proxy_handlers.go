@@ -14,6 +14,7 @@ import (
 
 	"github.com/maccavelli/mcp-server-magictools/internal/config"
 	"github.com/maccavelli/mcp-server-magictools/internal/db"
+	"github.com/maccavelli/mcp-server-magictools/internal/logging"
 	"github.com/maccavelli/mcp-server-magictools/internal/telemetry"
 	"github.com/maccavelli/mcp-server-magictools/internal/util"
 
@@ -265,7 +266,9 @@ func (h *OrchestratorHandler) CallProxy(ctx context.Context, req *mcp.CallToolRe
 	if h.Config.ValidateProxyCalls {
 		if err := ps.ValidateArguments(ctx, urn, toolRecord, params.Arguments); err != nil {
 			telemetry.GlobalRouteTracker.InvalidRoutes.Add(1)
-			slog.Warn("gateway: pre-flight firewall trapped hallucination", "tool", name, keyError, err)
+			// The error holds the caller's arguments, so a user prompt among them is kept out of the log (0057 D7).
+			slog.Warn("gateway: pre-flight firewall trapped hallucination", "tool", name,
+				keyError, logging.RedactUserPrompt([]byte(err.Error())))
 			return &mcp.CallToolResult{
 				IsError: true,
 				Content: []mcp.Content{&mcp.TextContent{Text: err.Error()}},

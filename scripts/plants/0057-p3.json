@@ -343,7 +343,7 @@
       "old": "\"user_prompt\": {",
       "new": "\"user_promptx\": {",
       "packages": ["./internal/handler"],
-      "test": "TestUserPromptOverridesQuery",
+      "test": ["TestUserPromptOverridesQuery", "TestUserPromptNeverOnTheWire"],
       "want": "does not declare"
     },
     {
@@ -353,7 +353,7 @@
       "old": "\te := vector.GetEngine()\n\tif e == nil || !learning.Evaluate(h.Config, e.Embedder()).Active {",
       "new": "\tslog.Debug(\"align_tools: prompt\", \"text\", prompt)\n\te := vector.GetEngine()\n\tif e == nil || !learning.Evaluate(h.Config, e.Embedder()).Active {",
       "packages": ["./internal/handler"],
-      "test": ["TestUserPromptNeverLogged", "TestUserPromptIgnoredWhenLearningInactive"],
+      "test": ["TestUserPromptNeverLogged", "TestUserPromptIgnoredWhenLearningInactive", "TestUserPromptNeverOnTheWire"],
       "want": "the log holds the prompt"
     },
     {
@@ -373,7 +373,7 @@
       "old": "\t\tQuery: args.Query, ServerName: args.ServerName,",
       "new": "\t\tQuery: strings.TrimSpace(args.Query + \" \" + userPrompt(args.UserPrompt, req.Params.Meta)), ServerName: args.ServerName,",
       "packages": ["./internal/handler"],
-      "test": ["TestUserPromptNeverInTrace", "TestUserPromptEmbeddedOncePerAlignCall", "TestUserPromptIgnoredWhenLearningInactive", "TestUserPromptNeverLogged", "TestUserPromptOverCapTruncated", "TestUserPromptOverridesQuery", "TestUserPromptVectorFromMemo"],
+      "test": ["TestUserPromptNeverInTrace", "TestUserPromptEmbeddedOncePerAlignCall", "TestUserPromptIgnoredWhenLearningInactive", "TestUserPromptNeverLogged", "TestUserPromptOverCapTruncated", "TestUserPromptOverridesQuery", "TestUserPromptVectorFromMemo", "TestUserPromptNeverOnTheWire"],
       "want": "holds the prompt"
     },
     {
@@ -422,6 +422,27 @@
       "packages": ["./internal/handler"],
       "test": "TestUserPromptIgnoredWhenLearningInactive",
       "want": "want none"
-    }
+    },
+    {"name": "W1 the value not replaced", "row": "W1", "file": "internal/logging/wiretap.go", "old": "*spans = append(*spans, wireSpan{end - len(value), end, []byte(wireRedacted)})", "new": "_ = end - len(value)", "packages": ["./internal/logging", "./internal/handler"], "test": ["TestWireTapRedactsUserPrompt", "TestWireTapLineFraming", "TestWireTapOverLongLine", "TestWireTapCloseDuringRead", "TestWireTapLevelChangeMidLine", "TestUserPromptNeverOnTheWire", "TestRedactUserPrompt"], "want": "[W1]"},
+    {"name": "W2 the line matched as text, not parsed", "row": "W2", "file": "internal/logging/wiretap.go", "old": "\tdec := jsontext.NewDecoder(", "new": "\tif !bytes.Contains(line, []byte(wirePromptName)) {\n\t\treturn line, true\n\t}\n\tdec := jsontext.NewDecoder(", "packages": ["./internal/logging"], "test": ["TestWireTapRedactsUserPrompt", "TestWireTapUnparsedLine"], "want": "[W2]"},
+    {"name": "W3 the name matched in one letter case", "row": "W3", "file": "internal/logging/wiretap.go", "old": "!strings.EqualFold(n, wirePromptName) &&", "new": "n != wirePromptName &&", "packages": ["./internal/logging"], "test": ["TestWireTapRedactsUserPrompt"], "want": "[W3]"},
+    {"name": "W4 only a string value replaced", "row": "W4", "file": "internal/logging/wiretap.go", "old": "\t\tend := int(dec.InputOffset())\n\t\t*spans", "new": "\t\tif value[0] != '\"' {\n\t\t\tcontinue\n\t\t}\n\t\tend := int(dec.InputOffset())\n\t\t*spans", "packages": ["./internal/logging"], "test": ["TestWireTapRedactsUserPrompt"], "want": "[W4]"},
+    {"name": "W5 only the first occurrence replaced", "row": "W5", "file": "internal/logging/wiretap.go", "old": "\t\tend := int(dec.InputOffset())\n\t\t*spans", "new": "\t\tif len(*spans) > 0 {\n\t\t\tcontinue\n\t\t}\n\t\tend := int(dec.InputOffset())\n\t\t*spans", "packages": ["./internal/logging"], "test": ["TestWireTapRedactsUserPrompt"], "want": "[W5]"},
+    {"name": "W6 a string holding JSON not read", "row": "W6", "file": "internal/logging/wiretap.go", "old": "\tif !namesUserPrompt(text) {\n", "new": "\tif !namesUserPrompt(text) || true {\n", "packages": ["./internal/logging", "./internal/handler"], "test": ["TestWireTapRedactsUserPrompt", "TestRedactUserPrompt", "TestWireTapWriterRedactsUserPrompt", "TestUserPromptNeverOnTheWire"], "want": "[W6]"},
+    {"name": "W7 an unparsed line naming the prompt logged", "row": "W7", "file": "internal/logging/wiretap.go", "old": "return line, !namesUserPrompt(line)", "new": "return line, true", "packages": ["./internal/logging"], "test": ["TestWireTapUnparsedLine", "TestWireTapLineFraming", "TestWireTapOverLongLine", "TestRedactUserPrompt", "TestWireTapRedactsUserPrompt", "TestWireTapWriterRedactsUserPrompt"], "want": "[W7]"},
+    {"name": "W8 every unparsed line withheld", "row": "W8", "file": "internal/logging/wiretap.go", "old": "return line, !namesUserPrompt(line)", "new": "return line, false", "packages": ["./internal/logging"], "test": ["TestWireTapUnparsedLine", "TestRedactUserPrompt"], "want": "[W8]"},
+    {"name": "W9 lines not split at the newline", "row": "W9", "file": "internal/logging/wiretap.go", "old": "bytes.Cut(b, []byte{'\\n'})", "new": "bytes.Cut(b, []byte{0})", "packages": ["./internal/logging"], "test": ["TestWireTapLineFraming", "TestWireTapOverLongLine", "TestWireTapLevelChangeMidLine", "TestWireTapRedactsUserPrompt", "TestWireTapUnparsedLine"], "want": "[W9]"},
+    {"name": "W10 the line bound lifted", "row": "W10", "file": "internal/logging/wiretap.go", "old": "case len(w.line)+len(chunk) > wireTapLineMax:", "new": "case len(w.line)+len(chunk) > 8*wireTapLineMax:", "packages": ["./internal/logging"], "test": ["TestWireTapOverLongLine"], "want": "[W10]"},
+    {"name": "W11 the partial last line dropped", "row": "W11", "file": "internal/logging/wiretap.go", "old": "\tif err != nil {\n\t\tw.endLine()\n\t}\n", "new": "", "packages": ["./internal/logging"], "test": ["TestWireTapLineFraming", "TestWireTapRedactsUserPrompt", "TestWireTapOverLongLine", "TestWireTapCloseDuringRead"], "want": "[W11]"},
+    {"name": "W12 the CR kept in the line", "row": "W12", "file": "internal/logging/wiretap.go", "old": "line, over := bytes.TrimSuffix(w.line, []byte{'\\r'}), w.over", "new": "line, over := w.line, w.over", "packages": ["./internal/logging"], "test": ["TestWireTapLineFraming"], "want": "[W12]"},
+    {"name": "W13 the read's error replaced", "row": "W13", "file": "internal/logging/wiretap.go", "old": "\t\tw.endLine()\n\t}\n\treturn\n", "new": "\t\tw.endLine()\n\t\terr = io.EOF\n\t}\n\treturn\n", "packages": ["./internal/logging"], "test": ["TestWireTapPassThrough"], "want": "[W13]"},
+    {"name": "W14 Close drops the buffered line", "row": "W14", "file": "internal/logging/wiretap.go", "old": "func (w *WireTapReader) Close() error {\n", "new": "func (w *WireTapReader) Close() error {\n\tw.line, w.over = nil, 0\n", "packages": ["./internal/logging"], "test": ["TestWireTapCloseDuringRead"], "want": "[W14]"},
+    {"name": "W15 the level asked while collecting", "row": "W15", "file": "internal/logging/wiretap.go", "old": "func (w *WireTapReader) collect(b []byte) {\n", "new": "func (w *WireTapReader) collect(b []byte) {\n\tif !slog.Default().Enabled(w.Ctx, util.LevelTrace) {\n\t\treturn\n\t}\n", "packages": ["./internal/logging"], "test": ["TestWireTapLevelChangeMidLine"], "want": "[W15]"},
+    {"name": "W16 the reading tap logs the raw line", "row": "W16", "file": "internal/logging/wiretap.go", "old": "wireInMessage, \"raw\", string(shown))", "new": "wireInMessage, \"raw\", string(line[:len(line):len(line)]), \"n\", len(shown))", "packages": ["./internal/logging", "./internal/handler"], "test": ["TestWireTapRedactsUserPrompt", "TestWireTapLineFraming", "TestWireTapOverLongLine", "TestWireTapCloseDuringRead", "TestWireTapLevelChangeMidLine", "TestUserPromptNeverOnTheWire"], "want": "[W16]"},
+    {"name": "OPEN-4 the unrepaired payload logged raw", "row": "W17", "file": "internal/handler/proxy_service.go", "old": "\"raw\", logging.RedactUserPrompt(raw))", "new": "\"raw\", string(raw), \"n\", logging.RedactUserPrompt(nil))", "packages": ["./internal/handler"], "test": ["TestUserPromptNeverOnTheWire"], "want": "[W17]"},
+    {"name": "W18 every payload withheld", "row": "W18", "file": "internal/logging/wiretap.go", "old": "\tif !ok {\n\t\treturn \"[WITHHELD: \"", "new": "\tif !ok || len(shown) > 0 {\n\t\treturn \"[WITHHELD: \"", "packages": ["./internal/logging", "./internal/handler"], "test": ["TestRedactUserPrompt", "TestWireTapWriterRedactsUserPrompt", "TestUserPromptNeverOnTheWire"], "want": "[W18]"},
+    {"name": "W19 the validation error logged raw", "row": "W19", "file": "internal/handler/proxy_handlers.go", "old": "keyError, logging.RedactUserPrompt([]byte(err.Error())))", "new": "keyError, logging.RedactUserPrompt([]byte(\"\")), \"raw\", err)", "packages": ["./internal/handler"], "test": ["TestUserPromptNeverOnTheWire"], "want": "[W19]"},
+    {"name": "W20 the response logged raw", "row": "W20", "file": "internal/logging/logging.go", "old": "\"[WIRE-OUT]\", \"raw\", RedactUserPrompt(p))", "new": "\"[WIRE-OUT]\", \"raw\", string(p))", "packages": ["./internal/logging", "./internal/handler"], "test": ["TestWireTapWriterRedactsUserPrompt", "TestUserPromptNeverOnTheWire"], "want": "[W20]"},
+    {"name": "W20 the redacted bytes written to the client", "row": "W20", "file": "internal/logging/logging.go", "old": "return w.Wc.Write(p)\n}", "new": "return w.Wc.Write([]byte(RedactUserPrompt(p)))\n}", "packages": ["./internal/logging", "./internal/handler"], "test": ["TestWireTapWriterRedactsUserPrompt", "TestUserPromptNeverOnTheWire"], "want": "[W20]"}
   ]
 }

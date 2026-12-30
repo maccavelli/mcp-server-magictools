@@ -446,24 +446,8 @@ func (m *McpLogHandler) WithGroup(name string) slog.Handler {
 
 // ----------------------------------------------------------------------------
 // Wiretap Writers for Raw Traffic
+
 // ----------------------------------------------------------------------------
-
-type WireTapReader struct {
-	Rc  io.ReadCloser
-	Ctx context.Context
-}
-
-func (w *WireTapReader) Read(p []byte) (n int, err error) {
-	n, err = w.Rc.Read(p)
-	if n > 0 {
-		slog.Log(w.Ctx, util.LevelTrace, "[WIRE-IN]", "raw", string(p[:n]))
-	}
-	return
-}
-
-func (w *WireTapReader) Close() error {
-	return w.Rc.Close()
-}
 
 type WireTapWriter struct {
 	Wc  io.WriteCloser
@@ -471,7 +455,10 @@ type WireTapWriter struct {
 }
 
 func (w *WireTapWriter) Write(p []byte) (n int, err error) {
-	slog.Log(w.Ctx, util.LevelTrace, "[WIRE-OUT]", "raw", string(p))
+	// A response may return a caller its own arguments, the user prompt among them (0057 D7).
+	if slog.Default().Enabled(w.Ctx, util.LevelTrace) {
+		slog.Log(w.Ctx, util.LevelTrace, "[WIRE-OUT]", "raw", RedactUserPrompt(p))
+	}
 	return w.Wc.Write(p)
 }
 

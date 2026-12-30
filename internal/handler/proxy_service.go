@@ -15,6 +15,7 @@ import (
 
 	"github.com/maccavelli/mcp-server-magictools/internal/config"
 	"github.com/maccavelli/mcp-server-magictools/internal/db"
+	"github.com/maccavelli/mcp-server-magictools/internal/logging"
 	"github.com/maccavelli/mcp-server-magictools/internal/telemetry"
 	"github.com/maccavelli/mcp-server-magictools/internal/util"
 
@@ -979,7 +980,7 @@ func (ps *ProxyService) unmarshalCallProxyArgs(raw json.RawMessage) (callProxyPa
 		slog.Error("gateway: all argument repair strategies exhausted",
 			"tool", toolCallProxy,
 			keyError, repairErr,
-			"raw", string(raw))
+			"raw", logging.RedactUserPrompt(raw))
 		return callProxyParams{}, fmt.Errorf("failed to unmarshal arguments: %w", repairErr)
 	}
 
