@@ -24,6 +24,7 @@ import (
 	"github.com/spf13/cobra"
 
 	"github.com/maccavelli/mcp-server-magictools/internal/ipc"
+	"github.com/maccavelli/mcp-server-magictools/internal/logging"
 	"github.com/maccavelli/mcp-server-magictools/internal/telemetry"
 )
 
@@ -246,7 +247,8 @@ func OutboundFilter(resBytes []byte, ledger *ProxyLedger) error {
 	if err := jsonv2.Unmarshal(resBytes, &payload); err != nil {
 		telemetry.StdioMux.UnmarshalErrors.Add(1)
 		// HARD-39: Log truncated SSE data for diagnosis instead of silent drop.
-		prefix := string(resBytes)
+		// Redacted before it is cut: an answer can echo the caller's arguments, the user prompt among them (0057 D7).
+		prefix := logging.RedactUserPrompt(resBytes)
 		if len(prefix) > 128 {
 			prefix = prefix[:128]
 		}
@@ -549,7 +551,8 @@ func (p *stdioProxy) relay(ctx context.Context, msg []byte, retryDepth int) erro
 		if readErr != nil {
 			return fmt.Errorf("HTTP %d: read body: %w", resp.StatusCode, readErr)
 		}
-		return fmt.Errorf("HTTP %d: %s", resp.StatusCode, string(body))
+		// The error is logged, so a user prompt the service quotes back is kept out of it (0057 D7).
+		return fmt.Errorf("HTTP %d: %s", resp.StatusCode, logging.RedactUserPrompt(body))
 	}
 
 	ct := resp.Header.Get("Content-Type")

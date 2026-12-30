@@ -155,8 +155,9 @@ func (h *OrchestratorHandler) AlignTools(ctx context.Context, req *mcp.CallToolR
 		}, nil
 	}
 
-	// One embed per align call that carries a prompt, however the call is answered (0057 D37).
-	h.alignEmbedUserPrompt(ctx, userPrompt(args.UserPrompt, req.Params.Meta))
+	// One embed per align call that carries a prompt, however the call is answered (0057 D37), beside the search.
+	answered := h.alignEmbedUserPrompt(ctx, userPrompt(args.UserPrompt, req.Params.Meta))
+	defer answered()
 
 	// 🛡️ INTENT PRE-FILTER: Use as boost signal, not hard constraint.
 	// If the constrained search returns empty, retry without the constraint.

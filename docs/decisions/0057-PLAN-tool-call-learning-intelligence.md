@@ -371,7 +371,7 @@ failing `TestEveryReachingPackageIsolates`).
 
 ## Phase 3: one query vector per align call (D5 memo, D7, D30, D37)
 
-**Status: complete 2026-12-29** (pass 4; execution record below).
+**Status: complete 2026-12-30** (pass 5; execution record below).
 
 Size: medium to large (about 9 production files, 14 new tests). Behaviour change outside learning: vector PRF and the
 normalized align cache key apply whatever the learning mode.
@@ -520,7 +520,7 @@ Size: small (docs and records).
    D3, and the keyed `source` digest and its key; the prompt's egress to the embedding provider, D7; the soak, opt-in and
    automatic trip and recovery, D15; rollback), `docs/architecture.md`
    (`internal/learning`). Any other user doc the change makes false is fixed by dated deviation.
-2. `CHANGELOG.md` (decision 14).
+2. `CHANGELOG.md` (decision 14). *Amended 2026-12-30 (Phase 3 review):* it lists every change Phase 3 makes visible in every learning mode, not only PRF and the cache key: the query-vector memo and single-flight; the normalized query text being what is embedded; vector-space PRF; the normalized align cache key; the `user_prompt` property in the `align_tools` schema; the redaction of `user_prompt` in wire and failure logs; and the embedding provider's error body no longer being logged or returned.
 3. Confirmation: `git grep` shows no path that persists query or prompt text (the `learn:` writers, the traces, `slog`
    calls in `internal/learning` and the `user_prompt` path), output recorded; 0056 step 2.6a's grep prints nothing.
 4. The MADR's status becomes `implemented` in the closing commit; this PLAN's becomes `implemented` only when the
@@ -1240,3 +1240,70 @@ to W20 (W20 has two: the record unredacted, and the client's bytes redacted). Th
 
 **Exit.** No blocker; every row (S1 to S23, P1 to P10, W1 to W20) is decided and tested; every plant is caught. Phase 3
 is complete. Open, and not this phase's: the PRF follow-up of pass 3.
+
+### Phase 3, pass 5 (2026-12-30)
+
+Code review of passes 1 to 4: FIX REQUIRED. (1) `internal/vector/client.go` logged the embedding provider's error body
+at WARN and returned it in the error, so a provider that echoes its input put `user_prompt` in the default log (D7
+decides it; no new ruling). (2) The prompt was embedded synchronously before any search. Owner's ruling, verbatim,
+2026-12-30: "Embed beside the search (Recommended)". The owner approved this fifth pass. MADR D12 and D37 are amended
+by dated note.
+
+**Input/state table, written before the code.** "Detail" is a case the ruling is silent on, settled here.
+
+| # | Input or state | Outcome | Test | Status |
+| :--- | :--- | :--- | :--- | :--- |
+| W21 | the embedding provider answers an error, its body echoing the input | the log record and the error hold the status and the number of body bytes read (at most 2,048), never the body | `TestEmbedErrorBodyNeverLoggedOrReturned`, `TestUserPromptNeverLoggedByEmbeddingClient` | decided (D7) |
+| W22 | service mode: the stdio bridge cannot parse an answer and logs its first 128 bytes | redacted by the tap's rules (W1 to W8) before it is cut | `TestProxyUnparsedResponseNeverLogsPrompt` | decided (D7); found by this pass's scan |
+| W23 | service mode: the service answers another status and the bridge's error, which it logs, holds the body | the body goes through the tap's redactor | `TestProxyErrorStatusNeverReturnsPrompt` | decided (D7); found by this pass's scan |
+| X1 | the search ends before the prompt's embed | the call is answered; the embed goes on | `TestUserPromptEmbedNeverDelaysAlign`, `TestUserPromptEmbedsBounded` | decided (ruling) |
+| X2 | that embed ends after the call was answered | a vector is memoized, its place is freed, and nothing else is written (no store) | `TestUserPromptEmbedNeverDelaysAlign` | decided (ruling; D37) |
+| X3 | the prompt's embed fails, however long the provider's retries took | dropped; `learning_prompt_embeds_dropped_total{reason="embed_failed"}` +1; recorded in the last-outcome table; the result unchanged | `TestUserPromptEmbedNeverDelaysAlign` | decided (ruling; counter name: detail, D12) |
+| X4 | the prompt's embed ends before the search | memoized; the same result as with no prompt | `TestUserPromptEmbedNeverDelaysAlign` | decided (ruling) |
+| X5 | the caller cancels before the call is answered | the embed is cancelled (as S9); not counted, not recorded as a failure | `TestUserPromptEmbedCallerCancelled` | detail (S8, S9) |
+| X6 | the request's context ends after the call was answered | the embed goes on | `TestUserPromptEmbedCallerCancelled` | detail (without it the ruling's embed would end with every answer) |
+| X7 | 4 prompt embeds are in flight on the server and another prompt arrives | dropped, not queued; `...{reason="saturated"}` +1; an ended embed frees its place | `TestUserPromptEmbedsBounded` | decided ("bounded"); the value 4: detail |
+| X8 | the prompt's vector is already memoized | no embed, no place taken, nothing counted | `TestUserPromptEmbedsBounded` | detail |
+| X9 | learning off or the D2 gate closed; shadow mode | off: no embed and no goroutine (P9); shadow: as `on` | `TestUserPromptIgnoredWhenLearningInactive`; every X test runs in shadow | decided (OPEN-2) |
+| X10 | the server stops while an embed is in flight | it ends with the process; it holds no store, so nothing is written | none | detail |
+
+P7 and S14 keep their wording; each now has a plant. S14's is on the new `TestNoEmbedderNoMemo`. S5's panic case now
+calls the flight directly first, so the lost recover is an assertion failure, not a dead test binary.
+
+**Log sites scanned again** (HTTP and service mode, the hfsc paths, the log buffer and store sinks). New: the two
+bridge sites, W22 and W23, in `cmd/mcp-server-magictools/proxy.go`; pass 4's scan table omits them, and the embedding
+client. The log buffer, the store log writer and the trace ring are sinks of the same records, so a redaction at the
+call covers them. The HTTP handlers and their middleware log no body. The hfsc records hold what a sub-server sent
+(pass 4's row), not the request.
+
+**Red first.** With the names the tests use added and the old synchronous behaviour kept: X1 in every X test, X3, X6,
+X7, X8, W21 (both tests), W22 and W23 failed on their assertions. `TestNoEmbedderNoMemo` passes unchanged code; its
+plant shows it failing.
+
+**Open, not this pass's** (both predate the branch). A transport error from the embedding client is a `url.Error`
+holding the request URL, and Gemini's URL carries the API key as a query parameter. `doWithRetry` honours a
+`Retry-After` of any size, so a provider can hold one of the 4 places that long.
+
+**Plants** (`scripts/plants/0057-p3.json`, go-shared `scripts/plant.py` at `6597b8c`, `run-heavy` on this macOS
+machine, on the final code): "plants: 78 run, 78 caught, 0 not caught". The 14 new ones cover W21 (two), W22, W23, X1,
+X3, X5 (two), X6, X7 (two), X8, P7 and S14. A first run caught 72 of 78. Four breaks (two of D7,
+"the prompt not embedded", P7) also failed new tests they did not name; they name them now. S12's also tripped the new
+direct-flight check, which had not built the memo's tables; it builds them now. "A second embed of the prompt" hung a
+new test on a full channel; the channel has room now. X1's break, which waited on the WaitGroup and could end the
+binary with a panic, now waits for its own embed and fails on assertions.
+
+**Gates** (this macOS machine).
+
+- `gofmt -l cmd internal`: nothing. `go vet -tags magictoolstestseam ./...`: exit 0. golangci-lint v2.15.0 over the root
+  module with `CGO_ENABLED=0` for darwin, windows and linux: exit 0 each. `go mod tidy`: `go.mod` and `go.sum`
+  unchanged.
+- `run-heavy -- go test -tags magictoolstestseam -count=1 ./...` (the root module): exit 0, 25 packages `ok`.
+- `GOMAXPROCS=2`, `run-heavy -- go test -race -tags magictoolstestseam -count=50` of the prompt-embed, echo, bridge and
+  S5 and S14 tests (`internal/handler`, `internal/vector`, `cmd/mcp-server-magictools`): exit 0, no `DATA RACE`. The
+  Linux run happens before a push.
+- `make check-records` and `make markdownlint`: exit 0, run again after this entry was written, before the commit.
+
+**Exit.** No blocker; every row (S1 to S23, P1 to P10, W1 to W23, X1 to X10) is decided; each is tested but X10; every
+plant is caught. Phase 3 is complete. Open, and not this phase's: the PRF follow-up of pass 3, and the two embedding
+client items above.
+

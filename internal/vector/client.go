@@ -360,14 +360,16 @@ func doWithRetry(ctx context.Context, req *http.Request) (*http.Response, error)
 			resp.Body.Close()
 		}
 
+		// The body is read and counted, never logged or returned: a provider's error can quote its input, the user
+		// prompt among it (0057 D7). body_bytes stops at the 2,048 bytes read.
 		slog.Warn("embedding API error response",
 			"status", resp.StatusCode,
-			"body", string(errBody),
+			"body_bytes", len(errBody),
 			"attempt", attempt+1)
 
 		shouldRetry := resp.StatusCode == 429 || (resp.StatusCode >= 500 && resp.StatusCode <= 599)
 		if !shouldRetry || attempt == maxRetries {
-			return nil, fmt.Errorf("embedding error: status %d (body: %s)", resp.StatusCode, string(errBody))
+			return nil, fmt.Errorf("embedding error: status %d (body: %d bytes)", resp.StatusCode, len(errBody))
 		}
 
 		retryDelay := backoff

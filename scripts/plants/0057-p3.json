@@ -96,7 +96,8 @@
       "old": "if r := recover(); r != nil {",
       "new": "if r := any(nil); r != nil {",
       "packages": ["./internal/vector"],
-      "test": "TestEmbedErrorNotMemoized"
+      "test": "TestEmbedErrorNotMemoized",
+      "want": "left runFlight"
     },
     {
       "name": "S8 one caller leaving cancels the shared embed",
@@ -353,7 +354,7 @@
       "old": "\te := vector.GetEngine()\n\tif e == nil || !learning.Evaluate(h.Config, e.Embedder()).Active {",
       "new": "\tslog.Debug(\"align_tools: prompt\", \"text\", prompt)\n\te := vector.GetEngine()\n\tif e == nil || !learning.Evaluate(h.Config, e.Embedder()).Active {",
       "packages": ["./internal/handler"],
-      "test": ["TestUserPromptNeverLogged", "TestUserPromptIgnoredWhenLearningInactive", "TestUserPromptNeverOnTheWire"],
+      "test": ["TestUserPromptNeverLogged", "TestUserPromptIgnoredWhenLearningInactive", "TestUserPromptNeverOnTheWire", "TestUserPromptNeverLoggedByEmbeddingClient"],
       "want": "the log holds the prompt"
     },
     {
@@ -373,15 +374,15 @@
       "old": "\t\tQuery: args.Query, ServerName: args.ServerName,",
       "new": "\t\tQuery: strings.TrimSpace(args.Query + \" \" + userPrompt(args.UserPrompt, req.Params.Meta)), ServerName: args.ServerName,",
       "packages": ["./internal/handler"],
-      "test": ["TestUserPromptNeverInTrace", "TestUserPromptEmbeddedOncePerAlignCall", "TestUserPromptIgnoredWhenLearningInactive", "TestUserPromptNeverLogged", "TestUserPromptOverCapTruncated", "TestUserPromptOverridesQuery", "TestUserPromptVectorFromMemo", "TestUserPromptNeverOnTheWire"],
+      "test": ["TestUserPromptNeverInTrace", "TestUserPromptEmbeddedOncePerAlignCall", "TestUserPromptIgnoredWhenLearningInactive", "TestUserPromptNeverLogged", "TestUserPromptOverCapTruncated", "TestUserPromptOverridesQuery", "TestUserPromptVectorFromMemo", "TestUserPromptNeverOnTheWire", "TestUserPromptNeverLoggedByEmbeddingClient"],
       "want": "holds the prompt"
     },
     {
       "name": "D37 a second embed of the prompt",
       "row": "P5",
       "file": "internal/handler/align_tools_helpers.go",
-      "old": "\tif _, err := e.QueryVector(ctx, prompt); err != nil {\n\t\t// The error is not logged",
-      "new": "\t_, _ = e.Embedder().Embed(ctx, prompt)\n\tif _, err := e.QueryVector(ctx, prompt); err != nil {\n\t\t// The error is not logged",
+      "old": "\t\tif _, err := e.QueryVector(embedCtx, prompt); err != nil && embedCtx.Err() == nil {",
+      "new": "\t\t_, _ = e.Embedder().Embed(embedCtx, prompt)\n\t\tif _, err := e.QueryVector(embedCtx, prompt); err != nil && embedCtx.Err() == nil {",
       "packages": ["./internal/handler"],
       "test": ["TestUserPromptEmbeddedOncePerAlignCall", "TestUserPromptVectorFromMemo", "TestUserPromptOverCapTruncated", "TestUserPromptOverridesQuery"]
     },
@@ -389,10 +390,10 @@
       "name": "D37 the prompt not embedded",
       "row": "P5",
       "file": "internal/handler/proxy_handlers.go",
-      "old": "\th.alignEmbedUserPrompt(ctx, userPrompt(args.UserPrompt, req.Params.Meta))\n",
+      "old": "\tanswered := h.alignEmbedUserPrompt(ctx, userPrompt(args.UserPrompt, req.Params.Meta))\n\tdefer answered()\n",
       "new": "",
       "packages": ["./internal/handler"],
-      "test": ["TestUserPromptEmbeddedOncePerAlignCall", "TestUserPromptOverCapTruncated", "TestUserPromptOverridesQuery", "TestUserPromptVectorFromMemo"],
+      "test": ["TestUserPromptEmbeddedOncePerAlignCall", "TestUserPromptOverCapTruncated", "TestUserPromptOverridesQuery", "TestUserPromptVectorFromMemo", "TestUserPromptEmbedNeverDelaysAlign", "TestUserPromptNeverLoggedByEmbeddingClient"],
       "want": "searched"
     },
     {
@@ -401,7 +402,7 @@
       "packages": ["./internal/handler"],
       "test": "TestUserPromptEmbeddedOncePerAlignCall",
       "want": "a refused call embedded",
-      "edits": [{"file": "internal/handler/proxy_handlers.go", "old": "\th.alignEmbedUserPrompt(ctx, userPrompt(args.UserPrompt, req.Params.Meta))\n", "new": ""}, {"file": "internal/handler/proxy_handlers.go", "old": "\tshowFullSchema := true\n", "new": "\th.alignEmbedUserPrompt(ctx, userPrompt(args.UserPrompt, req.Params.Meta))\n\tshowFullSchema := true\n"}]
+      "edits": [{"file": "internal/handler/proxy_handlers.go", "old": "\tanswered := h.alignEmbedUserPrompt(ctx, userPrompt(args.UserPrompt, req.Params.Meta))\n\tdefer answered()\n", "new": ""}, {"file": "internal/handler/proxy_handlers.go", "old": "\tshowFullSchema := true\n", "new": "\tanswered := h.alignEmbedUserPrompt(ctx, userPrompt(args.UserPrompt, req.Params.Meta))\n\tdefer answered()\n\tshowFullSchema := true\n"}]
     },
     {
       "name": "D37 the memo key holding the text",
@@ -443,6 +444,20 @@
     {"name": "W18 every payload withheld", "row": "W18", "file": "internal/logging/wiretap.go", "old": "\tif !ok {\n\t\treturn \"[WITHHELD: \"", "new": "\tif !ok || len(shown) > 0 {\n\t\treturn \"[WITHHELD: \"", "packages": ["./internal/logging", "./internal/handler"], "test": ["TestRedactUserPrompt", "TestWireTapWriterRedactsUserPrompt", "TestUserPromptNeverOnTheWire"], "want": "[W18]"},
     {"name": "W19 the validation error logged raw", "row": "W19", "file": "internal/handler/proxy_handlers.go", "old": "keyError, logging.RedactUserPrompt([]byte(err.Error())))", "new": "keyError, logging.RedactUserPrompt([]byte(\"\")), \"raw\", err)", "packages": ["./internal/handler"], "test": ["TestUserPromptNeverOnTheWire"], "want": "[W19]"},
     {"name": "W20 the response logged raw", "row": "W20", "file": "internal/logging/logging.go", "old": "\"[WIRE-OUT]\", \"raw\", RedactUserPrompt(p))", "new": "\"[WIRE-OUT]\", \"raw\", string(p))", "packages": ["./internal/logging", "./internal/handler"], "test": ["TestWireTapWriterRedactsUserPrompt", "TestUserPromptNeverOnTheWire"], "want": "[W20]"},
-    {"name": "W20 the redacted bytes written to the client", "row": "W20", "file": "internal/logging/logging.go", "old": "return w.Wc.Write(p)\n}", "new": "return w.Wc.Write([]byte(RedactUserPrompt(p)))\n}", "packages": ["./internal/logging", "./internal/handler"], "test": ["TestWireTapWriterRedactsUserPrompt", "TestUserPromptNeverOnTheWire"], "want": "[W20]"}
+    {"name": "W20 the redacted bytes written to the client", "row": "W20", "file": "internal/logging/logging.go", "old": "return w.Wc.Write(p)\n}", "new": "return w.Wc.Write([]byte(RedactUserPrompt(p)))\n}", "packages": ["./internal/logging", "./internal/handler"], "test": ["TestWireTapWriterRedactsUserPrompt", "TestUserPromptNeverOnTheWire"], "want": "[W20]"},
+    {"name": "W21 the provider's error body logged again", "row": "W21", "file": "internal/vector/client.go", "old": "\"body_bytes\", len(errBody),", "new": "\"body\", string(errBody), \"body_bytes\", len(errBody),", "packages": ["./internal/vector", "./internal/handler"], "test": ["TestEmbedErrorBodyNeverLoggedOrReturned", "TestUserPromptNeverLoggedByEmbeddingClient"], "want": "[W21]"},
+    {"name": "W21 the provider's error body returned", "row": "W21", "file": "internal/vector/client.go", "old": "(body: %d bytes)\", resp.StatusCode, len(errBody))", "new": "(body: %s)\", resp.StatusCode, string(errBody))", "packages": ["./internal/vector"], "test": ["TestEmbedErrorBodyNeverLoggedOrReturned"], "want": "[W21]"},
+    {"name": "W22 the bridge logs the unparsed answer raw", "row": "W22", "file": "cmd/mcp-server-magictools/proxy.go", "old": "prefix := logging.RedactUserPrompt(resBytes)", "new": "prefix := string(resBytes)\n\t\t_ = logging.RedactUserPrompt", "packages": ["./cmd/mcp-server-magictools"], "test": ["TestProxyUnparsedResponseNeverLogsPrompt"], "want": "[W22]"},
+    {"name": "W23 the bridge returns the error body raw", "row": "W23", "file": "cmd/mcp-server-magictools/proxy.go", "old": "resp.StatusCode, logging.RedactUserPrompt(body))", "new": "resp.StatusCode, string(body))", "packages": ["./cmd/mcp-server-magictools"], "test": ["TestProxyErrorStatusNeverReturnsPrompt"], "want": "[W23]"},
+    {"name": "X1 the align call waits for the prompt's embed", "row": "X1", "packages": ["./internal/handler"], "test": ["TestUserPromptEmbedNeverDelaysAlign", "TestUserPromptEmbedCallerCancelled", "TestUserPromptEmbedsBounded"], "want": "[X1]", "edits": [{"file": "internal/handler/align_tools_helpers.go", "old": "\th.promptEmbeds.wg.Go(func() {\n", "new": "\tended := make(chan struct{})\n\th.promptEmbeds.wg.Go(func() {\n\t\tdefer close(ended)\n"}, {"file": "internal/handler/align_tools_helpers.go", "old": "\treturn func() { stop() }\n", "new": "\t<-ended\n\treturn func() { stop() }\n"}]},
+    {"name": "X3 a failed prompt embed not counted", "row": "X3", "file": "internal/handler/align_tools_helpers.go", "old": "\t\t\ttelemetry.LearningMetrics.PromptEmbedFailures.Add(1)\n", "new": "", "packages": ["./internal/handler"], "test": ["TestUserPromptEmbedNeverDelaysAlign"], "want": "[X3]"},
+    {"name": "X5 the caller's cancel does not reach the embed", "row": "X5", "file": "internal/handler/align_tools_helpers.go", "old": "stop := context.AfterFunc(ctx, cancel)", "new": "stop := func() bool { return true }", "packages": ["./internal/handler"], "test": ["TestUserPromptEmbedCallerCancelled"], "want": "[X5]"},
+    {"name": "X5 a cancelled embed counted as a drop", "row": "X5", "file": "internal/handler/align_tools_helpers.go", "old": "err != nil && embedCtx.Err() == nil {", "new": "err != nil {", "packages": ["./internal/handler"], "test": ["TestUserPromptEmbedCallerCancelled"], "want": "[X5]"},
+    {"name": "X6 the embed bound to the request's context", "row": "X6", "file": "internal/handler/align_tools_helpers.go", "old": "context.WithCancel(context.WithoutCancel(ctx))", "new": "context.WithCancel(ctx)", "packages": ["./internal/handler"], "test": ["TestUserPromptEmbedCallerCancelled"], "want": "[X6]"},
+    {"name": "X7 the in-flight bound lifted", "row": "X7", "file": "internal/handler/align_tools_helpers.go", "old": "Add(1) > promptEmbedLimit {", "new": "Add(1) > 1000*promptEmbedLimit {", "packages": ["./internal/handler"], "test": ["TestUserPromptEmbedsBounded"], "want": "[X7]"},
+    {"name": "X7 an ended embed keeps its place", "row": "X7", "file": "internal/handler/align_tools_helpers.go", "old": "\t\tdefer h.promptEmbeds.inFlight.Add(-1)\n", "new": "", "packages": ["./internal/handler"], "test": ["TestUserPromptEmbedsBounded", "TestUserPromptEmbedNeverDelaysAlign"], "want": "[X7]"},
+    {"name": "X8 a memoized prompt takes a place", "row": "X8", "file": "internal/handler/align_tools_helpers.go", "old": "\tif _, ok := e.MemoVector(prompt); ok {\n\t\treturn\n\t}\n", "new": "", "packages": ["./internal/handler"], "test": ["TestUserPromptEmbedsBounded"], "want": "[X8]"},
+    {"name": "P7 the prompt's embed bypasses its memo key", "row": "P7", "file": "internal/handler/align_tools_helpers.go", "old": "e.QueryVector(embedCtx, prompt)", "new": "e.Embedder().Embed(embedCtx, prompt)", "packages": ["./internal/handler"], "test": ["TestUserPromptEmbeddedOncePerAlignCall", "TestUserPromptEmbedCallerCancelled", "TestUserPromptEmbedNeverDelaysAlign", "TestUserPromptEmbedsBounded", "TestUserPromptVectorFromMemo"], "want": "[P7]"},
+    {"name": "S14 no embedder reaches the memo", "row": "S14", "file": "internal/vector/memo.go", "old": "\tif !e.VectorEnabled() {\n\t\treturn nil, fmt.Errorf(\"cannot embed", "new": "\tif e == nil {\n\t\treturn nil, fmt.Errorf(\"cannot embed", "packages": ["./internal/vector"], "test": ["TestNoEmbedderNoMemo"], "want": "[S14]"}
   ]
 }

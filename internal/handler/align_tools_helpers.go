@@ -6,6 +6,8 @@ import (
 	"log/slog"
 	"slices"
 	"strings"
+	"sync"
+	"sync/atomic"
 	"time"
 	"unicode/utf8"
 
@@ -27,6 +29,15 @@ type alignToolsInput struct {
 	FullSchema         *bool
 	Arguments          map[string]any
 	BypassMinification bool
+}
+
+// promptEmbedLimit is how many user-prompt embeds one server runs at once.
+const promptEmbedLimit = 4
+
+// promptEmbeds tracks the user-prompt embeds running beside align calls; its zero value is ready for use.
+type promptEmbeds struct {
+	inFlight atomic.Int64
+	wg       sync.WaitGroup
 }
 
 // The user prompt (0057 D7): the align_tools argument, or the request's _meta under userPromptMetaKey.
@@ -55,10 +66,16 @@ func userPrompt(argument string, meta map[string]any) string {
 	return prompt[:cut]
 }
 
-// alignEmbedUserPrompt puts the prompt's vector in the query memo under the prompt's own key (0057 D37). Only while
-// learning is active (D2; owner ruling 2026-12-29, "Only when learning is active"): otherwise the prompt is dropped.
-// The text goes nowhere else: not logged, traced or stored.
-func (h *OrchestratorHandler) alignEmbedUserPrompt(ctx context.Context, prompt string) {
+// alignEmbedUserPrompt starts the embed that puts the prompt's vector in the query memo under the prompt's own key
+// (0057 D37). Only while learning is active (D2; owner ruling 2026-12-29, "Only when learning is active"):
+// otherwise the prompt is dropped. The text goes nowhere else: not logged, traced or stored.
+//
+// The embed runs beside the align call and never delays it (owner ruling 2026-12-30, "Embed beside the search"). At
+// most promptEmbedLimit run at once; a prompt over that, or one whose embed fails, is dropped and counted. ctx
+// cancels the embed only until the caller calls answered, which it does when the call is answered: the server then
+// ends the request's context, and the embed goes on. It writes only the memo, and ends when Embed returns.
+func (h *OrchestratorHandler) alignEmbedUserPrompt(ctx context.Context, prompt string) (answered func()) {
+	answered = func() {}
 	if prompt == "" {
 		return
 	}
@@ -66,10 +83,26 @@ func (h *OrchestratorHandler) alignEmbedUserPrompt(ctx context.Context, prompt s
 	if e == nil || !learning.Evaluate(h.Config, e.Embedder()).Active {
 		return
 	}
-	if _, err := e.QueryVector(ctx, prompt); err != nil {
-		// The error is not logged: a provider's error can quote its input.
-		slog.Debug("align_tools: user prompt embed failed")
+	if _, ok := e.MemoVector(prompt); ok {
+		return
 	}
+	if h.promptEmbeds.inFlight.Add(1) > promptEmbedLimit {
+		h.promptEmbeds.inFlight.Add(-1)
+		telemetry.LearningMetrics.PromptEmbedsSaturated.Add(1)
+		return
+	}
+	embedCtx, cancel := context.WithCancel(context.WithoutCancel(ctx))
+	stop := context.AfterFunc(ctx, cancel)
+	h.promptEmbeds.wg.Go(func() {
+		defer h.promptEmbeds.inFlight.Add(-1)
+		defer cancel()
+		if _, err := e.QueryVector(embedCtx, prompt); err != nil && embedCtx.Err() == nil {
+			telemetry.LearningMetrics.PromptEmbedFailures.Add(1)
+			// The error is not logged: a provider's error can quote its input.
+			slog.Debug("align_tools: user prompt embed failed")
+		}
+	})
+	return func() { stop() }
 }
 
 func (h *OrchestratorHandler) alignTryInlineExecution(

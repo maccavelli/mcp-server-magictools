@@ -55,7 +55,8 @@ type OrchestratorHandler struct {
 	PromptCache      *prompt_registry.Cache               // 🛡️ PROMPT REGISTRY: Two-tier dynamic prompt cache
 	Server           *mcp.Server                          // 🛡️ NOTIFICATIONS: Used to fire list_changed to IDE
 	LLMPool          *llm.Pool                            // 🛡️ LLM BACKPLANE: Shared pool for metrics surfacing (nil if disabled)
-	LazyBootGroup    singleflight.Group                   // 🛡️ SINGLEFLIGHT: Shared across all ProxyService instances for lazy-boot coalescing
+	promptEmbeds     promptEmbeds
+	LazyBootGroup    singleflight.Group // 🛡️ SINGLEFLIGHT: Shared across all ProxyService instances for lazy-boot coalescing
 }
 
 // SessionStats has been removed in favor of telemetry.Tracker

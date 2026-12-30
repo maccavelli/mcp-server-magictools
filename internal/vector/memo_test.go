@@ -253,6 +253,9 @@ func TestEmbedErrorNotMemoized(t *testing.T) {
 	t.Run("panic", func(t *testing.T) {
 		emb := &memoEmbedder{vec: func(int, string) ([]float32, error) { panic("embedder blew up") }}
 		e := memoEngine(emb)
+		if escaped := runFlightPanic(e); escaped != nil {
+			t.Fatalf("FAIL [S5] the embedder's panic left runFlight: %v", escaped)
+		}
 		if _, err := e.QueryVector(ctx, "q"); err == nil {
 			t.Error("FAIL [S5] an embedder panic gave no error")
 		}
@@ -260,6 +263,18 @@ func TestEmbedErrorNotMemoized(t *testing.T) {
 			t.Error("FAIL [S5] an embedder panic is not recorded as a failure")
 		}
 	})
+}
+
+// runFlightPanic runs one flight on the test's own goroutine and returns the panic that leaves it, nil for none.
+func runFlightPanic(e *Engine) (escaped any) {
+	defer func() { escaped = recover() }()
+	e.memo.mu.Lock()
+	e.memo.initHeld() // QueryVector does this before it starts a flight
+	e.memo.mu.Unlock()
+	ctx, cancel := context.WithCancel(context.Background())
+	defer cancel()
+	_, _ = e.runFlight(memoKey{}, &flight{ctx: ctx, cancel: cancel}, queryTaskType, "direct")
+	return nil
 }
 
 func TestCancelledCallerLeavesFlight(t *testing.T) {

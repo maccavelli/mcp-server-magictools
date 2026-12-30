@@ -34,15 +34,21 @@ type countingEmbedder struct {
 	mu    sync.Mutex
 	texts []string
 	fail  func(text string) error
+	hold  func(ctx context.Context, text string) error
 }
 
 func (c *countingEmbedder) Provider() string { return "counting-fake" }
 
-func (c *countingEmbedder) Embed(_ context.Context, text string) ([]float32, error) {
+func (c *countingEmbedder) Embed(ctx context.Context, text string) ([]float32, error) {
 	c.mu.Lock()
 	c.texts = append(c.texts, text)
-	fail := c.fail
+	fail, hold := c.fail, c.hold
 	c.mu.Unlock()
+	if hold != nil {
+		if err := hold(ctx, text); err != nil {
+			return nil, err
+		}
+	}
 	if fail != nil {
 		if err := fail(text); err != nil {
 			return nil, err
@@ -118,8 +124,12 @@ func newOneVectorHandler(t *testing.T) (*OrchestratorHandler, *countingEmbedder)
 	return h, emb
 }
 
-// align runs one align_tools call with args and, when metaPrompt is not nil, _meta["magictools/user_prompt"].
-func align(t *testing.T, h *OrchestratorHandler, args map[string]any, metaPrompt any) *mcp.CallToolResult {
+// noWait makes align return without waiting for the prompt's embed.
+const noWait = true
+
+// align runs one align_tools call with args and, when metaPrompt is not nil, _meta["magictools/user_prompt"]. It
+// then waits for the prompt's embed, which the call itself does not, unless noWait is given.
+func align(t *testing.T, h *OrchestratorHandler, args map[string]any, metaPrompt any, opts ...bool) *mcp.CallToolResult {
 	t.Helper()
 	raw, err := json.Marshal(args)
 	if err != nil {
@@ -132,6 +142,9 @@ func align(t *testing.T, h *OrchestratorHandler, args map[string]any, metaPrompt
 	res, err := h.AlignTools(context.Background(), &mcp.CallToolRequest{Params: params})
 	if err != nil {
 		t.Fatalf("AlignTools: %v", err)
+	}
+	if len(opts) == 0 {
+		h.promptEmbeds.wg.Wait()
 	}
 	return res
 }
