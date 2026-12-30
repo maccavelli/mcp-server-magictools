@@ -46,7 +46,7 @@ func TestDiagnosticHandlersExtra(t *testing.T) {
 		return req
 	}
 
-	h.ListToolsInfo(context.Background(), callReq(map[string]any{"server_name": "recall"}))
+	h.ListToolsInfo(context.Background(), callReq(map[string]any{"server_name": "atlas"}))
 	h.GetHealthReport(context.Background(), callReq(map[string]any{}))
 	h.SelfCheck(context.Background(), callReq(map[string]any{}))
 	h.UpdateConfig(context.Background(), callReq(map[string]any{"key": "logLevel", "value": "DEBUG"}))

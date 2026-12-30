@@ -9,7 +9,7 @@ import "testing"
 
 func launchdSelfWithRow() SelfInfo { return SelfInfo{PID: 100, PPID: 1, Start: 1} }
 
-// helperTable builds this process's row, the server "recall" (pid 1320, its direct child, unless serverAlive is
+// helperTable builds this process's row, the server "atlas" (pid 1320, its direct child, unless serverAlive is
 // false), a subreaper (pid 1330), and two helpers stamped by this process with the name nameOfHelper: one adopted by
 // pid 1 (the review's A22) and one by the subreaper (A23).
 func helperTable(serverAlive bool, nameOfHelper string) func(mine Owner) []fakeProc {
@@ -26,7 +26,7 @@ func helperTable(serverAlive bool, nameOfHelper string) func(mine Owner) []fakeP
 			stamped(1331, 1330, mine, extra...),
 		}
 		if serverAlive {
-			procs = append(procs, stamped(1320, self.PID, mine, nameStamp("recall")))
+			procs = append(procs, stamped(1320, self.PID, mine, nameStamp("atlas")))
 		}
 		return procs
 	}
@@ -36,10 +36,10 @@ func registerServer(m *WarmRegistry, name string, pid int) {
 	m.Servers[name] = &SubServer{Name: name, LastKnownPID: pid}
 }
 
-// TestSeamDetachedHelperOfARunningServerSpared: A22 and A23 signal nothing while "recall" runs.
+// TestSeamDetachedHelperOfARunningServerSpared: A22 and A23 signal nothing while "atlas" runs.
 func TestSeamDetachedHelperOfARunningServerSpared(t *testing.T) {
-	m, fake, _ := newFakeProcessTableRegistry(t, launchdSelfWithRow(), helperTable(true, "recall"))
-	registerServer(m, "recall", 1320)
+	m, fake, _ := newFakeProcessTableRegistry(t, launchdSelfWithRow(), helperTable(true, "atlas"))
+	registerServer(m, "atlas", 1320)
 	prune(t, m, fake)
 	wantSignalled(t, fake)
 }
@@ -49,22 +49,22 @@ func TestSeamDetachedHelperOfARunningServerSpared(t *testing.T) {
 // registry no longer holds the server at all.
 func TestSeamDetachedHelperReapedOnceItsServerIsGone(t *testing.T) {
 	t.Run("server exited", func(t *testing.T) {
-		m, fake, _ := newFakeProcessTableRegistry(t, launchdSelfWithRow(), helperTable(false, "recall"))
-		registerServer(m, "recall", 1320)
+		m, fake, _ := newFakeProcessTableRegistry(t, launchdSelfWithRow(), helperTable(false, "atlas"))
+		registerServer(m, "atlas", 1320)
 		prune(t, m, fake)
 		wantSignalled(t, fake, 1321, 1331)
 	})
 	t.Run("server removed from the registry", func(t *testing.T) {
-		m, fake, _ := newFakeProcessTableRegistry(t, launchdSelfWithRow(), helperTable(true, "recall"))
+		m, fake, _ := newFakeProcessTableRegistry(t, launchdSelfWithRow(), helperTable(true, "atlas"))
 		prune(t, m, fake)
 		wantSignalled(t, fake, 1321, 1331)
 	})
 	t.Run("the recorded pid now belongs to another process", func(t *testing.T) {
 		m, fake, _ := newFakeProcessTableRegistry(t, launchdSelfWithRow(), func(mine Owner) []fakeProc {
-			procs := helperTable(false, "recall")(mine)
+			procs := helperTable(false, "atlas")(mine)
 			return append(procs, fakeProc{info: ProcInfo{PID: 1320, PPID: 1, Start: 99999}, env: []string{"PATH=/bin"}})
 		})
-		registerServer(m, "recall", 1320)
+		registerServer(m, "atlas", 1320)
 		prune(t, m, fake)
 		wantSignalled(t, fake, 1321, 1331)
 	})
@@ -74,7 +74,7 @@ func TestSeamDetachedHelperReapedOnceItsServerIsGone(t *testing.T) {
 // another server runs.
 func TestSeamDetachedHelperOfAnUnknownServerReaped(t *testing.T) {
 	m, fake, _ := newFakeProcessTableRegistry(t, launchdSelfWithRow(), helperTable(true, "ghost"))
-	registerServer(m, "recall", 1320)
+	registerServer(m, "atlas", 1320)
 	prune(t, m, fake)
 	wantSignalled(t, fake, 1321, 1331)
 }
@@ -84,7 +84,7 @@ func TestSeamDetachedHelperWithNoServerNameReaped(t *testing.T) {
 	for _, name := range []string{"", "-"} {
 		t.Run("name="+name, func(t *testing.T) {
 			m, fake, _ := newFakeProcessTableRegistry(t, launchdSelfWithRow(), helperTable(true, name))
-			registerServer(m, "recall", 1320)
+			registerServer(m, "atlas", 1320)
 			registerServer(m, "", 1320)
 			prune(t, m, fake)
 			wantSignalled(t, fake, 1321, 1331)
@@ -99,10 +99,10 @@ func TestSeamRecordedPidOneIsNeverRunning(t *testing.T) {
 		return []fakeProc{
 			{info: launchdSelfWithRow().ProcInfo, env: []string{"PATH=/bin"}},
 			{info: ProcInfo{PID: 1, PPID: 0, Start: 5}, env: []string{"PATH=/bin"}},
-			stamped(1371, 1, mine, nameStamp("recall")),
+			stamped(1371, 1, mine, nameStamp("atlas")),
 		}
 	})
-	registerServer(m, "recall", 1)
+	registerServer(m, "atlas", 1)
 	prune(t, m, fake)
 	wantSignalled(t, fake, 1371)
 }
@@ -113,11 +113,11 @@ func TestSeamHelperWithTwoNameStampsReaped(t *testing.T) {
 	m, fake, _ := newFakeProcessTableRegistry(t, launchdSelfWithRow(), func(mine Owner) []fakeProc {
 		return []fakeProc{
 			{info: launchdSelfWithRow().ProcInfo, env: []string{"PATH=/bin"}},
-			stamped(1320, 100, mine, nameStamp("recall")),
-			stamped(1321, 1, mine, nameStamp("recall"), nameStamp("ddg")),
+			stamped(1320, 100, mine, nameStamp("atlas")),
+			stamped(1321, 1, mine, nameStamp("atlas"), nameStamp("ddg")),
 		}
 	})
-	registerServer(m, "recall", 1320)
+	registerServer(m, "atlas", 1320)
 	prune(t, m, fake)
 	wantSignalled(t, fake, 1321)
 }
@@ -129,12 +129,12 @@ func TestSeamHelperWithTwoNameStampsReaped(t *testing.T) {
 // snapshot but its parent could not be read (PPID -1). It counts as running, and its detached helper is spared.
 func TestSeamServerWithUnreadableParentCountsAsRunning(t *testing.T) {
 	m, fake, _ := newFakeProcessTableRegistry(t, launchdSelfWithRow(), func(mine Owner) []fakeProc {
-		srv := stamped(1320, 100, mine, nameStamp("recall"))
+		srv := stamped(1320, 100, mine, nameStamp("atlas"))
 		srv.info.PPID = -1
 		return []fakeProc{{info: launchdSelfWithRow().ProcInfo, env: []string{"PATH=/bin"}}, srv,
-			stamped(1321, 1, mine, nameStamp("recall"))}
+			stamped(1321, 1, mine, nameStamp("atlas"))}
 	})
-	registerServer(m, "recall", 1320)
+	registerServer(m, "atlas", 1320)
 	prune(t, m, fake)
 	wantSignalled(t, fake)
 }
@@ -145,9 +145,9 @@ func TestSeamServerWithUnreadableParentCountsAsRunning(t *testing.T) {
 func TestSeamServerMissingFromTheSnapshotIsNotRunning(t *testing.T) {
 	m, fake, _ := newFakeProcessTableRegistry(t, launchdSelfWithRow(), func(mine Owner) []fakeProc {
 		return []fakeProc{{info: launchdSelfWithRow().ProcInfo, env: []string{"PATH=/bin"}},
-			stamped(1321, 1, mine, nameStamp("recall"))}
+			stamped(1321, 1, mine, nameStamp("atlas"))}
 	})
-	registerServer(m, "recall", 1320)
+	registerServer(m, "atlas", 1320)
 	prune(t, m, fake)
 	wantSignalled(t, fake, 1321)
 }
@@ -156,10 +156,10 @@ func TestSeamServerMissingFromTheSnapshotIsNotRunning(t *testing.T) {
 // a dead owner of this lineage is reaped as before, even when a server of the name it carries runs now.
 func TestSeamDeadOwnersOrphanReapedEvenIfItsServerRuns(t *testing.T) {
 	m, fake, _ := newFakeProcessTableRegistry(t, launchdSelfWithRow(), func(mine Owner) []fakeProc {
-		procs := helperTable(true, "recall")(mine)
-		return append(procs, stamped(1340, 1, Owner{Lineage: mine.Lineage, PID: 1349, Start: 13490}, nameStamp("recall")))
+		procs := helperTable(true, "atlas")(mine)
+		return append(procs, stamped(1340, 1, Owner{Lineage: mine.Lineage, PID: 1349, Start: 13490}, nameStamp("atlas")))
 	})
-	registerServer(m, "recall", 1320)
+	registerServer(m, "atlas", 1320)
 	prune(t, m, fake)
 	wantSignalled(t, fake, 1340)
 }

@@ -16,7 +16,7 @@ func newFakeProcessTableForHazard(t *testing.T) *fakeProcessTable {
 	return newFakeProcessTable(t, self,
 		fakeProc{info: ProcInfo{PID: 500, PPID: 1, Start: 5000}, env: []string{"PATH=/bin"}, dies: SigTerm},
 		fakeProc{info: ProcInfo{PID: 501, PPID: 500, Start: 5010},
-			env:  []string{"PATH=/bin", EnvManaged + "=" + EnvManagedValue, EnvServerName + "=recall"},
+			env:  []string{"PATH=/bin", EnvManaged + "=" + EnvManagedValue, EnvServerName + "=atlas"},
 			dies: SigTerm},
 	)
 }
@@ -42,7 +42,7 @@ func TestSeamHazardLiveServiceSubServerNotHarvested(t *testing.T) {
 	if err := m.AttachProcessTable(fake, t.TempDir()); err != nil {
 		t.Fatal(err)
 	}
-	m.enforceSingleInstance(context.Background(), "recall", "/opt/bin/mcp-server-recall", nil)
+	m.enforceSingleInstance(context.Background(), "atlas", "/opt/bin/mcp-server-atlas", nil)
 	if s := fake.signalLog(); slices.ContainsFunc(s, func(x fakeSignal) bool { return x.PID == 501 }) {
 		t.Fatalf("the live service's sub-server was harvested: %v", s)
 	}

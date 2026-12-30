@@ -687,6 +687,34 @@ exit 0, 25 packages ok. The fleet module's suite was queued and then cancelled b
 not being committed now, `fleet/go.mod` does not require the root module, and no `fleet/` file changed (RC37), so it
 runs at the commit after Deviation 1's ruling. Race: no new concurrent test in this phase.
 
+### Phase 2a, pass 1 (2026-12-30): the fixture rename (RC28, RC43)
+
+On top of Phase 1's commit. The neutral name is `atlas`. Renamed in 15 test files: `dashboard_render_test.go`;
+`reap_hazard_test.go`, `reap_helpers_test.go`, `reap_rules_test.go`, `snapshot_search_test.go`;
+`domain_visibility_test.go`, `embedding_text_test.go`, `search_domain_test.go`, `search_golden_test.go`,
+`search_integration_test.go`; `diagnostic_handlers_test.go`, `proxy_handlers_test.go`, `proxy_helpers_test.go`,
+`proxy_service_resolve_test.go`, `removal0056_test.go` (two comments about the old recall write reworded, not
+renamed). Not renamed here: `sync_helpers_test.go`'s `mcp-server-recall` expectation (RC18, Phase 2b), the three
+service test files' `MCP_REC_URL` and `RecallURL` fixtures (RC25, Phase 2b) and RC35's `semantic_recall` tokens.
+`main_test.go` holds no recall name since Phase 1; `vectorsearch0057_test.go` is not on `main`.
+
+**Golden re-baseline (RC28, RC43), before and after on this macOS machine.** `go test -count=1 -tags
+magictoolstestseam` on `./internal/db`, `./internal/client`, `./internal/handler` and
+`./cmd/mcp-server-magictools`: exit 0 each, before and after; the `Golden|Search|Fallback|Domain|Embedding|Snapshot`
+tests of db and client, `-v`: 43 passing results, 0 failing. The only expected values that changed are the fixture's
+own URN, old `recall:get_metrics`, new `atlas:get_metrics` (`search_golden_test.go`, `search_integration_test.go`,
+`domain_visibility_test.go`), with the queries that spell the name (`recall metrics` to `atlas metrics`, `metrics
+recall` to `metrics atlas`). No ranking order changed and no score is asserted by value. Cause: the name's text is
+both the fixture and the query; no behaviour changed.
+
+**Gates.** golangci-lint over the four packages for darwin, windows and linux (`CGO_ENABLED=0`): exit 0. `go vet`:
+exit 0. `gofmt -l cmd internal`: empty. `go mod tidy -diff`: empty. No production file changed.
+
+**Overlap with 0057 Phase 3.** `proxy_handlers_test.go` and `removal0056_test.go` are on 0057's shared list but not
+in its Phase 3 diff from `0b8e7c0`. Its new `internal/db/vectorsearch0057_test.go` reads `goldenSearchTools()`,
+whose fixture is now `atlas:get_metrics`, and names `recall:get_metrics` itself (`:47`, `:49`, `:63`): it must be
+renamed to `atlas:get_metrics` in the same rebase that brings the two together, or it fails.
+
 ### Deviation 1 (2026-12-30): an orphaned helper outside Phase 1's Files list (~~open, for the owner~~ ruled)
 
 Found: RC9 and RC11 delete the only two callers of `sliceAnyOrWarn` (`internal/handler/io_helpers.go:47-54`, at

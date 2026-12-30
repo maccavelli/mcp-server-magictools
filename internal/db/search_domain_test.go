@@ -5,11 +5,11 @@ import "testing"
 func TestRecordAllowedInSearch(t *testing.T) {
 	t.Parallel()
 
-	recallTool := &ToolRecord{URN: "recall:search", Server: "recall", Category: "memory"}
+	atlasTool := &ToolRecord{URN: "atlas:search", Server: "atlas", Category: "memory"}
 	brainstormTool := &ToolRecord{URN: "brainstorm:think", Server: "brainstorm", Category: "pipeline"}
 
-	if !recordAllowedInSearch(recallTool, "", "", "", DomainUserLand) {
-		t.Fatal("recall should be visible in user land")
+	if !recordAllowedInSearch(atlasTool, "", "", "", DomainUserLand) {
+		t.Fatal("atlas should be visible in user land")
 	}
 	// 0056 D40: brainstorm is no longer masked in user land.
 	if !recordAllowedInSearch(brainstormTool, "", "", "", DomainUserLand) {
@@ -18,7 +18,7 @@ func TestRecordAllowedInSearch(t *testing.T) {
 	if !recordAllowedInSearch(brainstormTool, "brainstorm", "", "", DomainUserLand) {
 		t.Fatal("brainstorm should be visible when query targets it")
 	}
-	if recordAllowedInSearch(recallTool, "", "memory", "other", DomainUserLand) {
+	if recordAllowedInSearch(atlasTool, "", "memory", "other", DomainUserLand) {
 		t.Fatal("server constraint should filter")
 	}
 }

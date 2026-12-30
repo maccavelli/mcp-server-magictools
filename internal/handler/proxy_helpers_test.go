@@ -17,10 +17,10 @@ func TestRawURNNormalization(t *testing.T) {
 		input    string
 		expected string
 	}{
-		{"urn:recall:search", "recall:search"},
-		{"tool:recall:search", "recall:search"},
-		{"recall:search", "recall:search"},
-		{"urn:tool:recall:search", "recall:search"},
+		{"urn:atlas:search", "atlas:search"},
+		{"tool:atlas:search", "atlas:search"},
+		{"atlas:search", "atlas:search"},
+		{"urn:tool:atlas:search", "atlas:search"},
 	}
 
 	for _, c := range cases {

@@ -101,10 +101,10 @@ func TestAlignTools(t *testing.T) {
 
 func TestIsAmbiguousURNFastPath(t *testing.T) {
 	t.Parallel()
-	if !isAmbiguousURNFastPath("recall", "recall", "recall:recall") {
-		t.Fatal("recall+recall should be ambiguous")
+	if !isAmbiguousURNFastPath("atlas", "atlas", "atlas:atlas") {
+		t.Fatal("atlas+atlas should be ambiguous")
 	}
-	if isAmbiguousURNFastPath("recall", "get_metrics", "recall:get_metrics") {
+	if isAmbiguousURNFastPath("atlas", "get_metrics", "atlas:get_metrics") {
 		t.Fatal("get_metrics should not be ambiguous")
 	}
 }
@@ -116,16 +116,16 @@ func TestAlignTools_withArguments_runsSearch(t *testing.T) {
 
 	ctx := context.Background()
 	_ = store.SaveTool(&db.ToolRecord{
-		URN:         "recall:get_metrics",
+		URN:         "atlas:get_metrics",
 		Name:        "get_metrics",
-		Server:      "recall",
-		Description: "Returns recall health and telemetry metrics",
+		Server:      "atlas",
+		Description: "Returns atlas health and telemetry metrics",
 		Category:    "memory",
 	})
 	_ = store.SaveTool(&db.ToolRecord{
-		URN:         "recall:recall",
-		Name:        "recall",
-		Server:      "recall",
+		URN:         "atlas:atlas",
+		Name:        "atlas",
+		Server:      "atlas",
 		Description: "Fetch historical transcripts",
 		Category:    "memory",
 	})
@@ -135,7 +135,7 @@ func TestAlignTools_withArguments_runsSearch(t *testing.T) {
 	req := &mcp.CallToolRequest{
 		Params: &mcp.CallToolParamsRaw{
 			Name:      "align_tools",
-			Arguments: json.RawMessage(`{"query": "metrics", "server_name": "recall", "arguments": {}}`),
+			Arguments: json.RawMessage(`{"query": "metrics", "server_name": "atlas", "arguments": {}}`),
 		},
 	}
 	res, err := h.AlignTools(ctx, req)
@@ -146,8 +146,8 @@ func TestAlignTools_withArguments_runsSearch(t *testing.T) {
 	if strings.Contains(text, "NO_LOCAL_TOOL_MATCH") {
 		t.Fatalf("expected search with arguments, got NO_LOCAL_TOOL_MATCH")
 	}
-	if !strings.Contains(text, "recall:get_metrics") {
-		t.Fatalf("expected recall:get_metrics in results, got: %s", text)
+	if !strings.Contains(text, "atlas:get_metrics") {
+		t.Fatalf("expected atlas:get_metrics in results, got: %s", text)
 	}
 }
 
@@ -158,17 +158,17 @@ func TestAlignTools_serverNameNotToolName(t *testing.T) {
 
 	ctx := context.Background()
 	_ = store.SaveTool(&db.ToolRecord{
-		URN:         "recall:recall",
-		Name:        "recall",
-		Server:      "recall",
+		URN:         "atlas:atlas",
+		Name:        "atlas",
+		Server:      "atlas",
 		Description: "Fetch historical transcripts",
 		Category:    "memory",
 	})
 	_ = store.SaveTool(&db.ToolRecord{
-		URN:         "recall:get_metrics",
+		URN:         "atlas:get_metrics",
 		Name:        "get_metrics",
-		Server:      "recall",
-		Description: "Returns recall health metrics telemetry",
+		Server:      "atlas",
+		Description: "Returns atlas health metrics telemetry",
 		Category:    "memory",
 	})
 
@@ -177,7 +177,7 @@ func TestAlignTools_serverNameNotToolName(t *testing.T) {
 	req := &mcp.CallToolRequest{
 		Params: &mcp.CallToolParamsRaw{
 			Name:      "align_tools",
-			Arguments: json.RawMessage(`{"query": "recall", "server_name": "recall"}`),
+			Arguments: json.RawMessage(`{"query": "atlas", "server_name": "atlas"}`),
 		},
 	}
 	res, err := h.AlignTools(ctx, req)
@@ -189,8 +189,8 @@ func TestAlignTools_serverNameNotToolName(t *testing.T) {
 		t.Fatal("expected search results, not NO_LOCAL_TOOL_MATCH")
 	}
 	trace := telemetry.SearchMetrics.LastQueryTrace.Load()
-	if trace != nil && trace.FastPath == "urn" && alignFirstToolURN(text) == "recall:recall" {
-		t.Fatal("ambiguous URN fast path should not return recall:recall at confidence 1.0")
+	if trace != nil && trace.FastPath == "urn" && alignFirstToolURN(text) == "atlas:atlas" {
+		t.Fatal("ambiguous URN fast path should not return atlas:atlas at confidence 1.0")
 	}
 }
 
@@ -201,25 +201,25 @@ func TestAlignTools_urnFastPath_get_metrics(t *testing.T) {
 
 	ctx := context.Background()
 	_ = store.SaveTool(&db.ToolRecord{
-		URN:         "recall:get_metrics",
+		URN:         "atlas:get_metrics",
 		Name:        "get_metrics",
-		Server:      "recall",
-		Description: "Returns recall health metrics",
+		Server:      "atlas",
+		Description: "Returns atlas health metrics",
 		Category:    "memory",
 	})
 
 	req := &mcp.CallToolRequest{
 		Params: &mcp.CallToolParamsRaw{
 			Name:      "align_tools",
-			Arguments: json.RawMessage(`{"query": "get_metrics", "server_name": "recall"}`),
+			Arguments: json.RawMessage(`{"query": "get_metrics", "server_name": "atlas"}`),
 		},
 	}
 	res, err := h.AlignTools(ctx, req)
 	if err != nil {
 		t.Fatalf("AlignTools failed: %v", err)
 	}
-	if !strings.Contains(alignResultText(res), "recall:get_metrics") {
-		t.Fatalf("expected recall:get_metrics via URN fast path")
+	if !strings.Contains(alignResultText(res), "atlas:get_metrics") {
+		t.Fatalf("expected atlas:get_metrics via URN fast path")
 	}
 }
 

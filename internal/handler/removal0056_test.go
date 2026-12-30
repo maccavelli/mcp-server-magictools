@@ -227,7 +227,7 @@ func connectFakeServer(t *testing.T, reg *client.WarmRegistry, name string, tool
 
 // TestMutationRequiredPassthrough pins 0056 D7: a proxied response carrying
 // "mutation_required": true reaches the caller unmodified, and the proxy writes
-// nothing to recall in reaction to it.
+// nothing to any server in reaction to it.
 func TestMutationRequiredPassthrough(t *testing.T) {
 	mandate := map[string]any{"mutation_required": true, "plan": "rewrite the module"}
 	encoded, err := json.Marshal(mandate)
@@ -240,10 +240,10 @@ func TestMutationRequiredPassthrough(t *testing.T) {
 			StructuredContent: map[string]any{"mutation_required": true, "plan": "rewrite the module"},
 		}
 	})
-	recallWrites := &atomic.Int32{}
-	connectFakeServer(t, f.h.Registry, "recall", map[string]mcp.ToolHandler{
-		"save_to_recall": func(context.Context, *mcp.CallToolRequest) (*mcp.CallToolResult, error) {
-			recallWrites.Add(1)
+	atlasWrites := &atomic.Int32{}
+	connectFakeServer(t, f.h.Registry, "atlas", map[string]mcp.ToolHandler{
+		"save_to_atlas": func(context.Context, *mcp.CallToolRequest) (*mcp.CallToolResult, error) {
+			atlasWrites.Add(1)
 			return &mcp.CallToolResult{Content: []mcp.Content{&mcp.TextContent{Text: "saved"}}}, nil
 		},
 	})
@@ -256,8 +256,8 @@ func TestMutationRequiredPassthrough(t *testing.T) {
 	if got := f.calls.Load(); got != 1 {
 		t.Errorf("downstream calls = %d, want 1", got)
 	}
-	if got := recallWrites.Load(); got != 0 {
-		t.Errorf("recall save_to_recall calls = %d, want 0: the proxy reacted to mutation_required", got)
+	if got := atlasWrites.Load(); got != 0 {
+		t.Errorf("atlas save_to_atlas calls = %d, want 0: the proxy reacted to mutation_required", got)
 	}
 }
 
@@ -340,7 +340,7 @@ func selectorReferrers(file *ast.File, name string) []string {
 // TestExecuteProxyCallersAllowlist pins 0056 D35 as amended on 2026-12-25: in
 // the repository's non-test Go files, only executeProxyPipeline references
 // ProxyService.ExecuteProxy, the lower call the deleted mutation mandate used
-// for its unattended recall write. Every route to ExecuteProxy therefore
+// for its unattended write. Every route to ExecuteProxy therefore
 // passes TestDispatchCallersAllowlist's two callers first.
 func TestExecuteProxyCallersAllowlist(t *testing.T) {
 	allowed := map[string]bool{"internal/handler.executeProxyPipeline": true}

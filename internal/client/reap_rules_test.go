@@ -25,12 +25,12 @@ func TestSeamRowA_TwoLiveInstancesOnDifferentStoresNeverTouch(t *testing.T) {
 		gone := Owner{Lineage: otherLineage, PID: 799, Start: 7990}
 		return []fakeProc{
 			{info: ProcInfo{PID: 700, PPID: 1, Start: 7000}, env: []string{"PATH=/bin"}},
-			stamped(701, 700, other, nameStamp("recall")),
-			stamped(702, 1, gone, nameStamp("recall")),
+			stamped(701, 700, other, nameStamp("atlas")),
+			stamped(702, 1, gone, nameStamp("atlas")),
 		}
 	})
 	prune(t, m, fake)
-	enforce(t, m, fake, "recall")
+	enforce(t, m, fake, "atlas")
 	wantSignalled(t, fake)
 }
 
@@ -40,12 +40,12 @@ func TestSeamRowAPrime_NewBinaryLeavesOldBinaryChildren(t *testing.T) {
 	m, fake, _ := newFakeProcessTableRegistry(t, seamSelf(), func(Owner) []fakeProc {
 		return []fakeProc{
 			{info: ProcInfo{PID: 800, PPID: 1, Start: 8000}, env: []string{"PATH=/bin"}},
-			oldStamped(801, 800, nameStamp("recall")),
-			oldStamped(802, 1, nameStamp("recall")),
+			oldStamped(801, 800, nameStamp("atlas")),
+			oldStamped(802, 1, nameStamp("atlas")),
 		}
 	})
 	prune(t, m, fake)
-	enforce(t, m, fake, "recall")
+	enforce(t, m, fake, "atlas")
 	wantSignalled(t, fake)
 }
 
@@ -56,13 +56,13 @@ func TestSeamRowB_RestartOverlapOnOneStore(t *testing.T) {
 		pred := Owner{Lineage: mine.Lineage, PID: 900, Start: 9000}
 		return []fakeProc{
 			{info: ProcInfo{PID: 900, PPID: 1, Start: 9000}, env: []string{"PATH=/bin"}},
-			stamped(901, 900, pred, nameStamp("recall")),
+			stamped(901, 900, pred, nameStamp("atlas")),
 		}
 	}
 	m, fake, _ := newFakeProcessTableRegistry(t, seamSelf(), build)
 	prune(t, m, fake)
 	wantSignalled(t, fake)
-	enforce(t, m, fake, "recall")
+	enforce(t, m, fake, "atlas")
 	wantSignalled(t, fake, 901)
 }
 
@@ -71,14 +71,14 @@ func TestSeamRowB_RestartOverlapOnOneStore(t *testing.T) {
 func TestSeamRowC_RestartReapsPredecessorOrphans(t *testing.T) {
 	build := func(mine Owner) []fakeProc {
 		pred := Owner{Lineage: mine.Lineage, PID: 950, Start: 9500}
-		return []fakeProc{stamped(951, 1, pred, nameStamp("recall")), stamped(952, 951, pred, nameStamp("recall"))}
+		return []fakeProc{stamped(951, 1, pred, nameStamp("atlas")), stamped(952, 951, pred, nameStamp("atlas"))}
 	}
 	m, fake, _ := newFakeProcessTableRegistry(t, seamSelf(), build)
 	prune(t, m, fake)
 	wantSignalled(t, fake, 951, 952)
 
 	m2, fake2, _ := newFakeProcessTableRegistry(t, seamSelf(), build)
-	enforce(t, m2, fake2, "recall")
+	enforce(t, m2, fake2, "atlas")
 	wantSignalled(t, fake2, 951, 952)
 }
 
@@ -132,7 +132,7 @@ func TestSeamRowG_MalformedOrForeignStampNeverReaped(t *testing.T) {
 		gone := Owner{Lineage: mine.Lineage, PID: 999, Start: 9990}
 		withEnv := func(pid int32, env ...string) fakeProc {
 			return fakeProc{info: ProcInfo{PID: pid, PPID: 1, Start: uint64(pid) * 10},
-				env: append([]string{EnvManaged + "=" + EnvManagedValue, nameStamp("recall")}, env...), dies: SigTerm}
+				env: append([]string{EnvManaged + "=" + EnvManagedValue, nameStamp("atlas")}, env...), dies: SigTerm}
 		}
 		return []fakeProc{
 			withEnv(990, EnvOwner+"=v1:"+mine.Lineage+":999"),
@@ -142,7 +142,7 @@ func TestSeamRowG_MalformedOrForeignStampNeverReaped(t *testing.T) {
 		}
 	})
 	prune(t, m, fake)
-	enforce(t, m, fake, "recall")
+	enforce(t, m, fake, "atlas")
 	wantSignalled(t, fake)
 }
 
@@ -150,12 +150,12 @@ func TestSeamRowG_MalformedOrForeignStampNeverReaped(t *testing.T) {
 // elevated process) is never reaped, even if it would carry this lineage's stamp.
 func TestSeamRowH_UnreadableEnvironmentAsOnWindows(t *testing.T) {
 	m, fake, _ := newFakeProcessTableRegistry(t, seamSelf(), func(mine Owner) []fakeProc {
-		p := stamped(995, 1, Owner{Lineage: mine.Lineage, PID: 999, Start: 9990}, nameStamp("recall"))
+		p := stamped(995, 1, Owner{Lineage: mine.Lineage, PID: 999, Start: 9990}, nameStamp("atlas"))
 		p.envErr = errors.New("access denied")
 		return []fakeProc{p}
 	})
 	prune(t, m, fake)
-	enforce(t, m, fake, "recall")
+	enforce(t, m, fake, "atlas")
 	wantSignalled(t, fake)
 }
 
@@ -165,12 +165,12 @@ func TestSeamRowI_UnreadableOwnerTokenCountsAsAlive(t *testing.T) {
 	m, fake, _ := newFakeProcessTableRegistry(t, seamSelf(), func(mine Owner) []fakeProc {
 		return []fakeProc{
 			{info: ProcInfo{PID: 1000, PPID: 1, Start: 0}, env: []string{"PATH=/bin"}},
-			stamped(1001, 1, Owner{Lineage: mine.Lineage, PID: 1000, Start: 10000}, nameStamp("recall")),
+			stamped(1001, 1, Owner{Lineage: mine.Lineage, PID: 1000, Start: 10000}, nameStamp("atlas")),
 		}
 	})
 	prune(t, m, fake)
 	wantSignalled(t, fake)
-	enforce(t, m, fake, "recall")
+	enforce(t, m, fake, "atlas")
 	wantSignalled(t, fake, 1001)
 }
 
@@ -203,12 +203,12 @@ func TestSeamOwnLiveChildrenUnderAServiceManagerKept(t *testing.T) {
 	m, fake, _ := newFakeProcessTableRegistry(t, self, func(mine Owner) []fakeProc {
 		return []fakeProc{
 			{info: self.ProcInfo, env: []string{"PATH=/bin"}},
-			stamped(1300, self.PID, mine, nameStamp("recall")),
-			stamped(1301, 1300, mine, nameStamp("recall")),
+			stamped(1300, self.PID, mine, nameStamp("atlas")),
+			stamped(1301, 1300, mine, nameStamp("atlas")),
 			stamped(1302, self.PID, mine),
 		}
 	})
-	m.Servers["recall"] = &SubServer{Name: "recall", Process: &exec.Cmd{Process: &os.Process{Pid: 1300}}}
+	m.Servers["atlas"] = &SubServer{Name: "atlas", Process: &exec.Cmd{Process: &os.Process{Pid: 1300}}}
 	prune(t, m, fake)
 	wantSignalled(t, fake)
 }
@@ -219,11 +219,11 @@ func TestSeamOwnLiveChildrenUnderAServiceManagerKept(t *testing.T) {
 func TestSeamRulingOldStampedNeverTouched(t *testing.T) {
 	self := SelfInfo{PID: 100, PPID: 1, Start: 1}
 	m, fake, _ := newFakeProcessTableRegistry(t, self, func(Owner) []fakeProc {
-		return []fakeProc{oldStamped(1100, 1, nameStamp("recall")), oldStamped(1101, 1100, nameStamp("recall")),
+		return []fakeProc{oldStamped(1100, 1, nameStamp("atlas")), oldStamped(1101, 1100, nameStamp("atlas")),
 			oldStamped(1102, 1)}
 	})
 	prune(t, m, fake)
-	enforce(t, m, fake, "recall")
+	enforce(t, m, fake, "atlas")
 	wantSignalled(t, fake)
 }
 
@@ -279,11 +279,11 @@ func pidFile(t *testing.T, m *WarmRegistry, name, pid string) {
 func TestSeamParentNamedByPidFileNeverHarvested(t *testing.T) {
 	self := seamSelf()
 	m, fake, _ := newFakeProcessTableRegistry(t, self, func(mine Owner) []fakeProc {
-		return []fakeProc{stamped(self.PPID, 1, Owner{Lineage: mine.Lineage, PID: 1599, Start: 15990}, nameStamp("recall"))}
+		return []fakeProc{stamped(self.PPID, 1, Owner{Lineage: mine.Lineage, PID: 1599, Start: 15990}, nameStamp("atlas"))}
 	})
-	pidFile(t, m, "recall", strconv.Itoa(int(self.PPID)))
+	pidFile(t, m, "atlas", strconv.Itoa(int(self.PPID)))
 	prune(t, m, fake)
-	enforce(t, m, fake, "recall")
+	enforce(t, m, fake, "atlas")
 	wantSignalled(t, fake)
 }
 
@@ -291,10 +291,10 @@ func TestSeamParentNamedByPidFileNeverHarvested(t *testing.T) {
 // lineage's stamp of a dead owner and the server's name. It is never asked to be signalled.
 func TestSeamPidFileNamingPidOneNeverHarvested(t *testing.T) {
 	m, fake, _ := newFakeProcessTableRegistry(t, seamSelf(), func(mine Owner) []fakeProc {
-		return []fakeProc{stamped(1, 0, Owner{Lineage: mine.Lineage, PID: 1699, Start: 16990}, nameStamp("recall"))}
+		return []fakeProc{stamped(1, 0, Owner{Lineage: mine.Lineage, PID: 1699, Start: 16990}, nameStamp("atlas"))}
 	})
-	pidFile(t, m, "recall", "1")
-	enforce(t, m, fake, "recall")
+	pidFile(t, m, "atlas", "1")
+	enforce(t, m, fake, "atlas")
 	wantSignalled(t, fake)
 }
 
@@ -304,9 +304,9 @@ func TestSeamPidFileNamingPidOneNeverHarvested(t *testing.T) {
 func TestSeamManagedChildWithDeadOwnerStampKept(t *testing.T) {
 	self := SelfInfo{PID: 100, PPID: 1, Start: 1}
 	m, fake, _ := newFakeProcessTableRegistry(t, self, func(mine Owner) []fakeProc {
-		return []fakeProc{stamped(1370, 1, Owner{Lineage: mine.Lineage, PID: 1379, Start: 13790}, nameStamp("recall"))}
+		return []fakeProc{stamped(1370, 1, Owner{Lineage: mine.Lineage, PID: 1379, Start: 13790}, nameStamp("atlas"))}
 	})
-	m.Servers["recall"] = &SubServer{Name: "recall", Process: &exec.Cmd{Process: &os.Process{Pid: 1370}}}
+	m.Servers["atlas"] = &SubServer{Name: "atlas", Process: &exec.Cmd{Process: &os.Process{Pid: 1370}}}
 	prune(t, m, fake)
 	wantSignalled(t, fake)
 }
@@ -335,10 +335,10 @@ func TestSeamOwnerPidOneIsNotAnOwner(t *testing.T) {
 	m, fake, _ := newFakeProcessTableRegistry(t, self, func(mine Owner) []fakeProc {
 		return []fakeProc{
 			{info: ProcInfo{PID: 1, PPID: 0, Start: 7}, env: []string{"PATH=/bin"}},
-			stamped(1700, 1, Owner{Lineage: mine.Lineage, PID: 1, Start: 9}, nameStamp("recall")),
+			stamped(1700, 1, Owner{Lineage: mine.Lineage, PID: 1, Start: 9}, nameStamp("atlas")),
 		}
 	})
 	prune(t, m, fake)
-	enforce(t, m, fake, "recall")
+	enforce(t, m, fake, "atlas")
 	wantSignalled(t, fake)
 }

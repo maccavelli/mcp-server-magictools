@@ -18,10 +18,10 @@ func TestSearchGoldenQueries_LexicalOnly(t *testing.T) {
 
 	tools := []*ToolRecord{
 		{
-			URN:            "recall:get_metrics",
+			URN:            "atlas:get_metrics",
 			Name:           "get_metrics",
-			Server:         "recall",
-			Description:    "Returns recall health and search telemetry metrics",
+			Server:         "atlas",
+			Description:    "Returns atlas health and search telemetry metrics",
 			Intent:         "metrics health telemetry diagnostics",
 			Category:       "diagnostic",
 			ParameterNames: []string{"include_history", "window"},
@@ -50,11 +50,11 @@ func TestSearchGoldenQueries_LexicalOnly(t *testing.T) {
 		wantURN  string
 		category string
 	}{
-		{name: "urn fast path", query: "recall:get_metrics", wantURN: "recall:get_metrics"},
-		{name: "parameter name", query: "include_history", wantURN: "recall:get_metrics"},
+		{name: "urn fast path", query: "atlas:get_metrics", wantURN: "atlas:get_metrics"},
+		{name: "parameter name", query: "include_history", wantURN: "atlas:get_metrics"},
 		{name: "enum value", query: "utf-8", wantURN: "filesystem:read_file"},
 		{name: "intent phrase", query: "read file contents", wantURN: "filesystem:read_file"},
-		{name: "lexical token", query: "telemetry", wantURN: "recall:get_metrics", category: ""},
+		{name: "lexical token", query: "telemetry", wantURN: "atlas:get_metrics", category: ""},
 	}
 	for _, tc := range golden {
 		t.Run(tc.name, func(t *testing.T) {

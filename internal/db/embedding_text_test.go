@@ -32,7 +32,7 @@ func TestBuildEmbeddingText(t *testing.T) {
 func TestBuildEmbeddingTextGetMetricsLike(t *testing.T) {
 	t.Parallel()
 	rec := &ToolRecord{
-		Description:      "Returns recall health and telemetry metrics",
+		Description:      "Returns atlas health and telemetry metrics",
 		Intent:           "fetch operational metrics",
 		SyntheticIntents: []string{"telemetry dashboard"},
 		ParameterNames:   []string{"server_name", "window"},

@@ -16,7 +16,7 @@ func TestResolveURNNoCrossServerRemap(t *testing.T) {
 
 	ps := NewProxyService(h)
 
-	if err := store.SaveTool(&db.ToolRecord{URN: "recall:search", Name: "search", Server: "recall", Description: "recall search"}); err != nil {
+	if err := store.SaveTool(&db.ToolRecord{URN: "atlas:search", Name: "search", Server: "atlas", Description: "atlas search"}); err != nil {
 		t.Fatal(err)
 	}
 	if err := store.SaveTool(&db.ToolRecord{URN: "ddg-search:search_web", Name: "search_web", Server: "ddg-search", Description: "web search"}); err != nil {
@@ -38,8 +38,8 @@ func TestResolveURNNoCrossServerRemap(t *testing.T) {
 	if !strings.Contains(err.Error(), "ddg-search") {
 		t.Fatalf("expected server-scoped error, got: %v", err)
 	}
-	if strings.Contains(err.Error(), "recall:search") {
-		t.Fatalf("must not suggest recall tool for ddg-search URN: %v", err)
+	if strings.Contains(err.Error(), "atlas:search") {
+		t.Fatalf("must not suggest atlas tool for ddg-search URN: %v", err)
 	}
 
 	_, _, _, _, err = ps.ResolveURN(context.Background(), "wrong:toolA")

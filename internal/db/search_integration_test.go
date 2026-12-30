@@ -45,10 +45,10 @@ func (h *hashEmbedder) Provider() string { return "hash-mock" }
 func goldenSearchTools() []*ToolRecord {
 	return []*ToolRecord{
 		{
-			URN:            "recall:get_metrics",
+			URN:            "atlas:get_metrics",
 			Name:           "get_metrics",
-			Server:         "recall",
-			Description:    "Returns recall health and search telemetry metrics",
+			Server:         "atlas",
+			Description:    "Returns atlas health and search telemetry metrics",
 			Intent:         "metrics health telemetry diagnostics",
 			Category:       "diagnostic",
 			ParameterNames: []string{"include_history", "window"},
@@ -108,9 +108,9 @@ func TestSearchGoldenQueries_Hybrid(t *testing.T) {
 		wantURN  string
 		category string
 	}{
-		{query: "recall metrics", wantURN: "recall:get_metrics"},
-		{query: "telemetry", wantURN: "recall:get_metrics", category: "diagnostic"},
-		{query: "get_metrics", wantURN: "recall:get_metrics"},
+		{query: "atlas metrics", wantURN: "atlas:get_metrics"},
+		{query: "telemetry", wantURN: "atlas:get_metrics", category: "diagnostic"},
+		{query: "get_metrics", wantURN: "atlas:get_metrics"},
 	}
 
 	for _, tc := range cases {

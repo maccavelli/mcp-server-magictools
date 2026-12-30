@@ -22,8 +22,8 @@ func TestBuildToolIntelligenceTabWithFixture(t *testing.T) {
 			"lexical_wins":           int64(1),
 			"hnsw_graph_size":        int64(133),
 			"graph_completeness":     0.98,
-			"bleve_top_5":            []any{"ddg-search:search_web", "recall:search"},
-			"hnsw_top_5":             []any{"ddg-search:search_web", "recall:get_metrics"},
+			"bleve_top_5":            []any{"ddg-search:search_web", "atlas:search"},
+			"hnsw_top_5":             []any{"ddg-search:search_web", "atlas:get_metrics"},
 			"gate_rejections":        int64(0),
 		},
 		"semantic_recall": map[string]any{

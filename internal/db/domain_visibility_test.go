@@ -13,7 +13,7 @@ func TestIsServerVisibleInDomain(t *testing.T) {
 		domain           SearchDomain
 		want             bool
 	}{
-		{"recall user land", "recall", "metrics", "", DomainUserLand, true},
+		{"atlas user land", "atlas", "metrics", "", DomainUserLand, true},
 		// 0056 D40: brainstorm and go-modernizer are no longer masked in user land.
 		{"brainstorm visible user land", serverBrainstorm, "search tools", "", DomainUserLand, true},
 		{"brainstorm explicit query", serverBrainstorm, "brainstorm ideas", "", DomainUserLand, true},
@@ -21,7 +21,7 @@ func TestIsServerVisibleInDomain(t *testing.T) {
 		{"go-modernizer visible user land", serverGoModernizer, "refactor code", "", DomainUserLand, true},
 		{"go-modernizer in query", serverGoModernizer, "go-modernizer upgrade", "", DomainUserLand, true},
 		{"magictools user land", "magictools", "align", "", DomainUserLand, true},
-		{"recall system", "recall", "", "", DomainSystem, true},
+		{"atlas system", "atlas", "", "", DomainSystem, true},
 		{"brainstorm system", serverBrainstorm, "", "", DomainSystem, true},
 	}
 
@@ -85,29 +85,29 @@ func TestSearchToolsFallback_ranking(t *testing.T) {
 	defer store.Close()
 
 	_ = store.SaveTool(&ToolRecord{
-		URN:         "recall:get_metrics",
+		URN:         "atlas:get_metrics",
 		Name:        "get_metrics",
-		Server:      "recall",
-		Description: "Returns recall health metrics telemetry",
+		Server:      "atlas",
+		Description: "Returns atlas health metrics telemetry",
 		Category:    "memory",
 	})
 	_ = store.SaveTool(&ToolRecord{
-		URN:         "recall:search",
+		URN:         "atlas:search",
 		Name:        "search",
-		Server:      "recall",
+		Server:      "atlas",
 		Description: "Search transcripts for keywords",
 		Category:    "memory",
 	})
 
-	results, err := store.SearchToolsFallback("metrics recall", "", "recall", DomainUserLand)
+	results, err := store.SearchToolsFallback("metrics atlas", "", "atlas", DomainUserLand)
 	if err != nil {
 		t.Fatalf("SearchToolsFallback: %v", err)
 	}
 	if len(results) < 2 {
 		t.Fatalf("expected at least 2 results, got %d", len(results))
 	}
-	if results[0].URN != "recall:get_metrics" {
-		t.Fatalf("expected recall:get_metrics first, got %s (score=%f)", results[0].URN, results[0].ConfidenceScore)
+	if results[0].URN != "atlas:get_metrics" {
+		t.Fatalf("expected atlas:get_metrics first, got %s (score=%f)", results[0].URN, results[0].ConfidenceScore)
 	}
 	if results[0].ConfidenceScore <= results[1].ConfidenceScore {
 		t.Fatalf("expected descending scores, got %f then %f", results[0].ConfidenceScore, results[1].ConfidenceScore)

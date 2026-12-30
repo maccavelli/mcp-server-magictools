@@ -41,7 +41,7 @@ func TestSemanticRecallSnapshotFields(t *testing.T) {
 
 func TestSearchSnapshotFromMetricsIncludesLastQuery(t *testing.T) {
 	telemetry.SearchMetrics.LastQueryTrace.Store(&telemetry.SearchQueryTrace{
-		Query:        "recall metrics",
+		Query:        "atlas metrics",
 		FusionWinner: "vector",
 		FastPath:     "urn",
 	})
@@ -50,7 +50,7 @@ func TestSearchSnapshotFromMetricsIncludesLastQuery(t *testing.T) {
 	if !ok {
 		t.Fatal("expected last_query block")
 	}
-	if last["query"] != "recall metrics" {
+	if last["query"] != "atlas metrics" {
 		t.Fatalf("unexpected query: %v", last["query"])
 	}
 }
