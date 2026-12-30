@@ -88,7 +88,7 @@ func TestVectorBackfill_WarmStartFromCache(t *testing.T) {
 		t.Fatal("graph should start cold")
 	}
 
-	runVectorBackfillSweep(context.Background(), store, cfg)
+	runVectorBackfillSweep(context.Background(), store, cfg, nil)
 
 	if !e.HasDocument("srv:warm") {
 		t.Error("warm tool was not hydrated into the graph")

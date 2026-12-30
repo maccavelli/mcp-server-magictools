@@ -74,7 +74,7 @@ func TestHydrateVectorGraphHoldsToolSyncGate(t *testing.T) {
 		e := vector.NewTestEngine(emb, 8)
 		vector.GlobalEngine = e
 
-		hydrateVectorGraph(context.Background(), store, cfg, []*db.ToolRecord{tool})
+		hydrateVectorGraph(context.Background(), store, cfg, []*db.ToolRecord{tool}, nil)
 
 		seen := emb.observed()
 		if len(seen) == 0 {

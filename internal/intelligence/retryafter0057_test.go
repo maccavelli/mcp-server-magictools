@@ -66,7 +66,7 @@ func TestVectorBackfill_RetryAfterAboveCapIsRetried(t *testing.T) {
 
 	synctest.Test(t, func(t *testing.T) {
 		start := time.Now()
-		runVectorBackfillSweep(context.Background(), store, cfg)
+		runVectorBackfillSweep(context.Background(), store, cfg, newEmbedBackoff())
 		if took := time.Since(start); took != 0 || fake.calls.Load() != 1 {
 			t.Errorf("FAIL [N3] the sweep took %v and %d requests, want the embed to fail at once", took,
 				fake.calls.Load())
@@ -77,7 +77,7 @@ func TestVectorBackfill_RetryAfterAboveCapIsRetried(t *testing.T) {
 	})
 	// Outside the bubble: a successful sweep writes to the store, whose goroutines are not the bubble's. It waits for
 	// nothing, the provider answering at once.
-	runVectorBackfillSweep(context.Background(), store, cfg)
+	runVectorBackfillSweep(context.Background(), store, cfg, newEmbedBackoff())
 	if !vector.GlobalEngine.HasDocument("srv:t") || stored() == "" {
 		t.Error("FAIL [N4] the next sweep did not embed the document")
 	}

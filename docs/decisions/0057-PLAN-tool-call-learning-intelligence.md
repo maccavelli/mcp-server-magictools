@@ -373,7 +373,7 @@ failing `TestEveryReachingPackageIsolates`).
 
 ## Phase 3: one query vector per align call (D5 memo, D7, D30, D37)
 
-**Status: complete 2026-12-30** (pass 9; execution record below).
+**Status: complete 2026-12-30** (pass 11; execution record below).
 
 Size: medium to large (about 9 production files, 14 new tests). Behaviour change outside learning: vector PRF and the
 normalized align cache key apply whatever the learning mode.
@@ -1546,13 +1546,16 @@ calibration ticker does not. This is pass 9's option (1), "the next boot or sync
 
 | # | Input or state | Outcome | Test | Status |
 | :--- | :--- | :--- | :--- | :--- |
-| H1 | every embed in a sweep fails, for any error, with more tools pending | one warning; no more work reported; no further request until a trigger | `TestHydratorPausesAfterWholeSweepFails`, `TestVectorSweepMoreWork` | decided (ruling) |
-| H2 | some embeds fail, at least one succeeds | unchanged: the sweep continues after 2.5 s while more than 10 are pending | `TestVectorSweepMoreWork` | decided (ruling: "every") |
+| ~~H1~~ | ~~every embed in a sweep fails, for any error, with more tools pending~~ | ~~one warning; no more work reported; no further request until a trigger~~ | ~~`TestHydratorPausesAfterWholeSweepFails`, `TestVectorSweepMoreWork`~~ | superseded by pass 11 |
+| ~~H2~~ | ~~some embeds fail, at least one succeeds~~ | ~~unchanged: the sweep continues after 2.5 s while more than 10 are pending~~ | ~~`TestVectorSweepMoreWork`~~ | superseded by pass 11 |
 | H3 | nothing pending | unchanged: no request, no more work | `TestVectorSweepMoreWork` | detail |
 | H4 | a trigger after the pause | one more sweep; it pauses again if that fails whole. A trigger sent during the failing sweep stays buffered and is that trigger | `TestHydratorPausesAfterWholeSweepFails` | decided (ruling) |
 | H5 | a new tool stored while paused | not embedded until a trigger; `sync_servers` sends one | `TestHydratorPausesAfterWholeSweepFails` | decided (ruling) |
 | H6 | server stop while paused | the daemon waits in its main select and returns at once | `TestHydratorPausesAfterWholeSweepFails` | detail |
-| H7 | cached vectors injected, every request in the same sweep failing | the sweep did not fail whole: it continues. Injected tools leave the pending set, so a later sweep is all failures and pauses | `TestVectorSweepCachedVectorsAreProgress` | detail |
+| ~~H7~~ | ~~cached vectors injected, every request in the same sweep failing~~ | ~~the sweep did not fail whole: it continues. Injected tools leave the pending set, so a later sweep is all failures and pauses~~ | ~~`TestVectorSweepCachedVectorsAreProgress`~~ | superseded by pass 11 |
+
+*Dated note (2026-12-30, pass 11): the owner's ruling "Pause per failing tool" supersedes rows H1, H2 and H7 and the
+whole-sweep stop. H3 to H6 still hold, read per tool (J3, J4, J7, J8), and their tests were replaced by pass 11's.*
 
 **Counters.** None added or changed: each failed embed still logs its warning and counts a cache miss, the graph
 completeness ratio is still recorded, and `PendingHydrations` is not written by the vector-only sweep.
@@ -1597,3 +1600,66 @@ its `[N3]` assertion without a wait, and H1, H2 and H7 each fail their sweep tes
 `scripts/plant.py` at `6597b8c`); full tests, race x50, `go vet`, `gofmt`, the three lints, `go mod tidy -diff`,
 `make check-records` and `make markdownlint` all exit 0. `make check-records` and `make markdownlint` ran again after
 this paragraph.
+
+### Phase 3, pass 11 (2026-12-30)
+
+Owner's ruling, verbatim, 2026-12-30: "Pause per failing tool". The option read: back off each tool whose embed failed
+until the next trigger, while others continue; more state per tool. It answers the review of passes 8 to 10: a sweep
+that injected any cached vector counted as progress, so the refused tools, first in key order, were sent again every
+2.5 s. The review's probe (9 tools to embed, 40 cached, every request 429 with `Retry-After: 3600`) saw 360 requests
+before the pause.
+
+**H7 is superseded, and with it the whole-sweep stop of pass 10** (rows H1 and H2). The ruling says the others
+continue; a stop on a sweep that failed whole would hold tools that were never tried (ten failing tools first in key
+order did that, pass 10's second follow-up). The loop still ends, because a failed tool leaves the targets. Cost: with
+the provider down, one trigger now costs one embed per pending tool, at 10 tools per 2.5 s, where pass 10 cost 10.
+
+**The next trigger** is the next send on the daemon's `triggerChan`: the end of the boot sync
+(`cmd/mcp-server-magictools/main.go`) and each `sync_servers`, whole or targeted
+(`internal/handler/sync_handlers.go`). No timer starts a sweep. A configuration reload sends no trigger.
+
+**Input/state table, written before the code.** "Held" means not embedded.
+
+| # | Input or state | Outcome | Test | Status |
+| :--- | :--- | :--- | :--- | :--- |
+| J1 | a tool's embed fails: 429 above the cap, any other provider error, or a panic | held until the next trigger: one embed in that time | `TestFailedToolIsAskedOnceUntilTheNextTrigger`, `TestPanickedEmbedIsHeld` | decided (ruling) |
+| J2 | other tools in the same continuation: cached vectors, embeds that succeed | injected and embedded; neither releases a held tool | `TestFailedToolIsAskedOnceUntilTheNextTrigger`, `TestCachedVectorIsNotAProviderSuccess`, `TestSuccessesGoOnBesideFailures` | decided (ruling) |
+| J3 | every tool fails | each is tried once, 10 to a sweep; then the continuation ends | `TestHeldToolsAcrossSweeps` | decided (ruling) |
+| J4 | the next trigger, a `sync_servers` among them | every hold is cleared and each tool tried once more. A trigger sent while the continuation runs stays buffered and is taken when it ends | `TestFailedToolIsAskedOnceUntilTheNextTrigger`, `TestHydratorHoldsFailedToolsUntilTheNextTrigger` | decided (ruling) |
+| J5 | a held tool's embedding text or the embedding model changes | tried at the next sweep that runs, since the hold is of that text and model. A key or URL change alone waits for a trigger | `TestHeldToolsAcrossSweeps` | detail |
+| J7 | a new tool | while the continuation runs, taken by a later sweep; after it has ended, by the next trigger's | `TestHeldToolsAcrossSweeps`, `TestHydratorHoldsFailedToolsUntilTheNextTrigger` | detail |
+| J8 | server stop while tools are held | the daemon waits in its main select and returns | `TestFailedToolIsAskedOnceUntilTheNextTrigger`, `TestHydratorHoldsFailedToolsUntilTheNextTrigger` | detail |
+| J9 | a held tool is removed | its hold is dropped at the next sweep, and all holds at the next trigger: never more holds than tools | `TestHeldToolsAcrossSweeps` | detail |
+| J10 | counters | one warning and one cache miss for each failed embed, one warning per sweep with its count; a held tool passed over counts nothing. No counter added; `PendingHydrations` is not written by the vector-only sweep | `TestFailedToolIsAskedOnceUntilTheNextTrigger` | detail |
+| J11 | the sweep's two-minute budget runs out | a failing embed is held if it was the sweep's first; a later one cut off by the budget is not, and gets another sweep | `TestSweepBudget` | detail |
+| J12 | LLM mode (graph backfill and post-sweep hydration) | the same hold, at the one place the hydrator embeds | `TestBackfillHoldsFailedTools` | detail |
+
+(Row J6, a sync, is inside J4.) Under J11 a tool cut off behind another is asked a second time, in its own sweep;
+without that, a slow but working provider would have its last tools held until the next sync.
+
+**Change.** `internal/intelligence/embed_backoff.go` (URN to the hash of the text and model that failed), owned by the
+daemon, cleared on each trigger; `runVectorBackfillSweep` leaves held tools out of its targets and
+`hydrateVectorGraph` passes over them and holds what fails. `RunSweep` alone holds nothing over between calls.
+
+**Red first.** The probe against pass 10's code: 360 requests where 9 are wanted, and 369 after a second trigger where
+18 are wanted. Then, with the new state as a stub that held nothing, every new test failed on an assertion of its row.
+After the change the probe sends 9 requests, and 18 after the second trigger. Fake time or a status that is never
+retried; no wall clock decides a test.
+
+**Follow-up (not fixed).** The stale-vector gap of pass 10 stands: a failed embed leaves the changed tool out of
+vector search until a later trigger's sweep succeeds.
+
+**Plants** (`scripts/plants/0057-p3.json`): the three H plants are replaced by twelve J plants (the hold removed, a
+panic not held, a cache injection counted as provider success, a failure ending the continuation, held tools filling
+the sweep, a trigger keeping the holds, a hold ignoring the text, removed tools kept, a held tool embedded, both halves
+of the budget rule, and the backfill holding nothing).
+
+**Gates** (this macOS machine, under `run-heavy`). A first run had 133 of 140 plants caught: in the other seven, tests
+missing from the plant's list failed too; added. Its three lints failed (`hydrateVectorGraph` over the complexity limit,
+and `runSweep` differing from `RunSweep` only in case, now `sweepOnce`); fixed.
+
+**Result (2026-12-30), one run of every gate after the last code edit:** 140 of 140 plants caught (go-shared
+`scripts/plant.py` at `6597b8c`); `go test -tags magictoolstestseam -count=1 ./...`, race x50 with `GOMAXPROCS=2` of
+`internal/intelligence`'s changed tests, `go vet`, `gofmt`, golangci-lint for darwin, windows and linux with
+`CGO_ENABLED=0`, `go mod tidy -diff`, `make check-records` and `make markdownlint` all exit 0. `make check-records` and
+`make markdownlint` ran again after this paragraph. The Linux run happens before a push.

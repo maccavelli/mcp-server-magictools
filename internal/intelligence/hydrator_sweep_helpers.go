@@ -112,12 +112,13 @@ func collectHNSWBackfillCandidate(cfg *config.Config, r *db.ToolRecord, intelPtr
 	}
 }
 
-func runHNSWBackfillIfNeeded(ctx context.Context, store *db.Store, cfg *config.Config, hnswBackfill []*db.ToolRecord) {
+func runHNSWBackfillIfNeeded(ctx context.Context, store *db.Store, cfg *config.Config, hnswBackfill []*db.ToolRecord,
+	backoff *embedBackoff) {
 	if len(hnswBackfill) == 0 {
 		return
 	}
 	slog.Info("hydrator: HNSW graph missing known tools, triggering native graph backfill", "count", len(hnswBackfill))
-	recoverHNSWCall(func() { hydrateVectorGraph(ctx, store, cfg, hnswBackfill) }, "post-sweep HNSW backfill")
+	recoverHNSWCall(func() { hydrateVectorGraph(ctx, store, cfg, hnswBackfill, backoff) }, "post-sweep HNSW backfill")
 }
 
 func capHydrationBatch(store *db.Store, targets []*db.ToolRecord) ([]*db.ToolRecord, bool) {

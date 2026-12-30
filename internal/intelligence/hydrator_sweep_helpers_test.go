@@ -132,7 +132,7 @@ func TestHydratorSweepHelpers_LogTrigger(t *testing.T) {
 }
 
 func TestHydratorSweepHelpers_RunHNSW(t *testing.T) {
-	runHNSWBackfillIfNeeded(context.Background(), nil, &config.Config{}, nil) // empty slice
+	runHNSWBackfillIfNeeded(context.Background(), nil, &config.Config{}, nil, nil) // empty slice
 }
 
 func TestHydratorSweepHelpers_HydrateNativeTool(t *testing.T) {
@@ -349,9 +349,9 @@ func TestHydratorSweepHelpers_RunHNSWBackfillIfNeeded(t *testing.T) {
 	cfg := &config.Config{}
 
 	// empty list
-	runHNSWBackfillIfNeeded(context.Background(), store, cfg, nil)
+	runHNSWBackfillIfNeeded(context.Background(), store, cfg, nil, nil)
 
 	// panic recover
 	targets := []*db.ToolRecord{{URN: "test:foo"}}
-	runHNSWBackfillIfNeeded(context.Background(), store, cfg, targets)
+	runHNSWBackfillIfNeeded(context.Background(), store, cfg, targets, nil)
 }

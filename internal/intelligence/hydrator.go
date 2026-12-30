@@ -33,13 +33,20 @@ type LLMResponse struct {
 // Bounded natively by maxPerSweep. Returns true if there are more tools left pending.
 // It is intended to be invoked iteratively by the daemon continuation loop.
 func RunSweep(ctx context.Context, store *db.Store, cfg *config.Config, providers map[string]llm.Provider) bool {
+	return sweepOnce(ctx, store, cfg, providers, newEmbedBackoff())
+}
+
+// sweepOnce is RunSweep with the tools the daemon is holding back.
+func sweepOnce(ctx context.Context, store *db.Store, cfg *config.Config, providers map[string]llm.Provider,
+	backoff *embedBackoff) bool {
 	if store == nil || cfg == nil {
 		return false
 	}
+	backoff.prune(store)
 
 	llmAvailable := llm.FastTierConfigured(cfg.Intelligence.Provider, cfg.Intelligence.APIKey, cfg.Intelligence.AuthKind)
 	if !llmAvailable {
-		return runVectorBackfillSweep(ctx, store, cfg)
+		return runVectorBackfillSweep(ctx, store, cfg, backoff)
 	}
 
 	if err := probeLLMAvailability(ctx, cfg); err != nil {
@@ -55,7 +62,7 @@ func RunSweep(ctx context.Context, store *db.Store, cfg *config.Config, provider
 	}
 
 	scan := scanHydrationTargets(store, cfg)
-	runHNSWBackfillIfNeeded(ctx, store, cfg, scan.hnswBackfill)
+	runHNSWBackfillIfNeeded(ctx, store, cfg, scan.hnswBackfill, backoff)
 
 	if len(scan.targets) == 0 {
 		store.PendingHydrations.Store(0)
@@ -70,7 +77,7 @@ func RunSweep(ctx context.Context, store *db.Store, cfg *config.Config, provider
 	succeeded, failed := executeHydrationSweep(ctx, store, cfg, providers, targets)
 
 	normalizeProxyScores(store)
-	recoverHNSWCall(func() { hydrateVectorGraph(ctx, store, cfg, targets) }, "post-sweep HNSW hydration")
+	recoverHNSWCall(func() { hydrateVectorGraph(ctx, store, cfg, targets, backoff) }, "post-sweep HNSW hydration")
 
 	slog.Info("sweep complete",
 		"component", hydratorComponent,
@@ -84,35 +91,33 @@ func RunSweep(ctx context.Context, store *db.Store, cfg *config.Config, provider
 
 // runVectorBackfillSweep embeds tools into HNSW when the generative LLM is unavailable
 // but the embedding engine is configured and online.
-func runVectorBackfillSweep(ctx context.Context, store *db.Store, cfg *config.Config) bool {
+func runVectorBackfillSweep(ctx context.Context, store *db.Store, cfg *config.Config, backoff *embedBackoff) bool {
 	e := vector.GetEngine()
 	if e == nil || !e.VectorEnabled() {
 		return false
 	}
 
-	targets := collectVectorBackfillTargets(store, cfg, e)
+	targets := collectVectorBackfillTargets(store, cfg, e, backoff)
 	if len(targets) == 0 {
 		return false
 	}
 
 	const maxPerSweep = 10
-	total := len(targets)
+	total := len(targets) // held tools are not among them
 	hasMore := total > maxPerSweep
 	if hasMore {
 		targets = targets[:maxPerSweep]
 	}
 
 	slog.Info("hydrator: vector-only backfill sweep", "component", hydratorComponent, "tools", len(targets), "deferred", total-len(targets))
-	// A sweep in which every embed failed ends the daemon's continuation: the next trigger tries again (0057 H1).
-	if attempted, added := hydrateVectorGraph(ctx, store, cfg, targets); attempted > 0 && added == 0 {
-		slog.Warn("hydrator: every embed in the sweep failed; paused until the next sync", "component", hydratorComponent,
-			"failed", attempted, "pending", total)
-		return false
-	}
-	return hasMore
+	// Each tool in the sweep either leaves the targets (added, or held after a failure) or was cut off by the sweep's
+	// budget behind another, so the continuation ends.
+	cut := hydrateVectorGraph(ctx, store, cfg, targets, backoff)
+	return hasMore || cut > 0
 }
 
-func collectVectorBackfillTargets(store *db.Store, cfg *config.Config, e *vector.Engine) []*db.ToolRecord {
+func collectVectorBackfillTargets(store *db.Store, cfg *config.Config, e *vector.Engine,
+	backoff *embedBackoff) []*db.ToolRecord {
 	providerModel := embeddingProviderModel(cfg)
 	var targets []*db.ToolRecord
 
@@ -139,6 +144,9 @@ func collectVectorBackfillTargets(store *db.Store, cfg *config.Config, e *vector
 				}
 				text := db.BuildEmbeddingText(&r)
 				hash := db.ComputeEmbeddingHash(providerModel, text)
+				if backoff.holds(r.URN, hash) {
+					return nil
+				}
 				if !e.HasDocument(r.URN) || r.EmbeddingHash != hash {
 					rec := r
 					targets = append(targets, &rec)
@@ -172,12 +180,14 @@ func updateToolStatus(store *db.Store, tool *db.ToolRecord, status string) {
 	}
 }
 
-// hydrateVectorGraph populates the HNSW vector index using canonical BuildEmbeddingText. It returns how many tools
-// it tried to add and how many it added.
-func hydrateVectorGraph(ctx context.Context, store *db.Store, cfg *config.Config, tools []*db.ToolRecord) (attempted, added int) {
+// hydrateVectorGraph populates the HNSW vector index using canonical BuildEmbeddingText. A tool whose embed fails is
+// held in backoff, and a held tool is passed over. It returns how many failed tools it did not hold, the sweep's
+// budget having run out on them behind another's embed.
+func hydrateVectorGraph(ctx context.Context, store *db.Store, cfg *config.Config, tools []*db.ToolRecord,
+	backoff *embedBackoff) (cut int) {
 	e := vector.GetEngine()
 	if e == nil || !e.VectorEnabled() || store == nil {
-		return 0, 0
+		return 0
 	}
 	// The only production writer of graph nodes; while it runs, 0056 D41's orphan pass waits or stops (deviation 14).
 	defer store.BeginToolSync()()
@@ -186,6 +196,7 @@ func hydrateVectorGraph(ctx context.Context, store *db.Store, cfg *config.Config
 	vecCtx, cancel := context.WithTimeout(ctx, 2*time.Minute)
 	defer cancel()
 
+	var added, embeds, failed int
 	for _, tool := range tools {
 		if tool == nil {
 			continue
@@ -202,6 +213,9 @@ func hydrateVectorGraph(ctx context.Context, store *db.Store, cfg *config.Config
 
 		embeddingText := db.BuildEmbeddingText(rec)
 		contentHash := db.ComputeEmbeddingHash(providerModel, embeddingText)
+		if backoff.holds(rec.URN, contentHash) {
+			continue
+		}
 
 		// INT-2 warm-start: when the cached embedding is still valid for the current
 		// content (persisted hash matches) and a vector is cached under vec:, inject
@@ -213,13 +227,22 @@ func hydrateVectorGraph(ctx context.Context, store *db.Store, cfg *config.Config
 			cachedVec = store.GetToolVector(rec.URN)
 		}
 		warmStart := rec.EmbeddingHash == contentHash && len(cachedVec) > 0
-		attempted++
 
 		func() {
+			done := false
 			defer func() {
 				if r := recover(); r != nil {
 					slog.Warn("HNSW graph.Add panicked for tool", "component", hydratorComponent, "urn", rec.URN, "panic", r)
 				}
+				if done {
+					return
+				}
+				if cutByBudget(vecCtx, embeds) {
+					cut++
+					return
+				}
+				failed++
+				backoff.hold(rec.URN, contentHash)
 			}()
 			if warmStart {
 				if err := e.AddVector(vecCtx, rec.URN, cachedVec); err != nil {
@@ -227,9 +250,11 @@ func hydrateVectorGraph(ctx context.Context, store *db.Store, cfg *config.Config
 				} else {
 					telemetry.SearchMetrics.CacheHits.Add(1)
 					added++
+					done = true
 					return
 				}
 			}
+			embeds++
 			if err := e.UpsertDocument(vecCtx, rec.URN, embeddingText, contentHash); err != nil {
 				slog.Warn("post-sweep HNSW hydration failed", "component", hydratorComponent, "urn", rec.URN, "error", err)
 			} else {
@@ -241,9 +266,11 @@ func hydrateVectorGraph(ctx context.Context, store *db.Store, cfg *config.Config
 					slog.Warn("failed to persist embedding hash", "component", hydratorComponent, "urn", rec.URN, "error", saveErr)
 				}
 				added++
+				done = true
 			}
 		}()
 	}
+	warnHeld(failed)
 	if added > 0 {
 		slog.Info("post-sweep HNSW vectors committed", "component", hydratorComponent, "tools", added)
 		if err := e.Save(); err != nil {
@@ -251,7 +278,20 @@ func hydrateVectorGraph(ctx context.Context, store *db.Store, cfg *config.Config
 		}
 	}
 	db.RecordSearchGraphCompleteness(store)
-	return attempted, added
+	return cut
+}
+
+// cutByBudget reports whether a failed embed is not the tool's own failure. The first embed of a sweep had the whole
+// budget; a later one that the budget cut off gets another sweep.
+func cutByBudget(ctx context.Context, embeds int) bool {
+	return ctx.Err() != nil && embeds > 1
+}
+
+func warnHeld(failed int) {
+	if failed > 0 {
+		slog.Warn("hydrator: embeds failed; those tools wait for the next sync", "component", hydratorComponent,
+			"failed", failed)
+	}
 }
 
 // normalizeProxyScores applies z-score normalization across all non-native tool

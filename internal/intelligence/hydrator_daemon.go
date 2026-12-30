@@ -30,6 +30,8 @@ func StartHydratorDaemon(ctx context.Context, store *db.Store, cfg *config.Confi
 	defer calibrationDelayTimer.Stop()
 	calibrationReady := false
 
+	backoff := newEmbedBackoff()
+
 	// Continuous event stream processor
 	for {
 		select {
@@ -40,10 +42,12 @@ func StartHydratorDaemon(ctx context.Context, store *db.Store, cfg *config.Confi
 		case <-triggerChan:
 			// Drain any stacked triggers from channel to deduplicate bursts.
 			drainTriggers(triggerChan)
+			// This is the trigger held tools wait for. One sent while the loop below runs stays buffered until it ends.
+			backoff.clear()
 
 			// Execute the continuous batch processing loop natively
 			for {
-				hasMore := RunSweep(ctx, store, cfg, providers)
+				hasMore := sweepOnce(ctx, store, cfg, providers, backoff)
 				if !hasMore {
 					break
 				}

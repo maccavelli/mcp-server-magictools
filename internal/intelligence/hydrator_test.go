@@ -355,7 +355,7 @@ func TestCalibrateKeepsConcurrentSyncMark(t *testing.T) {
 func TestHydrateVectorGraphNilEngine(t *testing.T) {
 	hydrateVectorGraph(context.Background(), nil, nil, []*db.ToolRecord{
 		{URN: "test:tool"},
-	})
+	}, nil)
 }
 
 func TestApplySemanticAugmentationNilProvider(t *testing.T) {

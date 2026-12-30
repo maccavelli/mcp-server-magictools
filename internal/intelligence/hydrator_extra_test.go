@@ -22,7 +22,7 @@ func TestRunSweepExtra(t *testing.T) {
 }
 
 func TestHydrateVectorGraphExtra(t *testing.T) {
-	hydrateVectorGraph(context.Background(), nil, nil, []*db.ToolRecord{})
+	hydrateVectorGraph(context.Background(), nil, nil, []*db.ToolRecord{}, nil)
 }
 
 func TestRunSweep_NilStoreOrCfg(t *testing.T) {

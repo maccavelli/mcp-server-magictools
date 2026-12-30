@@ -1,8 +1,7 @@
 package intelligence
 
-// 0057 Phase 3, pass 10 (rows H1 to H7; owner ruling 2026-12-30, "Stop when a whole sweep fails (Recommended)"): a
-// vector-only sweep in which every embed failed reports no more work, so the daemon asks the provider nothing more
-// until the next trigger (boot or sync_servers).
+// 0057 Phase 3, passes 10 and 11. Pass 10 stopped the whole continuation when every embed of a sweep failed. Pass 11
+// (owner ruling 2026-12-30, "Pause per failing tool") replaced that with one hold per failing tool.
 
 import (
 	"context"
@@ -90,12 +89,11 @@ func saveSweepTool(t *testing.T, store *db.Store, i int) {
 }
 
 // The daemon under fake time: an hour passes without a real wait.
-func TestHydratorPausesAfterWholeSweepFails(t *testing.T) {
+func TestHydratorHoldsFailedToolsUntilTheNextTrigger(t *testing.T) {
 	fake := &limited{}
 	store, cfg := pendingSweep(t, fake, 12)
 
-	// The late tool is written by a goroutine outside the bubble, the store's writers not being the bubble's. Its URN
-	// sorts first, so the next sweep has it.
+	// The late tool is written by a goroutine outside the bubble, the store's writers not being the bubble's.
 	save, saved := make(chan struct{}), make(chan error, 1)
 	go func() {
 		if _, ok := <-save; ok {
@@ -122,16 +120,16 @@ func TestHydratorPausesAfterWholeSweepFails(t *testing.T) {
 		}
 
 		trigger <- struct{}{}
-		after("H1", 10, "a minute after a sweep whose embeds all failed")
+		after("J3", 12, "a minute after a trigger with every embed failing")
 		save <- struct{}{}
 		if err := <-saved; err != nil {
 			t.Fatal(err)
 		}
-		after("H5", 10, "a new tool saved while paused, with no trigger")
+		after("J7", 12, "a new tool saved while nothing runs, with no trigger")
 		trigger <- struct{}{}
-		after("H4", 20, "the next trigger")
+		after("J4", 25, "the next trigger")
 		if !fake.sawLate.Load() {
-			t.Error("FAIL [H5] the next trigger's sweep did not embed the tool saved during the pause")
+			t.Error("FAIL [J7] the next trigger's sweep did not embed the new tool")
 		}
 
 		cancel()
@@ -139,41 +137,64 @@ func TestHydratorPausesAfterWholeSweepFails(t *testing.T) {
 		select {
 		case <-done:
 		default:
-			t.Error("FAIL [H6] the paused daemon did not stop")
+			t.Error("FAIL [J8] the daemon did not stop")
 		}
 	})
 }
 
-// A sweep reports more work unless every embed in it failed.
-func TestVectorSweepMoreWork(t *testing.T) {
-	for _, tc := range []struct {
-		row   string
-		tools int
-		ok    int32
-		calls int32
-		more  bool
-	}{
-		{"H1 all fail", 12, 0, 10, false},
-		{"H2 one succeeds", 12, 1, 10, true},
-		{"H2 all but one succeed", 12, 9, 10, true},
-		{"H3 none pending", 0, 0, 0, false},
-	} {
-		t.Run(tc.row, func(t *testing.T) {
-			fake := &limited{ok: tc.ok, refuse: http.StatusBadRequest}
-			store, cfg := pendingSweep(t, fake, tc.tools)
-			more := runVectorBackfillSweep(context.Background(), store, cfg)
-			if more != tc.more || fake.calls.Load() != tc.calls {
-				t.Errorf("FAIL [%s] more=%v with %d requests, want more=%v with %d", tc.row, more, fake.calls.Load(), tc.more, tc.calls)
-			}
-		})
-	}
-}
-
-// Vectors injected from the cache make no request and are progress: the sweep goes on to the tools behind them.
-func TestVectorSweepCachedVectorsAreProgress(t *testing.T) {
+// One store, one set of held tools, sweep after sweep with no trigger between them. The refusal is a 400, which is
+// never retried, so nothing here waits.
+func TestHeldToolsAcrossSweeps(t *testing.T) {
 	fake := &limited{refuse: http.StatusBadRequest}
 	store, cfg := pendingSweep(t, fake, 12)
+	held := newEmbedBackoff()
+	sweep := func(row, when string, calls int32, more bool, size int) {
+		t.Helper()
+		before := fake.calls.Load()
+		got := sweepOnce(context.Background(), store, cfg, nil, held)
+		if n := fake.calls.Load() - before; got != more || n != calls || len(held.failed) != size {
+			t.Errorf("FAIL [%s] %s: more=%v, %d requests, %d held; want more=%v, %d, %d", row, when, got, n,
+				len(held.failed), more, calls, size)
+		}
+	}
+
+	sweep("J2", "the first 10 of 12 fail and the other 2 are still to do", 10, true, 10)
+	sweep("J3", "the other 2 fail", 2, false, 12)
+	sweep("J1", "every tool held", 0, false, 12)
+
 	rec, err := store.GetTool("srv:t00")
+	if err != nil {
+		t.Fatal(err)
+	}
+	rec.Description = "a changed description"
+	if err := store.SaveTool(rec); err != nil {
+		t.Fatal(err)
+	}
+	sweep("J5", "a held tool's text changes", 1, false, 12)
+
+	saveSweepTool(t, store, 12)
+	sweep("J7", "a new tool between sweeps", 1, false, 13)
+
+	var kept []string
+	for i := range 13 {
+		if i != 1 {
+			kept = append(kept, fmt.Sprintf("srv:t%02d", i))
+		}
+	}
+	if err := store.PurgeStaleServerTools("srv", kept); err != nil {
+		t.Fatal(err)
+	}
+	sweep("J9", "a held tool removed", 0, false, 12)
+
+	cfg.Intelligence.EmbeddingModel = "another"
+	sweep("J5", "the embedding model changes", 10, true, 12)
+}
+
+// A tool with a cached vector is injected although its neighbours fail, and the failures stay held.
+func TestCachedVectorIsNotAProviderSuccess(t *testing.T) {
+	fake := &limited{refuse: http.StatusBadRequest}
+	store, cfg := pendingSweep(t, fake, 3)
+	rec, err := store.GetTool("srv:t02")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -182,7 +203,114 @@ func TestVectorSweepCachedVectorsAreProgress(t *testing.T) {
 	if err := store.SaveTool(rec); err != nil {
 		t.Fatal(err)
 	}
-	if more := runVectorBackfillSweep(context.Background(), store, cfg); !more || fake.calls.Load() != 9 {
-		t.Errorf("FAIL [H7] more=%v with %d requests, want more=true with 9", more, fake.calls.Load())
+	held := newEmbedBackoff()
+	runVectorBackfillSweep(context.Background(), store, cfg, held)
+	runVectorBackfillSweep(context.Background(), store, cfg, held)
+	if n := fake.calls.Load(); n != 2 || !vector.GlobalEngine.HasDocument("srv:t02") {
+		t.Errorf("FAIL [J2] %d requests, want 2, and the cached vector injected", n)
 	}
+}
+
+// A success lets the others go on, and only the failures are held.
+func TestSuccessesGoOnBesideFailures(t *testing.T) {
+	fake := &limited{ok: 1, refuse: http.StatusBadRequest}
+	store, cfg := pendingSweep(t, fake, 12)
+	held := newEmbedBackoff()
+	first := runVectorBackfillSweep(context.Background(), store, cfg, held)
+	second := runVectorBackfillSweep(context.Background(), store, cfg, held)
+	if !first || second || fake.calls.Load() != 12 || len(held.failed) != 11 {
+		t.Errorf("FAIL [J2] more=%v then %v, %d requests, %d held; want true then false, 12, 11", first, second,
+			fake.calls.Load(), len(held.failed))
+	}
+}
+
+// panicking panics on every request.
+type panicking struct{ calls atomic.Int32 }
+
+func (p *panicking) RoundTrip(*http.Request) (*http.Response, error) {
+	p.calls.Add(1)
+	panic("provider transport")
+}
+
+// An embed that panics is held like any other failure.
+func TestPanickedEmbedIsHeld(t *testing.T) {
+	fake := &panicking{}
+	store, cfg := pendingSweep(t, fake, 1)
+	held := newEmbedBackoff()
+	runVectorBackfillSweep(context.Background(), store, cfg, held)
+	runVectorBackfillSweep(context.Background(), store, cfg, held)
+	if n := fake.calls.Load(); n != 1 {
+		t.Errorf("FAIL [J1] %d requests, want 1", n)
+	}
+}
+
+// The graph backfill of the LLM mode goes through the same hold.
+func TestBackfillHoldsFailedTools(t *testing.T) {
+	fake := &limited{refuse: http.StatusBadRequest}
+	store, cfg := pendingSweep(t, fake, 2)
+	targets := collectVectorBackfillTargets(store, cfg, vector.GetEngine(), nil)
+	held := newEmbedBackoff()
+	runHNSWBackfillIfNeeded(context.Background(), store, cfg, targets, held)
+	runHNSWBackfillIfNeeded(context.Background(), store, cfg, targets, held)
+	if n := fake.calls.Load(); n != 2 {
+		t.Errorf("FAIL [J12] %d requests, want 2", n)
+	}
+}
+
+// slowly spends the sweep's two minutes. The tool named t00 is asked to wait 50 s twice and then refused; every
+// other request hangs until its context ends.
+type slowly struct{ first, second, third atomic.Int32 }
+
+func (s *slowly) RoundTrip(r *http.Request) (*http.Response, error) {
+	body, err := io.ReadAll(r.Body)
+	if err != nil {
+		return nil, err
+	}
+	switch {
+	case strings.Contains(string(body), "tool t00"):
+		status, header := http.StatusTooManyRequests, http.Header{"Retry-After": {"50"}}
+		if s.first.Add(1) > 2 {
+			status, header = http.StatusBadRequest, http.Header{}
+		}
+		return &http.Response{StatusCode: status, Header: header, Request: r, Body: http.NoBody}, nil
+	case strings.Contains(string(body), "tool t01"):
+		s.second.Add(1)
+	default:
+		s.third.Add(1)
+	}
+	<-r.Context().Done()
+	return nil, r.Context().Err()
+}
+
+// A tool the sweep's budget cut off, behind another's embed, is not held: it gets a budget of its own. A tool that
+// fails with the whole budget to itself is held, so a provider that hangs ends the continuation.
+func TestSweepBudget(t *testing.T) {
+	fake := &slowly{}
+	store, cfg := pendingSweep(t, fake, 3)
+	synctest.Test(t, func(t *testing.T) {
+		ctx, cancel := context.WithCancel(context.Background())
+		defer cancel()
+		trigger := make(chan struct{}, 1)
+		done := make(chan struct{})
+		go func() {
+			defer close(done)
+			StartHydratorDaemon(ctx, store, cfg, nil, trigger, nil)
+		}()
+		trigger <- struct{}{}
+		time.Sleep(time.Hour)
+		synctest.Wait()
+		second, third := fake.second.Load(), fake.third.Load()
+		if fake.first.Load() != 3 || second < 2 || third < 1 {
+			t.Errorf("FAIL [J11] requests %d, %d, %d: want 3 for the first, the second again in its own sweep, and "+
+				"the third asked", fake.first.Load(), second, third)
+		}
+		time.Sleep(time.Hour)
+		synctest.Wait()
+		if fake.first.Load() != 3 || fake.second.Load() != second || fake.third.Load() != third {
+			t.Errorf("FAIL [J11] still asking after an hour: %d, %d, %d", fake.first.Load(), fake.second.Load(),
+				fake.third.Load())
+		}
+		cancel()
+		<-done
+	})
 }
