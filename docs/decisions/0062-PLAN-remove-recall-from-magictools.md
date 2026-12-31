@@ -1005,6 +1005,58 @@ packages' tests, G1, `check_records.py --check-all` and `markdownlint-cli2`, exi
 plants PL31 and PL32, both caught. The delta review approved Phase 2b. *2026-12-30:* `CHANGELOG.md` gains a
 `### Changed` line for the snapshot key's rename with no compatibility (RC44, RC47).
 
+### Rebase onto `main` (2026-12-31)
+
+Branch `r0062` (Phases 1, 2a and 2b) rebased onto `main` at `a5418d9`, which carries 0057 Phases 2 and 3 and the
+records for 0024 to 0056, 0063 and 0064. The five record and 0057 commits under `r0062` were already on `main` as
+patch-equivalent commits and were dropped. Phases 1 and 2a applied cleanly. Phase 2b's resolutions, all mechanical:
+
+* `CHANGELOG.md` (add/add with 0057): both kept under one `## Unreleased`. 0057's `### Changed` and `### Breaking
+  changes` first; 0062's `### Changed` line (the snapshot key, RC44 and RC47) joins 0057's `### Changed` after its
+  entries, so the heading is not repeated; 0062's `### Removed` follows. No entry's text changed.
+* `docs/README.md`: rows 0061 and 0062 take this branch's text (`main` left them as before); row 0063's MADR takes
+  `main`'s text with this branch's dated note (RC44, RC45, RC47) appended; rows 0063 PLAN and 0064 take `main`'s.
+* `internal/db/search_fusion_helpers.go`: `main` replaced the overlay's direct call with a `vectorLeg`; that line is
+  kept, and the new `textLeg` takes RC46's `searchCandidateK`. `internal/db/search_tools_helpers.go:39` (0057 Phase
+  3) takes `searchCandidateK` too (RC44: "take the new names in whichever rebase brings the two together"), and so
+  does the S17 plant in `scripts/plants/0057-p3.json`, whose `old` and `new` texts name the constant. Without these
+  the commit does not build. They are in Phase 2b's rebased commit.
+* `docs/decisions/0063-MADR-dashboards-read-directly-from-cssa-telemetry-channels.md`: merged without a conflict;
+  `main`'s record pass 10 and this branch's dated note (now at `:849`) are both present.
+
+*2026-12-31 (D2, RC28):* the scan of everything 0057 added found one G1 hit outside the excluded paths:
+`internal/db/vectorsearch0057_test.go:47`, `:49` and `:63`, the fixture URN `recall:get_metrics`. The test reads
+`goldenSearchTools()`, where Phase 2a renamed that URN, so it fails after the rebase as well as failing G1. It
+becomes `atlas:get_metrics`, the neutral name of the renamed fixture (D2): the rename Phase 2 step 9 planned, in its
+own commit after the rebase, since the file reached this branch only with it. No other file G1 scans names the term.
+Before the fix, `TestSearchToolsWithVector` failed with `no vector for recall:get_metrics`; after it, it passes.
+
+**Quick gates, this macOS machine, on the rebased tree with the rename:** `go build` and `go vet`, with and without
+`-tags magictoolstestseam`; `gofmt -l cmd internal`, empty; golangci-lint (`.golangci.yml`) for darwin, linux and
+windows, the last two with `CGO_ENABLED=0`; `go mod tidy -diff` for the root and `fleet` modules, empty; G1
+(`TestNoRecallInRoot`) and `TestChangelogNamesRecallRemoval`, pass; `check_records.py --check-all` and
+`markdownlint-cli2`, exit 0. Every gate exit 0.
+
+### Full host run (2026-12-31)
+
+The phase's one full host run, after Phase 2b's last review and before the push, over everything outgoing (Phases 1,
+2a and 2b and the fixture rename above), one heavy run per host at a time:
+
+| Host | Run | Result |
+| :--- | :--- | :--- |
+| this macOS machine (`run-heavy`) | root `go test -count=1 -tags magictoolstestseam ./...` | exit 0; 25 packages ok |
+| this macOS machine (`run-heavy`) | plants, `scripts/plants/0062-recall-removal.json`, go-shared `scripts/plant.py` at `6597b8c` | exit 0; 32 run, 32 caught |
+| the Linux machine (`run-on-host`) | root `go test -count=1 -tags magictoolstestseam ./...` | exit 0; 25 packages ok |
+| the Linux machine | `fleet` `go test -count=1 -tags magictoolstestseam ./...` | exit 0; 34 packages ok |
+| the Linux machine (`--race`) | `make race` (root and `fleet`) | exit 0; 59 packages ok, no data race |
+| the Linux machine (`--race`) | RC39, RC40 and RC41's tests (`TestBootReplacesStaleTriggers`, `TestPopulateDefaultTriggersConcurrent`, `TestStaleDerivationRehydrates`), `GOMAXPROCS=2 go test -race -count=50` | exit 0; 3 packages ok |
+| the native Windows laptop (`run-on-host`) | root `go test -count=1 -tags magictoolstestseam ./...` | exit 0; 25 packages ok |
+| the native Windows laptop | `fleet` `go test -count=1 -tags magictoolstestseam ./...` | exit 0; 34 packages ok |
+
+No WSL target was used. The local smoke gate was not run here: it stops and restarts the live service, so it is
+left to the coordinator with the other pre-push steps (the disclosure guard, the owner's word for the push). The
+operator checklist (Rollout) is the owner's, before installing the release that carries 0062.
+
 ### Deviation 1 (2026-12-30): an orphaned helper outside Phase 1's Files list (~~open, for the owner~~ ruled)
 
 Found: RC9 and RC11 delete the only two callers of `sliceAnyOrWarn` (`internal/handler/io_helpers.go:47-54`, at
