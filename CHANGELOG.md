@@ -9,7 +9,8 @@
   returns the provider's error. A wait of 60 seconds or less is honoured as before.
 - **A tool whose embed fails is not embedded again until the next boot or `sync_servers`,** for any provider error;
   the other tools go on. Vector backfill used to try the same tools again every 2.5 seconds. A tool whose description
-  or embedding model changes is tried sooner, at the next sweep that runs.
+  or embedding model changes is tried sooner, at the next sweep that runs. So is a tool whose embed ran out of a
+  sweep's two-minute limit because another tool's embed used it: it is not held, and a later sweep tries it again.
 
 ### Breaking changes
 

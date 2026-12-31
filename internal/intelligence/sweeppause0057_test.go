@@ -1,13 +1,16 @@
 package intelligence
 
 // 0057 Phase 3, passes 10 and 11. Pass 10 stopped the whole continuation when every embed of a sweep failed. Pass 11
-// (owner ruling 2026-12-30, "Pause per failing tool") replaced that with one hold per failing tool.
+// (owner ruling 2026-12-30, "Pause per failing tool") replaced that with one hold per failing tool. Pass 12 tests the
+// hold in the LLM mode's post-sweep hydration.
 
 import (
 	"context"
+	"encoding/json"
 	"fmt"
 	"io"
 	"net/http"
+	"net/http/httptest"
 	"strings"
 	"sync/atomic"
 	"testing"
@@ -257,6 +260,63 @@ func TestBackfillHoldsFailedTools(t *testing.T) {
 	}
 }
 
+// chatServer answers every chat completion with a hydration the hydrator accepts, and anything else with 404. The
+// SDK's LLM client has its own transport, not http.DefaultTransport, so the fake LLM is a loopback server.
+func chatServer(t *testing.T) *httptest.Server {
+	t.Helper()
+	answer := `{"synthetic_intents":["find a tool"],"lexical_tokens":["tool"],"negative_triggers":["another"]}`
+	body, err := json.Marshal(map[string]any{
+		"id": "c1", "object": "chat.completion", "model": "test",
+		"choices": []any{map[string]any{"index": 0, "finish_reason": "stop",
+			"message": map[string]any{"role": "assistant", "content": answer}}},
+		"usage": map[string]any{"prompt_tokens": 1, "completion_tokens": 1, "total_tokens": 2},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if !strings.HasSuffix(r.URL.Path, "/chat/completions") {
+			http.NotFound(w, r)
+			return
+		}
+		w.Header().Set("Content-Type", "application/json")
+		_, _ = w.Write(body)
+	}))
+	t.Cleanup(srv.Close)
+	return srv
+}
+
+// The post-sweep hydration of the LLM mode holds a failed tool as the backfill does (J12): a second sweep with no
+// trigger between does not ask for it, and the sweep after a trigger does. The refusal is a 400, never retried.
+func TestPostSweepHydrationHoldsFailedTools(t *testing.T) {
+	fake := &limited{refuse: http.StatusBadRequest}
+	store, cfg := pendingSweep(t, fake, 1)
+	cfg.Intelligence.Provider = "ollama"
+	cfg.Intelligence.Model = "test"
+	cfg.Intelligence.APIURL = chatServer(t).URL
+	cfg.Intelligence.TimeoutSeconds = 30
+	ctx := context.Background()
+	providers := initProviders(ctx, cfg, nil)
+	held := newEmbedBackoff()
+	sweep := func(when string, want int32) {
+		t.Helper()
+		before := fake.calls.Load()
+		sweepOnce(ctx, store, cfg, providers, held)
+		if n := fake.calls.Load() - before; n != want {
+			t.Errorf("FAIL [J12] %s: %d embed requests, want %d", when, n, want)
+		}
+	}
+
+	sweep("the tool's first sweep, its embed in the post-sweep hydration", 1)
+	intel, err := store.GetIntelligence("srv:t00")
+	if err != nil || intel == nil || intel.AnalysisStatus != analysisStatusHydrated {
+		t.Fatalf("FAIL [J12] the LLM did not hydrate the tool: %+v, %v", intel, err)
+	}
+	sweep("a second sweep with no trigger between", 0)
+	held.clear() // what each trigger does (StartHydratorDaemon)
+	sweep("the sweep after a trigger", 1)
+}
+
 // slowly spends the sweep's two minutes. The tool named t00 is asked to wait 50 s twice and then refused; every
 // other request hangs until its context ends.
 type slowly struct{ first, second, third atomic.Int32 }
@@ -299,10 +359,14 @@ func TestSweepBudget(t *testing.T) {
 		trigger <- struct{}{}
 		time.Sleep(time.Hour)
 		synctest.Wait()
+		// Exact request counts. An ask is one request when the budget is already spent or ends before the embed
+		// client's 30 s timeout, and four when it has the whole budget (30 s attempts after waits of 1, 2 and 4 s). The
+		// first: three requests in sweep 1, then held. The second: cut in sweep 1 (1), asked a second time in its own
+		// sweep 2 (4), then held: 5. The third: cut in sweeps 1 and 2 (1 each), its own sweep 3 (4), then held: 6.
 		second, third := fake.second.Load(), fake.third.Load()
-		if fake.first.Load() != 3 || second < 2 || third < 1 {
-			t.Errorf("FAIL [J11] requests %d, %d, %d: want 3 for the first, the second again in its own sweep, and "+
-				"the third asked", fake.first.Load(), second, third)
+		if fake.first.Load() != 3 || second != 5 || third != 6 {
+			t.Errorf("FAIL [J11] requests %d, %d, %d: want 3 for the first; 5 for the second, asked a second time in its "+
+				"own sweep; 6 for the third, asked in each sweep until its own", fake.first.Load(), second, third)
 		}
 		time.Sleep(time.Hour)
 		synctest.Wait()

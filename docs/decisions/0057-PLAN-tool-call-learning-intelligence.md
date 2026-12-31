@@ -373,7 +373,7 @@ failing `TestEveryReachingPackageIsolates`).
 
 ## Phase 3: one query vector per align call (D5 memo, D7, D30, D37)
 
-**Status: complete 2026-12-30** (pass 11; execution record below).
+**Status: complete 2026-12-30** (pass 12; execution record below).
 
 Size: medium to large (about 9 production files, 14 new tests). Behaviour change outside learning: vector PRF and the
 normalized align cache key apply whatever the learning mode.
@@ -1548,14 +1548,19 @@ calibration ticker does not. This is pass 9's option (1), "the next boot or sync
 | :--- | :--- | :--- | :--- | :--- |
 | ~~H1~~ | ~~every embed in a sweep fails, for any error, with more tools pending~~ | ~~one warning; no more work reported; no further request until a trigger~~ | ~~`TestHydratorPausesAfterWholeSweepFails`, `TestVectorSweepMoreWork`~~ | superseded by pass 11 |
 | ~~H2~~ | ~~some embeds fail, at least one succeeds~~ | ~~unchanged: the sweep continues after 2.5 s while more than 10 are pending~~ | ~~`TestVectorSweepMoreWork`~~ | superseded by pass 11 |
-| H3 | nothing pending | unchanged: no request, no more work | `TestVectorSweepMoreWork` | detail |
-| H4 | a trigger after the pause | one more sweep; it pauses again if that fails whole. A trigger sent during the failing sweep stays buffered and is that trigger | `TestHydratorPausesAfterWholeSweepFails` | decided (ruling) |
-| H5 | a new tool stored while paused | not embedded until a trigger; `sync_servers` sends one | `TestHydratorPausesAfterWholeSweepFails` | decided (ruling) |
-| H6 | server stop while paused | the daemon waits in its main select and returns at once | `TestHydratorPausesAfterWholeSweepFails` | detail |
+| H3 | nothing pending | unchanged: no request, no more work | ~~`TestVectorSweepMoreWork`~~ `TestHeldToolsAcrossSweeps` (pass 12 note) | detail |
+| H4 | a trigger after the pause | one more sweep; it pauses again if that fails whole. A trigger sent during the failing sweep stays buffered and is that trigger | ~~`TestHydratorPausesAfterWholeSweepFails`~~ `TestFailedToolIsAskedOnceUntilTheNextTrigger`, `TestHydratorHoldsFailedToolsUntilTheNextTrigger` (pass 12 note) | decided (ruling) |
+| H5 | a new tool stored while paused | not embedded until a trigger; `sync_servers` sends one | ~~`TestHydratorPausesAfterWholeSweepFails`~~ `TestHeldToolsAcrossSweeps`, `TestHydratorHoldsFailedToolsUntilTheNextTrigger` (pass 12 note) | decided (ruling) |
+| H6 | server stop while paused | the daemon waits in its main select and returns at once | ~~`TestHydratorPausesAfterWholeSweepFails`~~ `TestFailedToolIsAskedOnceUntilTheNextTrigger`, `TestHydratorHoldsFailedToolsUntilTheNextTrigger` (pass 12 note) | detail |
 | ~~H7~~ | ~~cached vectors injected, every request in the same sweep failing~~ | ~~the sweep did not fail whole: it continues. Injected tools leave the pending set, so a later sweep is all failures and pauses~~ | ~~`TestVectorSweepCachedVectorsAreProgress`~~ | superseded by pass 11 |
 
 *Dated note (2026-12-30, pass 11): the owner's ruling "Pause per failing tool" supersedes rows H1, H2 and H7 and the
 whole-sweep stop. H3 to H6 still hold, read per tool (J3, J4, J7, J8), and their tests were replaced by pass 11's.*
+
+*Dated note (2026-12-30, pass 12): `TestHydratorPausesAfterWholeSweepFails` and `TestVectorSweepMoreWork` were
+removed in pass 11. The tests now covering H3 to H6 are those of the J rows each reads as: H3, a sweep with nothing to
+embed, is the "every tool held" sweep of `TestHeldToolsAcrossSweeps` (no request, no more work); H4 is J4; H5 is J7;
+H6 is J8. The struck names above were the tests as pass 10 wrote them.*
 
 **Counters.** None added or changed: each failed embed still logs its warning and counts a cache miss, the graph
 completeness ratio is still recorded, and `PendingHydrations` is not written by the vector-only sweep.
@@ -1630,9 +1635,9 @@ the provider down, one trigger now costs one embed per pending tool, at 10 tools
 | J7 | a new tool | while the continuation runs, taken by a later sweep; after it has ended, by the next trigger's | `TestHeldToolsAcrossSweeps`, `TestHydratorHoldsFailedToolsUntilTheNextTrigger` | detail |
 | J8 | server stop while tools are held | the daemon waits in its main select and returns | `TestFailedToolIsAskedOnceUntilTheNextTrigger`, `TestHydratorHoldsFailedToolsUntilTheNextTrigger` | detail |
 | J9 | a held tool is removed | its hold is dropped at the next sweep, and all holds at the next trigger: never more holds than tools | `TestHeldToolsAcrossSweeps` | detail |
-| J10 | counters | one warning and one cache miss for each failed embed, one warning per sweep with its count; a held tool passed over counts nothing. No counter added; `PendingHydrations` is not written by the vector-only sweep | `TestFailedToolIsAskedOnceUntilTheNextTrigger` | detail |
+| J10 | counters | one warning and one cache miss for each failed embed, ~~one warning per sweep with its count~~ one warning with its count for each `hydrateVectorGraph` call that held a tool (in the LLM mode a sweep makes two calls, the backfill and the post-sweep hydration, so up to two such warnings; corrected in pass 12); a held tool passed over counts nothing. No counter added; `PendingHydrations` is not written by the vector-only sweep | `TestFailedToolIsAskedOnceUntilTheNextTrigger` | detail |
 | J11 | the sweep's two-minute budget runs out | a failing embed is held if it was the sweep's first; a later one cut off by the budget is not, and gets another sweep | `TestSweepBudget` | detail |
-| J12 | LLM mode (graph backfill and post-sweep hydration) | the same hold, at the one place the hydrator embeds | `TestBackfillHoldsFailedTools` | detail |
+| J12 | LLM mode (graph backfill and post-sweep hydration) | the same hold, at the one place the hydrator embeds | `TestBackfillHoldsFailedTools`; *pass 12:* `TestPostSweepHydrationHoldsFailedTools` | detail |
 
 (Row J6, a sync, is inside J4.) Under J11 a tool cut off behind another is asked a second time, in its own sweep;
 without that, a slow but working provider would have its last tools held until the next sync.
@@ -1663,3 +1668,61 @@ and `runSweep` differing from `RunSweep` only in case, now `sweepOnce`); fixed.
 `internal/intelligence`'s changed tests, `go vet`, `gofmt`, golangci-lint for darwin, windows and linux with
 `CGO_ENABLED=0`, `go mod tidy -diff`, `make check-records` and `make markdownlint` all exit 0. `make check-records` and
 `make markdownlint` ran again after this paragraph. The Linux run happens before a push.
+
+### Phase 3, pass 12 (2026-12-30)
+
+Owner's ruling, verbatim, 2026-12-30: "Pass 12: test + small fixes (Recommended)". It answers the review of pass 11
+(`a9f9f93`), which found the code correct and returned FIX REQUIRED because row J12 was half tested. No production code
+changes in this pass.
+
+**The finding.** Row J12 covers the graph backfill and the post-sweep hydration of the LLM mode. Only the backfill
+(`runHNSWBackfillIfNeeded`) had a test. The reviewer changed `backoff` to `nil` in the post-sweep call,
+`internal/intelligence/hydrator.go:80` (`recoverHNSWCall(func() { hydrateVectorGraph(ctx, store, cfg, targets,
+backoff) }, "post-sweep HNSW hydration")`), and every test still passed: no test ran `sweepOnce` with an LLM
+configured.
+
+**Scope.**
+
+1. A `sweepOnce` test in the LLM mode, red first against the plant above on a scratch copy: an embed fails in the
+   post-sweep hydration; a second sweep with no trigger between sends no embed for that tool; after a trigger the next
+   sweep asks again.
+2. The plant "the post-sweep hydration holds nothing" in `scripts/plants/0057-p3.json`.
+3. `TestSweepBudget` checks the count of each tool's requests exactly, not a floor.
+4. MADR D37 and the CHANGELOG state J11's exception: a tool cut off by the 2-minute sweep budget behind another is
+   tried once more in its own sweep, not held.
+5. Rows H3 to H6 of pass 10 named tests that no longer exist; they are annotated below their table. Row J10's text
+   is corrected to the code: one warning per `hydrateVectorGraph` call that held a tool, which in the LLM mode can be
+   two a sweep (the backfill and the post-sweep hydration).
+
+**Out of scope (follow-ups, not built):** J11's retry in the LLM mode; `cutByBudget`'s assumption that a sweep's first
+embed had the whole two minutes; `prune` dropping holds on any `GetTool` error.
+
+**The test.** `TestPostSweepHydrationHoldsFailedTools` (`internal/intelligence/sweeppause0057_test.go`) calls
+`sweepOnce` with an Ollama LLM configured: one tool, its LLM analysis answered, every embed refused with 400 (never
+retried, so nothing waits). The first sweep sends 1 embed request, from the post-sweep hydration; the tool is
+hydrated; a second sweep with no trigger between sends none (the tool is now a backfill candidate, and held); after
+the hold is cleared, as each trigger clears it, the next sweep sends 1. The embedder is faked through
+`http.DefaultTransport` as in pass 11. The LLM is not: the SDK's providers use their own transport
+(`go-llmprovider-sdk` `internal/transport.DefaultClient`), so the fake LLM is an `httptest` server on the loopback
+address, set as `api_url`. No clock decides it: the test is sequential calls and request counts.
+
+**Red first.** On a scratch copy with `hydrator.go:80`'s `backoff` set to `nil`, the test failed:
+`FAIL [J12] a second sweep with no trigger between: 1 embed requests, want 0`. On the tree it passes.
+
+**`TestSweepBudget`'s exact check.** The review proposed `second != 2`, counting one request per ask. The fake counts
+requests, and an ask is several: the embed client bounds each request at 30 s and retries after 1, 2 and 4 s, so an
+ask with the whole 2-minute budget is 4 requests, and one already cut by the budget is 1. Measured on a copy, three
+runs: 3, 5 and 6. The test now wants exactly 3 (the first, held in sweep 1), 5 (the second: cut in sweep 1, asked a
+second time in its own sweep, held) and 6 (the third: cut in sweeps 1 and 2, its own sweep 3, held). Seen failing on
+a scratch copy where the second tool, failing with the whole budget, is not held the first time: `requests 3, 9, 7`.
+`a9f9f93`'s floor passed that copy.
+
+**Plants** (`scripts/plants/0057-p3.json`): one added, "J12 the post-sweep hydration holds nothing" (`hydrator.go:80`'s
+`backoff` set to `nil`). The new test is also listed under the three plants it fails with: the hold removed (J1), a
+held tool embedded (J10) and the backfill holding nothing (J12).
+
+**Result (2026-12-30), one run of every gate after the last code edit** (this macOS machine, under `run-heavy`): 141 of
+141 plants caught (go-shared `scripts/plant.py`); `go test -tags magictoolstestseam -count=1 ./...`, race x50 with
+`GOMAXPROCS=2` of `internal/intelligence`'s changed tests and the new one, `go vet`, `gofmt`, golangci-lint for darwin,
+windows and linux with `CGO_ENABLED=0`, `go mod tidy -diff`, `make check-records` and `make markdownlint` all exit 0.
+`make check-records` and `make markdownlint` ran again after this paragraph. The Linux run happens before a push.
