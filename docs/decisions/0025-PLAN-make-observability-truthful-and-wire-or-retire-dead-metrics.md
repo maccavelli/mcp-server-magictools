@@ -57,6 +57,18 @@ The MADR's "Amendment 2026-12-15" records the rulings: on row J1 of [0046-MADR-b
 * Phases 12 and 13 are superseded by 0046 and do not run here. Their rows point at 0046's: B6 to T5 (and C1, O4 for the velocity read); F1 and F2 to J1 and Y10; F3 to P5, R13 and Y10; F4 and F5 to Y10. Their three tests leave this plan.
 * Every other phase, row and test is unchanged.
 
+## Amendment 2026-12-30
+
+**Status of this amendment: drafted by a records pass on 2026-12-30; it waits for the owner's approval.**
+
+The owner wrote on 2026-12-30, verbatim: "Im not prioritizing keeping existing mcp server dashboards working, many of them will go away, eg: magictools DAG and pipeline related dashboards have no use now. The dashboards refactoring and redesign will be a separate effort once the cssa transport and its logging/telemetry channels are in place and fully integrated. The high level view is that magictools will have a dashboard structure with the nav bar listing only active, configured subservers, with relevant dashboards per sub server, and each subserver will have its own dashboards for observability when running in standalone mode. Since dashboards will all be consumers of the cssa channels in orchestrator mode the subservers cssa transports will connect to the cssa endpoint on magic tools and pass the telemetry and log data across the backplane." The MADR's "Amendment 2026-12-30" records the effect. In this plan:
+
+* Rows D2, D3 and D4 are superseded: the Badger trend history they correct is read only by today's dashboard tabs (`internal/client/health_monitor.go:72-88` at `7469e80`), and [0063-MADR-dashboards-read-directly-from-cssa-telemetry-channels.md](0063-MADR-dashboards-read-directly-from-cssa-telemetry-channels.md) row DB19 deletes the writer and the trend helpers. Their tests, `TestTrendingDeltasDisplayOnly`, `TestTrendingWindowSparseBuckets` and `TestFlushTimestampAligned`, are struck below and are not written.
+* Phase 11 carries B3 and B4 only. Its files are re-grounded at its start, and a file it names only for D2 to D4 leaves the phase; the re-ground records which.
+* The counts "thirty-three" and "thirty-four" in this plan are not rewritten; with this amendment, three fewer rows and tests are built here.
+* Rollout's Phase 11 trend cut no longer lands.
+* Every other phase, row and test is unchanged.
+
 ## Implementation Steps
 
 ### Row to test to phase
@@ -89,9 +101,9 @@ Thirty-four decided rows, thirty-four tests, each row in exactly one phase. *Ame
 | D1, D7 | `TestWriteOnlyMetricWritersRetired` | 9 |
 | D5 | `TestFlusherDrainAndShedCounter` | 10 |
 | D6 | `TestFlushRetryIdempotent` | 10 |
-| D2 | `TestTrendingDeltasDisplayOnly` | 11 |
-| D3 | `TestTrendingWindowSparseBuckets` | 11 |
-| D4 | `TestFlushTimestampAligned` | 11 |
+| D2 | ~~`TestTrendingDeltasDisplayOnly`~~ superseded: owner's dashboard direction (amendment 2026-12-30) | ~~11~~ |
+| D3 | ~~`TestTrendingWindowSparseBuckets`~~ superseded (amendment 2026-12-30) | ~~11~~ |
+| D4 | ~~`TestFlushTimestampAligned`~~ superseded (amendment 2026-12-30) | ~~11~~ |
 | B3 | `TestSearchLatencySplitPerLeg` | 11 |
 | B4 | `TestLastValueFieldsMatchName` | 11 |
 | B6 | ~~`TestBreakerIncludesBackplaneSpend`~~ superseded: 0046 row T5 (amendment 2026-12-15) | ~~12~~ |
@@ -351,7 +363,7 @@ Exit criterion: no blocker, every row in this phase tested, plants caught.
 
 ### Phase 11 — Correct history, search latency, and last-value names
 
-Rows D2, D3, D4, B3, B4. Ranking and fused scores stay on their current inputs.
+Rows ~~D2, D3, D4,~~ B3, B4. Ranking and fused scores stay on their current inputs. *Amendment 2026-12-30 (drafted):* D2, D3 and D4 are superseded; their tests below are struck, and a file named only for them leaves the phase at its re-ground.
 
 #### Files
 
@@ -364,9 +376,9 @@ Rows D2, D3, D4, B3, B4. Ranking and fused scores stay on their current inputs.
 
 #### Tests and plants
 
-* `TestTrendingDeltasDisplayOnly` (`internal/db`): a windowed reliability delta changes the displayed trend, and a fused score for the same tools is unchanged. Plant: feed the windowed delta into the score blend.
-* `TestTrendingWindowSparseBuckets` (`internal/db`): with buckets only after the target, the window labelled `5m` is the first bucket at or after the target, and a missing later bucket is absent rather than filled with older data. Plant: `opts.Reverse = true` and `Seek` of the target.
-* `TestFlushTimestampAligned` (`internal/db`): the bucket key and the tool-history key for one flush use one timestamp. Plant: `time.Now().Unix()` on the tool row while the bucket stays truncated to the minute.
+* ~~`TestTrendingDeltasDisplayOnly` (`internal/db`): a windowed reliability delta changes the displayed trend, and a fused score for the same tools is unchanged. Plant: feed the windowed delta into the score blend.~~ Superseded (amendment 2026-12-30).
+* ~~`TestTrendingWindowSparseBuckets` (`internal/db`): with buckets only after the target, the window labelled `5m` is the first bucket at or after the target, and a missing later bucket is absent rather than filled with older data. Plant: `opts.Reverse = true` and `Seek` of the target.~~ Superseded (amendment 2026-12-30).
+* ~~`TestFlushTimestampAligned` (`internal/db`): the bucket key and the tool-history key for one flush use one timestamp. Plant: `time.Now().Unix()` on the tool row while the bucket stays truncated to the minute.~~ Superseded (amendment 2026-12-30).
 * `TestSearchLatencySplitPerLeg` (`internal/telemetry`): `AvgSearchLatencyMs` divides a latency total by the count of the same leg. `Store.SearchTools` latency is not divided by align-plus-swarm `TotalSearches`. Plant: restore that division.
 * `TestLastValueFieldsMatchName` (`internal/client`): the confidence field and the BM25 squash field are named as last values, and the dashboard renders those names. Plant: the label `Avg Confidence` on the last confidence, or a plural total name on the last BM25 delta.
 
@@ -457,7 +469,7 @@ Exit criterion: no blocker, every decided row tested, plants caught, both gates 
 
 ## Rollback
 
-Rollout is the phase commits in order. Two visible cuts land with Phase 11: trending deltas become windowed, so a dashboard comparing pre-upgrade and post-upgrade trend values will show a discontinuity, and bucket windows move to the first sample at or after the target. Phase 9 stops writing `proxy_metrics`, `proxy:call`, and `telemetry:trace`. Keys already stored expire by their TTL (30 days for `proxy_metrics`, 7 days for `proxy:call` at authoring HEAD). After Phase 3, `self_check` reports the last health tick. After Phase 4, `get_health_report` still pings the fleet and can still restart a server after three consecutive failures.
+Rollout is the phase commits in order. ~~Two visible cuts land with Phase 11: trending deltas become windowed, so a dashboard comparing pre-upgrade and post-upgrade trend values will show a discontinuity, and bucket windows move to the first sample at or after the target.~~ *Amendment 2026-12-30 (drafted):* neither cut lands; D2 and D3 are superseded. Phase 9 stops writing `proxy_metrics`, `proxy:call`, and `telemetry:trace`. Keys already stored expire by their TTL (30 days for `proxy_metrics`, 7 days for `proxy:call` at authoring HEAD). After Phase 3, `self_check` reports the last health tick. After Phase 4, `get_health_report` still pings the fleet and can still restart a server after three consecutive failures.
 
 Rollback is reverting the phase commits in reverse order. A reverted binary writes the retired namespaces again and scans inside `self_check` again. Revert does not recreate keys that were never written, and it does not restore a trending series computed the old way. Record that in the execution record when a rollback happens.
 

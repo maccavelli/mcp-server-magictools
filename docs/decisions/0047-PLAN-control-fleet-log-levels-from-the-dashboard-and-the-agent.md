@@ -1,6 +1,6 @@
 ---
 status: in-progress
-date: 2026-12-27
+date: 2026-12-30
 associated-madr: "0047-MADR-control-fleet-log-levels-from-the-dashboard-and-the-agent.md"
 ---
 
@@ -126,6 +126,20 @@ no earlier step is superseded. What changed here:
   `python3 scripts/check_records.py --check-all`, exit 0; `npx --yes markdownlint-cli2@0.23.2` over the two records,
   exit 0, "0 issues in 0 files".
 
+**Amendment, 2026-12-30 (record 0063, record pass 5).** The owner ruled on 0063's row O17 on 2026-12-30, verbatim:
+"Move the UI to the redesign (Recommended)". The MADR's amendment of that date records it on row Y3. Only the dial's
+dashboard view moves, to 0063's dashboard redesign
+([0063-PLAN-redesign-the-dashboards-on-cssa-channels.md](0063-PLAN-redesign-the-dashboards-on-cssa-channels.md), phase
+RD4), which starts after 0046's CS5 and the CSSA channels (0063 O15). The status stays `in-progress`. Replaced text is
+struck through, not deleted. What changed here:
+
+- LV3's step 5 (the dial's view) and its dashboard files are struck. LV3 keeps the two agent tools, and V1 to V3 stay
+  LV2's, tested from a control session at the dial function.
+- No row moves out of this PLAN: no LV3 row was tested through the dashboard view. The counts are unchanged.
+- The shared-file lines for the dashboard files and `main.go`, the repeat-race list and the delegation line are
+  annotated.
+- Cost, accepted by the ruling: no dashboard dial from CS5 until the redesign lands.
+
 ## Goal
 
 - The A.1, A.2 and A.4 DTOs of the MADR exist in `fleet/cssa/wire`, held to 0046's golden test (0046 row S8), and the
@@ -134,8 +148,9 @@ no earlier step is superseded. What changed here:
   `fleet/cssa/collect` (LR4, ruled 2026-12-16; Y3's amendment of the same day).
 - MagicTools' side exists inside 0046's CS5: the collector's dial function and table, the per-target lock, the audit
   and its durability, the relay, configured-change detection with the legacy restart's new trigger and scope, the
-  reserved name `magictools`, `analyze_system_logs`' `setLevel`, `update_config`'s level keys as agent dials, and the
-  dashboard dial over the control session (sections 1 to 10, Appendix A.3).
+  reserved name `magictools`, `analyze_system_logs`' `setLevel`, `update_config`'s level keys as agent dials~~, and the
+  dashboard dial over the control session~~ (sections 1 to 10, Appendix A.3). *Amendment 2026-12-30 (0063 O17):* the
+  dial's dashboard view is built by 0063's redesign.
 - ~~The MADR's state table has 58 rows, **58 decided** (V1 to V37, U1 to U16, Y1 to Y3, K3, K4), none out of scope,
   none open.~~ *Record pass 5:* the MADR's state table has 98 rows: **92 decided** (V1 to V37, V41, V42, V44 to V47,
   V49, V50, LP1 to LP5, U1 to U37, Y1 to Y3, K3, K4), 2 out of scope (V53, V54) and **4 open** (V43, V48, V51,
@@ -156,7 +171,7 @@ In scope, by phase (each phase's file list is in its section):
 | LV0 | With 0046's CS0: re-ground every cited line; row Y1's read of 0046; whether 0050-REPORT's removal has landed (Y2); the state of the collector plumbing ([LR4](#lr4-ruled-the-collector-side-plumbing)) | 1 (Y1) |
 | LV1 | Inside 0046's CS3, before CSSA's tag: the A.1, A.2 and A.4 DTOs under 0046's golden test; the producer's `cssa.logs.setLevel` handling; the collector-side plumbing in `fleet/cssa/collect` (LR4, ruled 2026-12-16; tests LP1 to LP5, [below](#lv1-plumbing-tests-lp1-to-lp5)) | ~~6 (V13, V14, V19, V33, Y3; U13)~~ *record pass 5:* 13 (V13, V14, V19, V33, Y3, LP1 to LP5; U13, U21, U22); ~~open row V52 stops its step 3~~ *record pass 6:* 17 (V52, U41, U44 and U46 added); *record pass 8:* 18 (V65 added); ~~open row V63 stops its step 3~~ *record pass 9:* 18 (V63's cells are V52's vectors; no row added), nothing stops its step 3 |
 | LV2 | Inside 0046's CS5, after the S4 change and CS4: the dial function and table, the per-target lock, the audit, the relay, configured-change detection, the legacy restart, the reserved name; K3's gate extended | ~~36 (27 V and K rows; U1, U3, U4, U7, U9, U10, U11, U14, U15)~~ *record pass 5:* 54 (31 V and K rows, V41, V42, V47 and V49 added; U1, U3, U4, U7, U9, U10, U11, U14, U15, U17, U19, U20, U23 to U27, U29, U32 to U35, U37); ~~open rows V43 and V48 stop it~~; *record pass 6:* 61 (V55 to V58, U42, U43 and U45 added); *delta check:* 65 (V43, V48, U38 and U39 added); *record pass 7:* 69 (U47, V59, V61 and V62 added); ~~open row V60 stops its relay-reply step~~ *record pass 8:* 72 (V60, U48 and V64 added); ~~open row V63 stops its relay-reply step~~ *record pass 9:* 74 (V63 and U49 added) |
-| LV3 | Inside 0046's CS5, after LV2: `analyze_system_logs`' `setLevel`, `update_config`'s level keys, the dashboard dial | ~~14 (V6 to V9, V11, V12, V36, Y2; U2, U5, U6, U8, U12, U16)~~ *record pass 5:* 23 (V6 to V9, V11, V12, V36, V44, V45, V46, V50, Y2; U2, U5, U6, U8, U12, U16, U18, U28, U30, U31, U36); ~~open row V51 stops it~~ *delta check:* 25 (V51 and U40 added); it waits for the `fleet/presentation` record (U40) |
+| LV3 | Inside 0046's CS5, after LV2: `analyze_system_logs`' `setLevel`, `update_config`'s level keys~~, the dashboard dial~~ (*amendment 2026-12-30, 0063 O17: the dial's view moves to 0063's redesign*) | ~~14 (V6 to V9, V11, V12, V36, Y2; U2, U5, U6, U8, U12, U16)~~ *record pass 5:* 23 (V6 to V9, V11, V12, V36, V44, V45, V46, V50, Y2; U2, U5, U6, U8, U12, U16, U18, U28, U30, U31, U36); ~~open row V51 stops it~~ *delta check:* 25 (V51 and U40 added); it waits for the `fleet/presentation` record (U40) |
 | Every phase | K4, read over the execution record at each phase's exit | 1 |
 
 ~~The counts add to 58.~~ *Record pass 6:* the counts add to 103 (17 + 61 + 23 + 1 + 1). *Delta check:* they add to
@@ -328,9 +343,9 @@ Python harness for the scripts); it never reverts or rewrites the earlier phase'
 | `fleet/CHANGELOG.md` | 0044's P5 and 0046's CS3, in whichever order the tags are cut | 0046's CS3 step 9 writes 0047's fleet-side entry; LV1 does not write the file. *Record pass 5 (defect 8):* that entry names the plumbing's public `collect` API (the control dispatch, the log-session `setLevel` request, the open hook, the cut-over state, the control-session client), the A.4 `shutdown` value and the profile's `pattern`, and 0046's Y6 read checks the `collect` API (0046's record pass 8) |
 | `scripts/fleet_consumer_smoke.py`, `scripts/fleet_consumer_smoke_test.py` | 0044's P5 and 0046's CS3 | Row Y3's `consumer-tagged` run is CS3's tag step; LV1 does not write the files |
 | `scripts/fleet_boundary_check.py`, `scripts/fleet_boundary_check_test.py` | 0044's P5 and 0046's CS3, and the S4 change | No LV phase writes them |
-| `cmd/mcp-server-magictools/dashboard_views_ext.go`, `cmd/mcp-server-magictools/dashboard_views_mid.go` | 0025's Phase 6, then P6, CS4, 0047's LV3 inside CS5 (the level dial) | LV3 rebases onto CS4's tree, without HFSC cards and on the read API |
+| `cmd/mcp-server-magictools/dashboard_views_ext.go`, `cmd/mcp-server-magictools/dashboard_views_mid.go` | 0025's Phase 6, then P6, CS4, ~~0047's LV3 inside CS5 (the level dial)~~ | ~~LV3 rebases onto CS4's tree, without HFSC cards and on the read API~~ *Amendment 2026-12-30 (0063 O17):* no LV phase writes them; the dial's view is 0063's redesign's |
 | `internal/client/lifecycle.go` | P6, CS4, CS5, *delta check:* 0047's LV2 inside CS5 | ~~No LV phase writes it.~~ V21's spawn case is asserted through CS5's spawn environment builder; ~~an edit LV2 would need there stops the phase~~ *delta check, 2026-12-19 (MADR row V43, U38):* LV2 changes the legacy spawn's level read (`:776`, `GetMCPLogLevel` today) to the snapshot's file value, on CS5's tree, and nothing else in the file; any other edit LV2 would need there still stops the phase. 0046's table does not list LV2 for this file: a follow-up for the owner, as item 1 of [Follow-ups for review](#follow-ups-for-review) |
-| `cmd/mcp-server-magictools/main.go` | P6 (the boot reorder), CS4, CS5, 0047's LV2 and LV3 inside CS5 | LV2: MagicTools' own start-up level through the resolver (section 1), the dial function wired into CS5's collector; LV3: the dashboard dial's wiring. Both keep the reorder (`TestPrimaryBoundBeforeFirstSpawn`) |
+| `cmd/mcp-server-magictools/main.go` | P6 (the boot reorder), CS4, CS5, 0047's LV2 ~~and LV3~~ inside CS5 | LV2: MagicTools' own start-up level through the resolver (section 1), the dial function wired into CS5's collector; ~~LV3: the dashboard dial's wiring~~ *(amendment 2026-12-30, 0063 O17: the dial's wiring moves with its view to 0063's redesign)*. ~~Both keep~~ LV2 keeps the reorder (`TestPrimaryBoundBeforeFirstSpawn`) |
 | `internal/testsafety/live_service_isolation_test.go` | P6, CS4, CS5, 0047's LV2 | LV2 extends the scan's lists to its tests; it removes no variable, function or helper. LV3's tests fall under CS5's rule (MADR K3) and LV3 does not write the file |
 | `internal/handler/proxy_postprocess_helpers.go` | P6, CS5 | No LV phase writes it |
 | `internal/handler/proxy_pipeline_helpers.go` | P6, CS5 | No LV phase writes it |
@@ -397,8 +412,8 @@ Every phase that runs tests runs them on three hosts, never WSL:
   They are, at least: LV1's `TestProducerSetLevel`, `TestDialLifecycle` and `TestPressureOutranksDial` (the producer's
   TTL timer); LV2's `TestDialLifecycle`, `TestDialTableSurvivesCollectorRestart`, `TestDialWaitsForDurableAudit`,
   `TestRelayFailureAudited`, `TestDialSerialisedPerTarget`, `TestConfiguredChangeRetriedUntilAudited`,
-  `TestFleetWideDialReachesLateServers`, `TestDialDeadlines` and `TestLateAuditAbandoned`; LV3's dashboard dial test if
-  it starts a goroutine. *Record pass 5 (defect 4):* also LV1's `TestControlSetLevelDispatch`,
+  `TestFleetWideDialReachesLateServers`, `TestDialDeadlines` and `TestLateAuditAbandoned`; ~~LV3's dashboard dial test if
+  it starts a goroutine~~ *(amendment 2026-12-30, 0063 O17: the dial's view and its test move to 0063's redesign)*. *Record pass 5 (defect 4):* also LV1's `TestControlSetLevelDispatch`,
   `TestLogSessionRelayDeadline`, `TestLogSessionOpenHookRunsFirst`, `TestCutoverState` and `TestControlClientSetLevel`
   (LP1 to LP5: session goroutines, the 5 s timer, the open hook's ordering); LV2's `TestUpdateConfigMutationExpiresWithDial`,
   `TestShutdownAudit`, `TestDialTargetsInParallel`, `TestSecondaryInstanceLocalDial` and `TestConfiguredChangeDetection`
@@ -494,8 +509,8 @@ Every phase that runs tests runs them on three hosts, never WSL:
 - Each phase, and each pass of a phase, is a fresh agent with a self-contained brief naming its rows, files, tests,
   plants, hosts and stop rule. A resumed agent is used only for a short follow-up on what it just handed back.
 - Priced per call: LV0 `worker-standard`; LV1 and LV2 `worker-strong` (the producer's floors and TTL, the dial
-  function's ordering, lock, audit and relay invariants); LV3 `worker-standard` (the tool contracts and the dashboard
-  view, from a decided specification); plant runs and gate runners `worker-light`.
+  function's ordering, lock, audit and relay invariants); LV3 `worker-standard` (the tool contracts~~ and the dashboard
+  view~~, from a decided specification; *amendment 2026-12-30, 0063 O17*); plant runs and gate runners `worker-light`.
 - A `code-reviewer` agent reviews each phase's staged diff before the owner's commit, from the diff, not from the
   implementer's summary. A blocker returns the phase to a new pass.
 - Results are the coordinator's input, not the answer: the coordinator reads each phase's evidence before writing the
@@ -924,6 +939,9 @@ Stop rule: as above; LR4's plumbing missing or different from the ruling stops t
 
 ### Phase LV3: the two tools and the dashboard dial (inside 0046's CS5)
 
+*Amendment 2026-12-30 (0063 O17, verbatim: "Move the UI to the redesign (Recommended)"):* the dashboard dial's view
+(step 5) moves to 0063's redesign; this phase builds the two tools. The heading keeps its words for its anchor.
+
 Rows: V6, V7, V8, V9, V11, V12, V36, Y2 (8); U2, U5, U6, U8, U12, U16; K4 at exit. *Record pass 5:* also V44, V45,
 V46 and V50 (12 rows); U18, U28, U30, U31, U36; the tool cases of V41 and V42; ~~the open row V51 stops the generator
 step~~. *Delta check, 2026-12-19:* also V51 and U40 (25 rows counted with record pass 5's).
@@ -936,8 +954,8 @@ Steps:
 
 1. Re-ground, at LV2's tree, `internal/handler/inventory.go` (the two tools' entries and the four entries after line
    400), `internal/handler/diagnostic_handlers.go` (`AnalyzeSystemLogs`, `UpdateConfig`, the lines the MADR cites at
-   `:194-200,229-250,306-321`, and CS5's `source` filter and fleet-view tail), the dashboard files and LR4's control
-   client; record each as held, moved or changed; record 0050-REPORT's state for Y2.
+   `:194-200,229-250,306-321`, and CS5's `source` filter and fleet-view tail)~~, the dashboard files and LR4's control
+   client~~ (*amendment 2026-12-30, 0063 O17*); record each as held, moved or changed; record 0050-REPORT's state for Y2.
 2. Write LV3's tests from the map, red.
 3. `analyze_system_logs`: the `setLevel` input of A.3, calling LV2's dial function in process with surface `tool`;
    `server_id`'s description saying it filters the analysis only; the annotations no longer read-only; `levelChanges`
@@ -946,10 +964,11 @@ Steps:
 4. `update_config`: `logLevel` and `mcpLogLevel` as agent dials (`DEBUG`, `INFO`, `RESTORE`; the 900 s TTL); nothing
    written to the config file; the `LevelVar` set only through the dial function; the result one sentence and a JSON
    code block holding `levelChanges`; the other keys unchanged.
-5. The dashboard dial, in the dashboard process: one target per call, a level at or louder than the configured level,
+5. ~~The dashboard dial, in the dashboard process: one target per call, a level at or louder than the configured level,
    `TRACE` included, `ttlSeconds` 60 to 3600 required, `reason` required, or restore; through LR4's control client;
    the result's floors and `expiresAt` shown; in `dashboard_views_ext.go`, `dashboard_views_mid.go` and a new
-   `cmd/mcp-server-magictools/dashboard_level_dial.go`, wired in `main.go`.
+   `cmd/mcp-server-magictools/dashboard_level_dial.go`, wired in `main.go`.~~ *Amendment 2026-12-30 (0063 O17):*
+   moved to 0063's redesign, phase RD4, with this behaviour; not built here.
 6. U2: 0046's `TestControlCredentialNotReachableFromTools` run over the handlers this phase changes, with its plant.
 7. Y2: V6's and V11's tests on both trees.
 8. *Record pass 5.* The input edges of both tools (V44); `readOnlyHint: false` and `idempotentHint: false` on both tools
@@ -965,8 +984,9 @@ Steps:
 
 Files: `internal/handler/diagnostic_handlers.go`; `internal/handler/inventory.go` and the inventory tests (shared with
 0044's P6, [Files shared outside 0046's table](#files-shared-outside-0046s-table));
-`cmd/mcp-server-magictools/dashboard_views_ext.go`, `dashboard_views_mid.go`, `main.go`, and the new
-`dashboard_level_dial.go`; tests beside each; `scripts/plants/0047-lv3.json`; *record pass 5:* the generator's files,
+~~`cmd/mcp-server-magictools/dashboard_views_ext.go`, `dashboard_views_mid.go`, `main.go`, and the new
+`dashboard_level_dial.go`~~ (*amendment 2026-12-30, 0063 O17: no dashboard file, and no `main.go` edit, since LV3's
+`main.go` line was the dial's wiring*); tests beside each; `scripts/plants/0047-lv3.json`; *record pass 5:* the generator's files,
 named when V51 is ruled (*delta check:* the generator itself is `fleet/presentation`'s, under its own record; LV3 adds
 the root-module driver of step 8 and its `go generate` directive, the driver's path recorded in the execution entry). Not
 `internal/testsafety/live_service_isolation_test.go` (LV3's tests fall under CS5's rule, MADR K3).

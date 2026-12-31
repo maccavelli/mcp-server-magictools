@@ -1,6 +1,6 @@
 ---
 status: accepted
-date: 2026-12-10
+date: 2026-12-30
 decision-makers: MagicTools owner
 ---
 # Add `llm setup` with a fast/reasoning/embedding menu, and rename the thinking config keys to reasoning
@@ -157,7 +157,7 @@ row A1.
 | `POST /llm/generate-reasoning` | decided — alias, same handler; `TestReasoningAliasRoute` |
 | `configure` option 2 | decided — label "Reasoning", same renamed fields, staged model unchanged; existing configure tests updated |
 | Dead `thinking_api_key_env` patch field | decided — removed; `TestPatchSurface_NoDeadEnvField` (compile-level: field gone) |
-| Dashboard "Thinking Model" label | decided — becomes "Reasoning Model", reads `reasoning_model` with legacy fallback; `TestDashboardReasoningLabel` |
+| ~~Dashboard "Thinking Model" label~~ | ~~decided — becomes "Reasoning Model", reads `reasoning_model` with legacy fallback; `TestDashboardReasoningLabel`~~ *Struck 2026-12-30 (see "Amendment 2026-12-30"):* the dashboard view is not edited, and the test is not written |
 | clear | decided 2026-12-10 (owner) — a PatchRemove of a renamed field deletes its legacy `thinking_*` key in the same transaction (covers "No clears it" at `cmd/mcp-server-magictools/config.go:244-262` and OAuth/vendor key removal); `TestReasoningRename_ClearRemovesLegacy` |
 | warn | decided 2026-12-10 (owner) — the six legacy `thinking_*` names are recognized: fallback applies, no unknown-key warning, omitted from `LatestUnknownKeys`; `TestReasoningRename_LegacyRecognizedNotUnknown` |
 | absent | decided 2026-12-10 (owner) — neither `configure` nor `llm setup` creates a missing config file; both refuse with an error telling the user to run `init` first; `TestLLMSetup_AbsentRefusesRunInit`. Amended 2026-12-10 (owner): superseded the same-day 'create like configure' ruling to match 0001 ruling A. |
@@ -190,7 +190,12 @@ row A1.
 * A legacy fixture config loads, saves through `llm setup`, and
   keeps every comment byte-for-byte except the renamed block.
 * `grep -rn "thinking_" internal cmd` shows only the legacy-fallback
-  reader and its tests.
+  reader and its tests. *Amendment 2026-12-30:* and the dashboard view
+  files (`cmd/mcp-server-magictools/dashboard*.go`), which this record
+  no longer edits: at `7469e80` the LLM Backplane view reads
+  `thinking_model` and labels it "Thinking Model"
+  (`cmd/mcp-server-magictools/dashboard_views_new.go:21-31`). They are
+  left to the dashboard redesign, which replaces them.
 
 ## Pros and Cons of the Options
 
@@ -222,3 +227,23 @@ row A1.
   but nothing downstream honors an embedding model.
 * Implementation:
   [0024-PLAN-add-llm-setup-and-rename-thinking-keys-to-reasoning.md](0024-PLAN-add-llm-setup-and-rename-thinking-keys-to-reasoning.md).
+
+### Amendment 2026-12-30: the dashboard label row struck
+
+* **Ruling.** The owner ruled on 2026-12-30, on row O16 of
+  [0063-MADR-dashboards-read-directly-from-cssa-telemetry-channels.md](0063-MADR-dashboards-read-directly-from-cssa-telemetry-channels.md),
+  verbatim: "Drop them (Recommended)". The owner's dashboard direction
+  of the same day (quoted in 0063's Context) replaces today's dashboard
+  views in a separate redesign, and tests and edits planned on today's
+  views are dropped.
+* **What changes.** The state-table row "Dashboard 'Thinking Model'
+  label" and its test `TestDashboardReasoningLabel` are struck. The
+  rename makes no edit to the dashboard view files, and the
+  Confirmation's `thinking_` search allows them.
+* **Known gap.** The LLM Backplane view reads the snapshot key
+  `thinking_model`, which `internal/llm/metrics_adapter.go:36` writes
+  at `7469e80`. If the rename changes that key, the view shows "(not
+  configured)" for the reasoning model until the redesign replaces it;
+  no test catches it, and the direction accepts it.
+* **Unchanged.** Every other row, the route alias, the config-key
+  rename with its legacy fallback, and the status, `accepted`.

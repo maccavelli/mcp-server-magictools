@@ -1,6 +1,6 @@
 ---
 status: proposed
-date: 2026-12-10
+date: 2026-12-30
 associated-madr: "0024-MADR-add-llm-setup-and-rename-thinking-keys-to-reasoning.md"
 ---
 # Implement `llm setup` and the thinking→reasoning config rename
@@ -22,6 +22,19 @@ Associated MADR: [0024-MADR-add-llm-setup-and-rename-thinking-keys-to-reasoning.
   `LatestUnknownKeys`; they are not silently ignored.
 * Phase L0 re-grounds every cited line before the first mutation.
 
+## Amendment 2026-12-30
+
+The owner ruled on 2026-12-30, on row O16 of
+[0063-MADR-dashboards-read-directly-from-cssa-telemetry-channels.md](0063-MADR-dashboards-read-directly-from-cssa-telemetry-channels.md),
+verbatim: "Drop them (Recommended)". The MADR's "Amendment 2026-12-30"
+records the effect. In this plan, struck below rather than deleted:
+
+* The dashboard label leaves Phase L1: no dashboard view file is
+  edited, and `TestDashboardReasoningLabel` is not written.
+* The MADR's Confirmation search for `thinking_` allows the dashboard
+  view files, which the dashboard redesign replaces.
+* Every other step, row and test is unchanged.
+
 ## Prerequisites
 
 * Owner approves the MADR and this plan.
@@ -41,7 +54,7 @@ Config keys are `reasoning_*` with read-time legacy fallback;
 ## Scope
 
 `cmd/mcp-server-magictools/` (new `llm.go`, `config.go`,
-`main.go` route, dashboard label); `internal/config/` (struct,
+`main.go` route~~, dashboard label~~); `internal/config/` (struct,
 tags, patch, AST keys, template, legacy fallback);
 `internal/llm/`, `internal/provider/` (identifier rename);
 docs/guides. No sibling-repository change, no SDK change, no
@@ -81,16 +94,18 @@ Files:
   to the reasoning vocabulary (route name in the comment stays
   accurate: both routes documented).
 * `internal/llm/pool.go`, `internal/provider/catalog.go`
-  (`TierThinking` → `TierReasoning`), `cmd/.../config.go`,
-  dashboard label: identifier rename, behavior unchanged.
+  (`TierThinking` → `TierReasoning`), `cmd/.../config.go`~~,
+  dashboard label~~: identifier rename, behavior unchanged.
+  *Amendment 2026-12-30:* no dashboard view file is edited.
 * `cmd/.../main.go`: add `POST /llm/generate-reasoning` alias to
   the same handler; old route untouched.
 * Tests: `TestReasoningRename_LegacyLoad`, `_NewWins`,
   `_LegacyMigratedOnSave`, `_UnrelatedSaveKeepsLegacy`,
   `_ClearRemovesLegacy` (row clear),
   `_LegacyRecognizedNotUnknown` (row warn),
-  `TestReasoningAliasRoute`, `TestDashboardReasoningLabel`;
-  existing tests updated to the new identifiers.
+  `TestReasoningAliasRoute`~~, `TestDashboardReasoningLabel`~~;
+  existing tests updated to the new identifiers. *Amendment
+  2026-12-30:* `TestDashboardReasoningLabel` is not written.
 
 Verification:
 

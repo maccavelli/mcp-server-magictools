@@ -257,9 +257,9 @@ re-zeroed counter) caught by the guard tests.
 | Panic counter coverage (E6) | decided 2026-12-10 (owner, batch) | All recovery paths increment; surfaced in the snapshot. `TestPanicsRecoveredSurfaced`. |
 | Boot/relay tracers (E7), StartReconciler (E8) | decided 2026-12-10, decision-maker: owner — "wire real boot spans into the boot sequence, relay samples into the stdio proxy, and a real reconciler loop (replace the log-only StartReconciler goroutine). Every wired counter needs a writer and a reader" | `TestBootRelayAndReconcilerWired`: production boot spans, stdio-proxy relay samples, and a real reconciler loop each have a writer and a reader. |
 | Write-only proxy_metrics/proxy:call/telemetry:trace namespaces (D1, D7) | decided 2026-12-10, decision-maker: owner — "retire the writers of proxy_metrics, proxy:call, and telemetry:trace"; amended 2026-12-10 (owner) — the flusher queue stays | `TestWriteOnlyMetricWritersRetired`: no production writer remains for `proxy_metrics`, `proxy:call`, or `telemetry:trace`. The Badger writes stop; the dispatch queue and its flusher stay, so D5 still drains it and counts sheds. If D1 can pass only by deleting that queue, execution stops for an amendment. |
-| Trending semantics (D2) | decided 2026-12-10, decision-maker: owner — "windowed deltas for display only; ranking/fused scores unchanged" | `TestTrendingDeltasDisplayOnly`: windowed deltas change the display only; ranking and fused scores stay unchanged. |
-| Reverse-seek window selection (D3) | decided 2026-12-10 (owner, batch); amended 2026-12-10 (owner) — seek forward | Seek forward to the first bucket ≥ target. `TestTrendingWindowSparseBuckets` with sparse buckets. |
-| Bucket/history timestamp alignment (D4) | decided 2026-12-10 (owner, batch) | One timestamp source per flush. `TestFlushTimestampAligned`. |
+| Trending semantics (D2) | decided 2026-12-10, decision-maker: owner — "windowed deltas for display only; ranking/fused scores unchanged"; superseded 2026-12-30 by the owner's dashboard direction (see "Amendment 2026-12-30") | ~~`TestTrendingDeltasDisplayOnly`: windowed deltas change the display only; ranking and fused scores stay unchanged.~~ *Amendment 2026-12-30:* not built; the trend history serves only today's dashboard tabs. |
+| Reverse-seek window selection (D3) | decided 2026-12-10 (owner, batch); amended 2026-12-10 (owner) — seek forward; superseded 2026-12-30 (see "Amendment 2026-12-30") | ~~Seek forward to the first bucket ≥ target. `TestTrendingWindowSparseBuckets` with sparse buckets.~~ *Amendment 2026-12-30:* not built. |
+| Bucket/history timestamp alignment (D4) | decided 2026-12-10 (owner, batch); superseded 2026-12-30 (see "Amendment 2026-12-30") | ~~One timestamp source per flush. `TestFlushTimestampAligned`.~~ *Amendment 2026-12-30:* not built. |
 | Flusher shutdown and shed visibility (D5) | decided 2026-12-10 (owner, batch) | Ctx-aware drain and a shed counter. `TestFlusherDrainAndShedCounter`. |
 | Flush retry idempotence (D6) | decided 2026-12-10 (owner, batch) | Make apply idempotent or collect-and-apply inside one retry-safe closure. `TestFlushRetryIdempotent` with an injected conflict. |
 | Cache items cost and cleaners (A3, A4) | decided 2026-12-10 (owner, batch); amended 2026-12-10 (owner) — real cleaners | O(1) Len; implement the TTL cleaners, start them in production, and fix the misleading test. `TestCacheLenAndCleaners`. |
@@ -318,6 +318,39 @@ re-zeroed counter) caught by the guard tests.
   this record move to a `proposed` one.
 * **Unchanged.** Every other row, every ruling of 2026-12-10, and the
   inventory above.
+
+### Amendment 2026-12-30: trend-history rows D2, D3 and D4 superseded (drafted; not yet approved)
+
+* **Direction.** The owner wrote on 2026-12-30, verbatim: "Im not
+  prioritizing keeping existing mcp server dashboards working, many of them
+  will go away, eg: magictools DAG and pipeline related dashboards have no
+  use now. The dashboards refactoring and redesign will be a separate effort
+  once the cssa transport and its logging/telemetry channels are in place
+  and fully integrated. The high level view is that magictools will have a
+  dashboard structure with the nav bar listing only active, configured
+  subservers, with relevant dashboards per sub server, and each subserver
+  will have its own dashboards for observability when running in standalone
+  mode. Since dashboards will all be consumers of the cssa channels in
+  orchestrator mode the subservers cssa transports will connect to the cssa
+  endpoint on magic tools and pass the telemetry and log data across the
+  backplane." Recorded in
+  [0063-MADR-dashboards-read-directly-from-cssa-telemetry-channels.md](0063-MADR-dashboards-read-directly-from-cssa-telemetry-channels.md)
+  (record pass 4, row DB22).
+* **Why D2, D3 and D4.** They correct the Badger trend history:
+  `FlushMetricBucket` (`internal/db/historical.go:14-83`) and the trend
+  helpers `ComputeTrending`, `ComputeDatabaseTrending` and
+  `ComputeScoreBoard` (`internal/db/badger.go:2552-2627`). At `7469e80` the
+  helpers' only caller is the health tick, which passes their results to
+  `WriteSnapshot` (`internal/client/health_monitor.go:72-88`), so their only
+  readers are today's dashboard tabs. They exist only to keep today's
+  dashboard trends right, and 0063 row DB19 deletes the writer and the
+  helpers. Rows D2, D3 and D4 are superseded; their three tests are not
+  written, and Phase 11 of the PLAN carries B3 and B4 only.
+* **Not changed.** D5 and D6 (the flusher's drain and the tool-intel
+  retry), B3, B4 and every other row. B4's test still checks the dashboard
+  label of the renamed fields; this amendment does not change it.
+* **Status.** Drafted by a records pass on 2026-12-30; it takes effect when
+  the owner approves it, as the 2026-12-15 amendment did.
 
 ## Consequences
 

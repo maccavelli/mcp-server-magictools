@@ -1,6 +1,6 @@
 ---
 status: in-progress
-date: 2026-12-27
+date: 2026-12-30
 associated-madr: "0046-MADR-build-cssa-into-fleet-as-the-telemetry-and-logging-engine.md"
 ---
 
@@ -277,9 +277,9 @@ scripts); it never reverts or rewrites the earlier phase's lines without a devia
 | `fleet/CHANGELOG.md` | 0044's P5 and this PLAN's CS3, in whichever order the tags are cut (K2) | Each entry names the other engine's packages present as "unstable, unreleased"; `changelog-source` stays at one occurrence |
 | `scripts/fleet_consumer_smoke.py`, `scripts/fleet_consumer_smoke_test.py` | 0044's P5 (its eight packages) and CS3 (the public CSSA packages, generated from the tree, Y4, K7: 14 at the tag) | `PACKAGES` gains each engine's list; neither removes the other's |
 | `scripts/fleet_boundary_check.py`, `scripts/fleet_boundary_check_test.py` | 0044's P5 and CS3 (`changelog-unreleased`, whichever lands first adds it), and the S4 change (B3's amendment and the release check) | The other of P5 and CS3 only calls the case. A case added under another name or interface is a deviation, not a reuse |
-| `cmd/mcp-server-magictools/dashboard_views_ext.go`, `cmd/mcp-server-magictools/dashboard_views_mid.go` | 0025's Phase 6 (`cssa_sync` deleted, O2), then P6 (HFSC cards and keys removed, 0044 U3, I1), CS4 (the dashboard on the read API, I2's check, I3's label renames), 0047's LV3 inside CS5 (the level dial) | CS4 rebases onto the tree without HFSC cards (K1) |
+| `cmd/mcp-server-magictools/dashboard_views_ext.go`, `cmd/mcp-server-magictools/dashboard_views_mid.go` | 0025's Phase 6 (`cssa_sync` deleted, O2), then P6 (HFSC cards and keys removed, 0044 U3, I1), CS4 (~~the dashboard on the read API,~~ I2's check, I3's label renames), 0047's LV3 inside CS5 (the level dial) | CS4 rebases onto the tree without HFSC cards (K1). *Note 2026-12-30 (drafted; 0063 record pass 4):* CS4's dashboard step is superseded; I2's check is 0063's open row O16, LV3's dial its O17. *Note 2026-12-30 (0063 record pass 5):* O16 dropped I2's check and O17 moved the dial's view to 0063's redesign, so neither CS4 nor LV3 writes these files |
 | `internal/client/lifecycle.go` | P6 (the handler deleted, `MCP_HFSC_ENDPOINT` added), CS4 (the rest of the LLM-trace path, Y9), CS5 (the CSSA and LLM spawn variables, `MCP_LOG_FILE` pointed at the legacy file, L20, and the child stderr adapter, L8) | CS4 and CS5 rebase onto the S4 change; CS5 keeps `MCP_HFSC_ENDPOINT` (`TestSpawnLogSignal`) |
-| `cmd/mcp-server-magictools/main.go` | P6 (the boot reorder), CS4 (MagicTools' engine, host logging through `logs.Handler`, the TUI dashboard on the read API), CS5 (the primary-only collector; the process-wide `llmToken` retired, T10), 0047's LV2 and LV3 inside CS5 | CS4 and CS5 keep the reorder (`TestPrimaryBoundBeforeFirstSpawn`) |
+| `cmd/mcp-server-magictools/main.go` | P6 (the boot reorder), CS4 (MagicTools' engine, host logging through `logs.Handler`, ~~the TUI dashboard on the read API~~ *superseded, note 2026-12-30, drafted: 0063 record pass 4*), CS5 (the primary-only collector; the process-wide `llmToken` retired, T10), 0047's LV2 and LV3 inside CS5 | CS4 and CS5 keep the reorder (`TestPrimaryBoundBeforeFirstSpawn`) |
 | `internal/testsafety/live_service_isolation_test.go` | P6 (builds K3's gate: fourteen variables, seven functions, nine helpers), CS4 (adds CSSA's default root and scans CS4's tests), CS5 (scans CS5's tests), 0047's LV2 | Each later phase extends the scan and the lists; none removes a variable, function or helper, or narrows the scan |
 | `internal/handler/proxy_postprocess_helpers.go` | P6 (0044 P6's file list), CS5 (the typed outcome signal, the `token_spend` parse retired, T5, T7, T9) | CS5 rebases onto the S4 change |
 | `internal/handler/proxy_pipeline_helpers.go` | P6 (0044 P6's file list), CS5 (the breaker reads the pool ledger, T5) | CS5 rebases onto the S4 change |
@@ -658,9 +658,9 @@ rulings follow the phase rows; out-of-scope rows close the table.
 | O6 | CS4 | `TestProxyProcessLocalOnly` | a `proxy` process's engine given an exporter |
 | O7 | CS0 (search); CS4 (gate) | CS0: the read-only search of the sibling sources for `HFSC_LLM_TRACE`, counts per repository in the execution record; CS4: `TestNoLLMTraceDependencyAfterS4`, no Go file in the root module or `fleet/` writes an `HFSC_LLM_TRACE\|` message, and CS0's census found no producer or the owner ruled on each (PR11) | CS0 control: a scratch directory holding a file that writes `HFSC_LLM_TRACE\|` is found by the same search; CS4: a scratch `fleet/stdio` file writing an `HFSC_LLM_TRACE\|` log line fails the test |
 | I1 | CS4 | `TestMagicToolsMeasurementInventory` (O4) on whichever tree CS4 starts from | a scratch snapshot field `cssa_hash` with no inventory entry fails it, on a tree with 0050's removal and on one without |
-| I2 | CS4 | `TestDashboardCSSAKeysProduced`: every `cssa_*` key a renderer reads is produced by the snapshot, and none is once O2 and I1 hold | a scratch renderer reading `cssa_sync` after its deletion |
+| I2 | CS4 | ~~`TestDashboardCSSAKeysProduced`: every `cssa_*` key a renderer reads is produced by the snapshot, and none is once O2 and I1 hold~~ *Note 2026-12-30 (0063 row O16, owner ruling, verbatim: "Drop them (Recommended)"):* dropped; O2's `TestCSSAWorkerAndCssaSyncDeleted` (0025) shows the deletion; no test catches a renderer left reading `cssa_sync` (accepted gap) | ~~a scratch renderer reading `cssa_sync` after its deletion~~ none |
 | I3 | CS4 | `TestMagicToolsMeasurementInventory` (O4), extended with a search of non-test Go string literals outside `fleet/cssa` and the CSSA renderer for `CSSA` | a scratch dashboard label "CSSA Legacy Panel" |
-| J1 | CS4 (extended in CS5); Phases 6 to 8 verified by 0025-PLAN-make-observability-truthful-and-wire-or-retire-dead-metrics.md | 0025's PLAN carries the 2026-12-15 amendment, Phases 12 and 13 marked superseded with a link here (`python3 scripts/check_records.py --check-all` resolves the links); `TestDashboardLogsFromReadAPI` (CS4); `TestBreakerReadsPoolLedger` (T5) and `TestNoLegacyTelemetryPaths` (O3) in CS5 | a scratch log view that reads the mmap ring fails `TestDashboardLogsFromReadAPI`; T5's plant, a breaker fed by a parsed `token_spend`, fails T5 |
+| J1 | CS4 (extended in CS5); Phases 6 to 8 verified by 0025-PLAN-make-observability-truthful-and-wire-or-retire-dead-metrics.md | 0025's PLAN carries the 2026-12-15 amendment, Phases 12 and 13 marked superseded with a link here (`python3 scripts/check_records.py --check-all` resolves the links); ~~`TestDashboardLogsFromReadAPI` (CS4);~~ *(note 2026-12-30, 0063 O16, "Drop them (Recommended)": dropped; the log view moves to 0063's redesign)* `TestBreakerReadsPoolLedger` (T5) and `TestNoLegacyTelemetryPaths` (O3) in CS5 | ~~a scratch log view that reads the mmap ring fails `TestDashboardLogsFromReadAPI`;~~ T5's plant, a breaker fed by a parsed `token_spend`, fails T5 |
 | J2 | CS4; verified by 0025-PLAN-make-observability-truthful-and-wire-or-retire-dead-metrics.md (Phase 6) | CS4's first step reads 0025's PLAN execution record; 0025's `TestCSSAWorkerAndCssaSyncDeleted` (O2), green before CS4's first CSSA commit | `cssaWorker` restored in a scratch copy fails it |
 | Y5 | CS4; verified by the S4 record (not yet written) and 0044-PLAN-build-hfsc-into-fleet-as-the-large-content-engine.md (F5, L8) | 0048's `root-not-requiring-fleet` case (B3), as the S4 record amends it to assert 0044 F5's mechanism; CS4 imports fleet only on that tree | the S4 record's (0044 L8's): a root `go.mod` without the requirement, and one using a mechanism F5 did not choose, each FAIL; before S4, a scratch root `go.mod` requiring the fleet module gives `FAIL root-not-requiring-fleet` |
 | Y9 | CS4 | `TestLLMTraceRetiredAtS4`: no non-test Go file names `HFSC_LLM_TRACE`, `handleLLMTrace`, `llmTraceRing`, `FlushHFSCTrace`, `HFSCTraceDocument`, `IndexHFSCTrace` or the `hfsc_trace` mapping; `TestHFSCTraceDocsRemovedOnce`: a scratch index loses its `hfsc_trace` documents at the first start, the count reported, and a second start does nothing | `handleLLMTrace` restored in a scratch copy fails the first; the removal step skipped leaves the documents and fails the second; control: a scratch file holding only `HFSC_FINALIZE\|` passes the first (0044's U2 owns that prefix) |
@@ -677,7 +677,7 @@ rulings follow the phase rows; out-of-scope rows close the table.
 | T8 | CS5 | `TestPoolAttributesByCredential` | spend attributed by the request's `server_name`; a revoked credential accepted |
 | T10 | CS5 | `TestAuthFileCarriesNoLLMToken` | the auth file keeps `llm_token`; the pool accepts the process-wide token |
 | A15 | CS5 | `TestControlCredentialNotReachableFromTools` | a scratch tool handler that opens `control.json` |
-| A23 | CS5 | `TestSecondaryInstanceHasNoCollector` | a secondary starts a collector; `ipc.ListenPrimary` moved back after `executeBootSequence` (K1's plant) |
+| A23 | CS5 | `TestSecondaryInstanceHasNoCollector`; *Note 2026-12-30 (0063 O24, "Own collector per server (Recommended)"):* covers MagicTools' instances only; a standalone server's own collector is tested by 0063's `TestStandaloneDashboardReadsOwnCollector` (RD5) | a secondary starts a collector; `ipc.ListenPrimary` moved back after `executeBootSequence` (K1's plant) |
 | O1 | CS5 | `TestSingleIngestionPath` | a cut-over server also read through UDP |
 | O3 | CS5 | `TestNoLegacyTelemetryPaths`, over Y10's internal list (the UDP server, the ring slog handler, the mmap ring) and Y9's | `internal/telemetry/udp_server.go` restored in a scratch copy |
 | I4 | CS5 | `TestBreakerReadsPoolLedger` (T5) and `TestAuthFileCarriesNoLLMToken` (T10) on whichever tree CS5 starts from, with or without 0050's removal | T5's plant, a breaker fed by a parsed `token_spend`, fails on both trees |
@@ -701,7 +701,7 @@ rulings follow the phase rows; out-of-scope rows close the table.
 | Q21 | CS3 | via A21, A22, W14, D14 and L19 | each named row's |
 | Q22 | CS2 | via W15: `TestLogGapsOnlyAppend` | W15's |
 | Q23 | CS5 | via L15 and A17 | L15's and A17's |
-| Q24 | CS5 | via A23, A22 and L15 | each named row's |
+| Q24 | CS5 | via A23, A22 and L15; *Note 2026-12-30 (0063 O24, "Own collector per server (Recommended)"):* covers MagicTools' instances only; a standalone server's own collector is tested by 0063's `TestStandaloneDashboardReadsOwnCollector` (RD5) | each named row's |
 | Q25 | CS5 | via T10 and L15 | T10's and L15's |
 | Q26 | CS3 | via P2: `TestAdaptivePressurePolicy`, `TestPressureComposesWithDial` | P2's |
 | Q27 | CS5 | via T7 and T9 | T7's and T9's |
@@ -1096,8 +1096,18 @@ Steps:
    - instruments and spans: `cssamcp.Install` on MagicTools' server, the gateway's `rpc.client.*` from the results it
      receives, and the outbound `traceparent` and `tracestate` in `_meta` through 0044's outbound allowlist (T1);
    - `get_internal_logs` through `cssamcp.RegisterInternalLogsTool` (section 5), its `source` filter left to CS5;
-   - the read API and the TUI dashboard on the engine: logs with their time, severity and body from
-     `query.StoredRecord` (`TestDashboardLogsFromReadAPI`, J1's F1 to F3), escaping per L5, `cssa_*` keys per I2;
+   - ~~the read API and the TUI dashboard on the engine: logs with their time, severity and body from
+     `query.StoredRecord` (`TestDashboardLogsFromReadAPI`, J1's F1 to F3), escaping per L5, `cssa_*` keys per I2;~~
+     *Superseded, note 2026-12-30 (drafted; the owner's dashboard direction, quoted in the MADR's note of that date
+     on record 0063 pass 4):* CS4 builds no dashboard. The dashboard redesign is a separate effort once the CSSA
+     transport and its channels are integrated
+     ([0063-MADR-dashboards-read-directly-from-cssa-telemetry-channels.md](0063-MADR-dashboards-read-directly-from-cssa-telemetry-channels.md)
+     rows DB22, O15). Whether `TestDashboardLogsFromReadAPI` (J1) and `TestDashboardCSSAKeysProduced` (I2) are dropped
+     or carried to the redesign is 0063's open row O16; L5's dashboard half goes with the redesign (0063 O5). Rows J1,
+     I2 and L5 are not changed by this note. *Note 2026-12-30 (0063 record pass 5; O16 ruled, verbatim: "Drop them
+     (Recommended)"):* both tests are dropped, struck in the map; the redesign
+     ([0063-PLAN-redesign-the-dashboards-on-cssa-channels.md](0063-PLAN-redesign-the-dashboards-on-cssa-channels.md))
+     carries the log view's time, severity and body;
    - the measurement inventory (O4, I1, I3): every snapshot and `self_check` field, E1 to E8 included, mapped to a
      descriptor or a recorded retirement; *K11 (2026-12-26):* if 0057 has landed, its `learning_*` fields are included and listed by the test, and CS4 records which case held; if not, 0057 maps them when it lands; `cssa_offload` and `cssa_hash` renamed or retired; legacy "CSSA" labels
      renamed or removed;
@@ -1142,7 +1152,13 @@ Steps:
    list).
 2. Write CS5's tests from the map, red, then:
    - the collector on the primary only, after `ipc.ListenPrimary` (Q24, K1); a secondary keeps its local engine and
-     writes `<name>.<id>.log`;
+     writes `<name>.<id>.log`; *note 2026-12-30 (0063 row O24, owner ruling, verbatim: "Own collector per server
+     (Recommended)"; the MADR's amendment of that date to Q24 and A23):* unchanged for MagicTools' instances. A
+     standalone server running fleet's collector for itself is that server's own record, with the fleet test in
+     0063's redesign PLAN (RD5); this step builds nothing for it; *note 2026-12-30 (0063 row O26, owner ruling, verbatim: "Lock inside collect.Start (Recommended)"; the MADR's
+     amendment of that date to section 7):* `collect.Start` takes a lock at the CSSA root and returns
+     `collect.ErrRootOwned` while another holds it. The change and `TestCollectStartRefusesSecondInstance` are 0063's redesign PLAN's (RD5 step 4). If
+     it has landed when this step runs, the primary treats that error as a secondary does: a local engine only;
    - MagicTools' own records through a host `cssa.Sink` to the collector, the engine's own file sink off; the fleet log
      file written by the collector alone, JSON Lines, rotating and bounded (L14);
    - the spawn environment: `MCP_CSSA_ENDPOINT`, `MCP_CSSA_CREDENTIAL`, `MCP_CSSA_LOG_LEVEL` and the per-spawn
@@ -1159,9 +1175,14 @@ Steps:
    - single ingestion per server (O1); A15's gate over the tool handlers;
    - the internal legacy deleted under `TestNoLegacyTelemetryPaths` over Y10's list and Y9's (O3);
    - K3: the gate scans CS5's tests.
-3. 0047's LV2 and LV3 under 0047's PLAN.
+3. 0047's LV2 and LV3 under 0047's PLAN. *Note 2026-12-30 (0063 record pass 5; the owner's rulings on 0063's O15
+   and O17, verbatim: "After CS5 + channels (Recommended)", "Move the UI to the redesign (Recommended)"):* LV3 builds
+   the two agent tools; the level dial's view moves to 0063's redesign, which starts after this phase and the
+   per-signal OTLP profiles. This phase keeps the UDP server's deletion; from it until the redesign lands, today's
+   `dash` shows no data.
 
-Files: `cmd/mcp-server-magictools/main.go` and the dashboard files LV3 touches; `internal/client/lifecycle.go`;
+Files: `cmd/mcp-server-magictools/main.go` ~~and the dashboard files LV3 touches~~ (*note 2026-12-30, 0063 O17: LV3
+touches no dashboard file*); `internal/client/lifecycle.go`;
 `internal/llm/**`; `internal/ipc/ipc.go` (the auth file); `internal/handler/proxy_postprocess_helpers.go`,
 `proxy_pipeline_helpers.go`, `proxy_handlers.go`, `proxy_service.go`, `diagnostic_handlers.go` ~~and the
 `analyze_system_logs` handler~~ (*record pass 5:* `get_internal_logs`' `source` filter, L7, and `AnalyzeSystemLogs` at
@@ -1215,7 +1236,9 @@ Hosts: the three hosts. Exit and stop rule: as above; a missing precondition is 
   unaffected.
 - A published tag is never moved or deleted. A defect in it is fixed by a later patch tag with its own CHANGELOG entry.
 - CS4 and CS5: each is reverted as one commit, CS5 before CS4. Reverting CS5 restores the UDP server, the ring slog
-  handler and the mmap ring with their readers; reverting CS4 restores the legacy dashboard readers.
+  handler and the mmap ring with their readers; ~~reverting CS4 restores the legacy dashboard readers.~~ *Note
+  2026-12-30 (drafted; 0063 record pass 4):* CS4 no longer replaces the dashboard's readers, so reverting it touches
+  none.
 - Y9's deletion of stored `hfsc_trace` documents at first start cannot be undone. They have no reader after CS4; the
   deletion reports the count.
 - CSSA's rings, state and windows are volatile (section 9); a rollback loses nothing durable.
