@@ -1739,3 +1739,44 @@ embed was not the sweep's first (`cutByBudget` in `internal/intelligence/hydrato
   shows each patch unchanged.
 - *2026-12-30:* D37's exception and the CHANGELOG entry are reworded to J11's rule (a failing embed is held if it was
   the sweep's first; a later one cut off by the budget is not, and gets another sweep). Docs only; no decision changed.
+
+**Full host run (2026-12-30 to 2026-12-31), once over Phases 2 and 3 before the push.** The tree is the branch at
+`497be3d` (main `7469e80` plus the Phase 3 commits); the fleet leg's rerun is at `5cb26ce`, which changes one fleet
+test and its 0046 record and nothing the other legs ran. Heavy runs went through `run-on-host` to the Linux machine
+and the native Windows laptop, and through `run-heavy` on this macOS machine. `<test>` below is
+`go test -tags magictoolstestseam -count=1 -timeout 30m ./...`; the fleet legs run it in `fleet/` with `GOWORK=off`.
+
+| Host role | Leg | Command | Exit | Result |
+| :--- | :--- | :--- | :--- | :--- |
+| Windows laptop | root | `<test>` | 0 | 25 packages ok |
+| Windows laptop | fleet | `<test>` in `fleet/` | 0 | 34 packages ok |
+| Linux machine | root | `<test>` | 0 | 25 packages ok |
+| Linux machine | fleet | `<test>` in `fleet/` | 0 | 34 packages ok |
+| Linux machine | race | `make race` | 0 | 59 packages ok, no data race |
+| Linux machine | repeat race | `GOMAXPROCS=2 go test -race -tags magictoolstestseam -count=50` over every Phase 2 and 3 goroutine or timer test (6 packages) | 0 | 6 packages ok, no data race |
+| this macOS machine | root | `<test>` | 0 | 25 packages ok |
+| this macOS machine | plants | go-shared `scripts/plant.py --repo . scripts/plants/0057-p3.json` | 0 | 141 run, 141 caught |
+| this macOS machine | fleet | `<test>` in `fleet/` | 1 | 33 ok; `fleet/cssa/metric` FAIL (the flake below) |
+| this macOS machine | fleet, rerun at `5cb26ce` | `<test>` in `fleet/` | 0 | 34 packages ok |
+| this macOS machine | tidy | `go mod tidy -diff` in the root and in `fleet/` (`GOWORK=off`) | 0, 0 | no diff |
+| this macOS machine | smoke gate | `make smoke-gate` | 2 (the script's 1) | known state, below |
+
+- *The flake.* `TestObservableInstrumentsOnSampler` (`fleet/cssa/metric/metric_test.go:202`) failed at cleanup:
+  `TempDir RemoveAll cleanup: unlinkat <tmp>/…/001: directory not empty`. It passed on the other two hosts, and the
+  outgoing commits do not touch `fleet/` (`git diff --stat 885fb72 HEAD -- fleet` is empty). The test cancelled the
+  engine's `Run` at cleanup without waiting for it, so `Run`'s janitor could still create `janitor.lock` under the
+  root during `t.TempDir`'s removal. **Owner's ruling (2026-12-31, verbatim):** "Fix the flake first (Recommended)".
+  **Fix:** `5cb26ce`, test-only: the cleanup cancels `Run` and waits for it to return. Red first on a scratch copy
+  with a seam that keeps `Run` writing under the root as the test ends: unfixed 29 of 200 runs failed with the leg's
+  message, fixed 200 of 200 passed; on the tree, `-count=200` and `GOMAXPROCS=2 -race -count=50` of the package exit
+  0. The cause, the red evidence and four other tests of the same shape (follow-ups, not fixed) are in the 0046 PLAN,
+  "Deviation: `TestObservableInstrumentsOnSampler` waits for `Run` before cleanup (2026-12-31)".
+- *The smoke gate.* It stopped the live service, ran the harness and restored the service (`ok service-restored`,
+  `ok scratch-removed`). Passed: `version`, `smoke1`, `smoke2-no-terminal`, `smoke6-serve`, `smoke7-no-terminal`,
+  `smoke8`, `smoke9`. Blocked: the nine wizard cases (`discover-ports 11434; waits for go-llmprovider-sdk 0102 and
+  L20's redirect`). Failed: `no-escape` (after the blocked `smoke4-no-endpoint`) and `live-discover` (the wizard
+  offered `Ollama`), so `live-models`, `live-config` and `live-call` were not reached. The two failures and the
+  blocked-case reason are those recorded in `0056-PLAN-remove-the-execute-pipeline-and-dag-orchestration.md`,
+  deviation 15, where the owner ruled "Merge; PT1 before next tag (Recommended)"; this branch changes no wizard,
+  discovery or harness code.
+- *Not done here:* the push, and with it the disclosure guard, which runs as the pre-push hook.
