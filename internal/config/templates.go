@@ -351,7 +351,6 @@ const defaultServersTemplate = `# ==============================================
 #                   server process. Common variables:
 #                     HOME:           Required on Linux for config discovery.
 #                     PATH:           Extend to include Go, Python, Node bins.
-#                     MCP_REC_URL:    Internal HTTP endpoint for recall connectivity.
 #                     MCP_SOC_URL:    Internal HTTP endpoint for socratic connectivity.
 #                     PYTHONUNBUFFERED: Set to "1" for Python MCP servers.
 #
@@ -401,8 +400,6 @@ servers:
       - serve
     env:
       HOME: /home/your-user
-      # MCP_REC_URL enables HTTP-stream IPC between sub-servers (optional).
-      # MCP_REC_URL: http://localhost:47669/mcp
     disabled_tools: []
     memory_limit_mb: 6144
     gomemlimit_mb: 4096
@@ -537,7 +534,6 @@ servers:
     env:
       HOME: /home/your-user
       PATH: /usr/local/go/bin:/usr/local/bin:/usr/bin:/bin
-      # MCP_REC_URL: http://localhost:47669/mcp
       # MCP_SOC_URL: http://localhost:47779/mcp
     disabled_tools: []
     memory_limit_mb: 6144
@@ -563,26 +559,6 @@ servers:
     disabled: true
 
   # -----------------------------------------------------------------------
-  # Go MCP Servers — Recall (Persistent Memory & Knowledge Base)
-  # -----------------------------------------------------------------------
-  # The Recall server provides persistent session memory, dialectic history
-  # archival, pattern mining, and semantic search across stored knowledge.
-  - name: recall
-    command: /usr/local/bin/mcp-server-recall
-    args:
-      - serve
-    env:
-      HOME: /home/your-user
-      # MCP_ENDPOINT_API_PORT: "47669"
-      # MCP_REC_URL: http://localhost:47669/mcp
-    disabled_tools: []
-    memory_limit_mb: 6144
-    gomemlimit_mb: 4096
-    max_cpu_limit: 2
-    deferred_boot: false
-    disabled: true
-
-  # -----------------------------------------------------------------------
   # Go MCP Servers — Sequential Thinking (Chain-of-Thought Engine)
   # -----------------------------------------------------------------------
   # Provides structured sequential reasoning capabilities for complex
@@ -602,7 +578,7 @@ servers:
   # Go MCP Servers — Socratic Thinker (Dialectic Analysis Engine)
   # -----------------------------------------------------------------------
   # Provides deep Socratic dialectic analysis through thesis/antithesis/
-  # synthesis cycles. Integrates with Recall for archival of dialectic chains.
+  # synthesis cycles.
   - name: socratic-thinker
     command: /usr/local/bin/mcp-server-socratic-thinker
     args:
@@ -677,7 +653,6 @@ const defaultServersTemplateWindows = `# =======================================
 #                   server process. Common variables:
 #                     USERPROFILE:     Windows home directory for config discovery.
 #                     PATH:            Extend to include Go, Python, Node bins.
-#                     MCP_REC_URL:     Internal HTTP endpoint for recall connectivity.
 #                     MCP_SOC_URL:     Internal HTTP endpoint for socratic connectivity.
 #                     PYTHONUNBUFFERED: Set to "1" for Python MCP servers.
 #
@@ -725,8 +700,6 @@ servers:
       - serve
     env:
       USERPROFILE: C:/Users/your-user
-      # MCP_REC_URL enables HTTP-stream IPC between sub-servers (optional).
-      # MCP_REC_URL: http://localhost:47669/mcp
     disabled_tools: []
     # memory_limit_mb has no enforcement on Windows (no cgroups).
     memory_limit_mb: 6144
@@ -863,7 +836,6 @@ servers:
     env:
       USERPROFILE: C:/Users/your-user
       PATH: C:/Program Files/Go/bin;C:/Program Files/magictools;C:/Windows/System32
-      # MCP_REC_URL: http://localhost:47669/mcp
       # MCP_SOC_URL: http://localhost:47779/mcp
     disabled_tools: []
     memory_limit_mb: 6144
@@ -889,26 +861,6 @@ servers:
     disabled: true
 
   # -----------------------------------------------------------------------
-  # Go MCP Servers — Recall (Persistent Memory & Knowledge Base)
-  # -----------------------------------------------------------------------
-  # The Recall server provides persistent session memory, dialectic history
-  # archival, pattern mining, and semantic search across stored knowledge.
-  - name: recall
-    command: C:/Program Files/magictools/mcp-server-recall.exe
-    args:
-      - serve
-    env:
-      USERPROFILE: C:/Users/your-user
-      # MCP_ENDPOINT_API_PORT: "47669"
-      # MCP_REC_URL: http://localhost:47669/mcp
-    disabled_tools: []
-    memory_limit_mb: 6144
-    gomemlimit_mb: 4096
-    max_cpu_limit: 2
-    deferred_boot: false
-    disabled: true
-
-  # -----------------------------------------------------------------------
   # Go MCP Servers — Sequential Thinking (Chain-of-Thought Engine)
   # -----------------------------------------------------------------------
   # Provides structured sequential reasoning capabilities for complex
@@ -928,7 +880,7 @@ servers:
   # Go MCP Servers — Socratic Thinker (Dialectic Analysis Engine)
   # -----------------------------------------------------------------------
   # Provides deep Socratic dialectic analysis through thesis/antithesis/
-  # synthesis cycles. Integrates with Recall for archival of dialectic chains.
+  # synthesis cycles.
   - name: socratic-thinker
     command: C:/Program Files/magictools/mcp-server-socratic-thinker.exe
     args:

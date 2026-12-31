@@ -574,7 +574,7 @@ func renderSearchIntelligence(snapshot map[string]any) (string, string) { //noli
 		}
 	}
 
-	semRaw := mapFrom(snapshot["semantic_recall"])
+	semRaw := mapFrom(snapshot["search_index"])
 	intentRaw := mapFrom(snapshot["intent_routing"])
 	schemaRaw := mapFrom(snapshot["schema_health"])
 	orchRaw := mapFrom(snapshot["orchestrator"])

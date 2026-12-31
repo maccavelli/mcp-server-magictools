@@ -222,8 +222,8 @@
       "name": "S17 the vector search embeds its text",
       "row": "S17",
       "file": "internal/db/search_tools_helpers.go",
-      "old": "return e.SearchWithVector(ctx, queryVector, searchRecallK)",
-      "new": "return e.SearchWithScores(ctx, query, searchRecallK)",
+      "old": "return e.SearchWithVector(ctx, queryVector, searchCandidateK)",
+      "new": "return e.SearchWithScores(ctx, query, searchCandidateK)",
       "packages": ["./internal/db"],
       "test": "TestSearchToolsWithVector",
       "want": "want no embed"

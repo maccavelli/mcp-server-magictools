@@ -68,7 +68,7 @@ func intentRoutingSnapshot(totalSearches int64) map[string]any {
 	}
 }
 
-func semanticRecallSnapshot(dbPath string, dbSizeMB float64, bleveDocs int64, hnswNodes int) map[string]any {
+func searchIndexSnapshot(dbPath string, dbSizeMB float64, bleveDocs int64, hnswNodes int) map[string]any {
 	if dbPath == "" {
 		dbPath = "unknown"
 	}

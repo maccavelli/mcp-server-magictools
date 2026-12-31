@@ -51,11 +51,6 @@ func writeStringOrWarn(f *os.File, s string) {
 	}
 }
 
-func mapFromAny(v any) (map[string]any, bool) {
-	m, ok := v.(map[string]any)
-	return m, ok
-}
-
 func safeInt32FromInt(n int) int32 {
 	const maxInt32 = int(^uint32(0) >> 1)
 	if n > maxInt32 {

@@ -22,7 +22,7 @@ var InternalToolsInventoryJSON = []byte(`
       "properties": {
         "names": {
           "type": "string",
-          "description": "Target server names to sync metadata for (e.g. 'recall'). If omitted, refreshes the entire directory index."
+          "description": "Target server names to sync metadata for (e.g. 'ddg-search'). If omitted, refreshes the entire directory index."
         }
       },
       "additionalProperties": false
@@ -189,7 +189,7 @@ var InternalToolsInventoryJSON = []byte(`
         },
         "server_name": {
           "type": "string",
-          "description": "Restrict search to this specific sub-server (e.g. 'recall')."
+          "description": "Restrict search to this specific sub-server (e.g. 'ddg-search')."
         },
         "category": {
           "type": "string",
@@ -233,7 +233,7 @@ var InternalToolsInventoryJSON = []byte(`
       "properties": {
         "urn": {
           "type": "string",
-          "description": "The unique resource name of the target tool (e.g. 'recall:get')."
+          "description": "The unique resource name of the target tool (e.g. 'ddg-search:search_web')."
         },
         "arguments": {
           "type": "object",

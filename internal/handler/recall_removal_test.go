@@ -9,6 +9,7 @@ import (
 	"io/fs"
 	"os"
 	"path/filepath"
+	"regexp"
 	"slices"
 	"sort"
 	"strconv"
@@ -191,5 +192,140 @@ func TestBootDoesNotRetune(t *testing.T) {
 	sort.Strings(findings)
 	for _, f := range findings {
 		t.Errorf("FAIL [RC3] %s", f)
+	}
+}
+
+// recallText is G1's rule (row RC49): it matches anywhere in a line, so every word and identifier that embeds the
+// term fails, in any sense of it. There is no allowed list.
+var (
+	recallText          = regexp.MustCompile(`(?i)recall|mcp_rec_url`)
+	recallScanExcludes  = []string{"fleet", "internal/forks", "docs/decisions", "docs/reports", "scripts/plants"}
+	recallFileExcludes  = []string{"docs/README.md", "CHANGELOG.md", "internal/handler/recall_removal_test.go"}
+	recallScanKnownPath = []string{"docs/guides/configuration.md", "internal/config/templates.go",
+		"internal/handler/removal0056_test.go", ".github/workflows", "Makefile"}
+)
+
+// recallScanSkips reports a path, relative to root with slashes, that G1 does not scan.
+func recallScanSkips(rel string, d fs.DirEntry) bool {
+	if d.IsDir() {
+		if strings.HasPrefix(d.Name(), ".") && rel != ".github" {
+			return true
+		}
+		return rel == "dist" || slices.Contains(recallScanExcludes, rel)
+	}
+	if strings.HasPrefix(rel, "scripts/fleet_copy_diff_check") && strings.HasSuffix(rel, ".py") {
+		return true
+	}
+	return slices.Contains(recallFileExcludes, rel)
+}
+
+// recallHits lists the lines of one file that match recallText.
+func recallHits(rel, content string) []string {
+	var out []string
+	for i, line := range strings.Split(content, "\n") {
+		if recallText.MatchString(line) {
+			out = append(out, rel+":"+strconv.Itoa(i+1)+": "+strings.TrimSpace(line))
+		}
+	}
+	return out
+}
+
+// TestNoRecallInRoot is G1 (rows RC1 to RC29, RC44, RC49): no file of the root module's repository, production or
+// test, names Recall or MCP_REC_URL, in any word or identifier. This file is the one exemption (D2, 2026-12-30).
+func TestNoRecallInRoot(t *testing.T) {
+	root := moduleRoot(t)
+	scanned := map[string]bool{}
+	var findings []string
+	err := filepath.WalkDir(root, func(path string, d fs.DirEntry, err error) error {
+		if err != nil {
+			return err
+		}
+		if path == root {
+			return nil
+		}
+		rel := filepath.ToSlash(mustRel(root, path))
+		if recallScanSkips(rel, d) {
+			if d.IsDir() {
+				return filepath.SkipDir
+			}
+			return nil
+		}
+		if d.IsDir() || !d.Type().IsRegular() {
+			return nil
+		}
+		data, err := os.ReadFile(path)
+		if err != nil {
+			return err
+		}
+		if strings.IndexByte(string(data), 0) >= 0 {
+			return nil // a binary file
+		}
+		scanned[rel] = true
+		findings = append(findings, recallHits(rel, string(data))...)
+		return nil
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, known := range recallScanKnownPath {
+		found := scanned[known]
+		for rel := range scanned {
+			found = found || strings.HasPrefix(rel, known+"/")
+		}
+		if !found {
+			t.Errorf("FAIL G1: the scan did not reach %s", known)
+		}
+	}
+	for _, f := range findings {
+		t.Errorf("FAIL G1: %s", f)
+	}
+}
+
+// removedSection returns the "### Removed" subsection inside "## Unreleased", or "" when there is none.
+func removedSection(changelog string) string {
+	var section []string
+	unreleased, removed := false, false
+	for _, line := range strings.Split(changelog, "\n") {
+		switch {
+		case strings.HasPrefix(line, "## "):
+			unreleased, removed = strings.TrimSpace(line) == "## Unreleased", false
+		case strings.HasPrefix(line, "### "):
+			removed = unreleased && strings.TrimSpace(line) == "### Removed"
+		case removed:
+			section = append(section, line)
+		}
+	}
+	return strings.Join(strings.Fields(strings.Join(section, "\n")), " ")
+}
+
+// TestChangelogNamesRecallRemoval is rows RC27, RC30 and RC42: the unreleased "Removed" entry tells a user what
+// went and what to do, names no command that does not exist, and the guides hold RC29's sentence.
+func TestChangelogNamesRecallRemoval(t *testing.T) {
+	root := moduleRoot(t)
+	data, err := os.ReadFile(filepath.Join(root, "CHANGELOG.md"))
+	if err != nil {
+		t.Fatalf("FAIL [RC30] %v", err)
+	}
+	section := removedSection(string(data))
+	if section == "" {
+		t.Fatal("FAIL [RC30] CHANGELOG.md has no ### Removed subsection under ## Unreleased")
+	}
+	for _, want := range []string{"MCP_REC_URL", "servers[].env", "brainstorm", "go-modernizer", "socratic-thinker",
+		"magicdev", "evolve-plan", "service refresh", "service reinstall"} {
+		if !strings.Contains(section, want) {
+			t.Errorf("FAIL [RC27] the Removed entry does not name %q", want)
+		}
+	}
+	if strings.Contains(strings.Join(strings.Fields(string(data)), " "), "service update") {
+		t.Error("FAIL [RC42] CHANGELOG.md names \"service update\", a command that does not exist")
+	}
+	guide, err := os.ReadFile(filepath.Join(root, "docs", "guides", "configuration.md"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	const sentence = "A sub-server that needs another service's URL reads it from its own environment: " +
+		"set it in that server's `servers[].env`."
+	if !strings.Contains(strings.Join(strings.Fields(string(guide)), " "), sentence) {
+		t.Errorf("FAIL [RC29] docs/guides/configuration.md lacks the sentence %q", sentence)
 	}
 }

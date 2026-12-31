@@ -80,7 +80,7 @@ off. Install, start, stop, restart, update, refresh, status, doctor and
 uninstall all run without elevation. The task runs `serve` in
 `%LOCALAPPDATA%\mcp-server-magictools`, with the service environment passed as
 hidden `--service-env` arguments. Task Scheduler expands `%NAME%` in those
-arguments, so install and refresh refuse an `MCP_REC_URL` or `MCP_SOC_URL` that
+arguments, so install and refresh refuse an `MCP_SOC_URL` that
 holds `%NAME%` of a variable set in your environment.
 
 `service stop` disables the task, so the stop persists across logons;

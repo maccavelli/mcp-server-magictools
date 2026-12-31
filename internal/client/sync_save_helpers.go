@@ -272,6 +272,7 @@ func compositeSyncHash(batchRecords []*db.ToolRecord) string {
 		return batchRecords[i].URN < batchRecords[j].URN
 	})
 	hasher := sha256.New()
+	hasher.Write([]byte(derivationVersion))
 	for _, rec := range batchRecords {
 		hasher.Write([]byte(rec.SchemaHash))
 	}

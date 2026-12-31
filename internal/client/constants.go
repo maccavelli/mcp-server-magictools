@@ -3,7 +3,6 @@ package client
 // Managed server and taxonomy identifiers.
 const (
 	serverMagictools  = "magictools"
-	serverRecall      = "recall"
 	serverUnknownName = "unknown"
 )
 
@@ -32,15 +31,14 @@ const (
 
 // Synonym map keys (expandSynonyms / crossCategoryExclusions).
 const (
-	synonymQuery  = "query"
-	synonymPath   = "path"
-	synonymRecall = "recall"
+	synonymQuery = "query"
+	synonymPath  = "path"
 )
 
 // Cross-category exclusion phrase literals.
 const (
 	phraseRefactorCode = "refactor code"
-	phraseRecallMemory = "recall memory"
+	phraseStoreMemory  = "store memory"
 	phraseGitCommit    = "git commit"
 	phraseSearchWeb    = "search web"
 	phraseSearchTheWeb = "search the web"

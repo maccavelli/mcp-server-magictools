@@ -12,6 +12,10 @@
   or embedding model changes is tried sooner, at the next sweep that runs. So is a tool whose embed is cut off by a
   sweep's two-minute limit and was not that sweep's first embed: it is not held, and a later sweep tries it again. A
   sweep's first embed is held even when the limit cuts it off.
+- The telemetry snapshot key `semantic_recall` is renamed `search_index`
+  (0062), with the same members. There is no compatibility: a dashboard and
+  a server of different versions show empty index rows until both run the
+  same binary.
 
 ### Breaking changes
 
@@ -26,3 +30,23 @@
   names the field and never shows the URL. Edit the file: move the key to `api_key`, `thinking_api_key` or
   `embedding_api_key`, and remove it from the URL. A proxy that accepts only credentials inside the URL is no longer
   supported.
+
+### Removed
+
+- Recall integration (0062). MagicTools no longer connects to mcp-server-recall,
+  reads `MCP_REC_URL`, or writes boot snapshots, heartbeats or crash records to it.
+- `query_compliance` with vector search off returns an error instead of a
+  keyword answer from Recall.
+- `get_health_report` loses `historical_trends`; `analyze_system_logs` loses its
+  Recall history line; `self_check` loses `session_memory`.
+- `TokenSpendThresh` and `LRULimit` are no longer tuned at boot.
+- New `servers.yaml` templates have no `recall` entry and no `MCP_REC_URL`
+  examples; the dashboard has no Recall card; a server named `recall` gets no
+  special connect timeout, category or routing.
+- Service definitions no longer carry `MCP_REC_URL`, and `serve` refuses
+  `--service-env MCP_REC_URL=`. `update` does not refresh the service
+  definition: before `update`, run `service refresh` from a shell with
+  `MCP_REC_URL` unset, or run `service reinstall` after it. brainstorm,
+  go-modernizer, socratic-thinker, magicdev and evolve-plan read `MCP_REC_URL`
+  themselves: set it in each one's `servers[].env`. Recall itself can be added
+  as an ordinary server entry.

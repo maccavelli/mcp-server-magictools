@@ -6,7 +6,7 @@ import (
 )
 
 // BootSpan represents a single timed phase during the orchestrator boot sequence.
-// TEL-1: Structured boot timing spans for dashboard consumption and Recall archival.
+// TEL-1: Structured boot timing spans for dashboard consumption.
 type BootSpan struct {
 	Server   string `json:"server"`
 	Phase    string `json:"phase"` // "handshake", "tools_list", "index", "vector_hydrate"

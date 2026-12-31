@@ -90,7 +90,7 @@ func deepSortStringArrays(v any) {
 func (m *WarmRegistry) deriveCategory(server string) string {
 	s := strings.ToLower(server)
 	switch {
-	case strings.Contains(s, serverRecall) || strings.Contains(s, categoryMemory):
+	case strings.Contains(s, categoryMemory):
 		return categoryMemory
 	case strings.Contains(s, "git") || strings.Contains(s, "github") || strings.Contains(s, "gitlab") || strings.Contains(s, "glab"):
 		return categoryDevops
@@ -148,7 +148,7 @@ var synonyms = map[string][]string{
 	"log":            {"diagnostic", "debug", "audit", "trace", "monitor"},
 	categoryRefactor: {"modernize", "clean", "improve", "restructure", "optimize"},
 	"file":           {"directory", synonymPath, categoryFilesystem, "disk", "folder"},
-	categoryMemory:   {"recall", "remember", "context", "history", "persist"},
+	categoryMemory:   {"remember", "context", "history", "persist"},
 	"git":            {"commit", "branch", "merge", "push", "pull", "version-control"},
 	"deploy":         {"release", "ci", "cd", "pipeline", "build"},
 	"design":         {"architecture", "plan", "blueprint", "structure", "layout"},
@@ -156,7 +156,6 @@ var synonyms = map[string][]string{
 	"sequential":     {"step-by-step", "chain", "multi-step", "ordered", "progression"},
 	"brainstorm":     {"critique", "review", "evaluate", "assess", "ideate"},
 	"web":            {"internet", "online", "http", "url", "website"},
-	synonymRecall:    {"remember", "retrieve", "context", categoryMemory, "history"},
 }
 
 // parseAnnotations extracts structured ALIASES:, USE_WHEN:, and CASCADES: blocks
@@ -318,7 +317,11 @@ func (m *WarmRegistry) logSyncError(server string, err error) {
 
 // hydratorVersion is the current version stamp for hydrated intelligence.
 // Bump this value to force re-hydration of all tools after logic changes.
-const hydratorVersion = "hydrated:v3"
+const hydratorVersion = "hydrated:v4"
+
+// derivationVersion stamps how a tool record's category and intent are derived from its server and text. It is
+// folded into the sync hash, so bump it to re-index every stored tool once after that logic changes.
+const derivationVersion = "derive:v2"
 
 // computeWBase calculates the baseline Trust Factor for a tool using structural
 // analysis signals rather than keyword-matching heuristics.
@@ -505,7 +508,7 @@ func generateLexicalTokens(name string, schema map[string]any) []string {
 var crossCategoryExclusions = map[string][]string{
 	categoryDevops: {
 		phraseRefactorCode, "analyze complexity", "brainstorm design",
-		phraseSearchTheWeb, phraseRecallMemory, "sequential thinking",
+		phraseSearchTheWeb, phraseStoreMemory, "sequential thinking",
 	},
 	categoryPlugin: {
 		phraseGitCommit, phraseSearchTheWeb, phraseReadFile,
@@ -520,19 +523,19 @@ var crossCategoryExclusions = map[string][]string{
 		"analyze AST", "brainstorm feature", "file operations",
 	},
 	categorySearch: {
-		phraseGitCommit, phraseRefactorCode, phraseRecallMemory,
+		phraseGitCommit, phraseRefactorCode, phraseStoreMemory,
 		"analyze complexity", phraseReadFile, "deploy pipeline",
 	},
 	categoryFilesystem: {
-		"git push", phraseSearchWeb, "recall context",
+		"git push", phraseSearchWeb, "remember context",
 		"refactor module", "brainstorm idea", "deploy release",
 	},
 	categoryOrchestrator: {
 		phraseRefactorCode, phraseSearchWeb, phraseGitCommit,
-		phraseReadFile, phraseRecallMemory, "brainstorm design",
+		phraseReadFile, phraseStoreMemory, "brainstorm design",
 	},
 	categoryRefactor: {
-		phraseGitCommit, phraseSearchWeb, phraseRecallMemory,
+		phraseGitCommit, phraseSearchWeb, phraseStoreMemory,
 		phraseReadFile, "list directory", "deploy pipeline",
 	},
 }

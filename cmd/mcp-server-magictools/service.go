@@ -268,8 +268,7 @@ ExecReload=/bin/kill -HUP $MAINPID
 Environment="HOME={{.Home}}"
 Environment="PATH={{.EnvPath}}"
 Environment="MCP_SERVICE_MODE=true"
-Environment="MCP_ENDPOINT_IDE_PORT={{.BindAddr}}"{{if .RecallURL}}
-Environment="MCP_REC_URL={{.RecallURL}}"{{end}}{{if .SocraticURL}}
+Environment="MCP_ENDPOINT_IDE_PORT={{.BindAddr}}"{{if .SocraticURL}}
 Environment="MCP_SOC_URL={{.SocraticURL}}"{{end}}
 SyslogIdentifier=magictools
 Restart=always
@@ -322,14 +321,12 @@ func installSystemd(binPath string) error {
 	data := struct {
 		BinPath     string
 		BindAddr    string
-		RecallURL   string
 		SocraticURL string
 		EnvPath     string
 		Home        string
 	}{
 		BinPath:     binPath,
 		BindAddr:    config.ResolveBindAddr(""),
-		RecallURL:   resolveRecallURL(),
 		SocraticURL: resolveSocraticURL(),
 		EnvPath:     envPath,
 		Home:        os.Getenv("HOME"),
@@ -661,13 +658,6 @@ func isProcessAlive(pid int) bool {
 		return false
 	}
 	return exists
-}
-
-// resolveRecallURL returns the MCP_REC_URL for recall connectivity.
-// Reads from the environment at install time so the value is baked into
-// the service unit file.
-func resolveRecallURL() string {
-	return os.Getenv("MCP_REC_URL")
 }
 
 // resolveSocraticURL returns the MCP_SOC_URL for socratic thinker connectivity.

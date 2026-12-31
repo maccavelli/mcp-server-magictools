@@ -36,7 +36,7 @@ func (s *Store) SearchToolsWithVector(ctx context.Context, query, category, serv
 	var leg vectorLeg
 	if len(queryVector) > 0 {
 		leg = func(ctx context.Context, e *vector.Engine) ([]vector.ScoredResult, error) {
-			return e.SearchWithVector(ctx, queryVector, searchRecallK)
+			return e.SearchWithVector(ctx, queryVector, searchCandidateK)
 		}
 	}
 	return s.searchToolsFuseResults(ctx, query, category, serverConstraint, scoreThreshold, alpha, domain, leg)

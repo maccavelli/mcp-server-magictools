@@ -15,7 +15,7 @@ func TestDeriveCategory(t *testing.T) {
 		server   string
 		expected string
 	}{
-		{"mcp-server-recall", "memory"},
+		{"mcp-server-atlas", "plugin"},
 		{"memory-store", "memory"},
 		{"git-analyzer", "devops"},
 		{"github-proxy", "devops"},

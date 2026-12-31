@@ -2,8 +2,8 @@ package db
 
 import "strings"
 
-// searchRecallK is the unified candidate pool size for Bleve and HNSW retrieval legs.
-const searchRecallK = 20
+// searchCandidateK is the unified candidate pool size for Bleve and HNSW retrieval legs.
+const searchCandidateK = 20
 
 // perResultCullFactor scales scoreThreshold for tail-result suppression after fusion boosts.
 // Results below (scoreThreshold * perResultCullFactor) are dropped individually.

@@ -154,7 +154,7 @@ func TestWindowsTaskDefinitionEscapes(t *testing.T) {
 	d := windowsTaskDefinition{
 		User:    `EXAMPLE\üser&<x>`,
 		Command: `C:\Program Files\A&B <c>\é\mcp-server-magictools.exe`,
-		Args:    []string{"serve", "--service-env", "MCP_REC_URL=http://localhost:1/mcp?a=1&b=<2>"},
+		Args:    []string{"serve", "--service-env", "MCP_SOC_URL=http://localhost:1/mcp?a=1&b=<2>"},
 		WorkDir: `C:\Users\ü&<>\AppData\Local\mcp-server-magictools`,
 	}
 	rendered, doc := renderAndDecode(t, d)
@@ -232,7 +232,6 @@ func TestWindowsTaskArgumentsQuoteLikeCommandLineToArgv(t *testing.T) {
 // D3, D4: the default definition carries serve and the service environment
 // the SCM registry key used to hold, and runs in the cache directory.
 func TestDefaultWindowsTaskDefinitionCarriesServiceEnv(t *testing.T) {
-	t.Setenv("MCP_REC_URL", "")
 	t.Setenv("MCP_SOC_URL", "http://localhost:47779/mcp")
 	orig := configBindAddr
 	configBindAddr = func() string { return "localhost:48080" }
@@ -262,6 +261,14 @@ func TestDefaultWindowsTaskDefinitionUsesGivenWorkDir(t *testing.T) {
 	}
 }
 
+// 0062 row RC25: the service environment keys, exactly.
+func TestServiceEnvKeysExact(t *testing.T) {
+	want := []string{"MCP_SERVICE_MODE", "MCP_ENDPOINT_IDE_PORT", "MCP_SOC_URL"}
+	if !reflect.DeepEqual(serviceEnvKeys, want) {
+		t.Errorf("FAIL [RC25] serviceEnvKeys = %q, want %q", serviceEnvKeys, want)
+	}
+}
+
 // D4: serve applies allowlisted --service-env values before it reads any
 // configuration, so service mode is in force when the server starts.
 func TestServeServiceEnvAppliesAllowlisted(t *testing.T) {
@@ -274,7 +281,6 @@ func TestServeServiceEnvAppliesAllowlisted(t *testing.T) {
 	serviceEnvFlag = []string{
 		"MCP_SERVICE_MODE=true",
 		"MCP_ENDPOINT_IDE_PORT=localhost:48099",
-		"MCP_REC_URL=http://localhost:47669/mcp",
 		"MCP_SOC_URL=http://localhost:47779/mcp",
 	}
 	seen := map[string]string{}
@@ -291,7 +297,6 @@ func TestServeServiceEnvAppliesAllowlisted(t *testing.T) {
 	want := map[string]string{
 		"MCP_SERVICE_MODE":      "true",
 		"MCP_ENDPOINT_IDE_PORT": "localhost:48099",
-		"MCP_REC_URL":           "http://localhost:47669/mcp",
 		"MCP_SOC_URL":           "http://localhost:47779/mcp",
 		"service-mode":          "yes",
 	}

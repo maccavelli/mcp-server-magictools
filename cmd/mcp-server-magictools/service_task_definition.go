@@ -45,7 +45,7 @@ const (
 
 // serviceEnvKeys are the only variables `serve --service-env` sets (D4): the
 // values the SCM registry key used to carry. None is a secret.
-var serviceEnvKeys = []string{"MCP_SERVICE_MODE", "MCP_ENDPOINT_IDE_PORT", "MCP_REC_URL", "MCP_SOC_URL"}
+var serviceEnvKeys = []string{"MCP_SERVICE_MODE", "MCP_ENDPOINT_IDE_PORT", "MCP_SOC_URL"}
 
 // errServiceEnv marks a refused --service-env value.
 var errServiceEnv = errors.New("invalid --service-env")
@@ -71,9 +71,6 @@ func defaultWindowsTaskDefinition(o windowsTaskOptions) windowsTaskDefinition {
 	args := []string{serveSubcommand,
 		serviceEnvArg, "MCP_SERVICE_MODE=" + serviceModeTrue,
 		serviceEnvArg, "MCP_ENDPOINT_IDE_PORT=" + configBindAddr(),
-	}
-	if v := resolveRecallURL(); v != "" {
-		args = append(args, serviceEnvArg, "MCP_REC_URL="+v)
 	}
 	if v := resolveSocraticURL(); v != "" {
 		args = append(args, serviceEnvArg, "MCP_SOC_URL="+v)

@@ -1,6 +1,6 @@
 package main
 
-// 0062 row RC6: panicAudit keeps its stderr and structured-log steps; its Recall step is gone.
+// 0062 row RC6: panicAudit keeps its stderr and structured-log steps; it has no third step.
 
 import (
 	"bytes"

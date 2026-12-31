@@ -21,7 +21,10 @@
       "packages": [
         "./internal/handler"
       ],
-      "test": "TestMcplibOnlyInS4Files",
+      "test": [
+        "TestMcplibOnlyInS4Files",
+        "TestNoRecallInRoot"
+      ],
       "want": "uses mcplib.NewRecallClient"
     },
     {
@@ -57,7 +60,10 @@
       "packages": [
         "./internal/handler"
       ],
-      "test": "TestQueryComplianceVectorOffIsError",
+      "test": [
+        "TestQueryComplianceVectorOffIsError",
+        "TestNoRecallInRoot"
+      ],
       "want": "Recall Unreachable"
     },
     {
@@ -81,7 +87,10 @@
       "packages": [
         "./internal/handler"
       ],
-      "test": "TestAnalyzeSystemLogsErrorHasNoHistoricalContext",
+      "test": [
+        "TestAnalyzeSystemLogsErrorHasNoHistoricalContext",
+        "TestNoRecallInRoot"
+      ],
       "want": "answer carries a Historical Context line"
     },
     {
@@ -122,6 +131,275 @@
         "TestSeamSpawnEnvironmentCarriesTheOwner"
       ],
       "want": "want servers[].env to override the parent"
+    },
+    {
+      "name": "PL1 an MCP_REC_URL comment in templates.go",
+      "row": "G1",
+      "file": "internal/config/templates.go",
+      "old": "\nservers:\n\n  # -----------------------------------------------------------------------\n  # Go MCP Servers — Brainstorm (Creative Architecture Engine)\n  # -----------------------------------------------------------------------\n  # The Brainstorm server provides Socratic dialectic analysis, architectural\n  # diagramming, complexity forecasting, and project discovery tools.\n  - name: brainstorm\n    command: /usr/local/bin/mcp-server-brainstorm\n",
+      "new": "\nservers:\n\n  # -----------------------------------------------------------------------\n  # Go MCP Servers — Brainstorm (Creative Architecture Engine)\n  # -----------------------------------------------------------------------\n  # The Brainstorm server provides Socratic dialectic analysis, architectural\n  # diagramming, complexity forecasting, and project discovery tools.\n  # MCP_REC_URL: http://localhost:47669/api\n  - name: brainstorm\n    command: /usr/local/bin/mcp-server-brainstorm\n",
+      "packages": [
+        "./internal/handler"
+      ],
+      "test": "TestNoRecallInRoot",
+      "want": "internal/config/templates.go:"
+    },
+    {
+      "name": "PL2 a recall comment in diagnostic_handlers.go",
+      "row": "G1",
+      "file": "internal/handler/diagnostic_handlers.go",
+      "old": "package handler\n",
+      "new": "package handler\n\n// recall\n",
+      "packages": [
+        "./internal/handler"
+      ],
+      "test": "TestNoRecallInRoot",
+      "want": "internal/handler/diagnostic_handlers.go:"
+    },
+    {
+      "name": "PL3 'recall client' in a vector/store.go comment (no phrase exemption, RC49)",
+      "row": "RC49",
+      "file": "internal/vector/store.go",
+      "old": "// is significant for niche tool discovery.\n",
+      "new": "// is significant for niche tool discovery.\n// recall client\n",
+      "packages": [
+        "./internal/handler"
+      ],
+      "test": "TestNoRecallInRoot",
+      "want": "internal/vector/store.go:"
+    },
+    {
+      "name": "PL4 MCP_REC_URL in a test file",
+      "row": "G1",
+      "file": "internal/client/sync_helpers_test.go",
+      "old": "func TestDeriveCategory(t *testing.T) {\n",
+      "new": "var _ = \"MCP_REC_URL\"\n\nfunc TestDeriveCategory(t *testing.T) {\n",
+      "packages": [
+        "./internal/handler"
+      ],
+      "test": "TestNoRecallInRoot",
+      "want": "internal/client/sync_helpers_test.go:"
+    },
+    {
+      "name": "PL24 a fixture server named recall",
+      "row": "G1",
+      "file": "internal/db/search_golden_test.go",
+      "old": "\t\t\tServer:         \"atlas\",\n\t\t\tDescription:    \"Returns atlas health and search telemetry metrics\",\n\t\t\tIntent:         \"metrics health telemetry diagnostics\",\n\t\t\tCategory:       \"diagnostic\",\n\t\t\tParameterNames: []string{\"include_history\", \"window\"},\n\t\t\tLexicalTokens:  []string{\"telemetry\"},\n\t\t},\n\t\t{\n",
+      "new": "\t\t\tServer:         \"recall\",\n\t\t\tDescription:    \"Returns atlas health and search telemetry metrics\",\n\t\t\tIntent:         \"metrics health telemetry diagnostics\",\n\t\t\tCategory:       \"diagnostic\",\n\t\t\tParameterNames: []string{\"include_history\", \"window\"},\n\t\t\tLexicalTokens:  []string{\"telemetry\"},\n\t\t},\n\t\t{\n",
+      "packages": [
+        "./internal/handler"
+      ],
+      "test": "TestNoRecallInRoot",
+      "want": "internal/db/search_golden_test.go:"
+    },
+    {
+      "name": "PL5 'Recall' in the configuration guide",
+      "row": "G1",
+      "file": "docs/guides/configuration.md",
+      "old": "# Configuration\n",
+      "new": "# Configuration\n\nRecall.\n",
+      "packages": [
+        "./internal/handler"
+      ],
+      "test": "TestNoRecallInRoot",
+      "want": "docs/guides/configuration.md:"
+    },
+    {
+      "name": "PL16 a second child key under databases",
+      "row": "RC16",
+      "file": "internal/client/snapshot_helpers.go",
+      "old": "\t\t\tserverMagictools:   storeMetrics,\n",
+      "new": "\t\t\tserverMagictools:   storeMetrics,\n\t\t\t\"atlas\":            nil,\n",
+      "packages": [
+        "./internal/client"
+      ],
+      "test": "TestSnapshotDatabasesHoldOnlyOrchestrator",
+      "want": "databases keys"
+    },
+    {
+      "name": "PL17 a second database card",
+      "row": "RC16",
+      "file": "cmd/mcp-server-magictools/dashboard_views_mid.go",
+      "old": "\treturn magicBox\n",
+      "new": "\treturn lipgloss.JoinHorizontal(lipgloss.Top, cardStyle.Render(\"Second DB (Extra)\"), magicBox)\n",
+      "packages": [
+        "./cmd/mcp-server-magictools"
+      ],
+      "test": "TestRenderDatabasesShowsOrchestratorOnly",
+      "want": "database cards"
+    },
+    {
+      "name": "PL18 the name clause back in deriveCategory",
+      "row": "RC18",
+      "file": "internal/client/sync_helpers.go",
+      "old": "\tcase strings.Contains(s, categoryMemory):\n",
+      "new": "\tcase strings.Contains(s, \"recall\") || strings.Contains(s, categoryMemory):\n",
+      "packages": [
+        "./internal/handler"
+      ],
+      "test": "TestNoRecallInRoot",
+      "want": "internal/client/sync_helpers.go:"
+    },
+    {
+      "name": "PL19 a phrase dropped from an exclusion list",
+      "row": "RC19",
+      "file": "internal/client/sync_helpers.go",
+      "old": "\t\t\"refactor package\", \"search internet\", \"git merge\",\n",
+      "new": "\t\t\"refactor package\", \"search internet\",\n",
+      "packages": [
+        "./internal/client"
+      ],
+      "test": "TestGenerateNegativeTriggers"
+    },
+    {
+      "name": "PL20 the delete step removed",
+      "row": "RC20",
+      "file": "internal/db/badger.go",
+      "old": "\t\tfor _, key := range stale {\n\t\t\tif err := txn.Delete(key); err != nil {\n\t\t\t\treturn err\n\t\t\t}\n\t\t}\n",
+      "new": "\t\t_ = stale\n",
+      "packages": [
+        "./internal/db"
+      ],
+      "test": [
+        "TestPopulateDefaultTriggersReplacesSet",
+        "TestPopulateDefaultTriggersConcurrent"
+      ],
+      "want": "stored triggers map"
+    },
+    {
+      "name": "PL21 MCP_REC_URL back in serviceEnvKeys",
+      "row": "RC25",
+      "file": "cmd/mcp-server-magictools/service_task_definition.go",
+      "old": "\"MCP_ENDPOINT_IDE_PORT\", \"MCP_SOC_URL\"}",
+      "new": "\"MCP_ENDPOINT_IDE_PORT\", \"MCP_REC_URL\", \"MCP_SOC_URL\"}",
+      "packages": [
+        "./cmd/mcp-server-magictools"
+      ],
+      "test": [
+        "TestServiceEnvKeysExact",
+        "TestServeServiceEnvAppliesAllowlisted"
+      ],
+      "want": "serviceEnvKeys ="
+    },
+    {
+      "name": "PL22 the servers[].env sentence removed from the CHANGELOG",
+      "row": "RC27",
+      "file": "CHANGELOG.md",
+      "old": "  themselves: set it in each one's `servers[].env`. Recall itself can be added\n",
+      "new": "  themselves. Recall itself can be added\n",
+      "packages": [
+        "./internal/handler"
+      ],
+      "test": "TestChangelogNamesRecallRemoval",
+      "want": "does not name"
+    },
+    {
+      "name": "PL23 the entry under a released version",
+      "row": "RC30",
+      "file": "CHANGELOG.md",
+      "old": "## Unreleased\n\n",
+      "new": "## Unreleased\n\n## v1.7.1\n\n",
+      "packages": [
+        "./internal/handler"
+      ],
+      "test": "TestChangelogNamesRecallRemoval",
+      "want": "no ### Removed subsection"
+    },
+    {
+      "name": "PL25 the boot seeding removed",
+      "row": "RC39",
+      "file": "cmd/mcp-server-magictools/main.go",
+      "old": "\t\tapp.reg.Store.PopulateDefaultTriggers()\n\n",
+      "new": "",
+      "packages": [
+        "./cmd/mcp-server-magictools"
+      ],
+      "test": "TestBootReplacesStaleTriggers",
+      "want": "triggers after boot"
+    },
+    {
+      "name": "PL26 the replacement without conflict retry",
+      "row": "RC40",
+      "file": "internal/db/badger.go",
+      "old": "\treturn s.UpdateWithRetry(func(txn *badger.Txn) error {\n\t\tprefix := []byte(\"trigger:\")\n",
+      "new": "\treturn s.update(func(txn *badger.Txn) error {\n\t\tprefix := []byte(\"trigger:\")\n",
+      "packages": [
+        "./internal/db"
+      ],
+      "test": "TestPopulateDefaultTriggersConcurrent",
+      "want": "a concurrent replacement failed"
+    },
+    {
+      "name": "PL27 the derivation version left out of the hash",
+      "row": "RC41",
+      "file": "internal/client/sync_save_helpers.go",
+      "old": "\thasher.Write([]byte(derivationVersion))\n",
+      "new": "",
+      "packages": [
+        "./internal/client"
+      ],
+      "test": "TestStaleDerivationRehydrates",
+      "want": "the sync skipped an unchanged schema"
+    },
+    {
+      "name": "PL28 the hydrator version left at v3",
+      "row": "RC41",
+      "file": "internal/client/sync_helpers.go",
+      "old": "const hydratorVersion = \"hydrated:v4\"",
+      "new": "const hydratorVersion = \"hydrated:v3\"",
+      "packages": [
+        "./internal/client"
+      ],
+      "test": "TestStaleDerivationRehydrates",
+      "want": "negative triggers"
+    },
+    {
+      "name": "PL29 the entry names service update",
+      "row": "RC42",
+      "file": "CHANGELOG.md",
+      "old": "  as an ordinary server entry.\n",
+      "new": "  as an ordinary server entry. Upgrade with `service update`.\n",
+      "packages": [
+        "./internal/handler"
+      ],
+      "test": "TestChangelogNamesRecallRemoval",
+      "want": "service update"
+    },
+    {
+      "name": "PL30 an identifier embedding the term after the imports",
+      "row": "RC49",
+      "file": "internal/handler/diagnostic_handlers.go",
+      "old": "\t\"github.com/modelcontextprotocol/go-sdk/mcp\"\n)\n",
+      "new": "\t\"github.com/modelcontextprotocol/go-sdk/mcp\"\n)\n\nfunc newSemanticRecallClient() {}\n",
+      "packages": [
+        "./internal/handler"
+      ],
+      "test": "TestNoRecallInRoot",
+      "want": "internal/handler/diagnostic_handlers.go:"
+    },
+    {
+      "name": "PL31 the dashboard reads the index block under another key",
+      "row": "RC44",
+      "file": "cmd/mcp-server-magictools/dashboard_views.go",
+      "old": "mapFrom(snapshot[\"search_index\"])",
+      "new": "mapFrom(snapshot[\"index_inventory\"])",
+      "packages": [
+        "./cmd/mcp-server-magictools"
+      ],
+      "test": "TestBuildToolIntelligenceTabWithFixture",
+      "want": "the index block's value"
+    },
+    {
+      "name": "PL32 the snapshot writes the index block under another key",
+      "row": "RC44",
+      "file": "internal/client/snapshot_helpers.go",
+      "old": "\tsnapshot[\"search_index\"] = searchIndexSnapshot(",
+      "new": "\tsnapshot[\"index_inventory\"] = searchIndexSnapshot(",
+      "packages": [
+        "./internal/client"
+      ],
+      "test": "TestAttachSearchSnapshotsWritesSearchIndexKey",
+      "want": "no search_index block"
     }
   ]
 }

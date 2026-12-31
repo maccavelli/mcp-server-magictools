@@ -317,9 +317,9 @@ func TestWindowsRefreshRefusesExpandedServiceEnv(t *testing.T) {
 	f := &fakeWindowsTask{installed: true, xml: olderTaskXML(t)}
 	useFakeWindowsRefresh(t, f)
 	t.Setenv("ZZ_SET_0026", "x")
-	t.Setenv("MCP_REC_URL", "http://localhost:47669/%ZZ_SET_0026%/mcp")
-	if _, err := refreshWindowsService(); err == nil || !strings.Contains(err.Error(), "MCP_REC_URL") {
-		t.Fatalf("refresh err = %v, want the expanded MCP_REC_URL refused", err)
+	t.Setenv("MCP_SOC_URL", "http://localhost:47779/%ZZ_SET_0026%/mcp")
+	if _, err := refreshWindowsService(); err == nil || !strings.Contains(err.Error(), "MCP_SOC_URL") {
+		t.Fatalf("refresh err = %v, want the expanded MCP_SOC_URL refused", err)
 	}
 	if slices.Contains(f.calls, "register") {
 		t.Fatalf("calls = %v: refresh registered a definition it refused", f.calls)

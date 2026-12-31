@@ -43,7 +43,7 @@ var serveCmd = &cobra.Command{
 
 func init() {
 	serveCmd.Flags().StringArrayVar(&serviceEnvFlag, "service-env", nil,
-		"KEY=VALUE set before serving; only MCP_SERVICE_MODE, MCP_ENDPOINT_IDE_PORT, MCP_REC_URL and MCP_SOC_URL (used by the Windows task)")
+		"KEY=VALUE set before serving; only MCP_SERVICE_MODE, MCP_ENDPOINT_IDE_PORT and MCP_SOC_URL (used by the Windows task)")
 	if err := serveCmd.Flags().MarkHidden("service-env"); err != nil {
 		panic(err)
 	}

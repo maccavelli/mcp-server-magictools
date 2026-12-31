@@ -53,7 +53,7 @@ func noLocalToolMatchPayload(query string) string {
 }
 
 // isAmbiguousURNFastPath reports when server_name + query would resolve to a misleading
-// exact URN (e.g. query sourceRecall + server sourceRecall → recall:recall) instead of search.
+// exact URN (e.g. query atlas + server atlas → atlas:atlas) instead of search.
 func isAmbiguousURNFastPath(serverName, query, resolvedURN string) bool {
 	if serverName == "" || query == "" {
 		return false

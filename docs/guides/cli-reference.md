@@ -159,8 +159,8 @@ mcp-server-magictools showvars
 ```
 
 This prints several path, timeout, and provider-key variables and masks three
-known API key values. It is not exhaustive: it omits service binds, Recall and
-Socratic endpoints, Voyage, Go tool resolution, and Badger GC. Its sample deep
+known API key values. It is not exhaustive: it omits service binds, the
+Socratic endpoint, Voyage, Go tool resolution, and Badger GC. Its sample deep
 Viper variable does not reflect the top-level `configuration` nesting. Use the
 [configuration guide](configuration.md#environment-variables) as the audited
 reference.

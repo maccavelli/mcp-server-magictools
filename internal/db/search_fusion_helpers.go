@@ -21,7 +21,7 @@ type vectorLeg func(ctx context.Context, e *vector.Engine) ([]vector.ScoredResul
 // textLeg searches by query's own embedding, taken from the query memo.
 func textLeg(query string) vectorLeg {
 	return func(ctx context.Context, e *vector.Engine) ([]vector.ScoredResult, error) {
-		return e.SearchWithScores(ctx, query, searchRecallK)
+		return e.SearchWithScores(ctx, query, searchCandidateK)
 	}
 }
 

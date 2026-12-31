@@ -66,7 +66,7 @@ transitions, and changes in `servers.yaml`.
 | `call_proxy` | Execute a namespaced downstream tool by URN |
 | `list_tools` | List tools from one downstream server |
 | `semantic_similarity` | Compare or index semantic content through the embedding/vector subsystem |
-| `query_compliance` | Search indexed compliance artifacts; uses vector search or Recall fallback |
+| `query_compliance` | Search indexed compliance artifacts; uses vector search |
 
 Downstream tools use the `server:tool` namespace in URNs. The exposed dynamic
 tool list is generated from indexed schemas rather than a hard-coded catalog.

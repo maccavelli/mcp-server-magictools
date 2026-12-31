@@ -26,7 +26,7 @@ func TestBuildToolIntelligenceTabWithFixture(t *testing.T) {
 			"hnsw_top_5":             []any{"ddg-search:search_web", "atlas:get_metrics"},
 			"gate_rejections":        int64(0),
 		},
-		"semantic_recall": map[string]any{
+		"search_index": map[string]any{
 			"index_path":       "/home/user/.config/mcp-server-magictools",
 			"index_size_mb":    45.2,
 			"bleve_doc_count":  int64(133),
@@ -65,6 +65,12 @@ func TestBuildToolIntelligenceTabWithFixture(t *testing.T) {
 	} {
 		if !strings.Contains(content, want) {
 			t.Fatalf("expected output to contain %q", want)
+		}
+	}
+	// 0062 row RC44: the index rows read the search_index block (RC45), so its values render, not only its labels.
+	for _, want := range []string{"/home/user/.config/mcp-server-magictools", "45.20 MB"} {
+		if !strings.Contains(content, want) {
+			t.Errorf("FAIL [RC44] the index block's value %q is not rendered", want)
 		}
 	}
 	if strings.Contains(content, "Search Latency") && strings.Contains(content, "120 ms") && !strings.Contains(content, "Cumulative") {

@@ -212,9 +212,6 @@ func (m *WarmRegistry) indexServer(ctx context.Context, sc config.ServerConfig) 
 		slog.Log(ctx, util.LevelTrace, "sync: initiating server connection", "server", sc.Name)
 
 		timeoutDur := 10 * time.Second
-		if sc.Name == serverRecall {
-			timeoutDur = 15 * time.Second // 🛡️ Recall on localhost should connect within 5s; 15s is generous
-		}
 
 		var err error
 		// 🛡️ RACE FIX: Exponential backoff for initial connection handshake

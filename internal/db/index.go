@@ -391,7 +391,7 @@ func (si *SearchIndex) Search(ctx context.Context, queryStr string, category str
 	finalQuery = bleve.NewConjunctionQuery(finalQuery, typeQuery)
 
 	searchRequest := bleve.NewSearchRequest(finalQuery)
-	searchRequest.Size = searchRecallK
+	searchRequest.Size = searchCandidateK
 	searchRequest.Fields = []string{"urn", "name", "server", "description"}
 	highlight := bleve.NewHighlightWithStyle("html")
 	highlight.AddField("description")

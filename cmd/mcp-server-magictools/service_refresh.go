@@ -209,14 +209,12 @@ func renderSystemdUnit(binPath string) (string, error) {
 	data := struct {
 		BinPath     string
 		BindAddr    string
-		RecallURL   string
 		SocraticURL string
 		EnvPath     string
 		Home        string
 	}{
 		BinPath:     binPath,
 		BindAddr:    config.ResolveBindAddr(""),
-		RecallURL:   resolveRecallURL(),
 		SocraticURL: resolveSocraticURL(),
 		EnvPath:     binDir + ":/usr/local/bin:/usr/bin:/bin",
 		Home:        os.Getenv("HOME"),

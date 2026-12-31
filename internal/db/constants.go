@@ -19,7 +19,6 @@ const (
 	serverDdgSearch       = "ddg-search"
 	serverSeqThinking     = "seq-thinking"
 	serverMagicskills     = "magicskills"
-	serverRecall          = "recall"
 	serverFilesystem      = "filesystem"
 	serverGit             = "git"
 	serverEvolvePlan      = "evolve-plan"
@@ -34,6 +33,5 @@ const actionVerbSearch = "search"
 const (
 	triggerKeywordPipeline = "pipeline"
 	triggerKeywordTest     = "test"
-	triggerKeywordMemory   = "memory"
 	triggerKeywordPath     = "path"
 )

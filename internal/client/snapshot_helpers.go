@@ -1,7 +1,6 @@
 package client
 
 import (
-	"context"
 	"log/slog"
 	"os"
 	"runtime"
@@ -9,26 +8,19 @@ import (
 
 	"github.com/maccavelli/mcp-server-magictools/internal/db"
 	"github.com/maccavelli/mcp-server-magictools/internal/telemetry"
-
-	"github.com/modelcontextprotocol/go-sdk/mcp"
 )
 
 type snapshotContext struct {
 	managedServers []string
-	recallSess     *mcp.ClientSession
 	report         []ServerStatus
 	scoresPayload  map[string]any
 }
 
 func (m *WarmRegistry) collectSnapshotContext(dashboardScores map[string]any) snapshotContext {
 	var managedServers []string
-	var recallSess *mcp.ClientSession
 	m.mu.RLock()
-	for name, s := range m.Servers {
+	for name := range m.Servers {
 		managedServers = append(managedServers, name)
-		if name == serverRecall && s.Session != nil {
-			recallSess = s.Session
-		}
 	}
 	m.mu.RUnlock()
 
@@ -39,31 +31,12 @@ func (m *WarmRegistry) collectSnapshotContext(dashboardScores map[string]any) sn
 
 	return snapshotContext{
 		managedServers: managedServers,
-		recallSess:     recallSess,
 		report:         m.GetStatusReport(managedServers),
 		scoresPayload:  scoresPayload,
 	}
 }
 
-func fetchRecallDBMetrics(recallSess *mcp.ClientSession) any {
-	if recallSess == nil {
-		return nil
-	}
-	ctx, cancel := context.WithTimeout(context.Background(), 2*time.Second)
-	defer cancel()
-	res, err := recallSess.CallTool(ctx, &mcp.CallToolParams{Name: "get_metrics"})
-	if err != nil || res == nil || res.StructuredContent == nil {
-		return nil
-	}
-	if sc, ok := res.StructuredContent.(map[string]any); ok {
-		if data, ok := sc["data"]; ok {
-			return data
-		}
-	}
-	return nil
-}
-
-func buildBaseSnapshot(ctx snapshotContext, recallDBMetrics any, databasesHistory map[string]any, storeMetrics any) map[string]any {
+func buildBaseSnapshot(ctx snapshotContext, databasesHistory map[string]any, storeMetrics any) map[string]any {
 	return map[string]any{
 		"timestamp": time.Now().UnixNano(),
 		"servers":   ctx.report,
@@ -71,7 +44,6 @@ func buildBaseSnapshot(ctx snapshotContext, recallDBMetrics any, databasesHistor
 		"scores":    ctx.scoresPayload,
 		"databases": map[string]any{
 			serverMagictools:   storeMetrics,
-			serverRecall:       recallDBMetrics,
 			"is_healing":       telemetry.IsHealing.Load(),
 			"sync_out_of_sync": telemetry.SyncOutOfSync.Load(),
 		},
@@ -281,7 +253,7 @@ func attachNetworkDynamics(snapshot map[string]any) {
 	}
 }
 
-func attachSearchSnapshots(snapshot map[string]any, m *WarmRegistry) int64 {
+func attachSearchSnapshots(snapshot map[string]any, m *WarmRegistry) {
 	modeLabel := getFusionModeLabel(m.Config)
 	var bTop, hTop []string
 	if bp := telemetry.SearchMetrics.LastBleveTop5.Load(); bp != nil {
@@ -303,11 +275,10 @@ func attachSearchSnapshots(snapshot map[string]any, m *WarmRegistry) int64 {
 		dbPath = m.Config.DBPath
 		dbSize = calculateDirSizeMB(m.Config.DBPath)
 	}
-	snapshot["semantic_recall"] = semanticRecallSnapshot(dbPath, dbSize, bleveDocs, getHNSWGraphSize())
+	snapshot["search_index"] = searchIndexSnapshot(dbPath, dbSize, bleveDocs, getHNSWGraphSize())
 	snapshot["intent_routing"] = intentRoutingSnapshot(totalSearches)
 	snapshot["schema_health"] = schemaHealthSnapshot(int64(len(m.Servers)))
 	snapshot["orchestrator"] = orchestratorSearchSnapshot()
-	return totalSearches
 }
 
 func attachDistributedTracing(snapshot map[string]any, m *WarmRegistry) {

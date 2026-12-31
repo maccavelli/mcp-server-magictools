@@ -34,9 +34,6 @@ func defaultLaunchdDefinition(binPath, home, label string) launchdDefinition {
 		"HOME": home, "PATH": buildLaunchdPath(home), "MCP_SERVICE_MODE": serviceModeTrue,
 		"MCP_ENDPOINT_IDE_PORT": configBindAddr(),
 	}
-	if v := resolveRecallURL(); v != "" {
-		env["MCP_REC_URL"] = v
-	}
 	if v := resolveSocraticURL(); v != "" {
 		env["MCP_SOC_URL"] = v
 	}

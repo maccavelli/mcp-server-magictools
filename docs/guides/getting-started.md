@@ -54,8 +54,8 @@ placeholders. Start with one server you have actually installed:
 
 ```yaml
 servers:
-  - name: recall
-    command: /absolute/path/to/mcp-server-recall
+  - name: ddg-search
+    command: /absolute/path/to/mcp-server-duckduckgo
     args:
       - serve
     env: {}

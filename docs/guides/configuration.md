@@ -141,6 +141,8 @@ servers:
 
 - `name` becomes the tool namespace, such as `example:tool_name`.
 - `command` should be absolute; `args` and `env` are passed to the child.
+- A sub-server that needs another service's URL reads it from its own
+  environment: set it in that server's `servers[].env`.
 - `$VAR` and `${VAR}` are expanded in server environment values on every OS.
 - `disabled_tools` removes selected downstream tools from discovery.
 - `gomemlimit_mb` injects `GOMEMLIMIT` into Go servers.
@@ -210,7 +212,6 @@ The MCP-exposed keys are `logLevel`, `mcpLogLevel`, `maxResponseTokens`, `logFor
 | `MCP_ENDPOINT_IDE_PORT` | IDE HTTP bind; default `localhost:48080` |
 | `MCP_ENDPOINT_LLM_PORT` | LLM bind; default `127.0.0.1:48081` |
 | `MCP_ENDPOINT_ALLOW_NONLOOPBACK` | Permit an otherwise rejected remote bind |
-| `MCP_REC_URL` | Recall HTTP MCP endpoint |
 | `MCP_SOC_URL` | Socratic HTTP MCP endpoint |
 | `GEMINI_API_KEY` | Gemini credential |
 | `OPENAI_API_KEY` | OpenAI credential |

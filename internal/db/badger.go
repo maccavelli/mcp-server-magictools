@@ -71,6 +71,7 @@ type Store struct {
 	refusalLogged     atomic.Bool            // the first background start refused while closing has been logged
 	startHook         atomic.Pointer[func()] // tests only: runs in countStart, just after bgWg.Add, inside the admission
 	runHook           atomic.Pointer[func()] // tests only: runs first on each goroutine goBackground starts
+	triggerHook       atomic.Pointer[func()] // tests only: runs in replaceTriggers after its read, before its writes
 	txnStartHook      atomic.Pointer[func()] // tests only: runs at the start of each transaction function of UpdateWithRetryCtx
 	toolCacheCASHook  atomic.Pointer[func()] // tests only: runs in cacheToolOverlay between its peek and its compare-and-set
 	toolCacheFillHook atomic.Pointer[func()] // tests only: runs in cacheToolFill after the fill's read, before its set
@@ -2295,11 +2296,53 @@ func (s *Store) SaveWithTTL(key string, val []byte, ttl time.Duration) error {
 	})
 }
 
-// PopulateDefaultTriggers seeds the trigger DB with keyword→server mappings.
-// This replaces the hardcoded isPreferred() function with data-driven steering.
-// Safe to call multiple times — triggers are upserted (last write wins).
+// PopulateDefaultTriggers replaces the stored keyword→server mappings with the defaults, so a key an earlier
+// release stored does not stay. SaveTrigger has no production caller; a future one needs its own record.
+// Safe to call multiple times and concurrently.
 func (s *Store) PopulateDefaultTriggers() {
-	defaults := map[string]string{
+	defaults := defaultTriggers()
+	if err := s.replaceTriggers(defaults); err != nil {
+		slog.Warn("database: failed to populate default triggers", "error", err)
+	} else {
+		slog.Info("database: populated default triggers", "count", len(defaults))
+	}
+}
+
+// replaceTriggers makes the stored trigger set exactly triggers, in one transaction, retried on a conflict.
+func (s *Store) replaceTriggers(triggers map[string]string) error {
+	return s.UpdateWithRetry(func(txn *badger.Txn) error {
+		prefix := []byte("trigger:")
+		opts := badger.DefaultIteratorOptions
+		opts.PrefetchValues = false
+		it := txn.NewIterator(opts)
+		var stale [][]byte
+		for it.Seek(prefix); it.ValidForPrefix(prefix); it.Next() {
+			key := it.Item().KeyCopy(nil)
+			if _, ok := triggers[string(key[len(prefix):])]; !ok {
+				stale = append(stale, key)
+			}
+		}
+		it.Close()
+		if hook := s.triggerHook.Load(); hook != nil {
+			(*hook)()
+		}
+		for _, key := range stale {
+			if err := txn.Delete(key); err != nil {
+				return err
+			}
+		}
+		for keyword, server := range triggers {
+			if err := txn.Set([]byte("trigger:"+keyword), []byte(server)); err != nil {
+				return err
+			}
+		}
+		return nil
+	})
+}
+
+// defaultTriggers is the trigger set PopulateDefaultTriggers stores.
+func defaultTriggers() map[string]string {
+	return map[string]string{
 		// CI/CD & Deployment
 		"deploy":               serverGlab,
 		triggerKeywordPipeline: serverGlab,
@@ -2336,11 +2379,6 @@ func (s *Store) PopulateDefaultTriggers() {
 		"skill":     serverMagicskills,
 		"workflow":  serverMagicskills,
 		"bootstrap": serverMagicskills,
-		// Context Preservation & Memory
-		triggerKeywordMemory: serverRecall,
-		serverRecall:         serverRecall,
-		"remember":           serverRecall,
-		"context":            serverRecall,
 		// File Operations
 		"file":             serverFilesystem,
 		"directory":        serverFilesystem,
@@ -2365,19 +2403,6 @@ func (s *Store) PopulateDefaultTriggers() {
 		"gitlab":     serverGlab,
 		"duckduckgo": serverDdgSearch,
 		"internet":   serverDdgSearch,
-	}
-	err := s.update(func(txn *badger.Txn) error {
-		for keyword, server := range defaults {
-			if err := txn.Set([]byte("trigger:"+keyword), []byte(server)); err != nil {
-				return err
-			}
-		}
-		return nil
-	})
-	if err != nil {
-		slog.Warn("database: failed to populate default triggers", "error", err)
-	} else {
-		slog.Info("database: populated default triggers", "count", len(defaults))
 	}
 }
 

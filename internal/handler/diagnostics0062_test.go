@@ -1,6 +1,6 @@
 package handler
 
-// 0062 rows RC7, RC9, RC10 and RC11: the four diagnostic tools answer with no Recall part.
+// 0062 rows RC7, RC9, RC10 and RC11: the four diagnostic tools answer from local state.
 
 import (
 	"context"

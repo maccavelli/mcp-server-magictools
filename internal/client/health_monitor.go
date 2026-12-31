@@ -577,8 +577,7 @@ func (m *WarmRegistry) WriteSnapshot(flush bool, dashboardScores map[string]any,
 	}
 
 	ctx := m.collectSnapshotContext(dashboardScores)
-	recallDBMetrics := fetchRecallDBMetrics(ctx.recallSess)
-	snapshot := buildBaseSnapshot(ctx, recallDBMetrics, databasesHistory, m.Store.GetMetrics())
+	snapshot := buildBaseSnapshot(ctx, databasesHistory, m.Store.GetMetrics())
 
 	attachConfigSnapshot(snapshot, m, ctx.managedServers)
 	attachProxySnapshot(snapshot)

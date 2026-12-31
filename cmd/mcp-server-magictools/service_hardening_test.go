@@ -41,7 +41,6 @@ func TestSystemdUnitTemplateHardening(t *testing.T) {
 		"BindAddr":    "localhost:48080",
 		"EnvPath":     "/home/u/.local/bin:/usr/local/bin:/usr/bin:/bin",
 		"Home":        "/home/u",
-		"RecallURL":   "",
 		"SocraticURL": "",
 	})
 	for _, want := range []string{

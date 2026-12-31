@@ -846,6 +846,9 @@ computed from `cssa.series.read` windows of those descriptors (DB19).
   `runtime`, `system`, `registry`, `scoring_factors`, `volatility_index`, `network_dynamics`, `search`,
   `semantic_recall`, `intent_routing`, `schema_health`, `orchestrator`, `distributed_tracing`, `llm_backplane`,
   `ipc_sessions`, `proxy_mux`, `firewall`; their members are listed by the PLAN from the code at its start head.
+  *(Note, 2026-12-30: 0062 renames `semantic_recall` to `search_index`, members unchanged, with no compatibility for
+  the old key, as DB8 rules for dashboards; `0062-MADR-remove-recall-from-magictools.md` rows RC44, RC45 and RC47.
+  The PLAN maps `search_index`.)*
 * The reader's own additions (`cmd/mcp-server-magictools/dashboard_reader.go:27-78`): the gauges from
   `telemetry.ReadState` and the Logging tab's last 500 lines (DB4 replaces the latter with the CSSA log channel).
 * Not mapped, because their cards or keys are deleted with no replacement: `databases.recall` (0062 RC16); the `hfsc_*`

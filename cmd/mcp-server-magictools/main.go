@@ -1275,6 +1275,10 @@ func (app *OrchestratorApp) executeBootSequence() {
 			slog.Info("Initiating Fault-Tolerant BootSequence (Background)", "total_servers", len(managed))
 		}
 
+		// Replace the stored keyword triggers before any server syncs: a boot runs no global sync, which is the
+		// other place they are seeded.
+		app.reg.Store.PopulateDefaultTriggers()
+
 		// 🛡️ THE GLOBAL ASYNC TRACKER
 		// Guarantees the Boot Duration metric reports the exact moment 100% of all daemon tasks complete.
 		var asyncTimelineWg sync.WaitGroup
@@ -1302,8 +1306,8 @@ func (app *OrchestratorApp) executeBootSequence() {
 			}
 		})
 
-		// 🛡️ CONCURRENT BOOT: All critical servers (including recall) boot in parallel.
-		// Sub-servers with recall dependencies handle connectivity independently
+		// 🛡️ CONCURRENT BOOT: All critical servers boot in parallel.
+		// Sub-servers handle their own dependencies' connectivity
 		// via their 5-retry/30s-hold circuit breaker logic — no serial Phase 1 needed.
 		eg, egCtx := errgroup.WithContext(ctx)
 		eg.SetLimit(10)

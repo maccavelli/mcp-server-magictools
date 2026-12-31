@@ -60,13 +60,13 @@ func computeSentinelHash(provider, model string, dims int, apiURL string) string
 
 // createHNSWGraph constructs an HNSW graph properly initialized with
 // the required Distance function and configuration parameters.
-// 🧠 ADR-0016: M=32 and EfSearch=100 for improved recall with ~80 tools.
-// The computational cost is negligible at this scale but recall improvement
+// 🧠 ADR-0016: M=32 and EfSearch=100 for better nearest-neighbour accuracy with ~80 tools.
+// The computational cost is negligible at this scale but the nearest-neighbour accuracy gain
 // is significant for niche tool discovery.
 // ADR-0016 HNSW tuning. Kept as constants so they can be re-applied after Import,
 // which otherwise silently overwrites them with whatever was persisted (HNW-6).
 const (
-	hnswM        = 32  // 2x connectivity for better recall
+	hnswM        = 32  // 2x connectivity for better nearest-neighbour accuracy
 	hnswEfSearch = 100 // 5x beam width — negligible cost at this scale
 )
 
