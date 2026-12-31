@@ -1726,3 +1726,16 @@ held tool embedded (J10) and the backfill holding nothing (J12).
 `GOMAXPROCS=2` of `internal/intelligence`'s changed tests and the new one, `go vet`, `gofmt`, golangci-lint for darwin,
 windows and linux with `CGO_ENABLED=0`, `go mod tidy -diff`, `make check-records` and `make markdownlint` all exit 0.
 `make check-records` and `make markdownlint` ran again after this paragraph. The Linux run happens before a push.
+
+### Phase 3, pre-push (2026-12-30)
+
+The review of pass 12 (`000c08d`) approved it with one Minor finding: MADR D37 and the CHANGELOG said a tool cut off
+by the sweep budget is not held "because another tool's embed used" the budget, while the code checks only that the
+embed was not the sweep's first (`cutByBudget` in `internal/intelligence/hydrator.go`: `ctx.Err() != nil && embeds >
+1`).
+
+- *2026-12-30:* rebased onto local `main` at `7469e80`, which carries Phase 2 as `8322b03` and `64f64a0`. The branch's
+  two Phase 2 commits dropped out as already applied; the other ten applied with no conflict, and `git range-diff`
+  shows each patch unchanged.
+- *2026-12-30:* D37's exception and the CHANGELOG entry are reworded to J11's rule (a failing embed is held if it was
+  the sweep's first; a later one cut off by the budget is not, and gets another sweep). Docs only; no decision changed.
