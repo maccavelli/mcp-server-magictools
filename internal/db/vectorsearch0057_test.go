@@ -44,9 +44,9 @@ func TestSearchToolsWithVector(t *testing.T) {
 	}
 
 	// The vector points at one tool, the text at the other: the vector leg must follow the vector.
-	vec, ok := vector.GlobalEngine.ActiveVector("recall:get_metrics")
+	vec, ok := vector.GlobalEngine.ActiveVector("atlas:get_metrics")
 	if !ok {
-		t.Fatal("no vector for recall:get_metrics")
+		t.Fatal("no vector for atlas:get_metrics")
 	}
 	before := telemetry.SearchMetrics.VectorSearches.Load()
 	got, err := store.SearchToolsWithVector(ctx, "read file", "", "", 0, 0.5, DomainSystem, vec)
@@ -60,7 +60,7 @@ func TestSearchToolsWithVector(t *testing.T) {
 	if n := telemetry.SearchMetrics.VectorSearches.Load() - before; n != 1 {
 		t.Errorf("FAIL [S17] %d vector searches, want 1", n)
 	}
-	if !slices.Contains(urns(got), "recall:get_metrics") || !strings.Contains(trace.Query, "read file") || trace.TopCosine < 0.99 {
+	if !slices.Contains(urns(got), "atlas:get_metrics") || !strings.Contains(trace.Query, "read file") || trace.TopCosine < 0.99 {
 		t.Errorf("FAIL [S17] results %v, trace %q top cosine %v: the vector leg did not use the given vector",
 			urns(got), trace.Query, trace.TopCosine)
 	}
