@@ -213,8 +213,15 @@ func TestObservableInstrumentsOnSampler(t *testing.T) {
 		t.Fatal(err)
 	}
 	ctx, cancel := context.WithCancel(bg)
-	t.Cleanup(cancel)
-	go func() { _ = e.Run(ctx) }()
+	ran := make(chan struct{})
+	go func() { defer close(ran); _ = e.Run(ctx) }()
+	// Cleanups run last in, first out: this one, registered after newEngine's
+	// t.TempDir, cancels Run and waits for it to return, so nothing Run writes
+	// under the root (its janitor's janitor.lock) races TempDir's RemoveAll.
+	t.Cleanup(func() {
+		cancel()
+		<-ran
+	})
 	waitArmed(t, fc)
 	r := query.NewReader(e)
 	for range 20 {

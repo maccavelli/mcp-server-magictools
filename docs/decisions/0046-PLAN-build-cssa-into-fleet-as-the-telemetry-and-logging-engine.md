@@ -5878,3 +5878,38 @@ K2 as `--engine cssa` (step 10), which passes. No script was changed.
 
 **Not done.** The tag; after it, the `--version fleet/v0.4.0` runs above against the real tag, and Y6's `ls-remote`,
 `go list -m` and `consumer-tagged` evidence.
+
+### Deviation: `TestObservableInstrumentsOnSampler` waits for `Run` before cleanup (2026-12-31)
+
+**Owner's ruling (2026-12-31, verbatim).** "Fix the flake first (Recommended)". Test-only; no row, no production code
+and no other test changes. Row C4's test keeps its assertions.
+
+**Found by** magictools 0057 Phase 3's pre-push full host run, on the macOS fleet leg only (Linux and Windows passed
+the same tree): `fleet/cssa/metric` `TestObservableInstrumentsOnSampler` (`metric_test.go:202`) failed with
+`testing.go:1619: TempDir RemoveAll cleanup: unlinkat <tmp>/TestObservableInstrumentsOnSampler…/001: directory not
+empty`. Pre-existing: the outgoing 0057 commits do not touch `fleet/`.
+
+**Cause.** The test started `go func() { _ = e.Run(ctx) }()` and registered only `cancel` as a cleanup. `newEngine`'s
+`e.Close()` cleanup waits for Shutdown's drain, not for `Run`. `Run` calls the janitor (`engine.go:303`) outside
+Shutdown, and the janitor creates `<root>/janitor.lock` (`janitor.go:161`, `lock.TakeFile` with `O_CREATE`). A `Run`
+still in its start-up writes when the test ends writes under the root while `t.TempDir`'s `RemoveAll` empties it.
+
+**Fix.** The test closes a channel when `Run` returns, and its cleanup cancels `Run`, then waits on that channel.
+The cleanup is registered after `newEngine`'s `t.TempDir` and `Close`, so it runs first (cleanups run last in, first
+out). No sleep and no wall-clock wait.
+
+**Red first**, on scratch copies of the tree, never the clone. Unmodified, the test passed 500 of 500 runs alone on
+the macOS machine (`-count=500`): the race needs the load of a full suite run. With a seam in `Engine.Run` (on the
+copy only) that holds `Run`'s start-up writes until the context ends or Shutdown completes, then writes a file under
+the root for 200 ms, the unfixed test failed 2 of 20 and 29 of 200 runs, each with the leg's message (`unlinkat
+<tmp>/…/001: directory not empty`). The fixed test, with the same seam, passed 200 of 200.
+
+**Stability** (the macOS machine, under `run-heavy`): `go test -count=200 ./cssa/metric/` exit 0;
+`GOMAXPROCS=2 go test -race -count=50 ./cssa/metric/` exit 0. `gofmt -l`, `go vet` and golangci-lint for darwin,
+windows and linux with `CGO_ENABLED=0` over `./cssa/metric/`: exit 0, no findings.
+
+**Follow-ups, not fixed (same shape: `Run` in a goroutine, cancelled at cleanup or `defer` with no wait, the root a
+`t.TempDir`):** `fleet/cssa/query/query_test.go:34-35` (`TestReadsAreSideEffectFree`);
+`fleet/cssa/runtimemetrics/runtimemetrics_test.go:165-166` (`TestRuntimeSamplerEveryOS`);
+`fleet/cssa/runtimemetrics/hostcpu/hostcpu_test.go:296-297` (`TestHostCPUUtilization`);
+`fleet/cssa/lock_test.go:134-135` (`TestLockNotTaken`, where `Run` cannot take the LOCK and so never runs the janitor).
