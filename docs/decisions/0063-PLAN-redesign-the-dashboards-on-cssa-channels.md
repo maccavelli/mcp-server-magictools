@@ -1,6 +1,6 @@
 ---
 status: proposed
-date: 2026-12-30
+date: 2026-12-31
 associated-madr: "0063-MADR-dashboards-read-directly-from-cssa-telemetry-channels.md"
 ---
 
@@ -8,7 +8,7 @@ associated-madr: "0063-MADR-dashboards-read-directly-from-cssa-telemetry-channel
 
 Associated MADR: [0063-MADR-dashboards-read-directly-from-cssa-telemetry-channels.md](0063-MADR-dashboards-read-directly-from-cssa-telemetry-channels.md)
 (`accepted` at record pass 9, 2026-12-30; record pass 5, 2026-12-30; record pass 6, 2026-12-30: O18 to O23 ruled, O24 open; record pass 7,
-2026-12-30: O24 ruled, O25 open; record pass 8, 2026-12-30: O25 ruled, O26 open; record pass 9, 2026-12-30: O26 ruled). Row IDs (DB, O) and section names
+2026-12-30: O24 ruled, O25 open; record pass 8, 2026-12-30: O25 ruled, O26 open; record pass 9, 2026-12-30: O26 ruled; record pass 10, 2026-12-31: 0064's codec moved to go-schemagen's `otlp` module, still `accepted`). Row IDs (DB, O) and section names
 are that record's.
 
 *Amendment, record pass 6, 2026-12-30 (the owner's rulings on O18 to O23 and the OTLP encoding, verbatim in the
@@ -30,12 +30,19 @@ the MADR's Context, "Record pass 8"):* 0046's primary rule applies per server ro
 collector and pointer, and later instances, a MagicTools secondary's child included when it is not the first, run a
 local engine only and are never promoted. O25 maps to `TestStandaloneFirstInstanceOwnsCollector` in RD5's step 4. The
 ruling raises a new open row, O26 (where the per-root election runs: the fleet module has none at `7469e80`), which
-blocks RD5's step 4 only. 0064's codec is now the public package `fleet/otlp` (0064's record pass 3), so O9's scan
-names it, and the chain behind start-gate item 2 gains the records 0064 owes. The status stays `proposed`.
+blocks RD5's step 4 only. 0064's codec is now ~~the public package `fleet/otlp` (0064's record pass 3)~~ *(record
+pass 10: go-schemagen's `otlp` module, 0064's record pass 5)*, so O9's scan names it, and the chain behind start-gate
+item 2 gains the records 0064 owes. The status stays `proposed`.
 
 *Amendment, record pass 9, 2026-12-30 (the owner's ruling on O26, verbatim: "Lock inside collect.Start (Recommended)"):* `collect.Start` takes a lock at
 the CSSA root and a second `Start` under it returns `collect.ErrRootOwned`. O26 maps to `TestCollectStartRefusesSecondInstance`; RD5's step 4 is no
 longer blocked. The MADR is `accepted`; this PLAN stays `proposed` until the owner approves it.
+
+*Amendment, record pass 10, 2026-12-31 (0064's record pass 5; the owner's ruling, verbatim: "Option a"):* 0064's
+codec is go-schemagen's nested standard-library-only module `otlp`, which the fleet module requires, not `fleet/otlp`.
+O9's scan names that module. The 0064 prerequisite waits on go-schemagen's generator-and-runtime record, with the
+`otlp` module tagged, and on this repository's dependency MADR naming the module, in place of one for a generator
+module. No phase, step or test changes otherwise; the status stays `proposed`.
 
 This is the second PLAN of that MADR (row O14, the owner's ruling of 2026-12-30, verbatim: "Amend the 0063 madr scope
 and draft a second plan"). It carries the dashboard redesign. The first PLAN, which carries the CSSA dashboard channels
@@ -70,8 +77,12 @@ Information, "Follow-ups", says what it holds and what it waits on.
 - *Record pass 6:* **0064** ([0064-MADR-encode-otlp-channels-with-a-stdlib-codec.md](0064-MADR-encode-otlp-channels-with-a-stdlib-codec.md))
   is `accepted`, and the channels it serves exist (start gate, item 2). *Record pass 7:* 0064 is built only after
   go-schemagen's `v0.1.0` and a go-schemagen record for its protobuf wire emitter and schema front end, owed in that
-  repository (0064 row OC42). *Record pass 8:* and after this repository's dependency MADR naming go-schemagen for the
-  codec's generator module, and with 0046 row X3's dated note allowing `fleet/otlp` (0064 OC34, OC40, OC42). *Record pass 9:* 0046's note for `fleet/otlp` is added.
+  repository (0064 row OC42). *Record pass 8:* ~~and after this repository's dependency MADR naming go-schemagen for the
+  codec's generator module, and with 0046 row X3's dated note allowing `fleet/otlp` (0064 OC34, OC40, OC42).~~ *Record pass 9:* 0046's note for `fleet/otlp` is added.
+  *Record pass 10 (0064's record pass 5):* 0064 is built after go-schemagen's `v0.1.0`, its generator-and-runtime
+  record with the `otlp` module tagged, and this repository's dependency MADR naming that module as a requirement of
+  `fleet/go.mod`, which amends 0046 row X3 for `fleet/cssa/export` and `fleet/cssa/collect`; 0046's note is re-pointed
+  to the module (0064 OC34, OC35, OC42).
 - *Record pass 6:* 0046 section 11 carries a dated note that O21 places a renderer in `fleet/cssa`. Owed by the
   MADR's Follow-ups; RD0 reads that it exists. *Record pass 7:* added, with the O24 amendment to 0046 rows Q24, A23
   and A22 and section 7.
@@ -177,7 +188,7 @@ passes on the phase's tree. A row that shares a test with another row is pinned 
 | O1 | RD1 | `TestDashboardReadsOverReaderSession`: against a test collector, every read is `cssa.snapshot.get`, `cssa.series.read` or `cssa.records.read` on one reader session with the reader credential from `current.json`, and no dashboard file imports `fleet/cssa/query` | a dashboard file calling `query.NewReader` |
 | O3 | RD1 | `TestDashboardRefreshOnChanged`: an injected `cssa.changed` for one source triggers that source's reads and no other; `TestDashboardReconnectsAfterIdleClose`: after the test collector closes the session `idle`, the dashboard opens one new session and resubscribes, with backoff | a refresh that re-reads every source on any change; the reconnect removed |
 | O4 | RD1 | `TestDashboardAvailabilityBadges`: one leg per state (collector unavailable, not started, a secondary instance showing the primary's collector, stdio mode with no collector), each with its badge and no figure; a later successful dial renders figures | the unavailable state rendered as zeros; rediscovery stopped after the first failure |
-| O9 | RD1, RD2 | `TestDashboardReadsOnlyCSSA`, its OTLP case (RD1): no dashboard file imports an OTLP or protobuf package (*record pass 8:* `fleet/otlp` included, 0064 OC34); `TestDashboardMetricSemantics` (RD2): a series read from the test collector renders with its unit and temporality | a dashboard file importing an OTLP package; the unit dropped |
+| O9 | RD1, RD2 | `TestDashboardReadsOnlyCSSA`, its OTLP case (RD1): no dashboard file imports an OTLP or protobuf package (*record pass 8:* ~~`fleet/otlp` included~~, 0064 OC34; *record pass 10:* go-schemagen's `otlp` module included, 0064's record pass 5); `TestDashboardMetricSemantics` (RD2): a series read from the test collector renders with its unit and temporality | a dashboard file importing an OTLP package; the unit dropped |
 | DB23, O18 | RD2 | `TestDashboardNavListsActiveConfigured`: with an injected registry holding sub-servers in each state O18 names, the nav lists exactly those O18 rules in, and an injected `cssa.changed` adds or removes an entry. *Record pass 6:* the states are configured, running and adopted (listed); configured and running, not adopted (not listed); configured and not running, a deferred server not yet started included (not listed); each freshness state as RD0 maps it; the nav's first two entries are MagicTools' and the fleet entry | an entry for a sub-server O18 rules out; *record pass 6:* a running, not-adopted sub-server listed; the fleet entry placed before MagicTools' |
 | O19 | RD2 | `TestDashboardMagicToolsEntryFirst`: with a test collector holding MagicTools' source and two sub-servers' sources, the first nav entry is MagicTools', and selecting it renders only reads scoped to MagicTools' source | MagicTools' entry placed after a sub-server's; a read of a sub-server's source in MagicTools' entry |
 | DB24, O22 | RD2 | `TestDashboardSourceEntryDashboards`: with two test sources, selecting one source's entry renders only reads scoped to that source, and the dashboards O22 rules relevant. *Record pass 6:* one source registers a manifest and the other none; the first's entry shows the standard panels and its manifest, the second's the standard panels only | a panel reading source `*` inside a sub-server's entry; *record pass 6:* one source's manifest shown in the other's entry |
