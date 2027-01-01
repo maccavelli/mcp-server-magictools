@@ -1,6 +1,6 @@
 ---
-status: proposed
-date: 2026-12-30
+status: in-progress
+date: 2026-12-31
 associated-madr: "0053-MADR-move-the-magictools-runtime-onto-go-mcp-lib.md"
 ---
 
@@ -75,12 +75,12 @@ Facts this PLAN rests on, read at `753abd4`:
 
 | ID | Prerequisite | Needed before | State at drafting |
 | :--- | :--- | :--- | :--- |
-| G1 | This MADR `accepted`, and this PLAN approved | S1 | not yet. W1 is ruled. *Record pass 5:* the MADR is `accepted`; this PLAN is not approved |
-| G2 | The owner says `proceed` or `do phase S0` | S0 | not yet |
+| G1 | This MADR `accepted`, and this PLAN approved | S1 | ~~not yet. W1 is ruled. *Record pass 5:* the MADR is `accepted`; this PLAN is not approved~~ *2026-12-31:* met. The owner, verbatim: "s4 plan approved" |
+| G2 | The owner says `proceed` or `do phase S0` | S0 | ~~not yet~~ *2026-12-31:* met. The owner, verbatim: "Proceed" |
 | G3 | ~~0044's P5 has landed, `fleet/go.mod` requires the go-mcp-lib tag that carries 0024 and 0025, and that tag is pushed (0044 F7, G8; MADR R14)~~ *Record pass 3, 2026-12-30 (R14, "v0.3.0 (Recommended)"):* go-mcp-lib `v0.3.0` tagged and pushed, after go-mcp-lib's `0035-MADR-add-a-root-licence.md` and its `0029-PLAN-fix-stream-large-frame-throughput-and-bounded-session-close.md` Phases 4 and 5 | S1 | ~~not met. 0024 and 0025 are `accepted` and untagged~~ *Record pass 3:* not met. `v0.2.0` and `v0.2.1` are tagged (0044 P5's gate is met: `fleet/go.mod` requires `v0.2.0`); `v0.3.0` is not; 0029's PLAN is `in-progress` with no Phase 4 or 5 pass, and 0035's PLAN is `in-progress`. *Record pass 4, 2026-12-30 (R14, "New record, inside v0.3.0 (Recommended)"):* `v0.3.0` must also carry go-mcp-lib's `0036-MADR-add-stdio-streams-initialized-hook-and-notify-tools-changed.md` (`transport.StdioStreams`, `ServerOptions.Initialized`, `Server.NotifyToolsChanged`); by its row X7, 0029 Phase 4 finishes, 0036 builds, 0029 Phase 4's API check, CHANGELOG and release preparation re-run, then 0029 Phase 5 tags. Not met: 0036 is `proposed`, in go-mcp-lib's working tree |
 | G4 | 0044's PLAN is `accepted` | S3, which runs P6 | met |
 | G5 | 0049's build, for a Windows primary-bind test that does not skip | such a test, if S3 adds one | 0049's execution record is "Not started". Tests skip, naming 0049 (R13) |
-| G6 | *Record pass 3, 2026-12-30.* The landing order: 0057's Phase 3 on `main`, then [0062-PLAN-remove-recall-from-magictools.md](0062-PLAN-remove-recall-from-magictools.md) on `main`, then this change's code phases, then a re-ground | S0's final run, and S1 | not met. 0057 Phase 3 is on a scratch branch; 0062 is `proposed` |
+| G6 | *Record pass 3, 2026-12-30.* The landing order: 0057's Phase 3 on `main`, then [0062-PLAN-remove-recall-from-magictools.md](0062-PLAN-remove-recall-from-magictools.md) on `main`, then this change's code phases, then a re-ground | S0's final run, and S1 | ~~not met. 0057 Phase 3 is on a scratch branch; 0062 is `proposed`~~ *2026-12-31:* met. 0057's Phases 2 and 3 (recorded at `2f188db`) and then 0062 (`9aa9532`) are on `main`, which equals `origin/main` at `5d8f693` |
 | G7 | *Record pass 3, 2026-12-30.* The owner's rulings on R16 to R19 *(record pass 4: and on R28 and R29)* | S1 | ~~not met. Proposed and open~~ *Record pass 4, 2026-12-30:* R16 to R19 met (ruled 2026-12-30); R28 and R29 not met (open). *Record pass 5:* R28 and R29 met (ruled 2026-12-30) |
 
 S0 does not wait on G3. S1 does. A tree where `fleet/go.mod` still requires `v0.1.0` is not a tree S1 may edit. *(Record pass 3: S1 waits on G3, G6 and G7. Until G3, S0 records `transport.IO` at go-mcp-lib's HEAD and says it is not the tag's.)*
@@ -344,3 +344,253 @@ Criteria. Not applied: R28 and R29, open; no step builds them.
 **Disposition, 2026-12-30 (record pass 5).** The owner ruled R28 and R29 (MADR record pass 5, verbatim there). Applied
 here: the record pass 5 note; G1 and G7; S1's tests, port steps and exit; the Row-to-test map; Completion Criteria.
 No phase has run.
+
+### Phase S0, pass 1 (2026-12-31)
+
+**Result: S0's exit is not met.** The citation table is below, and two decided rows are contradicted (Contradictions 1
+and 2). S0 stops there and goes to the owner. The MADR is not amended. No code, test or module file changed.
+
+**Gates.** G1 and G2 are met: the owner, 2026-12-31, verbatim, "s4 plan approved" and "Proceed". G6 is met (Step 1).
+G3 is **not** met: go-mcp-lib `v0.3.0` is neither tagged nor pushed. S1 still waits on G3. The MADR's cites predate
+0062, 0063 and 0064; a line those moved is MOVED or CHANGED below, not a contradiction.
+
+#### Step 1: the trees
+
+| Repository | HEAD | `git status --short --branch` | Notes |
+| :--- | :--- | :--- | :--- |
+| mcp-server-magictools | `5d8f693` | `## main...origin/main`, clean | `main` equals `origin/main`. `2f188db` is an ancestor of `9aa9532` |
+| go-mcp-lib | `0d57bb1` | `## main...origin/main [ahead 25]`, clean | the `v0.3.0` release candidate. Tags: `v0.1.0`, `v0.2.0`, `v0.2.1`, `fleet/v0.1.0` |
+
+#### Contradiction 1: R24, "No root file classifies an error by its message"
+
+**CONTRADICTION.** Root files classify a child's error by its message, one of them under another decided row:
+
+- `internal/intelligence/self_correct.go:164-205`: `ClassifyError` ends in a word-bounded match over `err.Error()`.
+  0057 row D38 decides exactly that ("then the word-bounded string match").
+- `internal/prompt_registry/cache.go:104`: `strings.Contains(err.Error(), "Method not found")` on a child's
+  `ListPrompts` error.
+- `internal/telemetry/error_taxonomy.go:85-101`: `strings.Contains` on the message, on every dispatch failure
+  (`internal/handler/proxy_dispatch_helpers.go:91`).
+
+All three were already there at `1237753`, where record pass 4 ruled R24: the review cited `internal/client` only, and
+`TestNoErrorTextMatching` scans only that package. Related: at `0d57bb1` a library error's `Error()` is its public text
+only (`mcp/errors.go`, `TypedError.Error`), so all three matches stop seeing the child's message unless they walk the
+cause chain.
+
+Options for the owner:
+
+1. **Recommended:** scope R24's sentence to `internal/client`, as its test does. The three files above keep matching
+   text, read from the cause chain, and S1 gains a test that each still sees a child's message. Cost: text matching
+   stays in the root.
+2. Extend R24 to the whole root module, port all three to typed checks, and amend 0057 D38. Cost: a larger S1, and an
+   error that carries only text loses its class.
+
+#### Contradiction 2: R1 with 0057 D38, a child's JSON-RPC error code
+
+**CONTRADICTION.** R1 says no root file imports go-sdk. 0057 D38 classes by "MCP error codes" first, and the code does
+so through go-sdk's type: `internal/intelligence/self_correct.go:182-184` takes a `*jsonrpc.Error` with
+`errors.As` and classes code -32602 as `SCHEMA_MISMATCH`. go-mcp-lib at `0d57bb1` exports no accessor for a peer
+error's code (`go doc ./mcp`; `mcp/errors.go`: `TypedError` has `Kind`, `Cause`, `Msg`). The tests that pin it name the
+go-sdk type: `internal/handler/classify0057_test.go:56`, `internal/intelligence/self_correct_test.go:142,202-203`.
+`internal/client/lifecycle.go:339` also reads the code and message for a log line. As the API stands, S1 cannot satisfy
+R1 and keep D38's code leg.
+
+Options for the owner:
+
+1. **Recommended:** ask go-mcp-lib for a public way to read a peer error's JSON-RPC code, inside `v0.3.0` before it is
+   tagged. Cost: a go-mcp-lib record and change, and its release checks re-run; S1 already waits on that tag.
+2. The same in a later go-mcp-lib release. Cost: R14 changes and S4 waits for that tag.
+3. Amend 0057 D38 to drop the code leg. Cost: a child's -32602 whose text matches no pattern is classed `TOOL_ERROR`
+   (weight -1 under D8) instead of `SCHEMA_MISMATCH` (0).
+
+Doing nothing leaves S1 unable to meet R1 and `TestClassifyTypedErrorsFirst` together.
+
+#### Step 2: citations, magictools
+
+Each range was mapped from the revision it was read at to `5d8f693` by a line-level diff of the file (Python
+`difflib`, a scratch tool checked against five answers of the 2026-12-30 re-ground and a removed file, and seen to
+report CHANGED on a planted copy). HELD means the same lines, MOVED the same text elsewhere.
+
+| Cite (read at `753abd4`) | Status at `5d8f693` |
+| :--- | :--- |
+| `go.mod:19-20`; `fleet/go.mod:1` | HELD |
+| `fleet/go.mod:5` (go-mcp-lib `v0.1.0`) | CHANGED: `:8` requires `v0.2.0`, as record pass 3 read (`:8`, `:20` HELD) |
+| `cmd/mcp-server-magictools/main.go:407-410` (server) | CHANGED: `:398-401`; still a go-sdk server, options now from `newServerOptions` |
+| `main.go:474` (stdio pipeline) | MOVED `:477` |
+| `main.go:528-534` (boot order) | MOVED `:531-537`; still before `ipc.ListenPrimary` (`:537`) |
+| `main.go:354,1214-1215,1328,1369,1656,1665,1688` (Recall) | CHANGED: removed by 0062; no Recall reference is left in root production Go |
+| `internal/intelligence/hydrator_recall_helpers.go:125,206`; `fleet/recall/recall.go:165-471` | CHANGED: files gone (0056) |
+| `internal/client/lifecycle.go:292-308`, `:311-316`, `:311-321`, `:311-330` | HELD |
+| `lifecycle.go:540-578` (child spawn) | MOVED `:545-583` |
+| `internal/client/transport.go:23-32` | HELD |
+| `internal/logging/buffer.go:6`; `logging.go:111`; `internal/handler/diagnostic_handlers.go:22` | HELD |
+| `fleet/diagnostics/buffer.go:4-9`; `fleet/stdio/stdio.go:6-16`, `:9` | HELD |
+| `fleet/diagnostics/tool.go:87` | MOVED `:93` (pass 3's `:93` HELD) |
+| `internal/client/sync_save_helpers.go:114`; mcplib `v1.4.1` `input.go:13-24` | HELD |
+| `internal/handler/generate_audit_report.go:33` | CHANGED: file gone; no `StringValue` in the root (R11, R19: absent branch) |
+| `internal/util/io_test.go:90-138` | HELD |
+| `scripts/fleet_boundary_check.py:183-194` (B3) | MOVED `:197-208` |
+| `.github/workflows/ci.yml:516-530`, `:522-524`, `:530` | MOVED `:533-547`, `:539-541`, `:547`; text unchanged |
+| `fleet/v0.2.0` peels to `f26781a` | HELD |
+
+| Cite (read at `0b8e7c0` or `1237753`) | Status at `5d8f693` |
+| :--- | :--- |
+| `main.go:472-481` (`HasPrompts`) | MOVED `:464-473` |
+| `transport.go:94-100` (S12's close) | HELD |
+| `cmd/mcp-server-magictools/root.go:21-32`, `:26-32`, `:31` | HELD |
+| `main.go:485`; `:487-503`; `:506-507`; `:505-516`, `:505-517` | MOVED `:477`; `:479-495`; `:498-499`; `:497-508`, `:497-509` |
+| `main.go:461-465`; `:663-668`; `:676`; `:682-700` | MOVED `:453-457`; `:655-660`; `:668`; `:674-692` |
+| `main.go:406-524`; `:447-454`; `:418`; `:423-441`; `:424`; `:443` | MOVED `:398-516`; `:439-446`; `:410`; `:415-433`; `:416`; `:435` |
+| `main.go:1228-1232`; `:1608-1621` | MOVED `:1220-1224`; `:1456-1469` |
+| `cmd/mcp-server-magictools/proxy.go:477-553` (R20) | CHANGED `:479-556`: the non-200 body is now redacted (0057 D7). Still no re-initialize |
+| `internal/logging/logging.go:97-125`, `:307-337`, `:419` | HELD |
+| `logging.go:451-478`, `:451-480` (R28's tap) | CHANGED: `:451-467` holds `WireTapWriter`; `WireTapReader` is in `internal/logging/wiretap.go:31-90`, both redacting the user prompt (0057 D7) |
+| `internal/util/hfsc/dispatch.go:121`, `:151` | HELD |
+| `internal/client/internal_processor.go:30`, `:34`, `:61-88`, `:91`, `:93-96` | HELD (see the R23 fact below) |
+| `transport.go:129`, `:182-193`, `:196`; `manager.go:335`, `:355` | HELD |
+| `internal/client/sync_manager.go:230` | MOVED `:227` |
+| `internal/client/connector.go:59-72`, `:128-157`; `transport_leak_test.go:96`, `:145-148`, `:150-152` | HELD |
+| `internal/handler/diagnostic_handlers.go:169-203`, `:188-203` | MOVED `:111-145`, `:130-145`; same behaviour |
+| `lifecycle.go:527-528`, `:772-776` | HELD |
+| `fleet/cssa/cssamcp/logs_tool.go:104`; `fleet/cssa/query/query.go:22`, `:57`; `fleet/cssa/logs/logs.go:61` | HELD |
+
+#### Step 2: citations, go-mcp-lib (at the `v0.3.0` candidate `0d57bb1`, not the tag)
+
+| Cite (revision) | Status at `0d57bb1` |
+| :--- | :--- |
+| `transport/transport.go:25`, `:95` (`573ac17`); `:33`, `:105`, `:107` (`ee7a367`) | MOVED `:26`, `:154`; `:34`, `:152`, `:154` |
+| `transport.go:91-95` (`573ac17`) | MOVED `:150-154` |
+| `transport.go:44-46` (`v0.1.0`), `:69-71` (`ee7a367`) (`IO`) | MOVED `:116-118`; same signature and close contract |
+| `transport.go:41-66`, `:69-79`, `:75-76` (`v0.2.1`) | MOVED `:76-101`, `:104-114`, `:110-111` |
+| `internal/transporthandle/io.go:37-45` (`ee7a367`); `:51` (`v0.2.1`) | HELD; CHANGED (the same line also sets `frames.carrier`) |
+| `internal/transporthandle/stdio.go:22-26` (`v0.2.1`) | CHANGED `:27-38` (`StdioStreams` added); `Stdio` still reads `os.Stdout` at connect |
+| `mcp/resource_error.go:24`; `mcp/transport_lifecycle.go:17`, `:28-42` | HELD |
+| `internal/transporthandle/http_server.go:21-35`, `:95-100`, `:129-145` | HELD |
+| `mcp/server.go:67-73`, `:199-200`, `:195-216` | MOVED `:69-75`, `:237-238`, `:233-254`; still no `Logging` capability |
+| `mcp/server.go:33-79` (`ServerOptions`, "no such hook") | CHANGED `:35-109`: `Initialized` is there now (0036) |
+| `mcp/tools.go:229-240` | MOVED `:234-245` |
+
+#### Step 2: asserted facts that changed
+
+- **R23's input is wrong about today's behaviour.** It says unknown message types are skipped
+  (`internal_processor.go:93-96`). The error is built as `unknown message type: ...` (`:31`) and matched as `Unknown
+  message type` (`:93`), case-sensitive, so the skip never runs: a decode failure ends the read loop
+  (`transport.go:133-136`). Only `internal_processor_test.go:50` reaches the branch. The row's outcome ("no host code
+  skips it") does not rest on the claim.
+- **Test files importing mcplib.** The grounding says 2. By import declarations it is 1 (`internal/util/io_test.go`);
+  `internal/provider/imports_test.go` and `internal/handler/recall_removal_test.go` only name the path in strings.
+- **Fleet tags.** `fleet/v0.4.0` now exists (`885fb72`, go-mcp-lib `v0.2.0`, go-sdk `v1.8.0`); `fleet/` at `5d8f693`
+  differs from it in one test file. R3 still needs a new tag after S2 step 1a. The root `go.mod` still requires mcplib
+  `v1.4.1` and go-sdk `v1.6.1` and no fleet module.
+
+#### Step 3: import counts
+
+By import declarations, `fleet/` and `internal/forks` excluded; the scratch counter gave the MADR's 38 and 54 at
+`753abd4`.
+
+| Imports | Drafted | Re-ground `0b8e7c0` | `5d8f693` |
+| :--- | :--- | :--- | :--- |
+| go-sdk, production | 38 | 34 | **33** |
+| go-sdk, test | 54 | 53 | **59** |
+| mcplib, production | 7 | 5 | **4** |
+| mcplib, test | 2 (1 by declarations) | 1 | **1** |
+
+The four mcplib production files are `cmd/mcp-server-magictools/main.go` (R7), `internal/client/sync_save_helpers.go`
+(R10), `internal/handler/diagnostic_handlers.go` (R18) and `internal/logging/buffer.go` (R29), as 0062's note said.
+
+#### Steps 4 and 7: go-mcp-lib at the `v0.3.0` candidate, not the tag
+
+`go doc` at `0d57bb1`:
+
+- `transport.IO(reader io.ReadCloser, writer io.WriteCloser, options *Limits) (Handle, error)`: "Their Close methods
+  must unblock pending IO; processes remain caller-owned."
+- `ClientSession.Close`: the drain is bounded at 5 s; then the carrier is aborted and the call returns `ErrCancelled`
+  wrapping `context.DeadlineExceeded`. Once the carrier's own close has started, `Close` waits for it without a bound.
+- go-sdk pin: `v1.9.1` (`go.mod:7`).
+- `transport.StdioStreams(in, out *os.File, limits *Limits)`, `ServerOptions.Initialized func(context.Context,
+  *ServerSession)`, `Server.NotifyToolsChanged()` and `ServerOptions.DeclarePrompts` are all present, with the
+  behaviour R7, R16, R21 and R27 state.
+- `Server.HTTPHandler(*HTTPServerOptions)`: `JSONResponse`, `Limits`, `TrustedOrigins`, `Middleware`,
+  `LegacySessionTimeout`. The timeout: zero selects 30 min, a negative value is refused, any positive value is taken
+  (`http_server.go:188-196`).
+
+#### Steps 5 and 6
+
+Step 5 is struck (deviation 1). Step 6: the `publish` job's `uses:` line is `.github/workflows/ci.yml:547`, still
+mcplib's workflow at `8d4d89ff34ff79c1ed65f223cc3d83b3ec0550aa`. W1 is ruled (option 1).
+
+#### Step 8
+
+**`ActiveSessions` (R21).** Two production lookups, both tolerate a miss, so R21's stop does not fire.
+`internal/handler/list_tools_handler.go:119` returns the tools unchanged. `internal/handler/align_tools_helpers.go:310`
+creates a cache and **stores** it, under `active-session` when the request has no session id (`:305-315`). So a
+sessionless `align_tools` call leaves a shared entry that no session close reaps (open case 3).
+
+**Close bound (R25).** Determination: **no host backstop is needed.** The library bounds the drain; what runs after the
+carrier's close starts is the firewall and filter close (log sink flush and close, pipe close) and the stdin close,
+none of which waits on the child. So S1 removes the host timer, both values: the 5 s and the 500 ms for an exited child
+(`connector.go:63-72`, 0040 S7), which would undercut the drain. `ping_restart_test.go:289-309` pins those values and
+is retired with it. Cost: a hung log flush would hold teardown before the process kill. R25 asks for this as a dated
+note on the MADR row; this pass did not edit the MADR, so that note is owed.
+
+**Configured children (R23).** None is known to depend on the repairs; none was run.
+
+- Templates (`internal/config/templates.go`): eight Go servers; `git` (the Python `mcp_server_git` module), `github`
+  (the Node `@modelcontextprotocol/server-github` package) and `glab` (a custom Python wrapper), the last three
+  `disabled: true`. The wrapper's conformance cannot be read from the configuration.
+- This macOS machine's `servers.yaml`, read only: `duckduckgo` (disabled; built on go-mcp-lib `v0.2.0`, go-sdk
+  `v1.8.0`), `recall`, `seq-thinking`, `socratic-thinker` (go-sdk `v1.6.1`), by `go version -m`. SDK-built servers
+  send `protocolVersion`, `capabilities`, `serverInfo` and `jsonrpc`.
+- Other hosts' `servers.yaml`: not read: on another host.
+- The outbound `jsonrpc` repair is covered by the SDK's encoder, which always writes the member.
+
+**Unknown message types at `0d57bb1` (R23).** A frame that is not a JSON-RPC 2.0 request, notification or response
+fails the connection (`mcp.ErrProtocol`); nothing is skipped (`internal/transporthandle/era.go:215-228`,
+`stream.go`). The host firewall drops most such frames first. These pass the firewall's checks or lie outside them and
+end a `v0.3.0` session: `"error": null` beside a `result`; `"result": null`; a `result` or `params` that is not an
+object (the first three checked with a scratch decode of the library's envelope type); input strict JSON refuses; a
+frame over 4 MiB (`mcp.ErrResourceLimit`).
+
+**Error-text matches in `internal/client` (R24).** `manager.go:335` (`"timeout"`), `manager.go:355` (`"EOF"`),
+`sync_manager.go:227` (`"connection refused"`, `"EOF"`), `internal_processor.go:93` and `transport.go:109` (the last
+two go with `DecoderConnection`). For matches outside that package see Contradiction 1. The error names R24 cites exist
+at `0d57bb1`: `mcp.ErrCancelled`, `mcp.ErrResourceLimit`, `transport.ErrInterrupted`, `transport.ErrExec`.
+
+**`generate_audit_report.go` (R19).** Absent.
+
+**IPC handler's long timeout (R20).** Chosen: `LegacySessionTimeout` = **24 h**. It stands in for today's "never"; it
+is far above the proxy's 10 min request timeout; an expiry costs one re-initialize; go-sdk `v1.9.1` pauses the idle
+timer while a POST is in flight (`mcp/streamable.go:98-135`).
+
+#### Open cases no row covers (for the owner, not built)
+
+1. **A 2026-07-28 client behind the stdio proxy (R20).** The proxy sends neither `MCP-Protocol-Version` nor
+   `Mcp-Method`. The library routes a POST whose `_meta` names a protocol version to the modern path and answers HTTP
+   400, "missing MCP-Protocol-Version header" (`internal/transporthandle/era_http.go:41-57`, `:109-112`); the proxy
+   returns an error on a non-200 and writes no reply to the IDE. Read in the code, not run.
+2. **The muxes' `Limits` (R20).** No row says what they are. The 4 MiB default bounds request bodies (413) and replies
+   (a larger result is replaced by an error).
+3. **A sessionless `align_tools` call (R21).** It stores a cache entry, where R21 and
+   `TestModernHTTPCallRunsWithoutSessionCache` expect none.
+4. **A wire rejection's class (R23, R24).** A non-conforming child surfaces as `mcp.ErrProtocol`, which R24's list does
+   not name. A child with no `jsonrpc` member never reaches the library: the firewall drops its frames, so it fails by
+   the connect deadline.
+
+#### Notes for S1
+
+- A `v0.3.0` client probes `server/discover` before `initialize` (5 s, then `initialize`, when a child stays silent).
+- A failed `Connect` closes the claimed transport (`mcp/client.go`, `ConnectWithOptions`), so the host's
+  `firewall.Close()` at `lifecycle.go:334` would close the pair a second time; R6 says exactly once.
+- Deleting the flush goroutine (R7) also deletes its `exitFunc(2)` (`main.go:494`).
+- R28: `RedactUserPrompt` has other callers (`proxy.go`, `proxy_handlers.go`, `proxy_service.go`) and stays.
+  `internal/logging/wiretap_test.go` and `internal/handler/wire0057_test.go` test the tap and go with it; 0057 D7 then
+  wants a dated note.
+- `TestNoMcplibImports` replaces 0062's `TestMcplibOnlyInS4Files`
+  (`internal/handler/recall_removal_test.go:153`) and must parse import declarations.
+
+#### Commands and exits
+
+Work ran in a scratch clone at `5d8f693`; the two live repositories were only read (`git` and `go doc`). The three
+scratch tools (mapper, import counter, server-list reader) and their self-tests exited 0. In the clone,
+`make check-records` exited 0 and `make markdownlint` exited 0 (154 files, 0 issues); the commit is gated on the same
+two checks of the staged tree. No test suite ran.
